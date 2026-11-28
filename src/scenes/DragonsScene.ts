@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import {
-  DRAGON_ORDER, releasedDragons, DRAGONS, ELEMENT_LABEL, GROWTH, RARITY_COLOR, RARITY_LABEL, traitLine, type DragonId,
+  DRAGON_ORDER, displayDragons, DRAGONS, ELEMENT_LABEL, GROWTH, RARITY_COLOR, RARITY_LABEL, traitLine, type DragonId,
 } from '../data/dragons';
 import { PERM_TIER_LEVELS, PERM_TIERS } from '../data/permGrowth';
 import { SIG_TIER_LEVELS, sigGrowthLines, sigTier, SIGNATURES, ULT_NAMES, ultCooldown, ultEffectText, ultSummary } from '../data/signature';
@@ -46,7 +46,7 @@ export class DragonsScene extends Phaser.Scene {
 
   init(data: { view?: DragonId }): void {
     this.viewing = data?.view ?? Progress.load().selectedDragonId;
-    const i = releasedDragons().indexOf(this.viewing);
+    const i = displayDragons().indexOf(this.viewing);
     this.page = i >= 0 ? Math.floor(i / PER_PAGE) : 0; // 보고 있는 드래곤이 있는 쪽부터
   }
 
@@ -83,7 +83,7 @@ export class DragonsScene extends Phaser.Scene {
     this.layer = [];
     const p = Progress.load();
     this.frame.refresh();
-    const list = releasedDragons(); // 출시된 드래곤만(신규는 출시 스위치가 켜질 때까지 숨김)
+    const list = displayDragons(); // 출시된 드래곤만, 레드 → 일반 → 희귀 → 영웅 → 전설(1.0.5)
     const owned = list.filter((id) => p.dragons[id].unlocked).length;
     this.A(text(this, 30, 246, `보유 ${owned} / ${list.length}`, TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
     // 범용 조각(제작자 2026-11-25: 어디서 확인·교환하는지 티가 나게) — 누르면 설명 + 5성 드래곤 남은 조각 교환 창. 교환할 게 있으면 "!" 표시
@@ -273,7 +273,7 @@ export class DragonsScene extends Phaser.Scene {
 
   /** 범용 조각으로 바꿀 수 있는 드래곤: 5성(최대 승급) + 남은 조각이 교환 비율 이상 */
   private convertible(p: ReturnType<typeof Progress.load>): DragonId[] {
-    return releasedDragons().filter((id) => {
+    return displayDragons().filter((id) => {
       const o = p.dragons[id];
       return o.unlocked && o.stars >= GROWTH.maxStars && o.fragments >= UNIVERSAL.rate[econRarity(DRAGONS[id].rarity)];
     });

@@ -555,6 +555,17 @@ const PREVIEW_NEW = typeof location !== 'undefined' && new URLSearchParams(locat
 /** 화면·뽑기에 쓰는 드래곤 목록(출시된 것 + 시험 주소면 전부) */
 export const releasedDragons = (): DragonId[] => DRAGON_ORDER.filter((id) => DRAGON_RELEASED[id] || PREVIEW_NEW);
 
+const RARITY_RANK: Record<DragonRarity, number> = { starter: 0, common: 1, rare: 2, epic: 3, legendary: 4 };
+/**
+ * 화면에 보이는 드래곤 순서(1.0.5, 제작자 2026-11-29): 레드 → 일반 → 희귀 → 영웅 → 전설, 같은 등급 안에서는 DRAGON_ORDER 순서.
+ * 뽑기 후보(releasedDragons·poolOf)는 순서를 바꾸지 않는다(같은 시드 → 같은 결과 유지).
+ */
+export const displayDragons = (): DragonId[] =>
+  releasedDragons()
+    .map((id, i) => ({ id, i }))
+    .sort((a, b) => RARITY_RANK[DRAGONS[a.id].rarity] - RARITY_RANK[DRAGONS[b.id].rarity] || a.i - b.i)
+    .map((x) => x.id);
+
 // ───────── 영구 육성 (6단계 기획서 6장) ─────────
 export const GROWTH = {
   maxLevel: 40, // v1.2: 30 → 40

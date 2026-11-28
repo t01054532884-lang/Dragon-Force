@@ -88,7 +88,7 @@ export class LabScene extends Phaser.Scene {
       const def = PERMANENT_UPGRADES[type];
       const lv = p.upgrades[type];
       const max = lv >= def.maxLevel;
-      const pct = (l: number) => `+${Math.round(labBonus(type, l) * 1000) / 10}%`;
+      const pct = (l: number) => `+${Math.round(labBonus(type, l) * 10000) / 100}%`; // 비행 +0.15%/레벨 구간(1.0.5)까지 보이게 소수 둘째 자리
       const box = this.A(plate(this, 360, y, 664, 156, { r: 22 }));
       const g = this.add.graphics();
       g.fillStyle(COLOR.ember, 0.18).fillCircle(-262, 0, 52);

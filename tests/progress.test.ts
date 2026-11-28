@@ -56,11 +56,16 @@ describe('영구 강화 적용', () => {
   it('Lv.0은 4단계 기본 능력치와 완전히 같음', () => {
     expect(applyPermanent(BASE_STATS, defaultProgress().upgrades)).toEqual(BASE_STATS);
   });
-  it('만렙: 공격력 +40% · HP +60% · 속도 +10% · 반경 +50%', () => {
+  it('Lv.20/20/10/10: 공격력 +40% · HP +60% · 속도 +3% · 반경 +20% (1.0.5 비행·흡수 하향)', () => {
     const s = applyPermanent(BASE_STATS, { attack: 20, hp: 20, speed: 10, pickup: 10 });
     expect(s.attack).toBeCloseTo(BASE_STATS.attack * 1.4);
     expect(s.maxHp).toBeCloseTo(BASE_STATS.maxHp * 1.6);
-    expect(s.speed).toBeCloseTo(BASE_STATS.speed * 1.1);
+    expect(s.speed).toBeCloseTo(BASE_STATS.speed * 1.03);
+    expect(s.magnet).toBeCloseTo(BASE_STATS.magnet * 1.2);
+  });
+  it('Lv.40 최대: 비행 +7.5% · 흡수 +50%', () => {
+    const s = applyPermanent(BASE_STATS, { attack: 0, hp: 0, speed: 40, pickup: 40 });
+    expect(s.speed).toBeCloseTo(BASE_STATS.speed * 1.075);
     expect(s.magnet).toBeCloseTo(BASE_STATS.magnet * 1.5);
   });
 });
