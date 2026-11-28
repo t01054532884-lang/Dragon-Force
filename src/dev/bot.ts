@@ -5,7 +5,7 @@
  * atk·hp: 판 시작 능력치 배율(성장한 드래곤 흉내). 이동은 단순한 회피 + 보석 줍기라 사람보다 약하다(하한 측정용).
  */
 import type Phaser from 'phaser';
-import { UPGRADES } from '../data/upgrades';
+import { evoMaterialFor, UPGRADES } from '../data/upgrades';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -22,6 +22,8 @@ export interface BotOpt {
   hazards?: boolean;
   /** true면 쓰러져도 끝내지 않고 HP를 다시 채워 계속(쓰러진 시각을 기록) — 한 판 전체의 받는 피해를 재는 용도(2026-11-25) */
   immortal?: boolean;
+  /** 1.0.5: 사람처럼 진화를 노림(진화 재료 패시브 우선, 같은 액티브 강화 우선) — 진화 비율 측정용 */
+  evoAware?: boolean;
 }
 
 export function installBot(game: Phaser.Game): void {
@@ -92,7 +94,9 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
     for (let i = 0; i < 900; i++) {
       if (s.mode === 'choose') {
         const ch = s.currentChoices as Any[];
-        const score = (u: Any) => (u.kind === 'evolve' ? 6 : u.kind === 'basic' ? 5 : u.kind === 'active' ? 4 : u.id === 'heart' || u.id === 'scale' ? 2 : u.kind === 'passive' ? 1.5 : 0);
+        const base = (u: Any) => (u.kind === 'evolve' ? 6 : u.kind === 'basic' ? 5 : u.kind === 'active' ? 4 : u.id === 'heart' || u.id === 'scale' ? 2 : u.kind === 'passive' ? 1.5 : 0);
+        const L0 = s.upgradeLevels as Map<string, number>;
+        const score = (u: Any) => (opt.evoAware ? (evoMaterialFor(u, L0) ? 4.5 : u.kind === 'active' && (L0.get(u.id) ?? 0) > 0 ? 4.2 + (L0.get(u.id) ?? 0) * 0.1 : base(u)) : base(u));
         let bi = 0;
         ch.forEach((u, k) => {
           if (score(u) > score(ch[bi])) bi = k;
