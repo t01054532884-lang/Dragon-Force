@@ -23,14 +23,14 @@ export interface PermanentUpgradeDef {
 /**
  * 연구소 4종(5단계 + v1.2 시스템 개편 3장: 최대 레벨 각각 40).
  * 기존 구간(공격·생명 1~20, 비행·흡수 1~10)의 효과·비용은 그대로 두고 그 뒤만 이어 붙였다 → 저장된 레벨의 효과가 바뀌지 않는다.
- * 최대치: 공격 +70% · 생명 +100% · 비행 +7.5% · 흡수 반경 +50% (1.0.5에서 비행·흡수 낮춤, 예전 +25%·+125%)
+ * 최대치: 공격 +70% · 생명 +100% · 비행 +12% · 흡수 반경 +80% (1.0.5에서 비행·흡수 낮춤, 예전 +25%·+125%)
  */
 export const PERMANENT_UPGRADES: Record<UpgradeType, PermanentUpgradeDef> = {
   attack: { name: '공격력 강화', icon: '⚔️', maxLevel: 40, bonusPerLevel: 0.02, breakAt: 20, bonusAfter: 0.015, effect: '모든 공격 피해' },
   hp: { name: '생명력 강화', icon: '❤️', maxLevel: 40, bonusPerLevel: 0.03, breakAt: 20, bonusAfter: 0.02, effect: '최대 HP' },
-  // 1.0.5(제작자 2026-11-29): 비행 레벨당 +1% → +0.3%, 흡수 +5% → +2%. Lv.11~40 구간도 같은 비율(절반)로 낮춤. 비용·최대 레벨·저장된 레벨은 그대로, 효과만 새 수치
-  speed: { name: '비행속도 강화', icon: '🪽', maxLevel: 40, bonusPerLevel: 0.003, breakAt: 10, bonusAfter: 0.0015, effect: '이동속도' },
-  pickup: { name: '경험치 흡수 강화', icon: '💎', maxLevel: 40, bonusPerLevel: 0.02, breakAt: 10, bonusAfter: 0.01, effect: '보석 획득 반경' },
+  // 1.0.5(제작자 2026-11-29 확정): 비행 레벨당 +1% → +0.3%, 흡수 +5% → +2%, 1~40레벨 모두 같은 증가(최대 +12% · +80%). 비용·최대 레벨·저장된 레벨은 그대로, 효과만 새 수치
+  speed: { name: '비행속도 강화', icon: '🪽', maxLevel: 40, bonusPerLevel: 0.003, breakAt: 10, bonusAfter: 0.003, effect: '이동속도' },
+  pickup: { name: '경험치 흡수 강화', icon: '💎', maxLevel: 40, bonusPerLevel: 0.02, breakAt: 10, bonusAfter: 0.02, effect: '보석 획득 반경' },
 };
 
 /** 연구소 레벨의 누적 증가율(0.4 = +40%) */

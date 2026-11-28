@@ -71,7 +71,7 @@ export function addGift<P extends WalletLike>(p: P, g: Gift): { added: boolean; 
   return { added: true, progress: { ...p, mailbox: { ...p.mailbox, gifts: [...p.mailbox.gifts, g], granted: [...p.mailbox.granted, g.id] } } };
 }
 
-/** 스테이지·난이도별 최초 클리어 → 행동력 20 선물(만료 없음) */
+/** 스테이지·난이도별 최초 클리어 → 행동력 선물(만료 없음, 쉬움 5 — 1.0.5에서 20 → 5. 난이도별 양은 DIFFICULTY_REWARD.stamina) */
 export function grantClearGift<P extends WalletLike>(p: P, difficulty: string, stageId: number, label: string, now: number): { added: boolean; progress: P } {
   return addGift(p, {
     id: `clear:${difficulty}:${stageId}`, kind: 'stamina', amount: DIFFICULTY_REWARD[difficulty as Difficulty]?.stamina ?? STAMINA.clearGift, title: '행동력 충전 선물',

@@ -63,10 +63,10 @@ describe('영구 강화 적용', () => {
     expect(s.speed).toBeCloseTo(BASE_STATS.speed * 1.03);
     expect(s.magnet).toBeCloseTo(BASE_STATS.magnet * 1.2);
   });
-  it('Lv.40 최대: 비행 +7.5% · 흡수 +50%', () => {
+  it('Lv.40 최대: 비행 +12% · 흡수 +80%(1~40레벨 같은 증가)', () => {
     const s = applyPermanent(BASE_STATS, { attack: 0, hp: 0, speed: 40, pickup: 40 });
-    expect(s.speed).toBeCloseTo(BASE_STATS.speed * 1.075);
-    expect(s.magnet).toBeCloseTo(BASE_STATS.magnet * 1.5);
+    expect(s.speed).toBeCloseTo(BASE_STATS.speed * 1.12);
+    expect(s.magnet).toBeCloseTo(BASE_STATS.magnet * 1.8);
   });
 });
 

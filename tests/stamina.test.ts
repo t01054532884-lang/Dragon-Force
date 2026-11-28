@@ -85,12 +85,12 @@ describe('선물함 · 최초 클리어 행동력 선물', () => {
     expect(regen(s, T0 + 60 * MIN).value).toBe(40);
   });
 
-  it('수령하면 +20, 받은 선물은 수령 완료(다시 못 받음)', () => {
+  it('수령하면 +5(1.0.5: 20 → 5), 받은 선물은 수령 완료(다시 못 받음)', () => {
     let box = grantClearGift(newGiftBox(), 'easy', 1, '쉬움 1단계', T0).box;
     const r = claimGift(box, { value: 15, regenFrom: T0 }, 'clear:easy:1', T0);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.state.value).toBe(35);
+    expect(r.state.value).toBe(20);
     box = r.box;
     expect(unclaimedCount(box)).toBe(0);
     const again = claimGift(box, r.state, 'clear:easy:1', T0);
@@ -100,14 +100,14 @@ describe('선물함 · 최초 클리어 행동력 선물', () => {
 
   it('선물로는 40을 넘겨 받을 수 있고, 받으면 100을 넘는 경우만 받지 않고 그대로 둠(일부 수령 없음, 11/25)', () => {
     const box = grantClearGift(newGiftBox(), 'easy', 1, '쉬움 1단계', T0).box;
-    const over40 = claimGift(box, { value: 35, regenFrom: T0 }, 'clear:easy:1', T0);
-    expect(over40.ok && over40.state.value).toBe(55);
-    const r = claimGift(box, { value: 81, regenFrom: T0 }, 'clear:easy:1', T0);
+    const over40 = claimGift(box, { value: 38, regenFrom: T0 }, 'clear:easy:1', T0);
+    expect(over40.ok && over40.state.value).toBe(43);
+    const r = claimGift(box, { value: 96, regenFrom: T0 }, 'clear:easy:1', T0);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe('wouldExceed');
     expect(unclaimedCount(r.box)).toBe(1);
-    expect(r.state.value).toBe(81);
-    const ok = claimGift(box, { value: 80, regenFrom: T0 }, 'clear:easy:1', T0);
+    expect(r.state.value).toBe(96);
+    const ok = claimGift(box, { value: 95, regenFrom: T0 }, 'clear:easy:1', T0);
     expect(ok.ok && ok.state.value).toBe(STAMINA.hold);
   });
 
@@ -123,7 +123,7 @@ describe('선물함 · 최초 클리어 행동력 선물', () => {
 
   it('수령으로 40이 되면 회복 타이머 정지', () => {
     const box = grantClearGift(newGiftBox(), 'easy', 1, '쉬움 1단계', T0).box;
-    const r = claimGift(box, { value: 20, regenFrom: T0 }, 'clear:easy:1', T0 + MIN);
+    const r = claimGift(box, { value: 35, regenFrom: T0 }, 'clear:easy:1', T0 + MIN);
     expect(r.ok && nextRegenIn(r.state, T0 + MIN)).toBeNull();
   });
 });

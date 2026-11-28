@@ -493,7 +493,7 @@ describe('난이도별 보상(제작자 원칙 2026-11-25: 어려울수록 더)'
       expect(up(cols((d) => stageBoxReward(d, 5, tier).rubies ?? 0))).toBe(true);
     }
     expect(up(cols((d) => stageBoxReward(d, 5, 3).fragments?.count ?? 0))).toBe(true);
-    expect(DIFFICULTY_REWARD.easy).toMatchObject({ gold: 1, clearRubies: STAGE_CLEAR_RUBIES, cards: { first: 2, repeat: 1 }, stamina: 20 }); // 쉬움은 그대로
+    expect(DIFFICULTY_REWARD.easy).toMatchObject({ gold: 1, clearRubies: STAGE_CLEAR_RUBIES, cards: { first: 2, repeat: 1 }, stamina: 5 }); // 쉬움(최초 클리어 행동력은 1.0.5에서 20 → 5)
   });
 });
 

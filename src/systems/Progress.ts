@@ -497,7 +497,7 @@ function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   }
   if (Number(r.saveVersion) < 4) {
     // v3 → v4: 행동력 가득(40), 빈 선물함, 계정 생성 시각 0(=기존 유저).
-    // 이미 깬 단계의 최초 클리어 행동력 20은 소급 지급(제작자 확정 2026-11-19 v2.0 0.2) — 접속 때 backfillClearGifts가 넣는다
+    // 이미 깬 단계의 최초 클리어 행동력(쉬움 5, 1.0.5에서 20 → 5)은 소급 지급(제작자 확정 2026-11-19 v2.0 0.2) — 접속 때 backfillClearGifts가 넣는다
     r = { ...r, saveVersion: 4, createdAt: 0, stamina: undefined, mailbox: { gifts: [], granted: [], history: [], backfilled: false } };
   }
   return r;
@@ -684,7 +684,7 @@ export function settleRun(
           ? { id: `extreme-first:${run.stageId}`, text: `매우 어려움 ${run.stageId}단계 최초 클리어${sp}`, rubies: cr.rubies }
           : { id: `hard-first:${run.stageId}`, text: `어려움 ${run.stageId}단계 최초 클리어${sp}`, rubies: cr.rubies });
       }
-      // 8단계: 스테이지·난이도별 최초 클리어 → 행동력 20을 선물함으로(바로 더하지 않음, 1회만)
+      // 8단계: 스테이지·난이도별 최초 클리어 → 행동력(쉬움 5, 1.0.5에서 20 → 5)을 선물함으로(바로 더하지 않음, 1회만)
       const gift = grantClearGift(next, diff, run.stageId, `${DIFFICULTY_LABEL[diff]} ${run.stageId}단계`, now);
       if (gift.added) {
         next = gift.progress;
@@ -1380,7 +1380,7 @@ function act<T extends { ok: boolean }>(f: (p: PlayerProgress) => T): T {
 
 
 /**
- * 지난 최초 클리어의 행동력 20 소급 지급(8단계 v2.0 0.2 확정): 클리어 기록과 지급 기록을 비교해 없는 것만 1회씩.
+ * 지난 최초 클리어의 행동력(쉬움 5) 소급 지급(8단계 v2.0 0.2 확정): 클리어 기록과 지급 기록을 비교해 없는 것만 1회씩.
  * 같은 id(`clear:<난이도>:<단계>`)를 쓰므로 이미 받은 것·앞으로 깨는 것과 겹치지 않는다.
  * v4 첫판(소급 안 함으로 '지급함' 표시만 했던 저장)은 선물·수령 내역에 실제로 없는 id를 지급 기록에서 한 번 지운 뒤 다시 계산한다.
  */

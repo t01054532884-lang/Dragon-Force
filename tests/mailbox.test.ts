@@ -23,7 +23,7 @@ describe('선물함 — 최초 클리어 선물', () => {
     p = a.progress;
     expect(grantClearGift(p, 'easy', 1, '쉬움 1단계', T0).added).toBe(false);
     expect(grantClearGift(p, 'hard', 1, '어려움 1단계', T0).added).toBe(true);
-    expect(p.mailbox.gifts[0]).toMatchObject({ id: 'clear:easy:1', kind: 'stamina', amount: 20, expiresAt: null });
+    expect(p.mailbox.gifts[0]).toMatchObject({ id: 'clear:easy:1', kind: 'stamina', amount: 5, expiresAt: null }); // 1.0.5: 20 → 5
   });
   it('전투 정산에서 최초 클리어만 선물 생성(반복 클리어 없음)', () => {
     const run = { stageId: 1, cleared: true, elapsedMs: 400_000, normalKills: 100, eliteKills: 2, difficulty: 'easy' as const };
