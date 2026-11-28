@@ -1,7 +1,7 @@
 import { DEMO, PLATFORM, onStoreWrite, platform, store } from '../platform';
 import { ACCOUNT_KEY, setAccountProvider, wipeLocalData, type AccountProvider, type AccountResult, type AccountState } from './Account';
 import { AppleCancelled, appleCredential } from './appleAuth';
-import { CLOUD_KEY, decideSync, readMeta, summarize, type CloudMeta, type SaveSummary } from './cloudSync';
+import { CLOUD_KEY, decideSync, ownUploadLanded, paidTxMissing, pickSide, readMeta, saveHash, summarize, type CloudMeta, type SaveSummary } from './cloudSync';
 import { loadProgress, saveProgress, SAVE_KEY } from './Progress';
 
 // 클라우드 저장 1단계(2026-11-21, docs/CLOUD.md): Firebase 익명 로그인(= 게스트 UID) + Firestore users/{uid}에 진행 저장.
@@ -20,6 +20,10 @@ const CONFIG = {
   appId: env.VITE_FIREBASE_APP_ID as string | undefined,
 };
 const BEFORE_KEY = 'dragon-force:progress:before-cloud'; // 서버 기록을 받기 직전 이 기기 저장(되돌리기용)
+/** 1.0.5: 자동으로 고르지 않은 쪽 저장(최근 3개, 나중에 복구용) */
+export const SYNC_BACKUP_KEY = 'dragon-force:progress:sync-backups';
+/** 1.0.5: 고르지 않은 저장에만 있던 결제 지급(거래 번호) — 서버(iapRedeliver)에 다시 받기를 요청할 목록 */
+const REDELIVER_KEY = 'dragon-force:iap-redeliver';
 const UPLOAD_DELAY_MS = 8000;
 const START_TIMEOUT_MS = 4000;
 
@@ -187,22 +191,48 @@ function schedule(): void {
   timer = setTimeout(() => void sync(), UPLOAD_DELAY_MS);
 }
 
-async function sync(): Promise<void> {
+/**
+ * 1.0.5: 맞추기는 한 번에 하나만(예전엔 8초 타이머·앱 복귀·온라인 복귀가 겹쳐 두 번 올리다 한쪽이 충돌 → 고르기 창).
+ * 도는 중에 또 부르면 끝난 뒤 한 번 더 돈다.
+ */
+let syncing: Promise<void> | null = null;
+let syncAgain = false;
+function sync(): Promise<void> {
+  if (syncing) {
+    syncAgain = true;
+    return syncing;
+  }
+  syncing = (async () => {
+    try {
+      do {
+        syncAgain = false;
+        await syncOnce();
+      } while (syncAgain);
+    } finally {
+      syncing = null;
+    }
+  })();
+  return syncing;
+}
+
+async function syncOnce(): Promise<void> {
   if (!fb || cloud.status === 'conflict') return;
   try {
     const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'users', uid));
     const remote = snap.exists() ? (snap.data() as RemoteDoc) : null;
-    const m = meta();
+    let m = meta();
+    // 올렸는데 응답 전에 앱이 꺼졌던 경우: 서버 다음 버전이 바로 그 저장이면 내 것으로 받아들임(이후 바뀐 것만 다시 올림)
+    if (m && remote && ownUploadLanded(m, uid, remote)) {
+      const sameNow = saveHash(store.getItem(SAVE_KEY) ?? '') === m.pending;
+      m = { uid, rev: remote.rev, dirty: m.dirty && !sameNow, syncedAt: Date.now() };
+      writeMeta(m);
+    }
     const action = decideSync(m, uid, remote, m ? m.dirty : true);
     if (action === 'upload') await upload(remote?.rev ?? 0);
     else if (action === 'download' && remote) applyRemote(remote);
-    else if (action === 'choose' && remote && (!m || m.uid !== uid) && isFresh(summarize(loadProgress(store)))) applyRemote(remote); // 막 설치한 기기(또는 빈 진행으로 Apple 계정 전환) → 묻지 않고 서버 기록
-    else if (action === 'choose' && remote) {
-      cloud.conflict = { local: summarize(loadProgress(store)), remote: remote.summary ?? summarize(parseSave(remote.save)), remoteRev: remote.rev };
-      setStatus('conflict');
-      return;
-    }
+    else if (action === 'choose' && remote) await autoResolve(remote, m); // 1.0.5: 창을 띄우지 않고 자동으로
     setStatus('synced');
+    void redeliverPaid();
   } catch (e) {
     if (e instanceof Conflict) {
       cloud.status = 'synced'; // 다시 읽어서 판단
@@ -219,6 +249,9 @@ async function upload(expectedRev: number): Promise<void> {
   const ref = F.doc(db, 'users', uid);
   const p = loadProgress(store);
   const text = store.getItem(SAVE_KEY) ?? JSON.stringify(p);
+  const before = meta();
+  // 응답을 못 받고 앱이 꺼져도 다음 실행 때 "서버 rev = expectedRev + 1 이고 지문이 같으면 내 업로드"로 알아보게 미리 적어 둠
+  writeMeta({ uid, rev: expectedRev, dirty: true, syncedAt: before?.syncedAt ?? 0, pending: saveHash(text) });
   const rev = await F.runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     const cur = snap.exists() ? Number((snap.data() as RemoteDoc).rev) || 0 : 0;
@@ -231,6 +264,69 @@ async function upload(expectedRev: number): Promise<void> {
 }
 
 const isFresh = (s: SaveSummary) => s.easyStage <= 1 && s.hardStage === 0 && s.dragons <= 1 && s.rubies === 0 && s.gold === 0;
+
+/**
+ * 1.0.5: 이 기기와 서버가 둘 다 바뀌었을 때 묻지 않고 고른다(제작자 방침: 일반 사용자에게 고르기 창 금지).
+ * - 막 설치한 기기(빈 진행) → 서버 기록
+ * - 아니면 진행도가 더 많은 쪽(cloudSync.pickSide), 같으면 서버 기록
+ * - 고르지 않은 쪽은 기기에 백업(SYNC_BACKUP_KEY, 최근 3개) — 지우지 않음
+ * - 고르지 않은 쪽에만 있던 결제 지급은 서버 장부에서 다시 받게 요청(redeliverPaid)
+ */
+async function autoResolve(remote: RemoteDoc, m: CloudMeta | null): Promise<void> {
+  const localText = store.getItem(SAVE_KEY) ?? '';
+  const local = loadProgress(store);
+  const rp = parseSave(remote.save);
+  const side = (!m || m.uid !== uid) && isFresh(summarize(local)) ? 'remote' : pickSide(local, rp) === 'local' ? 'local' : 'remote';
+  backupSide(side === 'local' ? { from: 'server', text: remote.save, rev: remote.rev } : { from: 'device', text: localText, rev: m?.rev ?? 0 });
+  const chosen = side === 'local' ? local : rp;
+  const other = side === 'local' ? rp : local;
+  queueRedeliver(paidTxMissing(chosen, other));
+  if (side === 'local') await upload(remote.rev);
+  else applyRemote(remote);
+}
+
+function backupSide(b: { from: 'server' | 'device'; text: string; rev: number }): void {
+  if (!b.text) return;
+  let list: unknown[] = [];
+  try {
+    list = JSON.parse(store.getItem(SYNC_BACKUP_KEY) ?? '[]');
+    if (!Array.isArray(list)) list = [];
+  } catch {
+    list = [];
+  }
+  list.push({ at: Date.now(), uid, ...b });
+  store.setItem(SYNC_BACKUP_KEY, JSON.stringify(list.slice(-3)));
+}
+
+function queueRedeliver(txs: string[]): void {
+  if (!txs.length) return;
+  let cur: string[] = [];
+  try {
+    cur = JSON.parse(store.getItem(REDELIVER_KEY) ?? '[]');
+  } catch {
+    cur = [];
+  }
+  store.setItem(REDELIVER_KEY, JSON.stringify([...new Set([...(Array.isArray(cur) ? cur : []), ...txs])].slice(-100)));
+}
+
+/** 다시 받을 결제 지급이 있으면 서버에 표시 요청 → 다음 지급 확인(deliverPending) 때 들어온다. 실패하면 다음 맞추기 때 다시 */
+async function redeliverPaid(): Promise<void> {
+  let txs: string[] = [];
+  try {
+    txs = JSON.parse(store.getItem(REDELIVER_KEY) ?? '[]');
+  } catch {
+    txs = [];
+  }
+  if (!Array.isArray(txs) || !txs.length) return;
+  try {
+    await cloud.call('iapRedeliver', { txs });
+    store.setItem(REDELIVER_KEY, '[]');
+    const { deliverPending } = await import('./Purchases');
+    await deliverPending();
+  } catch (e) {
+    console.warn('iapRedeliver failed (retry next sync)', e); // 로그 전용(화면에 안 나옴)
+  }
+}
 
 /** 서버 저장 검사(손상·구버전은 기존 보정 규칙으로) */
 function parseSave(text: string) {

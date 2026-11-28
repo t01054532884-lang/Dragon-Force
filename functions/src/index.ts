@@ -130,6 +130,25 @@ export const iapAck = onCall(async (req) => {
   return { done };
 });
 
+/**
+ * 1.0.5: 저장을 자동으로 고를 때(이 기기 / 서버 기록) 고르지 않은 쪽에만 있던 결제 지급을 다시 받게 한다.
+ * 앱이 보낸 거래 번호 중 본인 장부에 있고 환불되지 않은 것만 delivered=false로 → 다음 iapSync가 돌려주고,
+ * 앱은 거래 기록(withTx)으로 중복을 막으며 지급한다. 장부를 새로 만들거나 금액을 바꾸지 않는다.
+ */
+export const iapRedeliver = onCall(async (req) => {
+  const uid = requireUid(req.auth);
+  const txs = (req.data as { txs?: unknown })?.txs;
+  if (!Array.isArray(txs) || txs.length > 100) throw new HttpsError('invalid-argument', 'txs');
+  const want = new Set(txs.map((t) => String(t)).filter((t) => t.length > 0 && t.length < 200));
+  let marked = 0;
+  for (const e of await ledgerOf(uid)) {
+    if (!want.has(String(e.transactionId)) || e.refunded || !e.delivered) continue;
+    await db.collection(LEDGER).doc(e.id).update({ delivered: false, redeliverAt: FieldValue.serverTimestamp() });
+    marked++;
+  }
+  return { marked };
+});
+
 // ───────────────────────── 스킨 룰렛(서버 추첨, 2026-11-24) ─────────────────────────
 // 열쇠는 현금 결제라 추첨을 서버가 한다: 앱 저장을 되돌려 다시 뽑거나 열쇠 수를 고치는 것을 막는다.
 // - 남은 열쇠 = 장부의 열쇠 구매(환불 제외) − 서버가 기록한 사용 수

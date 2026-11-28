@@ -1,3 +1,4 @@
+import { accountXp } from './AccountLevel';
 import type { PlayerProgress } from './Progress';
 
 // 클라우드 저장 1단계(2026-11-21, docs/CLOUD.md): 서버 없이도 시험할 수 있게 "무엇을 할지" 판단만 순수 함수로 둔다.
@@ -9,6 +10,11 @@ export interface CloudMeta {
   rev: number; // 마지막으로 맞춘 서버 버전(서버에 쓸 때마다 +1)
   dirty: boolean; // 마지막 맞춤 이후 이 기기에서 진행이 바뀜
   syncedAt: number;
+  /**
+   * 올리는 중인 저장의 지문(1.0.5). 서버에는 써졌는데 응답을 받기 전에 앱이 꺼지면(백그라운드·강제 종료) rev를 못 적어
+   * 다음 실행 때 "서버가 앞서 있고 이 기기도 바뀜" → 고르기 창이 뜨던 원인. 서버 저장 지문이 이것과 같으면 내 업로드로 본다.
+   */
+  pending?: string;
 }
 
 export const CLOUD_KEY = 'dragon-force:cloud';
@@ -70,9 +76,69 @@ export function summaryLine(s: SaveSummary): string {
 export function readMeta(text: string | null): CloudMeta | null {
   try {
     const j = JSON.parse(text ?? 'null');
-    if (j && typeof j.uid === 'string' && Number.isFinite(j.rev)) return { uid: j.uid, rev: j.rev, dirty: !!j.dirty, syncedAt: Number(j.syncedAt) || 0 };
+    if (j && typeof j.uid === 'string' && Number.isFinite(j.rev)) {
+      const m: CloudMeta = { uid: j.uid, rev: j.rev, dirty: !!j.dirty, syncedAt: Number(j.syncedAt) || 0 };
+      if (typeof j.pending === 'string') m.pending = j.pending;
+      return m;
+    }
   } catch {
     /* 손상 → 처음 */
   }
   return null;
+}
+
+// ───────── 1.0.5: 고르기 창 없애기(제작자 2026-11-29 "일반 사용자에게 이 창은 뜨면 안 됨") ─────────
+
+/** 저장 글의 지문(FNV-1a 32비트 + 길이) — 같은 글인지 비교용 */
+export function saveHash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${h.toString(16)}:${text.length}`;
+}
+
+/** 서버에 있는 다음 버전이 이 기기가 올리다 응답을 못 받은 바로 그 저장인가 */
+export function ownUploadLanded(meta: CloudMeta | null, uid: string, remote: { rev: number; save: string } | null): boolean {
+  return !!(meta && remote && meta.uid === uid && meta.pending && remote.rev === meta.rev + 1 && saveHash(remote.save) === meta.pending);
+}
+
+/** 진행도 비교 값(앞에서부터 비교): 계정 경험치(판·클리어 누적) → 클리어한 단계 수 → 보유 드래곤 → 판 수 */
+export function progressKey(p: PlayerProgress): number[] {
+  const cleared = Object.values(p.difficulty ?? {}).reduce((a, d) => a + (d?.cleared?.length ?? 0), 0);
+  const dragons = Object.values(p.dragons ?? {}).filter((d) => d?.unlocked).length;
+  return [accountXp(p), cleared, dragons, p.lifetime?.runs ?? 0];
+}
+
+/**
+ * 둘 다 바뀐 저장 중 자동으로 고르기: 진행도가 더 많은 쪽. 완전히 같으면 'same'(→ 조용히 서버 기록).
+ * 고르지 않은 쪽은 Cloud.ts가 기기에 백업으로 남긴다(지우지 않음).
+ */
+export function pickSide(local: PlayerProgress, remote: PlayerProgress): 'local' | 'remote' | 'same' {
+  const a = progressKey(local);
+  const b = progressKey(remote);
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 'local' : 'remote';
+  return 'same';
+}
+
+/** 결제 지급 거래 기록(withTx 키 앞부분) — iap · 패키지 · 패스 · 신규 드래곤 패스 · 루비 패스 · 스킨 열쇠 */
+const PAID_TX = /^(iap|pkg|pass|ndpass|rubypass|skinkey):/;
+const TX_KEEP = 50; // Progress.ts MAX_TX_IDS와 같음
+
+/**
+ * 고르지 않은 저장에만 있는 결제 지급(거래 번호). 고른 저장의 거래 기록이 가득 차(오래된 것이 잘렸을 수 있음) 있으면
+ * 이미 받은 것을 두 번 줄 위험이 있어 비워 둔다(서버 장부는 그대로 남아 운영에서 확인 가능).
+ */
+export function paidTxMissing(chosen: PlayerProgress, other: PlayerProgress): string[] {
+  const have = chosen.txIds ?? [];
+  if (have.length >= TX_KEEP) return [];
+  const set = new Set(have);
+  const out: string[] = [];
+  for (const k of other.txIds ?? []) {
+    if (!PAID_TX.test(k) || set.has(k)) continue;
+    const tx = k.slice(k.lastIndexOf(':') + 1);
+    if (tx && !out.includes(tx)) out.push(tx);
+  }
+  return out;
 }
