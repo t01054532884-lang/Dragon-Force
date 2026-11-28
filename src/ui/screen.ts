@@ -30,12 +30,24 @@ function screenBackground(scene: Phaser.Scene, key: string): void {
     scene.add.image(360, -offY(scene) + h / 2, key).setDisplaySize((720 * h) / 1280, h).setDepth(-10);
     scene.add.rectangle(360, -offY(scene) + h / 2, 720, h, COLOR.bg, 0.5).setDepth(-9);
   };
-  for (const k of scene.textures.getTextureKeys()) if (k.startsWith('scrbg-') && k !== key) scene.textures.remove(k);
+  for (const k of scene.textures.getTextureKeys()) if (k.startsWith('scrbg-') && k !== key && !bgLoading.has(k)) scene.textures.remove(k);
   if (scene.textures.exists(key)) return put();
+  // 1.0.5: 같은 배경을 쓰는 화면(패스·루비 패스·신규 패스)을 빨리 오가면 같은 그림을 두 번 읽다 "Texture key already in use"가 나고
+  // 두 번째 화면 배경이 안 나왔다 → 그림이 텍스처로 들어오는 순간(addtexture-<키>)에 그리고, 읽는 중이면 다시 읽지 않는다
+  const onAdd = () => put();
+  scene.textures.once(`${Phaser.Textures.Events.ADD_KEY}${key}`, onAdd);
+  scene.events.once('shutdown', () => scene.textures.off(`${Phaser.Textures.Events.ADD_KEY}${key}`, onAdd));
+  if (bgLoading.has(key)) return;
+  bgLoading.add(key);
+  const done = () => bgLoading.delete(key);
+  scene.load.once(`filecomplete-image-${key}`, done);
+  scene.load.once('loaderror', done);
+  scene.events.once('shutdown', done); // 읽던 화면을 떠나면 다음 화면이 다시 읽을 수 있게
   scene.load.image(key, `art/${ART_FILES[key]}`);
-  scene.load.once(`filecomplete-image-${key}`, put);
   scene.load.start();
 }
+/** 지금 읽는 중인 화면 배경(중복 읽기 방지) */
+const bgLoading = new Set<string>();
 
 // 로비 밖 화면 공통 틀(8단계 v2.0 C): 로비와 같은 머리줄(출격 드래곤·행동력·골드·루비·전투력) + 금색 리본 제목 + 하단 탭.
 // 화면마다 따로 그리던 제목·재화 줄·"로비로" 버튼을 이 틀 하나로 바꾼다 → 색·위치·동작이 모든 화면에서 같다.
