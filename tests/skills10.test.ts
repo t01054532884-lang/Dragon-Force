@@ -125,3 +125,17 @@ describe('취약: 가장 큰 값 하나, 일반 +25% 상한, 엘리트·보스 �
     expect(vulnValue([0.5], 'boss')).toBeCloseTo(0.125);
   });
 });
+
+import { angleBetween, segDist } from '../src/systems/geom';
+describe('도형 계산(사슬 선·석화 빛줄기)', () => {
+  it('점과 선분 거리', () => {
+    expect(segDist(5, 3, 0, 0, 10, 0)).toBeCloseTo(3);
+    expect(segDist(-4, 3, 0, 0, 10, 0)).toBeCloseTo(5);
+  });
+  it('빛줄기가 지나간 각도(0을 넘어가도)', () => {
+    expect(angleBetween(0.5, 0, 1)).toBe(true);
+    expect(angleBetween(1.5, 0, 1)).toBe(false);
+    expect(angleBetween(0.1, 6.0, 6.6)).toBe(true);
+    expect(angleBetween(3, 0, 7)).toBe(true);
+  });
+});

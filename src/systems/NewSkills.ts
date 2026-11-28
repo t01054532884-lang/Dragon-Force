@@ -3,6 +3,7 @@ import type { Enemy } from '../objects/Enemy';
 import { M } from '../data/stats';
 import { SKILL10 } from '../data/skills10';
 import type { CombatHost } from './CombatHost';
+import { angleBetween, segDist } from './geom';
 
 /**
  * 1.0.5 전투 스킬 10종 + 그 진화 10종(기획팀 v0.3). 수치는 src/data/skills10.ts.
@@ -742,24 +743,4 @@ export class NewSkills {
     for (const b of this.babies) b.o.destroy();
     this.g.destroy();
   }
-}
-
-/** 점(px,py)과 선분(ax,ay)-(bx,by) 사이 거리 */
-export function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const L = dx * dx + dy * dy || 1;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-}
-
-/** 각 ang가 a0에서 a1(시계 방향, a1 ≥ a0)으로 지나간 구간 안인가 */
-export function angleBetween(ang: number, a0: number, a1: number): boolean {
-  const TAU = Math.PI * 2;
-  if (a1 - a0 >= TAU) return true;
-  const n = (v: number) => ((v % TAU) + TAU) % TAU;
-  const s = n(a0);
-  const e = s + (a1 - a0);
-  const x = n(ang);
-  return (x >= s && x <= e) || (x + TAU >= s && x + TAU <= e);
 }

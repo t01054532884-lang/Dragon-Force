@@ -71,6 +71,11 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
       const last = s.hitLog[s.hitLog.length - 1];
       deaths.push({ sec: Math.round(s.elapsed / 1000), by: last ? last.rank : '?' });
       s.hp = s.stats.maxHp;
+      // 1.0.5 쓰러짐 연출 뒤(mode 'revive')에서 다시 전투로 — 예전엔 fail이 play 중에 바로 불려 필요 없었음
+      s.mode = 'play';
+      s.physics.resume();
+      s.time.paused = false;
+      s.standUp?.();
     };
   }
   const lv: [number, number][] = [];
@@ -87,7 +92,7 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
     for (let i = 0; i < 900; i++) {
       if (s.mode === 'choose') {
         const ch = s.currentChoices as Any[];
-        const score = (u: Any) => (u.kind === 'basic' ? 5 : u.kind === 'active' ? 4 : u.id === 'heart' || u.id === 'scale' ? 2 : u.kind === 'passive' ? 1.5 : 0);
+        const score = (u: Any) => (u.kind === 'evolve' ? 6 : u.kind === 'basic' ? 5 : u.kind === 'active' ? 4 : u.id === 'heart' || u.id === 'scale' ? 2 : u.kind === 'passive' ? 1.5 : 0);
         let bi = 0;
         ch.forEach((u, k) => {
           if (score(u) > score(ch[bi])) bi = k;
