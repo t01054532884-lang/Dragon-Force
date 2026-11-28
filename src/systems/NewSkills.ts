@@ -25,6 +25,7 @@ interface Cyc { x: number; y: number; r: number; dps: number; left: number; tx: 
 interface Orb { o: Vis; vx: number; vy: number; left: number; hits: number; last: Enemy | null; mult: number; extra: boolean; lv: number }
 interface Baby { o: Vis; cd: number; state: 'follow' | 'dive' | 'back'; target: Enemy | null; x: number; y: number }
 interface Ring { cx: number; cy: number; r0: number; t: number; delay: number; hit: Set<number>; lv: number; evo: boolean }
+interface Puddle { x: number; y: number; r: number; left: number; img?: Phaser.GameObjects.Image }
 interface Pillar { x: number; y: number; r: number; left: number; block: boolean; img?: Phaser.GameObjects.Image }
 interface Later { left: number; run: () => void }
 
@@ -42,6 +43,9 @@ export class NewSkills {
   private babies: Baby[] = [];
   private rings: Ring[] = [];
   private pillars: Pillar[] = [];
+  private puddles: Puddle[] = [];
+  private puddleAt = new Map<number, number>();
+  private clock = 0;
   private later: Later[] = [];
   private bites = new Map<number, number>();
   private fangHealed = 0;
@@ -95,6 +99,7 @@ export class NewSkills {
 
   update(delta: number): void {
     const enemies = this.live();
+    this.clock += delta;
     this.tick += delta;
     const doTick = this.tick >= TICK;
     if (doTick) this.tick -= TICK;
@@ -162,6 +167,32 @@ export class NewSkills {
       if (evo && s.boom) this.blast(s.x, s.y, 1.2 * M, 1.0, 'venom-plague', 0x7cb342, (e) => e.poison(0.2, 3000, 3));
       return false;
     });
+    // 엘리트·보스 발밑 웅덩이(보스 피해 보강): 독 띠 3m 안, 같은 대상 4초에 1번, 따라다니지 않음
+    const P = S.puddle;
+    this.puddles = this.puddles.filter((pd) => {
+      pd.left -= delta;
+      if (pd.img) pd.img.setAlpha(Math.min(0.85, pd.left / 300));
+      if (pd.left > 0) return true;
+      pd.img?.destroy();
+      return false;
+    });
+    if (l > 0 && doTick && this.segs.length) {
+      for (const e of enemies) {
+        if (e.rank === 'normal' || this.clock - (this.puddleAt.get(e.uid) ?? -1e9) < P.everyMs) continue;
+        if (!this.segs.some((s) => Math.hypot(s.x - e.x, s.y - e.y) < P.range + e.def.radius)) continue;
+        this.puddleAt.set(e.uid, this.clock);
+        const r = this.area(P.radius);
+        const img = this.art('fx-venom-trail', e.x, e.y, r * 2.2, r * 1.4)?.setDepth(4.4).setAlpha(0.85) ?? undefined;
+        this.puddles.push({ x: e.x, y: e.y, r, left: P.ms, img });
+      }
+    }
+    if (l > 0 && doTick && this.puddles.length) {
+      const pc = S.dps(l) * (TICK / 1000) * P.mult;
+      for (const e of enemies) {
+        if (e.rank === 'normal') continue;
+        if (this.puddles.some((pd) => Math.hypot(pd.x - e.x, pd.y - e.y) < pd.r + e.def.radius)) this.h.hit(e, { source: 'active', coef: pc, tag: 'venom-pool' });
+      }
+    }
     if (!doTick || !this.segs.length || l === 0) return;
     const coef = S.dps(l) * (TICK / 1000);
     for (const e of enemies) {
@@ -637,7 +668,7 @@ export class NewSkills {
         if (segDist(e.x, e.y, p.x, p.y, ex, ey) < S.width() / 2 + e.def.radius) {
           hit.add(e.uid);
           if (S.slow(l) > 0) e.slow(S.slow(l), 2000);
-          this.h.hit(e, { source: 'active', coef: S.coef(l), tag: 'fault' });
+          this.h.hit(e, { source: 'active', coef: S.coef(l) * (e.rank === 'normal' ? 1 : S.bossMult), tag: 'fault' });
         }
       }
       // 끝 돌기둥: 밀쳐냄(진화면 3초 동안 적을 막음)
@@ -711,7 +742,7 @@ export class NewSkills {
         if (d > rPrev + e.def.radius || d < rNow - e.def.radius) continue;
         rg.hit.add(e.uid);
         const inner = rg.evo ? 1 + 0.5 * (1 - Math.min(1, d / rg.r0)) : 1;
-        this.h.hit(e, { source: 'active', coef: S.coef(rg.lv) * inner, tag: 'reverse' });
+        this.h.hit(e, { source: 'active', coef: S.coef(rg.lv) * inner * (e.rank === 'normal' ? 1 : S.bossMult), tag: 'reverse' });
       }
       return rg.t < dur;
     });
@@ -743,6 +774,7 @@ export class NewSkills {
       g.fillStyle(0x76d275, 0.32);
       for (const s of this.segs) if (!s.img) g.fillCircle(s.x, s.y, s.r * Math.min(1, s.left / 400 + 0.4));
     }
+    for (const pd of this.puddles) if (!pd.img) g.fillStyle(0x76d275, 0.4).fillCircle(pd.x, pd.y, pd.r);
     // 사슬
     for (const k of this.links) {
       const len = Math.hypot(k.e.x - p.x, k.e.y - p.y);
@@ -805,6 +837,7 @@ export class NewSkills {
     for (const o of this.orbs) o.o.destroy();
     for (const b of this.babies) b.o.destroy();
     for (const s of this.segs) s.img?.destroy();
+    for (const pd of this.puddles) pd.img?.destroy();
     for (const k of this.links) k.ts?.destroy();
     for (const c of this.cycs) c.img?.destroy();
     for (const pl of this.pillars) pl.img?.destroy();

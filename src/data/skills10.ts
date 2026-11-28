@@ -17,6 +17,9 @@ export const SKILL10 = {
     lifeMs: (lv: number) => pick([2000, 2000, 2800, 2800, 3500], lv),
     poison: (lv: number) => lv >= 5,
     dropEvery: 70, // 이 거리(px)마다 띠 조각 하나
+    // 1.0.5 보스 피해 보강(관리자팀·기획팀 11/29, 임시): 독 띠에서 3m 안 엘리트·보스 발밑에 웅덩이(반지름 1.2m, 1.5초, 따라다니지 않음),
+    // 같은 대상 4초에 1번, 피해 = 띠 초당 값 × 1.8(엘리트·보스만). 일반 적 피해는 그대로
+    puddle: { range: 3 * M, radius: 1.2 * M, ms: 1500, everyMs: 4000, mult: 1.8 },
   },
   chain: { // 그림자 사슬
     interval: (lv: number) => (lv >= 3 ? 5000 : 6000),
@@ -87,6 +90,8 @@ export const SKILL10 = {
     width: () => 0.9 * M,
     pillarR: () => 1 * M,
     slow: (lv: number) => (lv >= 5 ? 0.3 : 0),
+    /** 1.0.5 엘리트·보스에게만 ×1.8(군중 처리는 그대로, 임시) */
+    bossMult: 1.8,
   },
   reverse: { // 역류 파동
     interval: () => 6000,
@@ -95,6 +100,8 @@ export const SKILL10 = {
     rings: (lv: number) => (lv >= 4 ? 2 : 1),
     gapMs: () => 700,
     shrinkMs: () => 1500,
+    /** 1.0.5 엘리트·보스에게만 ×1.8(군중 처리는 그대로, 임시) */
+    bossMult: 1.8,
   },
 } as const;
 
