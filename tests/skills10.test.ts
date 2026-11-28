@@ -82,12 +82,15 @@ describe('카드 제시 규칙', () => {
       expect(offer.some((u) => u.kind === 'active' && (lv.get(u.id) ?? 0) === 0)).toBe(false);
     }
   });
-  it('레벨 6부터 Lv.5가 아닌 보유 액티브가 있으면 강화 카드 1장 보장', () => {
+  it('레벨 6부터 보유 스킬(액티브·기본 공격) 강화 1장 보장', () => {
     const lv = L({ fang: 2, basic: 3 });
     for (let s = 1; s <= 100; s++) {
       const offer = rollOffer({ levels: lv, playerLevel: 6, basicEverOffered: true }, rng(s));
-      expect(offer.some((u) => u.id === 'fang')).toBe(true);
+      expect(offer.some((u) => u.id === 'fang' || u.id === 'basic')).toBe(true);
     }
+    // 기본 공격이 최대면 보유 액티브 강화
+    const lv2 = L({ fang: 2, basic: 7 });
+    for (let s = 1; s <= 100; s++) expect(rollOffer({ levels: lv2, playerLevel: 6, basicEverOffered: true }, rng(s)).some((u) => u.id === 'fang')).toBe(true);
   });
   it('액티브 4개 이상이면 강화가 새 액티브보다 자주(새 20 / 강화 45)', () => {
     expect(OFFER_RULES.focusWeights).toEqual({ newActive: 20, upActive: 45, basic: 15, passive: 20 });

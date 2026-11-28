@@ -277,8 +277,12 @@ export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgr
   if (guarantee && picked.length < 3) take('basic');
   // 초반(첫 두 번의 레벨업)에는 공격 방식이 눈에 띄게 바뀌는 새 액티브를 한 장 보장(2026-11-20 개선 6번)
   if (st.playerLevel <= 3 && owned('active') < st.playerLevel - 1 && picked.length < 3) take('newActive');
-  // 1.0.5: 레벨 6부터 보유 액티브 강화 1장 보장
-  if (!st.start && st.playerLevel >= OFFER_RULES.upGuaranteeFrom && picked.length < 3 && !picked.some((u) => pools.upActive.includes(u))) take('upActive');
+  // 1.0.5: 레벨 6부터 보유 스킬 강화 1장 보장 — 기본 공격도 후보(같은 시드 측정 11/29: 액티브만 보장하면 기본 공격 카드가 밀려
+  // 쉬움 15단계 5판 중 2판 보스를 못 잡음, 기본 공격 Lv.3에서 멈춘 판도 있음 → 주력에 기본 공격 포함)
+  if (!st.start && st.playerLevel >= OFFER_RULES.upGuaranteeFrom && picked.length < 3 && !picked.some((u) => pools.upActive.includes(u) || pools.basic.includes(u))) {
+    const owned2 = [...pools.upActive, ...pools.basic].filter((u) => !picked.includes(u));
+    if (owned2.length) picked.push(owned2[Math.floor(rnd() * owned2.length)]);
+  }
 
   const weights = owned('active') >= OFFER_RULES.focusFrom ? OFFER_RULES.focusWeights : WEIGHTS;
   while (picked.length < 3) {
