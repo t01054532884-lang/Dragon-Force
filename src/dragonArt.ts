@@ -184,11 +184,14 @@ function drawBolts(g: Phaser.GameObjects.Graphics): void {
   g.fillStyle(0xffffff).fillCircle(11, 11, 6);
   g.fillStyle(0xffd54f).fillRect(14, 10, 8, 2);
   g.generateTexture('bolt-light', 22, 22);
-  g.clear(); // 암흑탄
-  g.fillStyle(0x7e57c2, 0.6).fillCircle(10, 10, 10);
-  g.fillStyle(0x1a1026).fillCircle(10, 10, 6);
-  g.fillStyle(0xd1a3ff).fillCircle(12, 8, 2);
-  g.generateTexture('bolt-dark', 20, 20);
+  g.clear(); // 암흑탄(1.0.5 제작자: 너무 작고 어두운 바닥에서 안 보임 → 20px → 44px, 밝은 보라 빛 + 연보라 테두리. 판정은 BasicAttack 9×scale 그대로)
+  g.fillStyle(0xc39bff, 0.22).fillCircle(22, 22, 22); // 바깥 빛
+  g.fillStyle(0xb388ff, 0.45).fillCircle(22, 22, 17);
+  g.fillStyle(0x2a0f45, 1).fillCircle(22, 22, 12); // 어두운 핵
+  g.lineStyle(3.5, 0xeedcff, 1).strokeCircle(22, 22, 12); // 밝은 테두리(어두운 바닥에서도 보이게)
+  g.lineStyle(2.5, 0xc39bff, 1).beginPath().arc(22, 22, 7, -2.4, 0.6).strokePath(); // 소용돌이
+  g.fillStyle(0xffffff, 1).fillCircle(26, 17, 3); // 반짝임
+  g.generateTexture('bolt-dark', 44, 44);
   g.clear(); // 바위탄
   g.fillStyle(0x8d6e63).fillPoints([new Phaser.Math.Vector2(2, 8), new Phaser.Math.Vector2(8, 1), new Phaser.Math.Vector2(18, 3), new Phaser.Math.Vector2(21, 12), new Phaser.Math.Vector2(12, 19), new Phaser.Math.Vector2(3, 16)], true);
   g.fillStyle(0xbcaaa4).fillCircle(9, 7, 3);

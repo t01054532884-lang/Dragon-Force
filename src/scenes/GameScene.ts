@@ -2276,18 +2276,65 @@ export class GameScene extends Phaser.Scene {
 
   // ───────────────────────── 광고 보고 부활 (2026-11-26 제작자 요청) ─────────────────────────
 
-  /** 체력이 0: 광고를 쓸 수 있고 이번 판에 아직 부활하지 않았으면 부활 창, 아니면 실패 */
+  /**
+   * 체력이 0: 광고를 쓸 수 있고 이번 판에 아직 부활하지 않았으면 부활 창, 아니면 실패.
+   * 1.0.5(제작자 2026-11-29 "죽었는데 HP 20이 남아 보여 죽은 줄 모름"): 몸 부딪힘(물리 겹침)으로 죽으면 update가 바로 멈춰
+   * HUD가 마지막 값 그대로였음 → 쓰러진 순간 HP 0으로 다시 그리고, 짧은 쓰러짐 연출(약 0.9초) 뒤에 창·결과.
+   * 연출 중에도 mode가 'revive'라 남은 투사체·적 피해는 들어오지 않는다(damagePlayer가 play일 때만).
+   */
   private onDown(): void {
     if (this.mode !== 'play') return this.fail('dead');
-    // 광고를 지금 바로 보여 줄 수 있을 때만 창을 띄운다(AdMob 승인 전·광고 재고 없음이면 바로 결과로)
-    if (this.revived || !ads.ready()) return this.fail('dead');
     this.hp = 0;
     this.mode = 'revive';
     this.physics.pause();
-    this.time.paused = true;
     this.releaseStick();
     this.player.setVelocity(0, 0);
-    this.drawRevive();
+    this.drawHud();
+    this.stageLog.push({ name: 'player:down', at: Math.round(this.elapsed), data: {} });
+    this.deathFx(() => {
+      if (!this.sys.isActive() || this.mode !== 'revive') return;
+      // 광고를 지금 바로 보여 줄 수 있을 때만 창을 띄운다(AdMob 승인 전·광고 재고 없음이면 바로 결과로)
+      if (this.revived || !ads.ready()) return this.fail('dead');
+      this.time.paused = true;
+      this.drawRevive();
+    });
+  }
+
+  private deathLayer: Phaser.GameObjects.GameObject[] = [];
+
+  /** 쓰러짐 연출: 붉은 번쩍임·화면 붉어짐 → 드래곤이 기울며 흐려짐 → "쓰러졌어요!" → done(약 0.9초) */
+  private deathFx(done: () => void): void {
+    const cam = this.cameras.main;
+    cam.flash(220, 200, 20, 20);
+    cam.shake(260, 0.006); // 패배 소리는 결과 화면에서 한 번만
+    const oy = offY(this);
+    const veil = this.add.rectangle(360, 640 + oy, 720, fullH(this) + 200, 0x7a0010, 0).setScrollFactor(0).setDepth(UI_DEPTH + 40);
+    this.deathLayer.push(veil);
+    this.tweens.add({ targets: veil, fillAlpha: 0.38, duration: 600, ease: 'Quad.Out' });
+    const who = [this.player, ...(this.skin && this.skin !== this.player ? [this.skin] : [])] as (Phaser.GameObjects.GameObject & { setTint?: (c: number) => unknown })[];
+    for (const o of who) o.setTint?.(0xff8080);
+    this.tweens.add({ targets: this.player, rotation: 1.35, alpha: 0.45, duration: 700, ease: 'Quad.In' });
+    if (this.skin && this.skin !== this.player) this.tweens.add({ targets: this.skin, alpha: 0.45, duration: 700, ease: 'Quad.In' });
+    const label = ktext(this, 360, 560 + oy, '쓰러졌어요!', 64, COLOR.danger, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(UI_DEPTH + 41).setAlpha(0).setScale(0.6);
+    this.deathLayer.push(label);
+    this.tweens.add({ targets: label, alpha: 1, scale: 1, duration: 260, delay: 380, ease: 'Back.Out' });
+    this.tweens.add({ targets: veil, fillAlpha: 0.38, duration: 900, onComplete: () => {
+      this.deathLayer.forEach((o) => o.destroy());
+      this.deathLayer = [];
+      done();
+    } });
+  }
+
+  /** 부활: 쓰러짐 연출로 바꾼 모습 되돌리기 */
+  private standUp(): void {
+    this.tweens.killTweensOf(this.player);
+    this.player.setRotation(0).setAlpha(1).clearTint();
+    if (this.skin && this.skin !== this.player) {
+      this.tweens.killTweensOf(this.skin);
+      const sk = this.skin as unknown as { setAlpha: (n: number) => unknown; clearTint?: () => unknown };
+      sk.setAlpha(1);
+      sk.clearTint?.();
+    }
   }
 
   private drawRevive(note = ''): void {
@@ -2320,6 +2367,7 @@ export class GameScene extends Phaser.Scene {
       this.pauseLayer.forEach((o) => o.destroy());
       this.pauseLayer = [];
       this.revived = true;
+      this.standUp();
       this.hp = this.stats.maxHp * 0.5;
       this.mode = 'play';
       this.physics.resume();
@@ -2328,6 +2376,7 @@ export class GameScene extends Phaser.Scene {
       this.stageLog.push({ name: 'stage:revive', at: Math.round(this.elapsed), data: {} });
       this.popText(this.player.x, this.player.y - 60, '부활!', '#ffd34d', 40);
       this.cameras.main.flash(250, 255, 230, 150);
+      this.drawHud(); // 부활 HP가 바로 보이게
     });
   }
 
