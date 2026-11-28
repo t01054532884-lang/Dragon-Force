@@ -1,6 +1,6 @@
 import { M, type RunStats } from './stats';
 import { RED_BASIC } from './basicAttack';
-import { EVOLUTIONS, EVOLVE_CARDS, EVO_PASSIVE_LV, NEW_ACTIVES, readyEvolutions } from './skills10';
+import { EVOLUTIONS, EVOLVE_CARDS, EVO_PASSIVE_LV, NEW_ACTIVES, NEW_SKILL_IDS, readyEvolutions } from './skills10';
 
 // 레벨업 카드 (기획서 v0.1·v0.2).
 // - basic:   드래곤 고유 기본공격 강화 (고유 슬롯 1, Lv.7까지, Lv.7 = 진화)
@@ -207,7 +207,10 @@ const WEIGHTS: Record<OfferType, number> = { newActive: 35, upActive: 30, basic:
  * 레벨 6부터 Lv.5가 아닌 보유 액티브가 있으면 강화 카드 1장 보장, 진화 조건을 채우면 진화 카드 1장 보장(가중치 밖),
  * 진화가 가까운(액티브 Lv.4 이상) 스킬의 짝 패시브 ×1.5("진화 재료" 표시), 보유 스킬과 태그가 겹치는 새 액티브 ×1.5.
  */
-export const OFFER_RULES = { focusFrom: 4, focusWeights: { newActive: 20, upActive: 45, basic: 15, passive: 20 } as Record<OfferType, number>, upGuaranteeFrom: 6, pairNearLv: 4, pairBoost: 1.5, tagBoost: 1.5 };
+export const OFFER_RULES = {
+  /** 새 10종 카드가 후보로 뽑힐 가중치(1.0.5 밸런스 대비, 관리자팀 11/29: 더 어려우면 0.7 — 진화 카드 보장은 그대로) */
+  newSkillWeight: 1,
+  focusFrom: 4, focusWeights: { newActive: 20, upActive: 45, basic: 15, passive: 20 } as Record<OfferType, number>, upGuaranteeFrom: 6, pairNearLv: 4, pairBoost: 1.5, tagBoost: 1.5 };
 
 export interface OfferState {
   levels: Map<string, number>; // 카드별 현재 레벨(0 = 없음)
@@ -249,10 +252,12 @@ export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgr
   };
   // 후보 안 가중치: 짝 패시브(진화 재료) ×1.5, 보유 스킬과 태그가 겹치는 새 액티브 ×1.5
   const ownedTags = new Set(UPGRADES.filter((u) => u.kind !== 'passive' && lv(u.id) > 0).flatMap((u) => u.tags ?? []).filter((t) => !WEAK_TAGS.includes(t)));
+  const isNew = (u: Upgrade) => (NEW_SKILL_IDS as string[]).includes(u.id);
   const itemWeight = (u: Upgrade, type: OfferType) => {
     if (type === 'passive' && evoMaterialFor(u, st.levels)) return OFFER_RULES.pairBoost;
-    if (type === 'newActive' && (u.tags ?? []).some((t) => ownedTags.has(t))) return OFFER_RULES.tagBoost;
-    return 1;
+    const nw = type === 'newActive' && isNew(u) ? OFFER_RULES.newSkillWeight : 1; // 처음 나오는 새 스킬만(가진 스킬 강화는 그대로)
+    if (type === 'newActive' && (u.tags ?? []).some((t) => ownedTags.has(t))) return OFFER_RULES.tagBoost * nw;
+    return nw;
   };
 
   const picked: Upgrade[] = [];
