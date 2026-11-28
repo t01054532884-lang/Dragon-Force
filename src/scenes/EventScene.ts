@@ -39,6 +39,8 @@ export class EventScene extends Phaser.Scene {
   private pointer: Phaser.GameObjects.Triangle | null = null;
   private wheelRot = 0;
   private fx: { destroy: () => void } | null = null;
+  /** 돌리기 직전 누적 게이지(결과 창을 닫을 때까지 이 값으로 그림) */
+  private gaugeHold: { spins: number; milestones: number[] } | null = null;
 
   constructor() {
     super('event');
@@ -62,6 +64,7 @@ export class EventScene extends Phaser.Scene {
     this.wheelRot = 0;
     this.wheel = null;
     this.fx = null;
+    this.gaugeHold = null;
     this.events.once('shutdown', () => {
       this.fx?.destroy();
       this.fx = null;
@@ -221,7 +224,9 @@ export class EventScene extends Phaser.Scene {
       this.A(this.add.text(360, 800, lines.join('  ·  '), { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffe082', align: 'center' }).setOrigin(0.5));
     }
 
-    this.snowGauge(st.spinsUsed, st.milestones);
+    // 1.0.5: 도는 중·결과 창이 떠 있는 동안은 돌리기 전 게이지 그대로(누적 보상 ✔가 결과 창보다 먼저 보이지 않게)
+    const gauge = this.busy && this.gaugeHold ? this.gaugeHold : { spins: st.spinsUsed, milestones: st.milestones };
+    this.snowGauge(gauge.spins, gauge.milestones);
     void now;
   }
 
@@ -342,10 +347,12 @@ export class EventScene extends Phaser.Scene {
    */
   private spin(): void {
     if (this.busy || !this.wheel) return;
+    const before = eventState(Progress.load());
     const r = Progress.spin(gameNow());
     if (!r.ok) return;
     this.busy = true;
     this.last = r;
+    this.gaugeHold = { spins: before.spinsUsed, milestones: [...before.milestones] };
     this.refresh(); // 남은 횟수·버튼 잠금(연출 중에는 버튼이 꺼져 있음) — 판은 같은 각도로 다시 그려짐
     const wheel = this.wheel!;
     const spans = wheelSpans(EV.roulette.map((x) => x.weight));
@@ -395,6 +402,7 @@ export class EventScene extends Phaser.Scene {
         const unlocked = [r.essence?.isNew ? r.essence.dragonId : null, r.milestone?.essence?.isNew ? r.milestone.essence.dragonId : null].filter((x): x is DragonId => !!x);
         const after = () => {
           this.busy = false;
+          this.gaugeHold = null;
           this.refresh();
         };
         if (unlocked.length) dragonUnlock(this, unlocked, after);

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ART_FILES } from './ui/art';
 import { GameScene } from './scenes/GameScene';
 import { LobbyScene } from './scenes/LobbyScene';
 import { LabScene } from './scenes/LabScene';
@@ -81,6 +82,7 @@ async function boot(): Promise<void> {
   applySound(game); // 저장된 소리 설정(끔이면 처음부터 음소거)
   installTextFit(game, BASE_W); // 영어일 때 화면 밖으로 나가는 글자를 줄여 맞춤
   installDeepLinks(game); // dragonforce://event 등 앱 열기 주소(1.0.1)
+  quietDuplicateArt(game);
   if (import.meta.env.DEV) {
     (window as unknown as { __game: Phaser.Game }).__game = game;
     void import('./dev/bot').then((m) => m.installBot(game)); // 자동 전투 측정 봇(개발 전용)
@@ -99,3 +101,15 @@ async function boot(): Promise<void> {
 }
 
 void boot();
+
+/**
+ * 1.0.5: 앱을 켠 직후 그림을 읽는 동안 화면을 아주 빨리 바꾸면 콘솔에 "Texture key already in use"가 찍히던 것.
+ * 원인: 화면(장면)마다 그림 읽기(로더)가 따로라 서로 읽는 중인 것을 모른다 → 앞 화면이 읽던 그림이 화면을 떠난 뒤에도
+ * 마저 들어오고, 다음 화면도 같은 그림을 다시 읽어 두 번째가 들어올 때 Phaser가 오류를 찍고 그 그림을 버린다(화면에는 영향 없음).
+ * 우리 그림(ART_FILES)은 키 하나에 파일 하나라 두 번째 것은 같은 파일 → 조용히 버린다. 다른 키(도형 그림 등)는 예전처럼 오류를 찍는다.
+ */
+function quietDuplicateArt(game: Phaser.Game): void {
+  const tm = game.textures as unknown as { exists: (k: string) => boolean; checkKey: (k: string) => boolean };
+  const orig = tm.checkKey.bind(tm);
+  tm.checkKey = (key: string) => (tm.exists(key) && ART_FILES[key] ? false : orig(key));
+}
