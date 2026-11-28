@@ -4,7 +4,7 @@ import { M } from '../data/stats';
 import { SKILL10 } from '../data/skills10';
 import type { CombatHost } from './CombatHost';
 import { angleBetween, segDist } from './geom';
-import { playSfx, SKILL10_SFX, SKILL_SFX } from './Sfx';
+import { playSfx, SKILL10_CAST_VOL, SKILL10_SFX, SKILL_SFX } from './Sfx';
 
 /**
  * 1.0.5 전투 스킬 10종 + 그 진화 10종(기획팀 v0.3). 수치는 src/data/skills10.ts.
@@ -119,7 +119,7 @@ export class NewSkills {
       if (cast(l, enemies)) {
         this.cd[id] = Math.max(this.cd[id], -100) + this.cool(interval(l));
         const sk = SKILL_SFX[id];
-        if (sk) playSfx(this.h.scene, sk, { vol: 0.7, maxMs: 450 });
+        if (sk) playSfx(this.h.scene, sk, { vol: id in SKILL10_CAST_VOL ? SKILL10_CAST_VOL[id] : 0.7, maxMs: 700 });
       }
     }
 
@@ -235,7 +235,7 @@ export class NewSkills {
     if (l === 0) return;
     const evo = this.evo('aegis');
     if (evo && broken) this.h.invuln?.(600);
-    playSfx(this.h.scene, SKILL10_SFX.shatter, { vol: 0.8 });
+    playSfx(this.h.scene, SKILL10_SFX.shatter);
     const n = SKILL10.aegis.shards(l);
     for (let ring = 0; ring < (evo && broken ? 2 : 1); ring++) {
       for (let i = 0; i < n; i++) {
@@ -578,7 +578,7 @@ export class NewSkills {
           if (d < t.def.radius + 12) {
             if (S.status(l)) this.status(t);
             if (this.h.hit(t, { source: 'active', coef: S.coef(l) * nest, tag: 'wyrmling' })) this.nestKills++;
-            playSfx(this.h.scene, SKILL10_SFX.bite, { vol: 0.4, pitch: 1.4 });
+            playSfx(this.h.scene, SKILL10_SFX.bite, { vol: 0.5, pitch: 1.5 }); // 새끼 용: 이빨 소리를 작고 높게
             b.state = 'back';
           }
         }

@@ -125,3 +125,16 @@
 | sfx-upgrade | 강화·레벨 업·승급 성공 글자(`popWord`) — 예전 sfx-ui-confirm | 1.5초 | 2.0 |
 
 같이 연결(새 파일 없음): 겨울 축제 룰렛 결과(정수 = sfx-roulette-jackpot, 나머지 = sfx-roulette-win), 출석 7·14·21·28일 받기 = sfx-day7(있었지만 안 쓰던 소리).
+
+## 1.0.5 전투 스킬 4종 (2026-11-29, skills-10)
+
+| 파일 | 길이 | 쓰는 곳 | 출처 |
+|---|---|---|---|
+| sfx-fang-snap.mp3 | 0.39초 | 용의 이빨 물기(새끼 용 물기는 작고 높게) | 관리자팀 Higgsfield Mirelo(텍스트→효과음, AI 생성) |
+| sfx-fault-crack.mp3 | 0.65초 | 대지 균열 | 〃 |
+| sfx-evolve.mp3 | 0.73초 | 진화 카드를 고를 때 | 〃 |
+| sfx-scale-shatter.mp3 | 0.50초 | 비늘 방벽 보호막이 깨질 때 | 〃 |
+
+- 모두 mono 44.1kHz 128kbps, 최고 −3dB. 4종 2크레딧. 고른 이유·다른 후보는 `art-src/sfx-skills-1129/README.md`·`raw/`.
+- 음량(평균): 이빨 −24.8dB(fileVol 1.15) · 균열 −19.7(0.85) · 진화 −20.0(1.3, 전투 채널) · 깨짐 −21.2(1.0). 기준 sfx-hit −18.0 · sfx-ice-shard −23.8.
+- 나머지 새 스킬은 기존 소리를 빌려 씀(Sfx.ts SKILL_SFX·SKILL10_SFX).

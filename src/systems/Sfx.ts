@@ -25,6 +25,8 @@ export const SFX_FILES: string[] = [
   'sfx-roulette-tick', 'sfx-roulette-win', 'sfx-roulette-jackpot', 'sfx-key-use',
   // 없던 순간 7종 — Higgsfield Mirelo(텍스트→효과음, 2026-11-26 AI 생성), 출처 docs/SOUND.md
   'sfx-warn', 'sfx-boss-appear', 'sfx-victory', 'sfx-defeat', 'sfx-battle-start', 'sfx-cape-unfurl', 'sfx-upgrade',
+  // 1.0.5 전투 스킬 4종 — 관리자팀 Higgsfield Mirelo(2026-11-29, 2크레딧), 원본·후보 art-src/sfx-skills-1129/
+  'sfx-fang-snap', 'sfx-fault-crack', 'sfx-evolve', 'sfx-scale-shatter',
 ];
 /** 보상·화면 소리(로비에서 미리 읽어 상점·보상·드래곤 화면이 같이 쓴다) */
 export const UI_SFX_FILES = ['sfx-reward', 'sfx-reward-rare', 'sfx-claim', 'sfx-essence', 'sfx-dragon-unlock', 'sfx-day7', 'sfx-ui-confirm', 'sfx-ui-error',
@@ -71,6 +73,11 @@ const RECIPES: Record<string, Recipe> = {
   'sfx-ui-tap': { ch: 'ui', gap: 60, f0: 660, f1: 880, ms: 60, wave: 'sine', gain: 0.03 },
   // 속성 소리(파일 있음). 합성음 값은 파일이 없을 때만 쓰는 대체
   'sfx-ice-shard': { ch: 'battle', gap: 90, f0: 1400, f1: 900, ms: 120, wave: 'triangle', gain: 0.03 },
+  // 1.0.5 전투 스킬(평균 음량: 이빨 −24.8dB · 균열 −19.7 · 진화 −20.0 · 방벽 깨짐 −21.2, 기준 sfx-hit −18.0 · sfx-ice-shard −23.8)
+  'sfx-fang-snap': { ch: 'battle', gap: 150, f0: 700, f1: 200, ms: 120, wave: 'square', gain: 0.03, noise: 0.4, fileVol: 1.15 },
+  'sfx-fault-crack': { ch: 'battle', gap: 400, f0: 200, f1: 80, ms: 300, wave: 'triangle', gain: 0.04, noise: 0.8, fileVol: 0.85 },
+  'sfx-evolve': { ch: 'battle', gap: 800, f0: 660, f1: 1320, ms: 400, wave: 'triangle', gain: 0.05, fileVol: 1.3 },
+  'sfx-scale-shatter': { ch: 'battle', gap: 300, f0: 1800, f1: 600, ms: 200, wave: 'triangle', gain: 0.03, noise: 0.6, fileVol: 1.0 },
   'sfx-thunder-breath': { ch: 'battle', gap: 90, f0: 900, f1: 200, ms: 140, wave: 'sawtooth', gain: 0.03, noise: 0.5 },
   'sfx-wing-wind': { ch: 'battle', gap: 90, f0: 400, f1: 700, ms: 160, wave: 'sine', gain: 0.03, noise: 0.6 },
   'sfx-water-blast': { ch: 'battle', gap: 90, f0: 300, f1: 160, ms: 160, wave: 'sine', gain: 0.04, noise: 0.4 },
@@ -147,11 +154,13 @@ export const BASIC_FIRE_SFX: Record<string, string | undefined> = {
 export const SKILL_SFX: Record<string, string | undefined> = {
   breath: 'sfx-red-fire', ice: 'sfx-ice-shard', lightning: 'sfx-thunder-breath', meteor: 'sfx-explode', wind: 'sfx-wing-wind',
   // 1.0.5 전투 스킬 10종: 지금은 기존 소리를 빌려 씀(새 소리 4종은 관리자팀 Higgsfield 제작 뒤 바꿔 끼움 — docs/SKILLS10.md 소리 표)
-  chain: 'sfx-shadow-magic', aegis: 'sfx-shield', gaze: 'sfx-aurora-sweep', fang: 'sfx-crimson-slash', cyclone: 'sfx-wind-blade',
-  ricochet: 'sfx-mirror-ping', fault: 'sfx-sand-swamp', reverse: 'sfx-water-blast',
+  chain: 'sfx-shadow-magic', aegis: 'sfx-shield', gaze: 'sfx-aurora-sweep', fang: 'sfx-fang-snap', cyclone: 'sfx-wind-blade',
+  ricochet: 'sfx-mirror-ping', fault: 'sfx-fault-crack', reverse: 'sfx-water-blast',
 };
 /** 1.0.5 전투 스킬 부가 소리(맞을 때·깨질 때·진화) — 새 파일이 오면 키만 바꿈 */
-export const SKILL10_SFX = { bounce: 'sfx-mirror-ping', shatter: 'sfx-steel-disc', bite: 'sfx-crimson-slash', burst: 'sfx-bloom-pop', evolve: 'sfx-sig-ready' };
+export const SKILL10_SFX = { bounce: 'sfx-mirror-ping', shatter: 'sfx-scale-shatter', bite: 'sfx-fang-snap', burst: 'sfx-bloom-pop', evolve: 'sfx-evolve' };
+/** 1.0.5 발동음 음량(새 파일은 파일 음량 fileVol을 그대로 쓰게 비움) */
+export const SKILL10_CAST_VOL: Record<string, number | undefined> = { fang: undefined, fault: undefined };
 /** 드래곤 전용 액티브 발동음 */
 export const SIGNATURE_SFX: Record<string, string | undefined> = {
   red: 'sfx-explode', blue: 'sfx-ice-shard', yellow: 'sfx-thunder-breath', white: 'sfx-heal', black: 'sfx-shadow-magic',
