@@ -19,7 +19,7 @@ interface Shard {
 
 /** 1.0.5 진화 효과(기존 6종): 잔불 부채 불바닥 · 뇌운 · 유성 파편 */
 interface Field { x: number; y: number; dir: number; half: number; range: number; left: number; tick: number; g: Phaser.GameObjects.Graphics }
-interface Cloud { x: number; y: number; left: number; next: number; o: Phaser.GameObjects.Ellipse }
+interface Cloud { x: number; y: number; left: number; next: number; o: Phaser.GameObjects.Ellipse | Phaser.GameObjects.Image }
 interface Frag { o: Phaser.GameObjects.Arc; vx: number; vy: number; left: number }
 
 interface Pending {
@@ -359,7 +359,9 @@ export class Skills {
     if (this.evo('lightning')) {
       // 뇌운: 연쇄 마지막 적 위에 2초
       const last = points[points.length - 1];
-      const o = this.h.scene.add.ellipse(last.x, last.y - 60, 90, 40, 0x37474f, 0.85).setDepth(9.2).setStrokeStyle(3, 0xfff59d, 0.8);
+      const o = this.h.scene.textures.exists('fx-thundercloud')
+        ? this.h.scene.add.image(last.x, last.y - 60, 'fx-thundercloud').setDisplaySize(110, 120).setDepth(9.2)
+        : this.h.scene.add.ellipse(last.x, last.y - 60, 90, 40, 0x37474f, 0.85).setDepth(9.2).setStrokeStyle(3, 0xfff59d, 0.8);
       this.clouds.push({ x: last.x, y: last.y, left: 2000, next: 300, o });
     }
 

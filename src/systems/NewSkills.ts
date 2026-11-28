@@ -7,22 +7,24 @@ import { angleBetween, segDist } from './geom';
 
 /**
  * 1.0.5 전투 스킬 10종 + 그 진화 10종(기획팀 v0.3). 수치는 src/data/skills10.ts.
- * 그림이 오기 전이라 모양은 도형(공용 그래픽 한 장에 매 프레임 다시 그림 — 오브젝트 수를 늘리지 않음).
+ * 그림(제작자 GPT v2 — fx-venom-trail·fx-shadow-chain·fx-scale-shard·fx-fang-jaw·fx-cyclone·fx-wyrmling·fx-fault-crack·fx-rock-pillar·fx-ricochet-orb)이
+ * 있으면 그림, 없으면 도형. 빛줄기·고리·보호막은 도형(공용 그래픽 한 장에 매 프레임 다시 그림).
  * 모든 시간은 update()의 delta로만 흐른다(카드 고르는 동안 멈춤). 재사용 대기 × 고대의 시계, 범위 × 마력 확장.
  */
 
 type Id = 'venom' | 'chain' | 'aegis' | 'gaze' | 'fang' | 'cyclone' | 'ricochet' | 'wyrmling' | 'fault' | 'reverse';
 const TICK = 250; // 지속 피해 판정 간격(ms)
 
-interface Seg { x: number; y: number; r: number; left: number; boom: boolean }
-interface Link { e: Enemy; left: number }
-interface Shard { o: Phaser.GameObjects.Arc; vx: number; vy: number; left: number; coef: number }
+type Vis = Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
+interface Seg { x: number; y: number; r: number; left: number; boom: boolean; img?: Phaser.GameObjects.Image }
+interface Link { e: Enemy; left: number; ts?: Phaser.GameObjects.TileSprite }
+interface Shard { o: Vis; vx: number; vy: number; left: number; coef: number }
 interface Sweep { t: number; dur: number; beams: number; turns: number; r: number; hit: Set<number>; lv: number; prev: number }
-interface Cyc { x: number; y: number; r: number; dps: number; left: number; tx: number; ty: number; retarget: number; merged: boolean }
-interface Orb { o: Phaser.GameObjects.Arc; vx: number; vy: number; left: number; hits: number; last: Enemy | null; mult: number; extra: boolean; lv: number }
-interface Baby { o: Phaser.GameObjects.Arc; cd: number; state: 'follow' | 'dive' | 'back'; target: Enemy | null; x: number; y: number }
+interface Cyc { x: number; y: number; r: number; dps: number; left: number; tx: number; ty: number; retarget: number; merged: boolean; img?: Phaser.GameObjects.Image }
+interface Orb { o: Vis; vx: number; vy: number; left: number; hits: number; last: Enemy | null; mult: number; extra: boolean; lv: number }
+interface Baby { o: Vis; cd: number; state: 'follow' | 'dive' | 'back'; target: Enemy | null; x: number; y: number }
 interface Ring { cx: number; cy: number; r0: number; t: number; delay: number; hit: Set<number>; lv: number; evo: boolean }
-interface Pillar { x: number; y: number; r: number; left: number; block: boolean }
+interface Pillar { x: number; y: number; r: number; left: number; block: boolean; img?: Phaser.GameObjects.Image }
 interface Later { left: number; run: () => void }
 
 export class NewSkills {
@@ -50,6 +52,12 @@ export class NewSkills {
 
   constructor(private h: CombatHost) {
     this.g = h.scene.add.graphics().setDepth(7.8);
+  }
+
+  /** 그림이 있으면 그 그림(크기 w×h), 없으면 null */
+  private art(key: string, x: number, y: number, w: number, h = w): Phaser.GameObjects.Image | null {
+    const sc = this.h.scene;
+    return sc.textures.exists(key) ? sc.add.image(x, y, key).setDisplaySize(w, h) : null;
   }
 
   private lv(id: Id): number {
@@ -130,14 +138,22 @@ export class NewSkills {
     if (l > 0) {
       const p = this.h.player;
       if (!this.lastDrop || this.dist(p, this.lastDrop) >= S.dropEvery) {
+        const from = this.lastDrop;
         this.lastDrop = { x: p.x, y: p.y };
-        if (this.segs.length < 80) this.segs.push({ x: p.x, y: p.y, r: this.area(S.width(l)) / 2 + 6, left: S.lifeMs(l), boom: this.segs.length % 2 === 0 });
+        if (this.segs.length < 80) {
+          const r = this.area(S.width(l)) / 2 + 6;
+          const img = from ? this.art('fx-venom-trail', (p.x + from.x) / 2, (p.y + from.y) / 2, S.dropEvery * 1.8, r * 2.6) : null;
+          img?.setRotation(Math.atan2(p.y - from!.y, p.x - from!.x)).setDepth(4.4).setAlpha(0.9);
+          this.segs.push({ x: p.x, y: p.y, r, left: S.lifeMs(l), boom: this.segs.length % 2 === 0, img: img ?? undefined });
+        }
       }
     }
     const evo = this.evo('venom');
     this.segs = this.segs.filter((s) => {
       s.left -= delta;
+      if (s.img) s.img.setAlpha(Math.min(0.9, s.left / 500));
       if (s.left > 0) return true;
+      s.img?.destroy();
       if (evo && s.boom) this.blast(s.x, s.y, 1.2 * M, 1.0, 'venom-plague', 0x7cb342, (e) => e.poison(0.2, 3000, 3));
       return false;
     });
@@ -172,7 +188,9 @@ export class NewSkills {
       k.left -= delta;
       const gone = !k.e.active || (!evo && this.dist(p, k.e) > this.area(S.range()) * 1.6);
       if (k.left <= 0 && evo && k.e.active) this.blast(k.e.x, k.e.y, 2 * M, 3.0, 'chain-burst', 0x8e5bd0);
-      return k.left > 0 && !gone;
+      const keep = k.left > 0 && !gone;
+      if (!keep) k.ts?.destroy();
+      return keep;
     });
     if (!doTick) return;
     const t = TICK / 1000;
@@ -229,7 +247,7 @@ export class NewSkills {
 
   private shard(x: number, y: number, a: number, speed: number, coef: number, color: number): void {
     if (this.shards.length > 60) return;
-    const o = this.h.scene.add.circle(x, y, 6, color, 1).setDepth(9).setStrokeStyle(2, 0xffffff, 0.9);
+    const o: Vis = this.art('fx-scale-shard', x, y, 26, 20)?.setRotation(a).setDepth(9) ?? this.h.scene.add.circle(x, y, 6, color, 1).setDepth(9).setStrokeStyle(2, 0xffffff, 0.9);
     this.shards.push({ o, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, left: 700, coef });
   }
 
@@ -334,6 +352,14 @@ export class NewSkills {
 
   private jawFx(x: number, y: number): void {
     const sc = this.h.scene;
+    const jaw = this.art('fx-fang-jaw', x, y, 96, 114);
+    if (jaw) {
+      jaw.setDepth(9).setScale(jaw.scaleX * 1.4, jaw.scaleY * 0.6).setAlpha(0.95);
+      const sx = jaw.scaleX / 1.4;
+      const sy = jaw.scaleY / 0.6;
+      sc.tweens.add({ targets: jaw, scaleX: sx, scaleY: sy, duration: 110, ease: 'Back.Out', onComplete: () => sc.tweens.add({ targets: jaw, alpha: 0, duration: 200, delay: 60, onComplete: () => jaw.destroy() }) });
+      return;
+    }
     for (const s of [-1, 1]) {
       const j = sc.add.triangle(x, y + s * 40, -26, 0, 26, 0, 0, s * -22, 0xf5f5f5, 1).setDepth(9).setStrokeStyle(3, 0x5d4037, 1);
       sc.tweens.add({ targets: j, y, duration: 120, ease: 'Quad.In', onComplete: () => sc.tweens.add({ targets: j, alpha: 0, duration: 140, onComplete: () => j.destroy() }) });
@@ -396,6 +422,8 @@ export class NewSkills {
       const d = Math.hypot(c.tx - c.x, c.ty - c.y) || 1;
       c.x += ((c.tx - c.x) / d) * S.speed() * dt;
       c.y += ((c.ty - c.y) / d) * S.speed() * dt;
+      if (!c.img && c.left > 0) c.img = this.art('fx-cyclone', c.x, c.y, c.r * 2.1) ?.setDepth(8.1).setAlpha(0.7) ?? undefined;
+      if (c.img) c.img.setPosition(c.x, c.y).setDisplaySize(c.r * 2.1, c.r * 2.1).setRotation(c.img.rotation - 7 * dt).setAlpha(Math.min(0.7, c.left / 400));
       // 약하게 끌어당김(일반 적만)
       for (const e of enemies) {
         if (e.rank !== 'normal') continue;
@@ -414,6 +442,7 @@ export class NewSkills {
     }
     this.cycs = this.cycs.filter((c) => {
       if (c.left > 0) return true;
+      c.img?.destroy();
       if (c.dps > 0 && S.endBurst(l) > 0) this.blast(c.x, c.y, c.r * 1.2, S.endBurst(l), 'cyclone', 0xc8f7e1);
       return false;
     });
@@ -428,7 +457,7 @@ export class NewSkills {
     const evo = this.evo('ricochet');
     for (let i = 0; i < S.orbs(l); i++) {
       const a = Math.atan2(t.y - p.y, t.x - p.x) + (i - (S.orbs(l) - 1) / 2) * 0.35;
-      const o = this.h.scene.add.circle(p.x, p.y, 9, 0xb388ff, 1).setDepth(9).setStrokeStyle(3, 0xffffff, 0.95);
+      const o: Vis = this.art('fx-ricochet-orb', p.x, p.y, 28)?.setDepth(9).setBlendMode(Phaser.BlendModes.ADD) ?? this.h.scene.add.circle(p.x, p.y, 9, 0xb388ff, 1).setDepth(9).setStrokeStyle(3, 0xffffff, 0.95);
       this.orbs.push({ o, vx: Math.cos(a) * S.speed(), vy: Math.sin(a) * S.speed(), left: S.lifeMs(), hits: evo ? 7 : S.hits(l), last: null, mult: 1, extra: evo, lv: l });
     }
     return true;
@@ -513,7 +542,7 @@ export class NewSkills {
     const want = l > 0 ? S.count(l) : 0;
     const p = this.h.player;
     while (this.babies.length < want) {
-      const o = this.h.scene.add.circle(p.x, p.y, 11, 0xffb74d, 1).setDepth(9.5).setStrokeStyle(3, 0x5d4037, 1);
+      const o: Vis = this.art('fx-wyrmling', p.x, p.y, 46, 42)?.setDepth(9.5) ?? this.h.scene.add.circle(p.x, p.y, 11, 0xffb74d, 1).setDepth(9.5).setStrokeStyle(3, 0x5d4037, 1);
       this.babies.push({ o, cd: 800 + this.babies.length * 700, state: 'follow', target: null, x: p.x, y: p.y });
     }
     if (!want) return;
@@ -554,6 +583,9 @@ export class NewSkills {
           b.cd = this.cool(S.interval());
         }
       }
+      const mvx = b.x - b.o.x;
+      const mvy = b.y - b.o.y;
+      if (b.o instanceof Phaser.GameObjects.Image && mvx * mvx + mvy * mvy > 0.5) b.o.setRotation(Math.atan2(mvy, mvx) + Math.PI / 2); // 그림은 위(머리)가 앞
       b.o.setPosition(b.x, b.y);
     });
   }
@@ -603,14 +635,20 @@ export class NewSkills {
       // 끝 돌기둥: 밀쳐냄(진화면 3초 동안 적을 막음)
       const pr = S.pillarR();
       for (const e of enemies) if (e.active && Math.hypot(e.x - ex, e.y - ey) < pr + e.def.radius + 20) e.knock(e.x - ex, e.y - ey, 420, 160);
-      this.pillars.push({ x: ex, y: ey, r: pr, left: evo ? 3000 : 600, block: evo });
+      const pimg = this.art('fx-rock-pillar', ex, ey - pr * 0.3, pr * 2.4, pr * 2.2)?.setDepth(8.4) ?? undefined;
+      this.pillars.push({ x: ex, y: ey, r: pr, left: evo ? 3000 : 600, block: evo, img: pimg });
+      const crack = this.art('fx-fault-crack', p.x, p.y, len, 64);
+      if (crack) {
+        crack.setOrigin(0, 0.5).setRotation(a).setDepth(4.5);
+        this.h.scene.tweens.add({ targets: crack, alpha: 0, delay: 250, duration: 350, onComplete: () => crack.destroy() });
+      }
       const pts = [{ x: p.x, y: p.y }];
       for (let s = 1; s <= 8; s++) {
         const t = s / 8;
         const j = s < 8 ? (s % 2 ? 1 : -1) * 16 : 0;
         pts.push({ x: p.x + Math.cos(a) * len * t - Math.sin(a) * j, y: p.y + Math.sin(a) * len * t + Math.cos(a) * j });
       }
-      this.fault.draw.push({ pts, left: 500 });
+      if (!crack) this.fault.draw.push({ pts, left: 500 });
     }
     this.h.scene.cameras.main.shake(90, 0.003);
     return true;
@@ -620,6 +658,8 @@ export class NewSkills {
     this.fault.draw = this.fault.draw.filter((d) => (d.left -= delta) > 0);
     this.pillars = this.pillars.filter((pl) => {
       pl.left -= delta;
+      if (pl.img) pl.img.setAlpha(Math.min(1, pl.left / 250));
+      if (pl.left <= 0) pl.img?.destroy();
       if (pl.block) {
         for (const e of enemies) {
           if (e.rank !== 'normal' && e.rank !== 'elite') continue;
@@ -692,10 +732,22 @@ export class NewSkills {
     // 독 띠
     if (this.segs.length) {
       g.fillStyle(0x76d275, 0.32);
-      for (const s of this.segs) g.fillCircle(s.x, s.y, s.r * Math.min(1, s.left / 400 + 0.4));
+      for (const s of this.segs) if (!s.img) g.fillCircle(s.x, s.y, s.r * Math.min(1, s.left / 400 + 0.4));
     }
     // 사슬
     for (const k of this.links) {
+      const len = Math.hypot(k.e.x - p.x, k.e.y - p.y);
+      if (!k.ts && this.h.scene.textures.exists('fx-shadow-chain')) {
+        // 사슬 그림을 길이만큼 이어 붙임(TileSprite: 높이 28px에 맞춰 무늬 크기 조정)
+        const src = this.h.scene.textures.get('fx-shadow-chain').getSourceImage() as HTMLImageElement;
+        k.ts = this.h.scene.add.tileSprite(p.x, p.y, Math.max(1, len), 28, 'fx-shadow-chain').setOrigin(0, 0.5).setDepth(8.3);
+        k.ts.setTileScale(28 / src.height, 28 / src.height);
+      }
+      if (k.ts) {
+        k.ts.setPosition(p.x, p.y).setSize(Math.max(1, len), 28).setRotation(Math.atan2(k.e.y - p.y, k.e.x - p.x));
+        k.ts.tilePositionX -= delta * 0.05;
+        continue;
+      }
       g.lineStyle(7, 0x2a1640, 0.9).lineBetween(p.x, p.y, k.e.x, k.e.y);
       g.lineStyle(3, 0xb388ff, 1).lineBetween(p.x, p.y, k.e.x, k.e.y);
     }
@@ -714,6 +766,7 @@ export class NewSkills {
     }
     // 회오리
     for (const c of this.cycs) {
+      if (c.img) continue;
       g.fillStyle(0xc8f7e1, 0.22).fillCircle(c.x, c.y, c.r);
       g.lineStyle(3, 0xe8fff6, 0.85);
       for (let k = 0; k < 3; k++) g.beginPath().arc(c.x, c.y, c.r * (0.4 + k * 0.25), this.spin * 6 + k, this.spin * 6 + k + 2.2).strokePath();
@@ -724,6 +777,7 @@ export class NewSkills {
       g.lineStyle(3, 0xffb74d, Math.min(1, d.left / 300)).strokePoints(d.pts as unknown as Phaser.Math.Vector2[]);
     }
     for (const pl of this.pillars) {
+      if (pl.img) continue;
       g.fillStyle(0x8d6e63, 0.95).fillCircle(pl.x, pl.y, pl.r * 0.8);
       g.lineStyle(3, 0x3e2723, 1).strokeCircle(pl.x, pl.y, pl.r * 0.8);
     }
@@ -741,6 +795,10 @@ export class NewSkills {
     for (const s of this.shards) s.o.destroy();
     for (const o of this.orbs) o.o.destroy();
     for (const b of this.babies) b.o.destroy();
+    for (const s of this.segs) s.img?.destroy();
+    for (const k of this.links) k.ts?.destroy();
+    for (const c of this.cycs) c.img?.destroy();
+    for (const pl of this.pillars) pl.img?.destroy();
     this.g.destroy();
   }
 }
