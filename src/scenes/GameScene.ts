@@ -2349,7 +2349,7 @@ export class GameScene extends Phaser.Scene {
     add(this.add.rectangle(360, 640, 720, fullH(this), 0x000000, 0.72));
     add(plate(this, 360, 680, 620, 560, { r: 28 }));
     add(ribbon(this, 360, 420, 420, '쓰러졌어요!', COLOR.danger, 74));
-    add(ktext(this, 360, 540, '광고를 보면 체력 50%로\n이 자리에서 다시 싸울 수 있어요', TYPE.body, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(10));
+    add(ktext(this, 360, 540, '광고를 보면 체력을 가득 채워\n이 자리에서 다시 싸울 수 있어요', TYPE.body, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(10));
     add(ktext(this, 360, 618, '한 판에 한 번', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
     if (note) add(ktext(this, 360, 660, note, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5));
     add(kitButton(this, 360, 740, 460, 96, '▶ 광고 보고 부활', () => this.doRevive(), { kind: 'cta', size: TYPE.heading }).root);
@@ -2368,7 +2368,7 @@ export class GameScene extends Phaser.Scene {
       this.pauseLayer = [];
       this.revived = true;
       this.standUp();
-      this.hp = this.stats.maxHp * 0.5;
+      this.hp = this.stats.maxHp; // 1.0.5(제작자 2026-11-29): 부활은 최대 HP 100%(예전 50%)
       this.mode = 'play';
       this.physics.resume();
       this.time.paused = false;

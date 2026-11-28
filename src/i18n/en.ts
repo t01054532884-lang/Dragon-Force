@@ -399,7 +399,7 @@ export const EN: Record<string, string> = {
  "지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 시도해 주세요": "No ad available right now. Please try again shortly",
  "광고를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요": "Couldn't load the ad. Please try again shortly",
  "쓰러졌어요!": "You're Down!",
- "광고를 보면 체력 50%로\n이 자리에서 다시 싸울 수 있어요": "Watch an ad to get back up\nwith 50% HP right here",
+ "광고를 보면 체력을 가득 채워\n이 자리에서 다시 싸울 수 있어요": "Watch an ad to get back up\nwith full HP right here",
  "한 판에 한 번": "Once per run",
  "▶ 광고 보고 부활": "▶ Watch Ad to Revive",
  "지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 눌러 주세요": "No ad available right now. Tap again shortly",

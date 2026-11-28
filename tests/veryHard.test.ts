@@ -146,7 +146,7 @@ describe('매우 어려움 출시·해금·보상·저장', () => {
     expect(STAGE_BOX.extreme.fragments).toBeGreaterThan(STAGE_BOX.hard.fragments);
     expect(BOSS_ESCORT.count.extreme).toBe(3);
     expect(DIFFICULTY_REWARD.extreme.gold).toBeGreaterThan(DIFFICULTY_REWARD.hard.gold);
-    expect(DIFFICULTY_REWARD.extreme.stamina).toBeGreaterThan(DIFFICULTY_REWARD.hard.stamina);
+    expect(DIFFICULTY_REWARD.extreme.stamina).toBe(5); // 1.0.5: 최초 클리어 행동력은 모든 난이도 5
   });
   it('매우 어려움 10·20단계 첫 클리어 → 룬 상자 10회권 선물(어려움과 같은 규칙)', () => {
     let p = defaultProgress();
@@ -195,7 +195,7 @@ describe('매우 어려움 보상 늘림(2026-11-27 제작자)', () => {
   it('단계 상자·카드·행동력·골드·개봉권: 새 안 그대로', async () => {
     const { runeMilestoneTickets } = await import('../src/systems/Mailbox');
     expect(STAGE_BOX.extreme).toEqual({ gold: 400, rubies: 100, fragments: 40 });
-    expect(DIFFICULTY_REWARD.extreme).toEqual({ gold: 2.5, clearRubies: 300, cards: { first: 5, repeat: 3 }, stamina: 50 });
+    expect(DIFFICULTY_REWARD.extreme).toEqual({ gold: 2.5, clearRubies: 300, cards: { first: 5, repeat: 3 }, stamina: 5 });
     expect([runeMilestoneTickets('extreme', 10), runeMilestoneTickets('extreme', 20), runeMilestoneTickets('hard', 20), runeMilestoneTickets('easy', 10)]).toEqual([10, 20, 10, 10]);
     // 매우 어려움 20단계 첫 클리어 → 20회권 선물
     let p = defaultProgress();

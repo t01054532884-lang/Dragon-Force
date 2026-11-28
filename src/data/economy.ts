@@ -39,9 +39,9 @@ export type Difficulty = 'easy' | 'hard' | 'extreme';
  * 단계 상자 25·50% 칸 골드·루비·조각은 STAGE_BOX(1 : 2 : 4), 어려움 최초 클리어 루비는 hardStages.ts(쉬움엔 없음).
  */
 export const DIFFICULTY_REWARD: Record<Difficulty, { gold: number; clearRubies: number; cards: { first: number; repeat: number }; stamina: number }> = {
-  easy: { gold: 1, clearRubies: 100, cards: { first: 2, repeat: 1 }, stamina: 5 }, // 최초 클리어 행동력 20 → 5(제작자 2026-11-29, 1.0.5). 이미 받은·선물함에 있는 선물은 그대로
-  hard: { gold: 1.5, clearRubies: 150, cards: { first: 3, repeat: 2 }, stamina: 30 },
-  extreme: { gold: 2.5, clearRubies: 300, cards: { first: 5, repeat: 3 }, stamina: 50 }, // 2026-11-27 제작자: 매우 어려움 보상 늘림(docs/VERY_HARD.md 7절)
+  easy: { gold: 1, clearRubies: 100, cards: { first: 2, repeat: 1 }, stamina: 5 }, // 최초 클리어 행동력: 1.0.5에서 쉬움 20·어려움 30·매우 어려움 50 → 모두 5(제작자 2026-11-29). 이미 받은·선물함에 있는 선물은 그대로
+  hard: { gold: 1.5, clearRubies: 150, cards: { first: 3, repeat: 2 }, stamina: 5 },
+  extreme: { gold: 2.5, clearRubies: 300, cards: { first: 5, repeat: 3 }, stamina: 5 }, // 2026-11-27 제작자: 매우 어려움 보상 늘림(docs/VERY_HARD.md 7절). 최초 클리어 행동력은 1.0.5에서 세 난이도 모두 5(제작자 2026-11-29)
 };
 export const DIFFICULTIES: Difficulty[] = ['easy', 'hard', 'extreme'];
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: '쉬움', hard: '어려움', extreme: '매우 어려움' };

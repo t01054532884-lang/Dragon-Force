@@ -487,7 +487,7 @@ describe('난이도별 보상(제작자 원칙 2026-11-25: 어려울수록 더)'
     expect(up(cols((d) => DIFFICULTY_REWARD[d].clearRubies))).toBe(true);
     expect(up(cols((d) => DIFFICULTY_REWARD[d].cards.first))).toBe(true);
     expect(up(cols((d) => DIFFICULTY_REWARD[d].cards.repeat))).toBe(true);
-    expect(up(cols((d) => DIFFICULTY_REWARD[d].stamina))).toBe(true);
+    expect(cols((d) => DIFFICULTY_REWARD[d].stamina)).toEqual([5, 5, 5]); // 최초 클리어 행동력은 1.0.5에서 모두 5(제작자 2026-11-29)
     for (const tier of [1, 2, 3] as const) {
       expect(up(cols((d) => stageBoxReward(d, 5, tier).gold ?? 0))).toBe(true);
       expect(up(cols((d) => stageBoxReward(d, 5, tier).rubies ?? 0))).toBe(true);

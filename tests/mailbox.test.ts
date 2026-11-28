@@ -171,3 +171,37 @@ describe('행동력 입장·저장', () => {
     expect(q.mailbox.history[0].id).toBe('r');
   });
 });
+
+describe('1.0.5 최초 클리어 행동력 5로 통일(제작자 2026-11-29)', () => {
+  it('새 최초 클리어는 세 난이도 모두 5', () => {
+    let p = defaultProgress(T0);
+    for (const d of ['easy', 'hard', 'extreme']) p = grantClearGift(p, d, 1, `${d} 1단계`, T0).progress;
+    expect(p.mailbox.gifts.map((g) => g.amount)).toEqual([5, 5, 5]);
+  });
+  it('예전 값(20·30·50)으로 이미 받았거나 선물함에 있는 단계는 다시 주지 않고, 선물함 것은 예전 양 그대로', () => {
+    const base = defaultProgress(T0);
+    const old: PlayerProgress = {
+      ...base,
+      difficulty: {
+        ...base.difficulty,
+        easy: { ...base.difficulty.easy, unlocked: [1, 2, 3], cleared: [1, 2] },
+        hard: { ...base.difficulty.hard, unlocked: [1, 2], cleared: [1] },
+        extreme: { ...base.difficulty.extreme, unlocked: [1, 2], cleared: [1] },
+      },
+      mailbox: {
+        ...base.mailbox,
+        backfilled: true,
+        gifts: [{ id: 'clear:hard:1', kind: 'stamina', amount: 30, title: '행동력 충전 선물', createdAt: T0, expiresAt: null }],
+        granted: ['clear:easy:1', 'clear:hard:1', 'clear:extreme:1'],
+        history: [],
+      },
+    } as PlayerProgress;
+    const a = backfillClearGifts(old, T0 + 1);
+    const ids = a.progress.mailbox.gifts.map((g) => g.id);
+    expect(ids.filter((id) => id === 'clear:hard:1')).toHaveLength(1); // 다시 생기지 않음
+    expect(a.progress.mailbox.gifts.find((g) => g.id === 'clear:hard:1')?.amount).toBe(30); // 이미 있던 선물은 그대로
+    expect(ids).not.toContain('clear:extreme:1');
+    expect(a.progress.mailbox.gifts.find((g) => g.id === 'clear:easy:2')?.amount).toBe(5); // 아직 안 받은 단계만 새 값으로 소급
+    expect(backfillClearGifts(a.progress, T0 + 2).added).toBe(0);
+  });
+});
