@@ -4,6 +4,7 @@ import { M } from '../data/stats';
 import { SKILL10 } from '../data/skills10';
 import type { CombatHost } from './CombatHost';
 import { angleBetween, segDist } from './geom';
+import { playSfx, SKILL10_SFX, SKILL_SFX } from './Sfx';
 
 /**
  * 1.0.5 전투 스킬 10종 + 그 진화 10종(기획팀 v0.3). 수치는 src/data/skills10.ts.
@@ -115,7 +116,11 @@ export class NewSkills {
       if (l === 0) continue;
       this.cd[id] -= delta;
       if (this.cd[id] > 0) continue;
-      if (cast(l, enemies)) this.cd[id] = Math.max(this.cd[id], -100) + this.cool(interval(l));
+      if (cast(l, enemies)) {
+        this.cd[id] = Math.max(this.cd[id], -100) + this.cool(interval(l));
+        const sk = SKILL_SFX[id];
+        if (sk) playSfx(this.h.scene, sk, { vol: 0.7, maxMs: 450 });
+      }
     }
 
     this.updateVenom(delta, enemies, doTick);
@@ -230,6 +235,7 @@ export class NewSkills {
     if (l === 0) return;
     const evo = this.evo('aegis');
     if (evo && broken) this.h.invuln?.(600);
+    playSfx(this.h.scene, SKILL10_SFX.shatter, { vol: 0.8 });
     const n = SKILL10.aegis.shards(l);
     for (let ring = 0; ring < (evo && broken ? 2 : 1); ring++) {
       for (let i = 0; i < n; i++) {
@@ -493,6 +499,7 @@ export class NewSkills {
         const hit = enemies.find((e) => e.active && e !== b.last && Math.hypot(b.o.x - e.x, b.o.y - e.y) < e.def.radius + 9);
         if (hit) {
           this.h.hit(hit, { source: 'active', coef: S.coef(b.lv) * b.mult, tag: 'ricochet' });
+          playSfx(this.h.scene, SKILL10_SFX.bounce, { vol: 0.45, pitch: 0.9 + b.mult * 0.15 });
           b.hits--;
           b.last = hit;
           if (evo) b.mult = Math.min(1.5, b.mult + 0.1);
@@ -571,6 +578,7 @@ export class NewSkills {
           if (d < t.def.radius + 12) {
             if (S.status(l)) this.status(t);
             if (this.h.hit(t, { source: 'active', coef: S.coef(l) * nest, tag: 'wyrmling' })) this.nestKills++;
+            playSfx(this.h.scene, SKILL10_SFX.bite, { vol: 0.4, pitch: 1.4 });
             b.state = 'back';
           }
         }
@@ -719,6 +727,7 @@ export class NewSkills {
       }
     }
     const sc = this.h.scene;
+    playSfx(sc, SKILL10_SFX.burst, { vol: 0.6 });
     const c = sc.add.circle(x, y, rr * 0.4, color, 0.55).setDepth(8.5);
     sc.tweens.add({ targets: c, radius: rr, alpha: 0, duration: 260, onComplete: () => c.destroy() });
   }

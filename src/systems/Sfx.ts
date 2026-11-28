@@ -146,7 +146,12 @@ export const BASIC_FIRE_SFX: Record<string, string | undefined> = {
 /** 액티브 스킬 발동음 */
 export const SKILL_SFX: Record<string, string | undefined> = {
   breath: 'sfx-red-fire', ice: 'sfx-ice-shard', lightning: 'sfx-thunder-breath', meteor: 'sfx-explode', wind: 'sfx-wing-wind',
+  // 1.0.5 전투 스킬 10종: 지금은 기존 소리를 빌려 씀(새 소리 4종은 관리자팀 Higgsfield 제작 뒤 바꿔 끼움 — docs/SKILLS10.md 소리 표)
+  chain: 'sfx-shadow-magic', aegis: 'sfx-shield', gaze: 'sfx-aurora-sweep', fang: 'sfx-crimson-slash', cyclone: 'sfx-wind-blade',
+  ricochet: 'sfx-mirror-ping', fault: 'sfx-sand-swamp', reverse: 'sfx-water-blast',
 };
+/** 1.0.5 전투 스킬 부가 소리(맞을 때·깨질 때·진화) — 새 파일이 오면 키만 바꿈 */
+export const SKILL10_SFX = { bounce: 'sfx-mirror-ping', shatter: 'sfx-steel-disc', bite: 'sfx-crimson-slash', burst: 'sfx-bloom-pop', evolve: 'sfx-sig-ready' };
 /** 드래곤 전용 액티브 발동음 */
 export const SIGNATURE_SFX: Record<string, string | undefined> = {
   red: 'sfx-explode', blue: 'sfx-ice-shard', yellow: 'sfx-thunder-breath', white: 'sfx-heal', black: 'sfx-shadow-magic',

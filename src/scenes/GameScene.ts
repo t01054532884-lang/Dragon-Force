@@ -11,7 +11,7 @@ import { NewSkills } from '../systems/NewSkills';
 import { BasicAttack, NO_TRAITS } from '../systems/BasicAttack';
 import { BASIC_VS_NORMAL_MULT } from '../data/basicAttack';
 import { BattleFx, FX, PALETTE } from '../fx/BattleFx';
-import { BASIC_FIRE_SFX, BATTLE_SFX_FILES, playSfx, preloadSfx, SIGNATURE_SFX } from '../systems/Sfx';
+import { BASIC_FIRE_SFX, BATTLE_SFX_FILES, playSfx, preloadSfx, SIGNATURE_SFX, SKILL10_SFX } from '../systems/Sfx';
 import { playMusic, preloadMusic, refreshMusic, stopMusic } from '../systems/Music';
 import { preloadStageArt } from '../ui/art';
 import { preloadBattleArt, releaseLobbyArt } from '../ui/artMemory';
@@ -2141,6 +2141,12 @@ export class GameScene extends Phaser.Scene {
       u.apply?.(this.stats, next);
       this.hp += this.stats.maxHp - beforeMax;
       this.upgradeLevels.set(u.id, next);
+      if (u.kind === 'evolve') {
+        // 1.0.5 진화: 금빛 번쩍임 + 소리 + 글씨
+        playSfx(this, SKILL10_SFX.evolve);
+        this.cameras.main.flash(220, 255, 214, 110);
+        this.popText(this.player.x, this.player.y - 70, `✨ ${u.name}`, '#ffd34d', 36);
+      }
     }
     this.choiceLayer.forEach((o) => o.destroy());
     this.choiceLayer = [];
