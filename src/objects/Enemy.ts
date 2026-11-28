@@ -3,6 +3,7 @@ import { CC, ENEMIES, HARD_CC_BOSS, PATTERN, type EnemyDef, type EnemyKind, type
 import { M } from '../data/stats';
 import { BOSS_P2 } from '../data/bossPhase2';
 import { clampToArena, randomPointIn, steerAround, touchingWall, type ArenaGeom } from '../data/arenas';
+import { vulnValue } from '../data/skills10';
 
 /** 7단계 공통 패턴 예고시간(ms) — 모든 난이도에서 같다(원문 6장) */
 export const TELEGRAPH = { projectile: 800, charge: 1000, area: 1200, shockwave: 1300, breath: 1500, claw: 900, line: 1000 };
@@ -272,6 +273,10 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     if (this.vulnLeft > 0) {
       this.vulnLeft -= delta;
       if (this.vulnLeft <= 0) this.vulnMult = 1;
+    }
+    if (this.expo.size) {
+      for (const [k, e] of this.expo) if ((e.left -= delta) <= 0) this.expo.delete(k);
+      if (!this.expo.size && this.hitFlash <= 0) this.refreshTint();
     }
     if (this.weakLeft > 0) {
       this.weakLeft -= delta;
@@ -789,6 +794,18 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
 
   get slowed(): boolean {
     return this.slowLeft > 0 || this.ccLeft > 0;
+  }
+
+  /** 1.0.5 취약(출처별): 사슬·이빨·석화. 실제 배율은 가장 큰 값 하나(exposeMult) */
+  private expo = new Map<string, { v: number; left: number }>();
+  expose(src: string, v: number, ms: number): void {
+    if (v <= 0) return;
+    const cur = this.expo.get(src);
+    this.expo.set(src, { v: Math.max(cur ? cur.v : 0, v), left: Math.max(cur ? cur.left : 0, ms) });
+  }
+  get exposeMult(): number {
+    if (!this.expo.size) return 1;
+    return 1 + vulnValue([...this.expo.values()].map((e) => e.v), this.def.rank);
   }
 
   /** 감전: ms 동안 모든 피해를 mult배 받는다(다시 걸리면 시간 갱신, 배율은 큰 쪽) */

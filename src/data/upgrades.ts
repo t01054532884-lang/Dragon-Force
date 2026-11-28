@@ -1,12 +1,14 @@
 import { M, type RunStats } from './stats';
 import { RED_BASIC } from './basicAttack';
+import { EVOLUTIONS, EVOLVE_CARDS, EVO_PASSIVE_LV, NEW_ACTIVES, readyEvolutions } from './skills10';
 
 // 레벨업 카드 (기획서 v0.1·v0.2).
 // - basic:   드래곤 고유 기본공격 강화 (고유 슬롯 1, Lv.7까지, Lv.7 = 진화)
 // - active:  공격 스킬 (액티브 슬롯 최대 6, Lv.5까지). 효과는 src/systems/Skills.ts
 // - passive: 능력치 (패시브 슬롯 최대 4, Lv.5까지)
 // - filler:  유효 후보가 3장보다 적을 때 채우는 보조 카드
-export type CardKind = 'basic' | 'active' | 'passive' | 'filler';
+// - evolve:  진화(1.0.5): 액티브 Lv.5 + 짝 패시브 Lv.3이면 레벨업 때 1장 보장(src/data/skills10.ts)
+export type CardKind = 'basic' | 'active' | 'passive' | 'filler' | 'evolve';
 
 export interface Upgrade {
   id: string;
@@ -177,6 +179,9 @@ export const UPGRADES: Upgrade[] = [
         : `피해 ${pct(SKILL.wind.coef(lv))}, 범위·밀쳐내기 증가, 간격 ${sec(SKILL.wind.interval(lv))}`,
   },
 
+  // ───────── 1.0.5 전투 스킬 10종(기획팀 v0.3, src/data/skills10.ts) ─────────
+  ...NEW_ACTIVES,
+
   // ───────── 패시브 8종 (기획서 v0.1 5장: 최대 레벨 효과를 5레벨로 나눔) ─────────
   { id: 'heart', kind: 'passive', icon: '❤️', name: '용의 심장', maxLevel: 5, tags: ['생존'], stat: passiveStat('최대 HP', 10, ''), describe: () => '최대 HP +10% (늘어난 만큼 회복)', apply: (s) => (s.maxHp += 10) },
   { id: 'scale', kind: 'passive', icon: '🛡️', name: '용의 비늘', maxLevel: 5, tags: ['생존'], stat: passiveStat('받는 피해', 4, '%', '−'), describe: () => '받는 피해 −4%', apply: (s) => (s.damageTaken -= 0.04) },
@@ -197,16 +202,36 @@ export const FILLERS: Upgrade[] = [
 // 카드 유형 가중치 (기획서 v0.2 9쪽): 새 액티브 35 / 액티브 강화 30 / 기본공격 강화 15 / 패시브 20
 type OfferType = 'newActive' | 'upActive' | 'basic' | 'passive';
 const WEIGHTS: Record<OfferType, number> = { newActive: 35, upActive: 30, basic: 15, passive: 20 };
+/**
+ * 1.0.5 카드 제시 규칙(기획팀 v0.3 2절, 임시): 액티브 4개 이상 보유하면 주력 집중(새 20 / 강화 45),
+ * 레벨 6부터 Lv.5가 아닌 보유 액티브가 있으면 강화 카드 1장 보장, 진화 조건을 채우면 진화 카드 1장 보장(가중치 밖),
+ * 진화가 가까운(액티브 Lv.4 이상) 스킬의 짝 패시브 ×1.5("진화 재료" 표시), 보유 스킬과 태그가 겹치는 새 액티브 ×1.5.
+ */
+export const OFFER_RULES = { focusFrom: 4, focusWeights: { newActive: 20, upActive: 45, basic: 15, passive: 20 } as Record<OfferType, number>, upGuaranteeFrom: 6, pairNearLv: 4, pairBoost: 1.5, tagBoost: 1.5 };
 
 export interface OfferState {
   levels: Map<string, number>; // 카드별 현재 레벨(0 = 없음)
   playerLevel: number; // 이번 카드로 도달한 전투 레벨
   basicEverOffered: boolean; // 지금까지 기본공격 카드가 한 번이라도 나왔는지
+  /** 시작 스킬 고르기(어려움)면 진화·강화 보장 규칙을 쓰지 않음 */
+  start?: boolean;
 }
 
+const maxOf = (id: string) => UPGRADES.find((u) => u.id === id)?.maxLevel ?? 5;
+
+/** 이 패시브 카드가 진화 재료인 액티브 이름(진화가 가까움: 액티브 Lv.4 이상, 아직 진화 안 함, 패시브 Lv.3 미만). 없으면 null */
+export function evoMaterialFor(u: Upgrade, levels: Map<string, number>): string | null {
+  if (u.kind !== 'passive' || (levels.get(u.id) ?? 0) >= EVO_PASSIVE_LV) return null;
+  const e = EVOLUTIONS.find((x) => x.passive === u.id && (levels.get(x.id) ?? 0) === 0 && (levels.get(x.base) ?? 0) >= OFFER_RULES.pairNearLv);
+  return e ? (UPGRADES.find((a) => a.id === e.base)?.name ?? null) : null;
+}
+
+/** 진화 카드를 지금 받을 수 있는 것(기획서 순서) */
+export const evolutionsReady = (levels: Map<string, number>) => readyEvolutions(levels, maxOf);
+
 /**
- * 레벨업 카드 3장 만들기 (기획서 v0.2 13쪽 순서):
- * 1) 슬롯·최대 레벨로 유효 후보를 거르고  2) 보장 규칙과 가중치로 유형을 뽑고
+ * 레벨업 카드 3장 만들기 (기획서 v0.2 13쪽 순서 + 1.0.5 규칙):
+ * 1) 슬롯·최대 레벨로 유효 후보를 거르고  2) 보장 규칙(진화 → 기본공격 → 초반 새 액티브 → 강화)과 가중치로 유형을 뽑고
  * 3) 한 화면에 같은 카드가 없게 3장을 채운다. 모자라면 보조 카드.
  */
 export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgrade[] {
@@ -222,28 +247,46 @@ export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgr
       (u) => u.kind === 'passive' && notMax(u) && (lv(u.id) > 0 || owned('passive') < PASSIVE_SLOTS),
     ),
   };
+  // 후보 안 가중치: 짝 패시브(진화 재료) ×1.5, 보유 스킬과 태그가 겹치는 새 액티브 ×1.5
+  const ownedTags = new Set(UPGRADES.filter((u) => u.kind !== 'passive' && lv(u.id) > 0).flatMap((u) => u.tags ?? []).filter((t) => !WEAK_TAGS.includes(t)));
+  const itemWeight = (u: Upgrade, type: OfferType) => {
+    if (type === 'passive' && evoMaterialFor(u, st.levels)) return OFFER_RULES.pairBoost;
+    if (type === 'newActive' && (u.tags ?? []).some((t) => ownedTags.has(t))) return OFFER_RULES.tagBoost;
+    return 1;
+  };
 
   const picked: Upgrade[] = [];
   const take = (type: OfferType) => {
     const pool = pools[type].filter((u) => !picked.includes(u));
     if (pool.length === 0) return false;
-    picked.push(pool[Math.floor(rnd() * pool.length)]);
+    const ws = pool.map((u) => itemWeight(u, type));
+    let r = rnd() * ws.reduce((a, w) => a + w, 0);
+    const i = ws.findIndex((w) => (r -= w) < 0);
+    picked.push(pool[i < 0 ? pool.length - 1 : i]);
     return true;
   };
 
+  // 진화 카드: 조건을 채우면 1장 보장(한 번에 1장, 기획서 순서)
+  if (!st.start) {
+    const evo = evolutionsReady(st.levels)[0];
+    if (evo) picked.push(EVOLVE_CARDS.find((c) => c.id === evo.id)!);
+  }
   // 보장 규칙: 레벨 4까지 기본공격 카드가 한 번도 안 나왔거나, 레벨 9까지 기본공격 Lv.3 미만이면 한 칸 보장
   const basicLv = lv('basic');
   const guarantee = (st.playerLevel > 4 && !st.basicEverOffered) || (st.playerLevel > 9 && basicLv < 3);
-  if (guarantee) take('basic');
+  if (guarantee && picked.length < 3) take('basic');
   // 초반(첫 두 번의 레벨업)에는 공격 방식이 눈에 띄게 바뀌는 새 액티브를 한 장 보장(2026-11-20 개선 6번)
-  if (st.playerLevel <= 3 && owned('active') < st.playerLevel - 1) take('newActive');
+  if (st.playerLevel <= 3 && owned('active') < st.playerLevel - 1 && picked.length < 3) take('newActive');
+  // 1.0.5: 레벨 6부터 보유 액티브 강화 1장 보장
+  if (!st.start && st.playerLevel >= OFFER_RULES.upGuaranteeFrom && picked.length < 3 && !picked.some((u) => pools.upActive.includes(u))) take('upActive');
 
+  const weights = owned('active') >= OFFER_RULES.focusFrom ? OFFER_RULES.focusWeights : WEIGHTS;
   while (picked.length < 3) {
-    const types = (Object.keys(WEIGHTS) as OfferType[]).filter((t) => pools[t].some((u) => !picked.includes(u)));
+    const types = (Object.keys(weights) as OfferType[]).filter((t) => pools[t].some((u) => !picked.includes(u)));
     if (types.length === 0) break;
-    const total = types.reduce((a, t) => a + WEIGHTS[t], 0);
+    const total = types.reduce((a, t) => a + weights[t], 0);
     let r = rnd() * total;
-    const type = types.find((t) => (r -= WEIGHTS[t]) < 0) ?? types[types.length - 1];
+    const type = types.find((t) => (r -= weights[t]) < 0) ?? types[types.length - 1];
     take(type);
   }
   for (const f of FILLERS) if (picked.length < 3) picked.push(f);

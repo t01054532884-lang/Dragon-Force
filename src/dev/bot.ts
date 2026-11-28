@@ -5,6 +5,7 @@
  * atk·hp: 판 시작 능력치 배율(성장한 드래곤 흉내). 이동은 단순한 회피 + 보석 줍기라 사람보다 약하다(하한 측정용).
  */
 import type Phaser from 'phaser';
+import { UPGRADES } from '../data/upgrades';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -74,6 +75,13 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
   }
   const lv: [number, number][] = [];
   let lastLevel = 1;
+  // 1.0.5 전투 스킬 10종 측정(기획서 1·5-3절): 보스 등장 순간 레벨·주력 액티브 레벨·진화 수·기본 공격 레벨
+  let atBoss: Any = null;
+  const snapBoss = () => {
+    const L = s.upgradeLevels as Map<string, number>;
+    const acts = UPGRADES.filter((u) => u.kind === 'active').map((u) => L.get(u.id) ?? 0).filter((x) => x > 0).sort((a, b) => b - a);
+    atBoss = { sec: Math.round(s.elapsed / 1000), level: s.level, basic: L.get('basic') ?? 0, actives: acts, evolved: (s.evolved as Set<string> | undefined)?.size ?? 0 };
+  };
   const maxMs = (opt.maxSec ?? 660) * 1000;
   const chunk = () => {
     for (let i = 0; i < 900; i++) {
@@ -89,6 +97,7 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
       if (s.mode === 'paused') s.closePause(); // 창이 숨겨지면 게임이 스스로 일시정지함
       if (s.mode === 'result') break;
       if (s.mode === 'play') steer(s, opt);
+      if (!atBoss && (s.director.bosses?.length ?? 0) > 0) snapBoss();
       if (s.level > lastLevel) {
         for (let l = lastLevel + 1; l <= s.level; l++) lv.push([l, Math.round(s.elapsed / 1000)]);
         lastLevel = s.level;
@@ -106,7 +115,7 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
         waveEnd: d.record.waveEndAt.map(sec), eliteAt: d.record.eliteSpawnAt.map(sec), eliteKill: d.record.eliteKillMs.map(sec),
         bossAt: sec(d.record.bossSpawnAt), bossKill: sec(d.record.bossKillMs), firstLevels: lv.slice(0, 5),
         hurt: Math.round(s.hurtLog.total), hurtAura: Math.round(s.hurtLog.aura), hurtTrap: Math.round(s.hurtLog.trap), maxHp: Math.round(s.stats.maxHp),
-        ...hitStats(s), deaths,
+        ...hitStats(s), deaths, atBoss,
         sigUses: s.signature.uses, sigDmg: Math.round(s.dmgLog.signature ?? 0), dmg: Math.round(Object.values(s.dmgLog as Record<string, number>).reduce((a, b) => a + b, 0)),
       });
       return;

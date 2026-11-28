@@ -11,7 +11,16 @@ interface Shard {
   vy: number;
   life: number;
   lv: number;
+  /** 1.0.5 빙창 연사: 남은 관통 수 · 맞힌 적 · 갈라진 파편(다시 갈라지지 않음, 50%) */
+  pierce?: number;
+  hitSet?: Set<number>;
+  child?: boolean;
 }
+
+/** 1.0.5 진화 효과(기존 6종): 잔불 부채 불바닥 · 뇌운 · 유성 파편 */
+interface Field { x: number; y: number; dir: number; half: number; range: number; left: number; tick: number; g: Phaser.GameObjects.Graphics }
+interface Cloud { x: number; y: number; left: number; next: number; o: Phaser.GameObjects.Ellipse }
+interface Frag { o: Phaser.GameObjects.Arc; vx: number; vy: number; left: number }
 
 interface Pending {
   left: number; // 발동까지 남은 ms
@@ -34,6 +43,10 @@ export class Skills {
   private now = 0;
   /** 영혼의 공명: 액티브 추가 발동 확률 */
   echo = 0;
+  private fields: Field[] = [];
+  private clouds: Cloud[] = [];
+  private frags: Frag[] = [];
+  private orbEraseCd: number[] = [];
 
   constructor(private h: CombatHost) {}
 
@@ -64,6 +77,71 @@ export class Skills {
     });
     this.updateShards(delta, live());
     this.updateOrbs(delta, live());
+    this.updateEvolved(delta, live());
+  }
+
+  private evo(id: string): boolean {
+    return this.h.level('evo-' + id) > 0;
+  }
+
+  /** 1.0.5 진화(기존 6종) 지속 효과 */
+  private updateEvolved(delta: number, enemies: Enemy[]): void {
+    // 잔불 부채: 부채꼴 불바닥 2초, 0.25초마다 초당 40%
+    this.fields = this.fields.filter((f) => {
+      f.left -= delta;
+      f.tick -= delta;
+      if (f.tick <= 0) {
+        f.tick += 250;
+        for (const e of enemies) {
+          const d = Phaser.Math.Distance.Between(f.x, f.y, e.x, e.y);
+          if (d > f.range + e.def.radius) continue;
+          if (Math.abs(Phaser.Math.Angle.Wrap(Phaser.Math.Angle.Between(f.x, f.y, e.x, e.y) - f.dir)) > f.half) continue;
+          this.h.hit(e, { source: 'active', coef: 0.4 * 0.25, tag: 'breath-ember' });
+        }
+      }
+      f.g.setAlpha(Math.min(1, f.left / 400));
+      if (f.left > 0) return true;
+      f.g.destroy();
+      return false;
+    });
+    // 뇌운: 2초, 0.5초마다 아래로 낙뢰(80%)
+    this.clouds = this.clouds.filter((c) => {
+      c.left -= delta;
+      c.next -= delta;
+      if (c.next <= 0) {
+        c.next += 500;
+        const r = this.area(1.2 * 50);
+        let any = false;
+        for (const e of enemies) {
+          if (Phaser.Math.Distance.Between(c.x, c.y, e.x, e.y) < r + e.def.radius) {
+            any = true;
+            this.h.hit(e, { source: 'active', coef: 0.8, tag: 'lightning-cloud' });
+          }
+        }
+        if (any) {
+          const bolt = this.h.scene.add.graphics().setDepth(9);
+          bolt.lineStyle(4, 0xfff59d, 1).lineBetween(c.x, c.y - 70, c.x + Phaser.Math.Between(-10, 10), c.y);
+          this.h.scene.tweens.add({ targets: bolt, alpha: 0, duration: 160, onComplete: () => bolt.destroy() });
+        }
+      }
+      if (c.left > 0) return true;
+      c.o.destroy();
+      return false;
+    });
+    // 유성 파편
+    const dt = delta / 1000;
+    this.frags = this.frags.filter((f) => {
+      f.left -= delta;
+      f.o.x += f.vx * dt;
+      f.o.y += f.vy * dt;
+      const hit = f.left > 0 && enemies.find((e) => e.active && Phaser.Math.Distance.Between(f.o.x, f.o.y, e.x, e.y) < e.def.radius + 6);
+      if (hit) this.h.hit(hit, { source: 'active', coef: 0.6, tag: 'meteor-shard' });
+      if (hit || f.left <= 0) {
+        f.o.destroy();
+        return false;
+      }
+      return true;
+    });
   }
 
   private area(px: number): number {
@@ -104,6 +182,12 @@ export class Skills {
       this.h.hit(e, { source: 'active', coef: SKILL.breath.coef(lv), tag: 'breath' });
     }
     this.breathFx(x, y, dir, half, range);
+    if (this.evo('breath')) {
+      // 잔불 부채: 지나간 부채꼴에 2초 불바닥
+      const g = this.h.scene.add.graphics({ x, y }).setDepth(4.6);
+      g.fillStyle(0xff7043, 0.22).slice(0, 0, range, dir - half, dir + half).fillPath();
+      this.fields.push({ x, y, dir, half, range, left: 2000, tick: 250, g });
+    }
     return true;
   }
 
@@ -203,7 +287,7 @@ export class Skills {
     for (const { e } of targets) {
       const a = Phaser.Math.Angle.Between(x, y, e.x, e.y);
       const img = this.h.scene.add.image(x, y, 'ice').setDepth(9).setRotation(a);
-      this.shards.push({ img, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620, life: 1100, lv });
+      this.shards.push({ img, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620, life: 1100, lv, ...(this.evo('ice') ? { pierce: 2, hitSet: new Set<number>() } : {}) });
     }
     return true;
   }
@@ -220,10 +304,23 @@ export class Skills {
         s.img.destroy();
         return false;
       }
-      const hit = s.life > 0 && enemies.find((e) => e.active && Phaser.Math.Distance.Between(s.img.x, s.img.y, e.x, e.y) < e.def.radius + 8);
+      const hit = s.life > 0 && enemies.find((e) => e.active && !s.hitSet?.has(e.uid) && Phaser.Math.Distance.Between(s.img.x, s.img.y, e.x, e.y) < e.def.radius + 8);
       if (hit) {
+        // 빙창 연사: 이미 둔화된 적에 맞으면 파편 2개로 갈라짐(각 50%)
+        if (s.hitSet && !s.child && hit.slowed) {
+          const a = Math.atan2(s.vy, s.vx);
+          for (const off of [-0.5, 0.5]) {
+            const img = this.h.scene.add.image(s.img.x, s.img.y, 'ice').setDepth(9).setRotation(a + off).setScale(0.75);
+            this.shards.push({ img, vx: Math.cos(a + off) * 620, vy: Math.sin(a + off) * 620, life: 500, lv: s.lv, pierce: 0, hitSet: new Set([hit.uid]), child: true });
+          }
+        }
         hit.slow(SKILL.ice.slow(s.lv), SKILL.ice.slowMs());
-        this.h.hit(hit, { source: 'active', coef: SKILL.ice.coef(s.lv), tag: 'ice' });
+        this.h.hit(hit, { source: 'active', coef: SKILL.ice.coef(s.lv) * (s.child ? 0.5 : 1), tag: 'ice' });
+        if (s.hitSet && (s.pierce ?? 0) > 0) {
+          s.hitSet.add(hit.uid);
+          s.pierce = (s.pierce ?? 0) - 1;
+          return true;
+        }
       }
       if (hit || s.life <= 0) {
         s.img.destroy();
@@ -259,6 +356,12 @@ export class Skills {
     }
     if (hitSet.size === 0) return false;
     for (const e of hitSet) this.h.hit(e, { source: 'active', coef: SKILL.lightning.coef(lv), tag: 'lightning' });
+    if (this.evo('lightning')) {
+      // 뇌운: 연쇄 마지막 적 위에 2초
+      const last = points[points.length - 1];
+      const o = this.h.scene.add.ellipse(last.x, last.y - 60, 90, 40, 0x37474f, 0.85).setDepth(9.2).setStrokeStyle(3, 0xfff59d, 0.8);
+      this.clouds.push({ x: last.x, y: last.y, left: 2000, next: 300, o });
+    }
 
     // 지그재그 번개 줄
     const g = this.h.scene.add.graphics().setDepth(9);
@@ -311,6 +414,14 @@ export class Skills {
             }
           }
           this.meteorImpact(mx, my, radius);
+          if (this.evo('meteor')) {
+            // 유성 파편: 사방 6개(각 60%)
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * Math.PI * 2 + Math.random() * 0.3;
+              const o = this.h.scene.add.circle(mx, my, 6, 0xff8a3d, 1).setDepth(9).setStrokeStyle(2, 0x4e342e, 1);
+              this.frags.push({ o, vx: Math.cos(a) * 460, vy: Math.sin(a) * 460, left: 520 });
+            }
+          }
           this.h.scene.cameras.main.shake(140, 0.006);
         },
       });
@@ -327,6 +438,20 @@ export class Skills {
     for (const e of inside) {
       this.h.hit(e, { source: 'active', coef: SKILL.wind.coef(lv), tag: 'wind' });
       if (e.active) e.knock(e.x - x, e.y - y, SKILL.wind.push(lv), SKILL.wind.pushMs());
+    }
+    if (this.evo('wind')) {
+      // 태풍의 눈: 1초 뒤 다시 끌어당기며 2차 피해(100%)
+      this.pending.push({ left: 1000, run: () => {
+        const p = this.h.player;
+        const rr = r * 1.6;
+        for (const e of this.h.enemies()) {
+          if (!e.active || Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) > rr + e.def.radius) continue;
+          e.knock(p.x - e.x, p.y - e.y, SKILL.wind.push(lv) * 0.8, SKILL.wind.pushMs());
+          this.h.hit(e, { source: 'active', coef: 1.0, tag: 'wind-eye' });
+        }
+        const ring = this.h.scene.add.circle(p.x, p.y, rr).setStrokeStyle(6, 0x80deea, 0.6).setDepth(8);
+        this.h.scene.tweens.add({ targets: ring, radius: r * 0.3, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
+      } });
     }
     // 회오리 그림(2026-11-22 개선): 바람 칼날 그림 6개가 돌며 바깥으로 퍼짐 + 옅은 고리 두 개
     const sc = this.h.scene;
@@ -367,9 +492,19 @@ export class Skills {
     this.orbAngle += SKILL.orb.spin(lv) * (delta / 1000);
     const R = this.area(SKILL.orb.radius());
     const { x, y } = this.h.player;
+    const guard = this.evo('orb');
     this.orbs.forEach((o, i) => {
       const a = this.orbAngle + (i / this.orbs.length) * Math.PI * 2;
       o.setPosition(x + Math.cos(a) * R, y + Math.sin(a) * R);
+      // 용의 수호환: 보주가 닿은 적 탄을 지움(보주마다 3초에 1발)
+      if (guard) {
+        this.orbEraseCd[i] = (this.orbEraseCd[i] ?? 0) - delta;
+        if (this.orbEraseCd[i] <= 0 && this.h.eraseShot?.(o.x, o.y, 18)) {
+          this.orbEraseCd[i] = 3000;
+          const f = this.h.scene.add.circle(o.x, o.y, 14, 0xfff3c4, 0.9).setDepth(9.5);
+          this.h.scene.tweens.add({ targets: f, scale: 2, alpha: 0, duration: 200, onComplete: () => f.destroy() });
+        }
+      }
       for (const e of enemies) {
         if (!e.active || this.now - e.orbHitAt < SKILL.orb.hitCooldown()) continue;
         if (Phaser.Math.Distance.Between(o.x, o.y, e.x, e.y) < e.def.radius + 14) {

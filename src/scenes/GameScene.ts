@@ -3,9 +3,11 @@ import { makeTextures } from '../textures';
 import { ENEMIES, HIT_CAP, type EnemyKind } from '../data/enemies';
 import { BASE_STATS, M, xpToNext, type RunStats } from '../data/stats';
 import { BOSS_ESCORT, REWARD, STAGES, type StageData } from '../data/stages';
-import { BASIC_TAGS, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
+import { BASIC_TAGS, evoMaterialFor, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
+import { evoOf, EVOLUTIONS } from '../data/skills10';
 import { Enemy, type EnemyAction } from '../objects/Enemy';
 import { Skills } from '../systems/Skills';
+import { NewSkills } from '../systems/NewSkills';
 import { BasicAttack, NO_TRAITS } from '../systems/BasicAttack';
 import { BASIC_VS_NORMAL_MULT } from '../data/basicAttack';
 import { BattleFx, FX, PALETTE } from '../fx/BattleFx';
@@ -78,13 +80,14 @@ const PLAYER_BLOCK_R = 28;
 function upgradeIcon(u: Upgrade, dragonId: string): string | null {
   if (u.kind === 'basic') return dragonId === 'red' ? 'skill-basic' : `basic-${dragonId}`; // 15차분: 14종 기본 공격 아이콘(미러·전설 3종은 아직 없음 → 그림이 없으면 이모지)
   if (u.kind === 'active') return `skill-${u.id}`;
+  if (u.kind === 'evolve') { const e = EVOLUTIONS.find((x) => x.id === u.id); return e ? `skill-${e.base}` : null; } // 진화: 바탕 스킬 그림 + 금테(카드)
   if (u.kind === 'passive') return `passive-${u.id}`;
   if (u.id === 'gold') return 'ui-gold';
   return null;
 }
 /** 카드 종류 색(그림 요청서 3: 기본공격 주황 · 액티브 남보라 · 패시브 청록) */
-const KIND_COLOR = { basic: 0xff8a3d, active: 0x6d5bd0, passive: 0x22b8a8, filler: 0x8a8f9e } as const;
-const KIND_LABEL = { basic: '기본 공격', active: '액티브', passive: '패시브', filler: '보급' } as const;
+const KIND_COLOR = { basic: 0xff8a3d, active: 0x6d5bd0, passive: 0x22b8a8, filler: 0x8a8f9e, evolve: 0xffc83d } as const;
+const KIND_LABEL = { basic: '기본 공격', active: '액티브', passive: '패시브', filler: '보급', evolve: '진화' } as const;
 type Mode = 'play' | 'choose' | 'paused' | 'clearing' | 'result' | 'ult' | 'revive'; // ult = 필살기 컷신 3초(게임 멈춤), revive = 쓰러짐 → 광고 부활 선택 창
 
 interface Hazard {
@@ -188,6 +191,7 @@ export class GameScene extends Phaser.Scene {
   private mode: Mode = 'play';
   private facing = new Phaser.Math.Vector2(0, -1);
   private skills!: Skills;
+  private newSkills!: NewSkills;
   private basic!: BasicAttack;
   private hudIcons: Phaser.GameObjects.GameObject[] = [];
   private hudIconSig = '';
@@ -459,6 +463,17 @@ export class GameScene extends Phaser.Scene {
       fx: this.fx,
       onFire: (angle) => this.onFire(angle),
       blocked: (x, y) => outsideArena(this.arena, x, y, 0) || hitsObstacle(this.arena, x, y, 0),
+      arena: this.arena,
+      outside: (x, y, margin) => outsideArena(this.arena, x, y, margin),
+      invuln: (ms) => (this.invincibleUntil = Math.max(this.invincibleUntil, this.time.now + ms)),
+      element: this.dragon.element,
+      eraseShot: (x, y, r) => {
+        const i = this.enemyShots.findIndex((s) => Math.hypot(s.img.x - x, s.img.y - y) < r + s.r);
+        if (i < 0) return false;
+        this.enemyShots[i].img.destroy();
+        this.enemyShots.splice(i, 1);
+        return true;
+      },
       heal: (pct) => {
         const amount = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * pct);
         if (amount <= 0) return;
@@ -468,6 +483,7 @@ export class GameScene extends Phaser.Scene {
     };
     this.basic = new BasicAttack(host, this.dragon.basic, this.basicTraits, built.perm);
     this.skills = new Skills(host);
+    this.newSkills = new NewSkills(host);
     if (this.runes.echo > 0) this.skills.echo = this.runes.echo;
     // 전용 스킬 성장 단계: 드래곤 영구 레벨 10·20·30(2026-11-21)
     this.signature = new Signature(host, this.dragon.id, built.signatureCdMult, () => this.basic.singleTargetDps(), (pct) => host.heal?.(pct), sigTier(built.own.level));
@@ -945,7 +961,7 @@ export class GameScene extends Phaser.Scene {
   /** 머리줄 아래 보유 스킬 그림 줄: 기본·액티브 한 줄, 패시브 한 줄. 레벨이 바뀔 때만 다시 그린다 */
   private drawSkillIcons(): void {
     const owned = UPGRADES.filter((u) => u.kind !== 'filler' && (this.upgradeLevels.get(u.id) ?? 0) > 0);
-    const sig = owned.map((u) => `${u.id}${this.upgradeLevels.get(u.id)}`).join(',');
+    const sig = owned.map((u) => `${u.id}${this.upgradeLevels.get(u.id)}`).join(',') + EVOLUTIONS.map((e) => this.upgradeLevels.get(e.id) ?? 0).join('');
     if (sig === this.hudIconSig) return;
     this.hudIconSig = sig;
     this.hudIcons.forEach((o) => o.destroy());
@@ -960,6 +976,8 @@ export class GameScene extends Phaser.Scene {
         if (key && this.textures.exists(key)) o.push(this.add.image(x, y, key).setDisplaySize(36, 36));
         else o.push(this.add.text(x, y, u.icon, { fontFamily: 'sans-serif', fontSize: '26px' }).setOrigin(0.5));
         o.push(ktext(this, x + 15, y + 13, `${this.upgradeLevels.get(u.id)}`, 14, COLOR.text, true, true).setOrigin(0.5));
+        const ev = evoOf(u.id);
+        if (ev && (this.upgradeLevels.get(ev.id) ?? 0) > 0) o.push(this.add.circle(x, y, 20).setStrokeStyle(3, 0xffd34d, 1)); // 진화한 스킬: 금테
         for (const g of o) (g as Phaser.GameObjects.Image).setScrollFactor(0).setDepth(UI_DEPTH + 1);
         this.hudIcons.push(...o);
       });
@@ -1111,6 +1129,7 @@ export class GameScene extends Phaser.Scene {
     this.signature.update(delta);
     this.basic.update(delta);
     this.skills.update(delta);
+    this.newSkills.update(delta);
     this.pullGems(false);
     this.mergeGems();
     this.updateItems();
@@ -1793,7 +1812,7 @@ export class GameScene extends Phaser.Scene {
       if (t.id === 'allBonus') add += v; // 오로라: 모든 피해 +10%
       if (spec.source === 'basic' && e.hp <= e.maxHp * 0.3) add += this.basicTraits.executeBonus; // 블랙: HP 30% 이하(특성 + 영구 성장)
     }
-    let m = (1 + add) * e.vulnMult * this.attackMult();
+    let m = (1 + add) * e.vulnMult * e.exposeMult * this.attackMult(); // exposeMult = 1.0.5 취약(가장 큰 값 하나)
     if (spec.source === 'basic' && e.rank === 'normal') m *= BASIC_VS_NORMAL_MULT; // 평타 체감(2026-11-24)
     if (spec.tag === 'burn' && this.runes.burn > 0) m *= 1 + this.runes.burn; // 화염의 인장 룬
     return m;
@@ -2002,7 +2021,7 @@ export class GameScene extends Phaser.Scene {
   private openStartChoice(): void {
     const total = this.hard?.startingSkillChoices ?? 3;
     const k = total - this.choiceQueue.filter((c) => c === 'start').length + 1;
-    const choices = rollOffer({ levels: this.upgradeLevels, playerLevel: k + 1, basicEverOffered: this.basicEverOffered }, () => this.rng.frac());
+    const choices = rollOffer({ levels: this.upgradeLevels, playerLevel: k + 1, basicEverOffered: this.basicEverOffered, start: true }, () => this.rng.frac());
     if (k === 2 && !choices.some((u) => u.kind === 'active' || u.id === 'reach' || u.id === 'amp')) {
       // 둘째 장 보장: 공격 또는 범위 강화가 없으면 마지막 장을 액티브 강화(또는 마력 확장)로
       const alt = UPGRADES.find((u) => u.kind === 'active' && (this.upgradeLevels.get(u.id) ?? 0) > 0 && (this.upgradeLevels.get(u.id) ?? 0) < u.maxLevel)
@@ -2066,11 +2085,12 @@ export class GameScene extends Phaser.Scene {
       const tag =
         isBox ? `Lv.${next - 1} → Lv.${next}${next === u.maxLevel ? (u.kind === 'basic' ? ' 진화!' : ' (최대)') : ''}` :
         u.kind === 'filler' ? '' :
+        u.kind === 'evolve' ? '진화!' :
         u.kind === 'basic' ? `Lv.${next}${next === u.maxLevel ? ' 진화!' : ''}` :
         next === 1 ? (u.kind === 'active' ? '새 스킬!' : '새 패시브!') :
         `Lv.${next}${next === u.maxLevel ? ' (최대)' : ''}`;
       const kc = KIND_COLOR[u.kind];
-      const card = add(plate(this, 360, y, 640, 182, { r: 24, gold: isBox, fill: 0x2b2442 }).setDepth(UI_DEPTH + 11));
+      const card = add(plate(this, 360, y, 640, 182, { r: 24, gold: isBox || u.kind === 'evolve', fill: u.kind === 'evolve' ? 0x3a2f14 : 0x2b2442 }).setDepth(UI_DEPTH + 11));
       const side = this.add.graphics();
       side.fillStyle(kc, 0.35).fillRoundedRect(-315, -83, 150, 166, { tl: 20, bl: 20, tr: 0, br: 0 });
       card.add(side);
@@ -2087,7 +2107,9 @@ export class GameScene extends Phaser.Scene {
       card.add(ktext(this, -140, 30, desc, 20, COLOR.textSub, true).setOrigin(0, 0.5).setWordWrapWidth(450).setAlign('left'));
       // 지금 보유한 스킬과 어울리는 카드
       const syn = synergyWith(u, this.upgradeLevels);
-      if (syn) {
+      const mat = evoMaterialFor(u, this.upgradeLevels); // 1.0.5: 진화가 가까운 스킬의 짝 패시브
+      if (mat) card.add(badge(this, 196, -94, `✨ 진화 재료 · ${mat}`, 0xb8860b));
+      else if (syn) {
         const sb = badge(this, 196, -94, `🔗 보유 스킬과 연계 · ${syn}`, 0x2e9d6a);
         card.add(sb);
       }
@@ -2262,6 +2284,7 @@ export class GameScene extends Phaser.Scene {
       this.burstLog.push({ at: this.elapsed, dmg });
     }
     this.hitLog.push({ at: Math.round(this.elapsed), dmg: Math.round(dmg), rank: src ? src.rank : mapKind ?? 'map', pattern });
+    dmg = this.newSkills.absorb(dmg); // 1.0.5 비늘 방벽: 상한 계산 뒤 보호막이 먼저 받음
     this.hp -= dmg;
     this.hurtLog.total += dmg;
     if (mapKind) this.hurtLog[mapKind] += dmg;
@@ -2567,7 +2590,9 @@ export class GameScene extends Phaser.Scene {
       const key = upgradeIcon(u, this.dragon.id);
       if (key && this.textures.exists(key)) add(this.add.image(cx - 110, cy, key).setDisplaySize(58, 58));
       else add(this.add.text(cx - 110, cy, u.icon, { fontFamily: 'sans-serif', fontSize: '40px' }).setOrigin(0.5));
-      add(ktext(this, cx - 70, cy - 13, u.name, 21, COLOR.text, true, true).setOrigin(0, 0.5));
+      const evo = u.kind === 'active' ? evoOf(u.id) : undefined;
+      const evolved = !!evo && (this.upgradeLevels.get(evo.id) ?? 0) > 0;
+      add(ktext(this, cx - 70, cy - 13, evolved ? `✨ ${evo!.name}` : u.name, 21, evolved ? COLOR.gold : COLOR.text, true, true).setOrigin(0, 0.5));
       add(ktext(this, cx - 70, cy + 17, `${KIND_LABEL[u.kind]} · Lv.${lv}${lv >= u.maxLevel ? ' (최대)' : `/${u.maxLevel}`}`, 16, COLOR.textSub, true).setOrigin(0, 0.5));
     });
 

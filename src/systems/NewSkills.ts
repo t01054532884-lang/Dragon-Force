@@ -1,0 +1,765 @@
+import Phaser from 'phaser';
+import type { Enemy } from '../objects/Enemy';
+import { M } from '../data/stats';
+import { SKILL10 } from '../data/skills10';
+import type { CombatHost } from './CombatHost';
+
+/**
+ * 1.0.5 전투 스킬 10종 + 그 진화 10종(기획팀 v0.3). 수치는 src/data/skills10.ts.
+ * 그림이 오기 전이라 모양은 도형(공용 그래픽 한 장에 매 프레임 다시 그림 — 오브젝트 수를 늘리지 않음).
+ * 모든 시간은 update()의 delta로만 흐른다(카드 고르는 동안 멈춤). 재사용 대기 × 고대의 시계, 범위 × 마력 확장.
+ */
+
+type Id = 'venom' | 'chain' | 'aegis' | 'gaze' | 'fang' | 'cyclone' | 'ricochet' | 'wyrmling' | 'fault' | 'reverse';
+const TICK = 250; // 지속 피해 판정 간격(ms)
+
+interface Seg { x: number; y: number; r: number; left: number; boom: boolean }
+interface Link { e: Enemy; left: number }
+interface Shard { o: Phaser.GameObjects.Arc; vx: number; vy: number; left: number; coef: number }
+interface Sweep { t: number; dur: number; beams: number; turns: number; r: number; hit: Set<number>; lv: number; prev: number }
+interface Cyc { x: number; y: number; r: number; dps: number; left: number; tx: number; ty: number; retarget: number; merged: boolean }
+interface Orb { o: Phaser.GameObjects.Arc; vx: number; vy: number; left: number; hits: number; last: Enemy | null; mult: number; extra: boolean; lv: number }
+interface Baby { o: Phaser.GameObjects.Arc; cd: number; state: 'follow' | 'dive' | 'back'; target: Enemy | null; x: number; y: number }
+interface Ring { cx: number; cy: number; r0: number; t: number; delay: number; hit: Set<number>; lv: number; evo: boolean }
+interface Pillar { x: number; y: number; r: number; left: number; block: boolean }
+interface Later { left: number; run: () => void }
+
+export class NewSkills {
+  private cd: Record<Id, number> = { venom: 0, chain: 0, aegis: 0, gaze: 0, fang: 0, cyclone: 0, ricochet: 0, wyrmling: 0, fault: 0, reverse: 0 };
+  private g: Phaser.GameObjects.Graphics;
+  private tick = 0;
+  private segs: Seg[] = [];
+  private lastDrop: { x: number; y: number } | null = null;
+  private links: Link[] = [];
+  private shards: Shard[] = [];
+  private sweeps: Sweep[] = [];
+  private cycs: Cyc[] = [];
+  private orbs: Orb[] = [];
+  private babies: Baby[] = [];
+  private rings: Ring[] = [];
+  private pillars: Pillar[] = [];
+  private later: Later[] = [];
+  private bites = new Map<number, number>();
+  private fangHealed = 0;
+  private nestKills = 0;
+  private fault = { draw: [] as { pts: { x: number; y: number }[]; left: number }[] };
+  /** 비늘 방벽 보호막(남은 양·남은 시간) */
+  shield = 0;
+  private shieldLeft = 0;
+
+  constructor(private h: CombatHost) {
+    this.g = h.scene.add.graphics().setDepth(7.8);
+  }
+
+  private lv(id: Id): number {
+    return this.h.level(id);
+  }
+  private evo(id: Id): boolean {
+    return this.h.level(`evo-${id}`) > 0;
+  }
+  private area(px: number): number {
+    return px * this.h.stats.areaMult;
+  }
+  private cool(ms: number): number {
+    return ms * this.h.stats.cooldownMult;
+  }
+  private live(): Enemy[] {
+    return this.h.enemies().filter((e) => e.active);
+  }
+  private dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  private nearest(x: number, y: number, list: Enemy[], max = Infinity, skip?: Enemy): Enemy | null {
+    let best: Enemy | null = null;
+    let bd = max;
+    for (const e of list) {
+      if (e === skip) continue;
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d < bd) {
+        bd = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  update(delta: number): void {
+    const enemies = this.live();
+    this.tick += delta;
+    const doTick = this.tick >= TICK;
+    if (doTick) this.tick -= TICK;
+    this.later = this.later.filter((l) => ((l.left -= delta) > 0 ? true : (l.run(), false)));
+
+    // 쿨다운형 발동
+    const fire: [Id, (lv: number, en: Enemy[]) => boolean, (lv: number) => number][] = [
+      ['chain', (l, en) => this.castChain(l, en), (l) => SKILL10.chain.interval(l)],
+      ['aegis', (l) => this.castAegis(l), (l) => SKILL10.aegis.interval(l)],
+      ['gaze', (l, en) => this.castGaze(l, en), () => SKILL10.gaze.interval()],
+      ['fang', (l, en) => this.castFang(l, en), (l) => SKILL10.fang.interval(l)],
+      ['cyclone', (l, en) => this.castCyclone(l, en), () => SKILL10.cyclone.interval()],
+      ['ricochet', (l, en) => this.castRicochet(l, en), (l) => SKILL10.ricochet.interval(l)],
+      ['fault', (l, en) => this.castFault(l, en), () => SKILL10.fault.interval()],
+      ['reverse', (l, en) => this.castReverse(l, en), () => SKILL10.reverse.interval()],
+    ];
+    for (const [id, cast, interval] of fire) {
+      const l = this.lv(id);
+      if (l === 0) continue;
+      this.cd[id] -= delta;
+      if (this.cd[id] > 0) continue;
+      if (cast(l, enemies)) this.cd[id] = Math.max(this.cd[id], -100) + this.cool(interval(l));
+    }
+
+    this.updateVenom(delta, enemies, doTick);
+    this.updateChains(delta, enemies, doTick);
+    this.updateAegis(delta);
+    this.updateShards(delta, enemies);
+    this.updateSweeps(delta, enemies);
+    this.updateCyclones(delta, enemies, doTick);
+    this.updateOrbs(delta, enemies);
+    this.updateBabies(delta, enemies);
+    this.updateRings(delta, enemies);
+    this.updatePillars(delta, enemies);
+    this.draw(delta);
+  }
+
+  // ───────── 🐍 맹독 궤적 ─────────
+  private updateVenom(delta: number, enemies: Enemy[], doTick: boolean): void {
+    const l = this.lv('venom');
+    const S = SKILL10.venom;
+    if (l > 0) {
+      const p = this.h.player;
+      if (!this.lastDrop || this.dist(p, this.lastDrop) >= S.dropEvery) {
+        this.lastDrop = { x: p.x, y: p.y };
+        if (this.segs.length < 80) this.segs.push({ x: p.x, y: p.y, r: this.area(S.width(l)) / 2 + 6, left: S.lifeMs(l), boom: this.segs.length % 2 === 0 });
+      }
+    }
+    const evo = this.evo('venom');
+    this.segs = this.segs.filter((s) => {
+      s.left -= delta;
+      if (s.left > 0) return true;
+      if (evo && s.boom) this.blast(s.x, s.y, 1.2 * M, 1.0, 'venom-plague', 0x7cb342, (e) => e.poison(0.2, 3000, 3));
+      return false;
+    });
+    if (!doTick || !this.segs.length || l === 0) return;
+    const coef = S.dps(l) * (TICK / 1000);
+    for (const e of enemies) {
+      const r = e.def.radius;
+      if (this.segs.some((s) => Math.abs(s.x - e.x) < s.r + r && Math.abs(s.y - e.y) < s.r + r && Math.hypot(s.x - e.x, s.y - e.y) < s.r + r)) {
+        if (S.poison(l)) e.poison(0.2, 3000, 3);
+        this.h.hit(e, { source: 'active', coef, tag: 'venom' });
+      }
+    }
+  }
+
+  // ───────── ⛓️ 그림자 사슬 ─────────
+  private castChain(l: number, enemies: Enemy[]): boolean {
+    const S = SKILL10.chain;
+    const p = this.h.player;
+    const pool = enemies.filter((e) => this.dist(p, e) < this.area(S.range())).sort((a, b) => b.hp - a.hp);
+    if (!pool.length) return false;
+    this.links = pool.slice(0, S.chains(l)).map((e) => ({ e, left: S.linkMs(l) }));
+    return true;
+  }
+
+  private updateChains(delta: number, enemies: Enemy[], doTick: boolean): void {
+    if (!this.links.length) return;
+    const l = this.lv('chain');
+    const S = SKILL10.chain;
+    const evo = this.evo('chain');
+    const p = this.h.player;
+    this.links = this.links.filter((k) => {
+      k.left -= delta;
+      const gone = !k.e.active || (!evo && this.dist(p, k.e) > this.area(S.range()) * 1.6);
+      if (k.left <= 0 && evo && k.e.active) this.blast(k.e.x, k.e.y, 2 * M, 3.0, 'chain-burst', 0x8e5bd0);
+      return k.left > 0 && !gone;
+    });
+    if (!doTick) return;
+    const t = TICK / 1000;
+    for (const k of this.links) {
+      if (S.vuln(l) > 0) k.e.expose('chain', S.vuln(l), TICK + 100);
+      this.h.hit(k.e, { source: 'active', coef: S.dps(l) * t, tag: 'chain' });
+      for (const e of enemies) {
+        if (e === k.e || !e.active) continue;
+        if (segDist(e.x, e.y, p.x, p.y, k.e.x, k.e.y) < e.def.radius + 10) {
+          if (evo && e.rank === 'normal') e.root(500);
+          this.h.hit(e, { source: 'active', coef: S.lineDps() * t, tag: 'chain' });
+        }
+      }
+    }
+  }
+
+  // ───────── 🧱 비늘 방벽 ─────────
+  private castAegis(l: number): boolean {
+    this.shield = this.h.stats.maxHp * SKILL10.aegis.shield(l);
+    this.shieldLeft = SKILL10.aegis.shieldMs();
+    return true;
+  }
+
+  /** 받는 피해(상한 계산 뒤)를 보호막이 먼저 받는다. 남은 피해를 돌려준다 */
+  absorb(dmg: number): number {
+    if (this.shield <= 0 || dmg <= 0) return dmg;
+    const used = Math.min(this.shield, dmg);
+    this.shield -= used;
+    if (this.shield <= 0.01) this.breakShield(true);
+    return dmg - used;
+  }
+
+  private breakShield(broken: boolean): void {
+    this.shield = 0;
+    this.shieldLeft = 0;
+    const l = this.lv('aegis');
+    if (l === 0) return;
+    const evo = this.evo('aegis');
+    if (evo && broken) this.h.invuln?.(600);
+    const n = SKILL10.aegis.shards(l);
+    for (let ring = 0; ring < (evo && broken ? 2 : 1); ring++) {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + ring * (Math.PI / n);
+        this.shard(this.h.player.x, this.h.player.y, a, 520 - ring * 120, SKILL10.aegis.shardCoef(l), 0x9ad0ff);
+      }
+    }
+  }
+
+  private updateAegis(delta: number): void {
+    if (this.shieldLeft <= 0) return;
+    this.shieldLeft -= delta;
+    if (this.shieldLeft <= 0 && this.shield > 0) this.breakShield(false);
+  }
+
+  private shard(x: number, y: number, a: number, speed: number, coef: number, color: number): void {
+    if (this.shards.length > 60) return;
+    const o = this.h.scene.add.circle(x, y, 6, color, 1).setDepth(9).setStrokeStyle(2, 0xffffff, 0.9);
+    this.shards.push({ o, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, left: 700, coef });
+  }
+
+  private updateShards(delta: number, enemies: Enemy[]): void {
+    const dt = delta / 1000;
+    this.shards = this.shards.filter((s) => {
+      s.left -= delta;
+      s.o.x += s.vx * dt;
+      s.o.y += s.vy * dt;
+      const hit = s.left > 0 && enemies.find((e) => e.active && Math.hypot(s.o.x - e.x, s.o.y - e.y) < e.def.radius + 8);
+      if (hit) this.h.hit(hit, { source: 'active', coef: s.coef, tag: 'aegis' });
+      if (hit || s.left <= 0) {
+        s.o.destroy();
+        return false;
+      }
+      return true;
+    });
+  }
+
+  // ───────── 👁️ 석화의 눈길 ─────────
+  private castGaze(l: number, enemies: Enemy[]): boolean {
+    const S = SKILL10.gaze;
+    const r = this.area(S.radius(l));
+    if (!enemies.some((e) => this.dist(this.h.player, e) < r + e.def.radius)) return false;
+    const turns = this.evo('gaze') ? 2 : 1;
+    this.sweeps.push({ t: 0, dur: S.sweepMs() * turns, beams: S.beams(l), turns, r, hit: new Set(), lv: l, prev: 0 });
+    return true;
+  }
+
+  private updateSweeps(delta: number, enemies: Enemy[]): void {
+    if (!this.sweeps.length) return;
+    const S = SKILL10.gaze;
+    const p = this.h.player;
+    const petrify = this.evo('gaze') ? 2500 : 0;
+    this.sweeps = this.sweeps.filter((sw) => {
+      sw.t = Math.min(sw.dur, sw.t + delta);
+      const a1 = (sw.t / sw.dur) * Math.PI * 2 * sw.turns;
+      const a0 = sw.prev;
+      sw.prev = a1;
+      for (const e of enemies) {
+        const d = this.dist(p, e);
+        if (d > sw.r + e.def.radius) continue;
+        const ang = Math.atan2(e.y - p.y, e.x - p.x);
+        for (let b = 0; b < sw.beams; b++) {
+          const off = (b / sw.beams) * Math.PI * 2;
+          if (!angleBetween(ang, a0 + off, a1 + off)) continue;
+          // 두 바퀴(진화)면 바퀴마다 한 번씩
+          const key = e.uid * 4 + Math.floor((a1 + off) / (Math.PI * 2)) % 4;
+          if (sw.hit.has(key)) continue;
+          sw.hit.add(key);
+          const ms = petrify || S.petrifyMs(sw.lv);
+          if (e.rank === 'normal') {
+            e.root(ms);
+            e.expose('gaze', S.vuln(sw.lv), ms);
+          } else e.root(ms); // 엘리트·보스: 15% 둔화 1초(속박 규칙)
+          this.h.hit(e, { source: 'active', coef: S.coef(sw.lv), tag: 'gaze' });
+        }
+      }
+      return sw.t < sw.dur;
+    });
+  }
+
+  // ───────── 🦷 용의 이빨 ─────────
+  private castFang(l: number, enemies: Enemy[]): boolean {
+    const S = SKILL10.fang;
+    const p = this.h.player;
+    const range = S.range();
+    const near = enemies.filter((e) => this.dist(p, e) < range + e.def.radius);
+    if (!near.length) return false;
+    const byDist = (a: Enemy, b: Enemy) => this.dist(p, a) - this.dist(p, b);
+    const exec = S.execute(l) ? near.filter((e) => e.rank === 'normal' && e.hp <= e.maxHp * S.executeAt()).sort(byDist)[0] : undefined;
+    const big = near.filter((e) => e.rank !== 'normal').sort(byDist)[0];
+    const target = exec ?? big ?? near.filter((e) => e.rank === 'normal').sort((a, b) => b.hp - a.hp)[0];
+    if (!target) return false;
+    this.bite(target, l, !!exec);
+    if (S.double(l)) this.later.push({ left: 300, run: () => target.active && this.bite(target, l, false) });
+    return true;
+  }
+
+  private bite(e: Enemy, l: number, execute: boolean): void {
+    const S = SKILL10.fang;
+    this.jawFx(e.x, e.y);
+    if (execute && this.h.kill) {
+      this.h.kill(e, 'fang');
+      return;
+    }
+    let coef = S.coef(l);
+    if (this.evo('fang') && e.rank !== 'normal') {
+      const n = (this.bites.get(e.uid) ?? 0) + 1;
+      this.bites.set(e.uid, n);
+      if (n % 3 === 0) coef *= 2;
+      // 흡혈: 준 피해(어림)의 2%, 판당 최대 HP 30%까지
+      const heal = Math.min(this.h.stats.attack * coef * this.h.stats.skillDamageMult * 0.02, this.h.stats.maxHp * 0.3 - this.fangHealed);
+      if (heal > 0 && this.h.heal) {
+        this.fangHealed += heal;
+        this.h.heal(heal / this.h.stats.maxHp);
+      }
+    }
+    e.expose('fang', S.vuln(l), S.vulnMs());
+    this.h.hit(e, { source: 'active', coef, tag: 'fang' });
+  }
+
+  private jawFx(x: number, y: number): void {
+    const sc = this.h.scene;
+    for (const s of [-1, 1]) {
+      const j = sc.add.triangle(x, y + s * 40, -26, 0, 26, 0, 0, s * -22, 0xf5f5f5, 1).setDepth(9).setStrokeStyle(3, 0x5d4037, 1);
+      sc.tweens.add({ targets: j, y, duration: 120, ease: 'Quad.In', onComplete: () => sc.tweens.add({ targets: j, alpha: 0, duration: 140, onComplete: () => j.destroy() }) });
+    }
+  }
+
+  // ───────── 🌀 떠도는 회오리 ─────────
+  private castCyclone(l: number, enemies: Enemy[]): boolean {
+    if (!enemies.length) return false;
+    const S = SKILL10.cyclone;
+    const evo = this.evo('cyclone');
+    const cap = evo ? 3 : S.count(l) * 2;
+    const p = this.h.player;
+    for (let i = 0; i < S.count(l) && this.cycs.length < cap; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.cycs.push({ x: p.x + Math.cos(a) * 80, y: p.y + Math.sin(a) * 80, r: this.area(S.radius(l)), dps: S.dps(l), left: S.lifeMs(), tx: p.x, ty: p.y, retarget: 0, merged: false });
+    }
+    return true;
+  }
+
+  private updateCyclones(delta: number, enemies: Enemy[], doTick: boolean): void {
+    if (!this.cycs.length) return;
+    const l = this.lv('cyclone');
+    const S = SKILL10.cyclone;
+    const dt = delta / 1000;
+    // 진화(폭풍 군단): 둘이 닿으면 합체(반지름 ×1.5, 초당 피해 ×1.6, 남은 시간 = 긴 쪽 + 2초), 합체한 것은 다시 합체하지 않음
+    if (this.evo('cyclone')) {
+      for (let i = 0; i < this.cycs.length; i++) for (let j = i + 1; j < this.cycs.length; j++) {
+        const a = this.cycs[i];
+        const b = this.cycs[j];
+        if (a.merged || b.merged || this.dist(a, b) > a.r + b.r) continue;
+        a.x = (a.x + b.x) / 2;
+        a.y = (a.y + b.y) / 2;
+        a.r *= 1.5;
+        a.dps *= 1.6;
+        a.left = Math.max(a.left, b.left) + 2000;
+        a.merged = true;
+        b.left = 0;
+        b.dps = 0;
+      }
+    }
+    for (const c of this.cycs) {
+      c.left -= delta;
+      if ((c.retarget -= delta) <= 0 && enemies.length) {
+        c.retarget = 1000;
+        // 적이 많은 쪽: 무작위 6마리 중 주변 적이 가장 많은 적
+        let best = enemies[0];
+        let bn = -1;
+        for (let k = 0; k < 6; k++) {
+          const e = enemies[Math.floor(Math.random() * enemies.length)];
+          const n = enemies.filter((o) => Math.abs(o.x - e.x) < 150 && Math.abs(o.y - e.y) < 150).length;
+          if (n > bn) {
+            bn = n;
+            best = e;
+          }
+        }
+        c.tx = best.x;
+        c.ty = best.y;
+      }
+      const d = Math.hypot(c.tx - c.x, c.ty - c.y) || 1;
+      c.x += ((c.tx - c.x) / d) * S.speed() * dt;
+      c.y += ((c.ty - c.y) / d) * S.speed() * dt;
+      // 약하게 끌어당김(일반 적만)
+      for (const e of enemies) {
+        if (e.rank !== 'normal') continue;
+        const ed = Math.hypot(c.x - e.x, c.y - e.y);
+        if (ed < c.r * 1.8 && ed > 4) e.setPosition(e.x + ((c.x - e.x) / ed) * S.pull() * dt, e.y + ((c.y - e.y) / ed) * S.pull() * dt);
+      }
+    }
+    if (doTick) {
+      // 겹쳐도 한 번만: 적마다 닿은 회오리 중 가장 큰 초당 피해
+      const t = TICK / 1000;
+      for (const e of enemies) {
+        let best = 0;
+        for (const c of this.cycs) if (c.left > 0 && Math.hypot(c.x - e.x, c.y - e.y) < c.r + e.def.radius) best = Math.max(best, c.dps);
+        if (best > 0) this.h.hit(e, { source: 'active', coef: best * t, tag: 'cyclone' });
+      }
+    }
+    this.cycs = this.cycs.filter((c) => {
+      if (c.left > 0) return true;
+      if (c.dps > 0 && S.endBurst(l) > 0) this.blast(c.x, c.y, c.r * 1.2, S.endBurst(l), 'cyclone', 0xc8f7e1);
+      return false;
+    });
+  }
+
+  // ───────── 🔮 도탄 구슬 ─────────
+  private castRicochet(l: number, enemies: Enemy[]): boolean {
+    const S = SKILL10.ricochet;
+    const p = this.h.player;
+    const t = this.nearest(p.x, p.y, enemies, 10 * M);
+    if (!t) return false;
+    const evo = this.evo('ricochet');
+    for (let i = 0; i < S.orbs(l); i++) {
+      const a = Math.atan2(t.y - p.y, t.x - p.x) + (i - (S.orbs(l) - 1) / 2) * 0.35;
+      const o = this.h.scene.add.circle(p.x, p.y, 9, 0xb388ff, 1).setDepth(9).setStrokeStyle(3, 0xffffff, 0.95);
+      this.orbs.push({ o, vx: Math.cos(a) * S.speed(), vy: Math.sin(a) * S.speed(), left: S.lifeMs(), hits: evo ? 7 : S.hits(l), last: null, mult: 1, extra: evo, lv: l });
+    }
+    return true;
+  }
+
+  private updateOrbs(delta: number, enemies: Enemy[]): void {
+    if (!this.orbs.length) return;
+    const S = SKILL10.ricochet;
+    const dt = delta / 1000;
+    const A = this.h.arena;
+    const evo = this.evo('ricochet');
+    this.orbs = this.orbs.filter((b) => {
+      b.left -= delta;
+      b.o.x += b.vx * dt;
+      b.o.y += b.vy * dt;
+      // 벽(전장 경계)만 반사 — 기둥·바위 같은 장애물은 통과(끼이지 않게, 기획서 4-3)
+      if (A && this.h.outside?.(b.o.x, b.o.y, 10)) {
+        const nx = b.o.x - A.x;
+        const ny = b.o.y - A.y;
+        const nl = Math.hypot(nx, ny) || 1;
+        const dot = (b.vx * nx + b.vy * ny) / nl;
+        if (dot > 0) {
+          b.vx -= (2 * dot * nx) / nl;
+          b.vy -= (2 * dot * ny) / nl;
+        }
+        // 안쪽으로 조금 밀어 넣어 다음 프레임에 다시 걸리지 않게
+        b.o.x -= (nx / nl) * 8;
+        b.o.y -= (ny / nl) * 8;
+        b.last = null;
+        b.hits--;
+        if (evo) b.mult = Math.min(1.5, b.mult + 0.1);
+      } else {
+        const hit = enemies.find((e) => e.active && e !== b.last && Math.hypot(b.o.x - e.x, b.o.y - e.y) < e.def.radius + 9);
+        if (hit) {
+          this.h.hit(hit, { source: 'active', coef: S.coef(b.lv) * b.mult, tag: 'ricochet' });
+          b.hits--;
+          b.last = hit;
+          if (evo) b.mult = Math.min(1.5, b.mult + 0.1);
+          const next = this.nearest(b.o.x, b.o.y, enemies.filter((e) => e.active), this.area(S.redirect()), hit);
+          const sp = Math.hypot(b.vx, b.vy);
+          if (next) {
+            const a = Math.atan2(next.y - b.o.y, next.x - b.o.x);
+            b.vx = Math.cos(a) * sp;
+            b.vy = Math.sin(a) * sp;
+          } else {
+            // 입사각 반사(적 중심 기준)
+            const nx = b.o.x - hit.x;
+            const ny = b.o.y - hit.y;
+            const nl = Math.hypot(nx, ny) || 1;
+            const dot = (b.vx * nx + b.vy * ny) / nl;
+            if (dot < 0) {
+              b.vx -= (2 * dot * nx) / nl;
+              b.vy -= (2 * dot * ny) / nl;
+            }
+          }
+        }
+      }
+      // 무한 반사: 마지막 충돌 뒤 가까운 적에게 한 번 더
+      if (b.hits <= 0 && b.extra) {
+        b.extra = false;
+        const next = this.nearest(b.o.x, b.o.y, enemies.filter((e) => e.active), 8 * M, b.last ?? undefined);
+        if (next) {
+          b.hits = 1;
+          const a = Math.atan2(next.y - b.o.y, next.x - b.o.x);
+          const sp = Math.hypot(b.vx, b.vy);
+          b.vx = Math.cos(a) * sp;
+          b.vy = Math.sin(a) * sp;
+        }
+      }
+      if (b.hits <= 0 || b.left <= 0) {
+        b.o.destroy();
+        return false;
+      }
+      return true;
+    });
+  }
+
+  // ───────── 🐣 새끼 용 ─────────
+  private updateBabies(delta: number, enemies: Enemy[]): void {
+    const l = this.lv('wyrmling');
+    const S = SKILL10.wyrmling;
+    const want = l > 0 ? S.count(l) : 0;
+    const p = this.h.player;
+    while (this.babies.length < want) {
+      const o = this.h.scene.add.circle(p.x, p.y, 11, 0xffb74d, 1).setDepth(9.5).setStrokeStyle(3, 0x5d4037, 1);
+      this.babies.push({ o, cd: 800 + this.babies.length * 700, state: 'follow', target: null, x: p.x, y: p.y });
+    }
+    if (!want) return;
+    const dt = delta / 1000;
+    const nest = this.evo('wyrmling') ? 1 + Math.min(0.5, Math.floor(this.nestKills / 10) * 0.1) : 1;
+    this.babies.forEach((b, i) => {
+      const home = { x: p.x + Math.cos(i * 2.1 + 0.6) * 46, y: p.y - 30 + Math.sin(i * 2.1 + 0.6) * 22 };
+      if (b.state === 'follow') {
+        b.x += (home.x - b.x) * Math.min(1, dt * 8);
+        b.y += (home.y - b.y) * Math.min(1, dt * 8);
+        if ((b.cd -= delta) <= 0) {
+          const t = this.nearest(b.x, b.y, enemies, this.area(S.range()));
+          if (t) {
+            b.target = t;
+            b.state = 'dive';
+          } else b.cd = 300;
+        }
+      } else if (b.state === 'dive') {
+        const t = b.target;
+        if (!t || !t.active) {
+          b.state = 'back';
+        } else {
+          const d = Math.hypot(t.x - b.x, t.y - b.y) || 1;
+          b.x += ((t.x - b.x) / d) * 760 * dt;
+          b.y += ((t.y - b.y) / d) * 760 * dt;
+          if (d < t.def.radius + 12) {
+            if (S.status(l)) this.status(t);
+            if (this.h.hit(t, { source: 'active', coef: S.coef(l) * nest, tag: 'wyrmling' })) this.nestKills++;
+            b.state = 'back';
+          }
+        }
+      } else {
+        const d = Math.hypot(home.x - b.x, home.y - b.y) || 1;
+        b.x += ((home.x - b.x) / d) * 700 * dt;
+        b.y += ((home.y - b.y) / d) * 700 * dt;
+        if (d < 14) {
+          b.state = 'follow';
+          b.cd = this.cool(S.interval());
+        }
+      }
+      b.o.setPosition(b.x, b.y);
+    });
+  }
+
+  /** 새끼 용 Lv.5: 출격 드래곤 속성 상태이상(불 → 화상, 독·숲 → 중독, 그 밖 → 둔화) */
+  private status(e: Enemy): void {
+    const el = this.h.element ?? '';
+    if (el === 'fire' || el === 'dragonking' || el === 'forge') e.burn(0.2, 3000, 3);
+    else if (el === 'poison' || el === 'forest') e.poison(0.2, 3000, 3);
+    else e.slow(0.3, 1500);
+  }
+
+  // ───────── 🪨 대지 균열 ─────────
+  private castFault(l: number, enemies: Enemy[]): boolean {
+    const S = SKILL10.fault;
+    const p = this.h.player;
+    const len = this.area(S.length(l));
+    const near = enemies.filter((e) => this.dist(p, e) < len);
+    if (!near.length) return false;
+    // 적 많은 방향: 8방향 중 그 방향 부채꼴(±25°)에 가장 많은 쪽
+    let dir = 0;
+    let bn = -1;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const n = near.filter((e) => Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(e.y - p.y, e.x - p.x) - a)) < 0.44).length;
+      if (n > bn) {
+        bn = n;
+        dir = a;
+      }
+    }
+    const evo = this.evo('fault');
+    const n = evo ? 3 : S.branches(l);
+    const spread = n === 1 ? [0] : n === 2 ? [-0.3, 0.3] : [-0.44, 0, 0.44];
+    const hit = new Set<number>();
+    for (const off of spread) {
+      const a = dir + off;
+      const ex = p.x + Math.cos(a) * len;
+      const ey = p.y + Math.sin(a) * len;
+      for (const e of enemies) {
+        if (hit.has(e.uid) || !e.active) continue;
+        if (segDist(e.x, e.y, p.x, p.y, ex, ey) < S.width() / 2 + e.def.radius) {
+          hit.add(e.uid);
+          if (S.slow(l) > 0) e.slow(S.slow(l), 2000);
+          this.h.hit(e, { source: 'active', coef: S.coef(l), tag: 'fault' });
+        }
+      }
+      // 끝 돌기둥: 밀쳐냄(진화면 3초 동안 적을 막음)
+      const pr = S.pillarR();
+      for (const e of enemies) if (e.active && Math.hypot(e.x - ex, e.y - ey) < pr + e.def.radius + 20) e.knock(e.x - ex, e.y - ey, 420, 160);
+      this.pillars.push({ x: ex, y: ey, r: pr, left: evo ? 3000 : 600, block: evo });
+      const pts = [{ x: p.x, y: p.y }];
+      for (let s = 1; s <= 8; s++) {
+        const t = s / 8;
+        const j = s < 8 ? (s % 2 ? 1 : -1) * 16 : 0;
+        pts.push({ x: p.x + Math.cos(a) * len * t - Math.sin(a) * j, y: p.y + Math.sin(a) * len * t + Math.cos(a) * j });
+      }
+      this.fault.draw.push({ pts, left: 500 });
+    }
+    this.h.scene.cameras.main.shake(90, 0.003);
+    return true;
+  }
+
+  private updatePillars(delta: number, enemies: Enemy[]): void {
+    this.fault.draw = this.fault.draw.filter((d) => (d.left -= delta) > 0);
+    this.pillars = this.pillars.filter((pl) => {
+      pl.left -= delta;
+      if (pl.block) {
+        for (const e of enemies) {
+          if (e.rank !== 'normal' && e.rank !== 'elite') continue;
+          const d = Math.hypot(e.x - pl.x, e.y - pl.y);
+          const min = pl.r + e.def.radius;
+          if (d < min && d > 0.01) e.setPosition(pl.x + ((e.x - pl.x) / d) * min, pl.y + ((e.y - pl.y) / d) * min);
+        }
+      }
+      return pl.left > 0;
+    });
+  }
+
+  // ───────── 🌊 역류 파동 ─────────
+  private castReverse(l: number, enemies: Enemy[]): boolean {
+    const S = SKILL10.reverse;
+    const p = this.h.player;
+    const r0 = this.area(S.radius(l));
+    if (!enemies.some((e) => this.dist(p, e) < r0 + e.def.radius)) return false;
+    const evo = this.evo('reverse');
+    const n = evo ? 3 : S.rings(l);
+    for (let i = 0; i < n; i++) this.rings.push({ cx: p.x, cy: p.y, r0, t: 0, delay: i * S.gapMs(), hit: new Set(), lv: l, evo });
+    return true;
+  }
+
+  private updateRings(delta: number, enemies: Enemy[]): void {
+    if (!this.rings.length) return;
+    const S = SKILL10.reverse;
+    const dur = S.shrinkMs();
+    this.rings = this.rings.filter((rg) => {
+      if (rg.delay > 0) {
+        rg.delay -= delta;
+        return true;
+      }
+      const rPrev = rg.r0 * (1 - rg.t / dur);
+      rg.t = Math.min(dur, rg.t + delta);
+      const rNow = rg.r0 * (1 - rg.t / dur);
+      // 고리가 이번 프레임에 지나간 띠(rNow ~ rPrev) 안의 적, 고리 하나당 한 번만
+      for (const e of enemies) {
+        if (rg.hit.has(e.uid)) continue;
+        const d = Math.hypot(e.x - rg.cx, e.y - rg.cy);
+        if (d > rPrev + e.def.radius || d < rNow - e.def.radius) continue;
+        rg.hit.add(e.uid);
+        const inner = rg.evo ? 1 + 0.5 * (1 - Math.min(1, d / rg.r0)) : 1;
+        this.h.hit(e, { source: 'active', coef: S.coef(rg.lv) * inner, tag: 'reverse' });
+      }
+      return rg.t < dur;
+    });
+  }
+
+  /** 원형 폭발(진화 효과 공통) */
+  private blast(x: number, y: number, r: number, coef: number, tag: string, color: number, also?: (e: Enemy) => void): void {
+    const rr = this.area(r);
+    for (const e of this.live()) {
+      if (Math.hypot(e.x - x, e.y - y) < rr + e.def.radius) {
+        also?.(e);
+        this.h.hit(e, { source: 'active', coef, tag });
+      }
+    }
+    const sc = this.h.scene;
+    const c = sc.add.circle(x, y, rr * 0.4, color, 0.55).setDepth(8.5);
+    sc.tweens.add({ targets: c, radius: rr, alpha: 0, duration: 260, onComplete: () => c.destroy() });
+  }
+
+  // ───────── 그리기(공용 그래픽 한 장) ─────────
+  private spin = 0;
+  private draw(delta: number): void {
+    const g = this.g.clear();
+    this.spin += delta / 1000;
+    const p = this.h.player;
+    // 독 띠
+    if (this.segs.length) {
+      g.fillStyle(0x76d275, 0.32);
+      for (const s of this.segs) g.fillCircle(s.x, s.y, s.r * Math.min(1, s.left / 400 + 0.4));
+    }
+    // 사슬
+    for (const k of this.links) {
+      g.lineStyle(7, 0x2a1640, 0.9).lineBetween(p.x, p.y, k.e.x, k.e.y);
+      g.lineStyle(3, 0xb388ff, 1).lineBetween(p.x, p.y, k.e.x, k.e.y);
+    }
+    // 보호막
+    if (this.shield > 0) {
+      g.lineStyle(4, 0x9ad0ff, 0.85).strokeCircle(p.x, p.y, 40);
+      g.fillStyle(0x9ad0ff, 0.12).fillCircle(p.x, p.y, 40);
+    }
+    // 석화 빛줄기
+    for (const sw of this.sweeps) {
+      for (let b = 0; b < sw.beams; b++) {
+        const a = sw.prev + (b / sw.beams) * Math.PI * 2;
+        g.lineStyle(10, 0xfff59d, 0.35).lineBetween(p.x, p.y, p.x + Math.cos(a) * sw.r, p.y + Math.sin(a) * sw.r);
+        g.lineStyle(3, 0xffffff, 0.95).lineBetween(p.x, p.y, p.x + Math.cos(a) * sw.r, p.y + Math.sin(a) * sw.r);
+      }
+    }
+    // 회오리
+    for (const c of this.cycs) {
+      g.fillStyle(0xc8f7e1, 0.22).fillCircle(c.x, c.y, c.r);
+      g.lineStyle(3, 0xe8fff6, 0.85);
+      for (let k = 0; k < 3; k++) g.beginPath().arc(c.x, c.y, c.r * (0.4 + k * 0.25), this.spin * 6 + k, this.spin * 6 + k + 2.2).strokePath();
+    }
+    // 대지 균열·돌기둥
+    for (const d of this.fault.draw) {
+      g.lineStyle(9, 0x4e342e, Math.min(1, d.left / 300)).strokePoints(d.pts as unknown as Phaser.Math.Vector2[]);
+      g.lineStyle(3, 0xffb74d, Math.min(1, d.left / 300)).strokePoints(d.pts as unknown as Phaser.Math.Vector2[]);
+    }
+    for (const pl of this.pillars) {
+      g.fillStyle(0x8d6e63, 0.95).fillCircle(pl.x, pl.y, pl.r * 0.8);
+      g.lineStyle(3, 0x3e2723, 1).strokeCircle(pl.x, pl.y, pl.r * 0.8);
+    }
+    // 역류 고리
+    for (const rg of this.rings) {
+      if (rg.delay > 0) continue;
+      const r = rg.r0 * (1 - rg.t / SKILL10.reverse.shrinkMs());
+      g.lineStyle(12, 0x4fc3f7, 0.25).strokeCircle(rg.cx, rg.cy, r);
+      g.lineStyle(4, 0xe1f5fe, 0.95).strokeCircle(rg.cx, rg.cy, r);
+    }
+  }
+
+  /** 장면이 끝날 때(오브젝트는 장면과 함께 지워지지만 목록도 비움) */
+  destroy(): void {
+    for (const s of this.shards) s.o.destroy();
+    for (const o of this.orbs) o.o.destroy();
+    for (const b of this.babies) b.o.destroy();
+    this.g.destroy();
+  }
+}
+
+/** 점(px,py)과 선분(ax,ay)-(bx,by) 사이 거리 */
+export function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const L = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+/** 각 ang가 a0에서 a1(시계 방향, a1 ≥ a0)으로 지나간 구간 안인가 */
+export function angleBetween(ang: number, a0: number, a1: number): boolean {
+  const TAU = Math.PI * 2;
+  if (a1 - a0 >= TAU) return true;
+  const n = (v: number) => ((v % TAU) + TAU) % TAU;
+  const s = n(a0);
+  const e = s + (a1 - a0);
+  const x = n(ang);
+  return (x >= s && x <= e) || (x + TAU >= s && x + TAU <= e);
+}

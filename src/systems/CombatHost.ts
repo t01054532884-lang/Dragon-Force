@@ -24,4 +24,14 @@ export interface CombatHost {
   onFire?(angle: number): void;
   /** 이 자리가 벽 밖이거나 장애물 안이면 true — 드래곤 탄은 여기서 사라진다(제작자 2026-11-26: 장애물을 통과하지 않게) */
   blocked?(x: number, y: number): boolean;
+  /** 1.0.5 전투 스킬: 전장 중심·반지름(도탄 구슬 벽 반사) */
+  arena?: { x: number; y: number; r: number };
+  /** 1.0.5: 전장 경계 밖인가(장애물은 보지 않음 — 도탄 구슬은 장애물을 통과) */
+  outside?(x: number, y: number, margin: number): boolean;
+  /** 1.0.5: ms 동안 드래곤 무적(역린) */
+  invuln?(ms: number): void;
+  /** 1.0.5: 출격 드래곤 속성(새끼 용 Lv.5 상태이상) */
+  element?: string;
+  /** 1.0.5: 이 자리 근처의 적 탄 하나를 지운다(용의 수호환). 지웠으면 true */
+  eraseShot?(x: number, y: number, r: number): boolean;
 }
