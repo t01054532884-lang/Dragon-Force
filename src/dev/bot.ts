@@ -139,6 +139,7 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
         s.pickChoice(bi);
       }
       if (s.mode === 'paused') s.closePause(); // 창이 숨겨지면 게임이 스스로 일시정지함
+      if (s.mode === 'tut') s.tutDone(); // 첫 전투 튜토리얼 안내(쉬움 1단계 첫 판)는 건너뜀
       if (s.mode === 'result') break;
       if (s.mode === 'play') steer(s, opt);
       if (!atBoss && (s.director.bosses?.length ?? 0) > 0) snapBoss();

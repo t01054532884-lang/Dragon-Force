@@ -36,7 +36,7 @@ import { claimablePass, syncPass } from '../systems/Pass';
 import { claimableRubyPass } from '../systems/RubyPass';
 import { claimableNd, syncNd } from '../systems/NdPass';
 import { ND_PASS, ndEnd, ndMaxValuePct, ndOpen, ndPopupDue, ndPopupHideUntil } from '../data/ndPass';
-import { tutorialDone } from '../data/tutorial';
+import { LOBBY_TUT_TEXT, lobbyTutorialDue } from '../data/tutorial';
 import { rubyPassValuePct } from '../data/rubyPass';
 import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/activity';
 import { fullH } from '../ui/layout';
@@ -66,6 +66,8 @@ const LV_PROMO = [5, 10, 15, 20, 25, 30];
 export class LobbyScene extends Phaser.Scene {
   /** 0 = 앱을 막 켬 → 가장 최근에 열린(가장 높은) 단계로 시작(제작자 피드백 2026-11-25: 껐다 켜면 1단계로 돌아가 있었음) */
   private stageId = 0;
+  /** 로비 튜토리얼 중(쉬움 1단계 클리어·건너뛰기 전) — src/data/tutorial.ts lobbyTutorialDue */
+  private lobbyTut = false;
   /** 개발용(?dev=1)으로 잠긴 난이도를 고른 경우(저장하지 않는 시험 플레이) */
   private devDiff: Difficulty | null = null;
   private exitLayer: Phaser.GameObjects.GameObject[] = [];
@@ -97,12 +99,13 @@ export class LobbyScene extends Phaser.Scene {
       return true;
     }
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => (this.exitLayer.push(o), o);
-    add(this.add.rectangle(360, 640, 720, fullH(this), 0x000000, 0.7).setInteractive().setDepth(500));
-    add(plate(this, 360, 640, 560, 340, { r: 28 }).setDepth(501));
-    add(text(this, 360, 570, '게임을 종료할까요?', TYPE.title, COLOR.text, true, true).setOrigin(0.5).setDepth(502));
-    add(text(this, 360, 622, '진행 상황은 저장돼 있어요', TYPE.caption, COLOR.textSub).setOrigin(0.5).setDepth(502));
-    add(button(this, 250, 720, 200, 84, '취소', () => this.closeExit(), { kind: 'secondary', size: TYPE.body }).root.setDepth(502));
-    add(button(this, 470, 720, 200, 84, '종료', () => platform.exit(), { kind: 'danger', size: TYPE.body }).root.setDepth(502));
+    const dz = this.lobbyTut ? 1000 : 0; // 로비 튜토리얼의 어두운 막(1100)보다 위에
+    add(this.add.rectangle(360, 640, 720, fullH(this), 0x000000, 0.7).setInteractive().setDepth(500 + dz));
+    add(plate(this, 360, 640, 560, 340, { r: 28 }).setDepth(501 + dz));
+    add(text(this, 360, 570, '게임을 종료할까요?', TYPE.title, COLOR.text, true, true).setOrigin(0.5).setDepth(502 + dz));
+    add(text(this, 360, 622, '진행 상황은 저장돼 있어요', TYPE.caption, COLOR.textSub).setOrigin(0.5).setDepth(502 + dz));
+    add(button(this, 250, 720, 200, 84, '취소', () => this.closeExit(), { kind: 'secondary', size: TYPE.body }).root.setDepth(502 + dz));
+    add(button(this, 470, 720, 200, 84, '종료', () => platform.exit(), { kind: 'danger', size: TYPE.body }).root.setDepth(502 + dz));
     return true;
   }
 
@@ -125,6 +128,8 @@ export class LobbyScene extends Phaser.Scene {
     const p = Progress.load();
     const curDiff: Difficulty = this.devDiff ?? p.selectedDifficulty;
     const dp = p.difficulty[curDiff];
+    this.lobbyTut = !DEMO && lobbyTutorialDue(p);
+    if (this.lobbyTut) this.stageId = 1;
     if (this.stageId === 0 || !dp.unlocked.includes(this.stageId)) this.stageId = Math.max(1, ...dp.unlocked.filter((s) => STAGES.some((st) => st.id === s)));
 
     drawLobbyBackdrop(this, this.stageId); // 단계별 배경(받은 단계만, 그림 요청서 10)
@@ -298,10 +303,13 @@ export class LobbyScene extends Phaser.Scene {
     // ── 전투 시작(행동력 5, 부족하면 안내)
     const canGo = !!s && isOpen;
     const go = () => {
+      // 로비 튜토리얼: 행동력 없이 쉬움 1단계로(첫 이용자가 행동력 때문에 막히지 않게). 재도전·다음 단계는 평소처럼 행동력을 씀
+      if (this.lobbyTut) return void this.scene.start('game', { stageId: 1, difficulty: 'easy' });
       if (canGo) enterBattle(this, { stageId: this.stageId, difficulty: curDiff }, { free: !!this.devDiff });
     };
-    const startBtn: KitButton = button(this, 360, 1088, 420, 80, !s ? '준비 중' : !isOpen ? '잠김' : '전투 시작', go, {
-      kind: 'cta', size: 36, icon: canGo ? 'ic-swords' : undefined, sub: canGo ? `${DIFFICULTY_LABEL[curDiff]} · 행동력 ${this.devDiff ? 0 : STAMINA.entryCost}` : undefined,
+    // 로비 튜토리얼 동안은 "게임 시작"(안내 문구와 같은 이름) · 행동력 0
+    const startBtn: KitButton = button(this, 360, 1088, 420, 80, this.lobbyTut ? '게임 시작' : !s ? '준비 중' : !isOpen ? '잠김' : '전투 시작', go, {
+      kind: 'cta', size: 36, icon: canGo || this.lobbyTut ? 'ic-swords' : undefined, sub: this.lobbyTut ? '쉬움 1단계 · 행동력 0' : canGo ? `${DIFFICULTY_LABEL[curDiff]} · 행동력 ${this.devDiff ? 0 : STAMINA.entryCost}` : undefined,
     });
     startBtn.setEnabled(canGo);
     if (canGo) this.tweens.add({ targets: startBtn.root, scale: 1.03, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.InOut' });
@@ -315,6 +323,7 @@ export class LobbyScene extends Phaser.Scene {
     if (dev) this.devTools();
     // 클라우드 저장: 이 기기와 서버 기록이 둘 다 바뀌었으면 고르기(자동 덮어쓰기 금지)
     if (cloud.conflict) this.openCloudChoice();
+    else if (this.lobbyTut) this.drawLobbyTutorial(startBtn); // 튜토리얼 중엔 로비 팝업 없음
     else {
       this.maybeUnlockPopup(() => this.maybeRuneGiftPopup(() => this.maybeLevelPromo(() => this.maybeNdPassPopup(() => this.maybeAttendancePopup()))));
       const watch = () => {
@@ -323,6 +332,27 @@ export class LobbyScene extends Phaser.Scene {
       cloud.onChange(watch);
       this.events.once('shutdown', () => cloud.listeners.splice(cloud.listeners.indexOf(watch) >>> 0, 1));
     }
+  }
+
+  /**
+   * 로비 튜토리얼(1.0.5): 화면 전체를 어둡게 덮어 다른 버튼을 막고, "게임 시작"만 위로 올려 깜빡이는 화살표로 강조.
+   * 아래 작은 "튜토리얼 건너뛰기"를 누르면 완료로 기록하고 로비를 정상으로 다시 그린다. 새 그림 없음(도형·문구).
+   */
+  private drawLobbyTutorial(startBtn: KitButton): void {
+    const oy = offY(this);
+    // 아래 버튼을 모두 막음. 순수 검정(0x000000)은 이 렌더러에서 반투명이 거의 안 보여 아주 어두운 남색으로
+    this.add.rectangle(360, 640 + oy, 720, fullH(this), 0x10131f, 0.86).setInteractive().setDepth(1100);
+    startBtn.root.setDepth(1110);
+    const glow = this.add.rectangle(startBtn.root.x, startBtn.root.y, 440, 100).setStrokeStyle(6, 0xffd34d, 1).setDepth(1109);
+    this.tweens.add({ targets: glow, alpha: 0.25, duration: 520, yoyo: true, repeat: -1 });
+    text(this, 360, startBtn.root.y - 190, LOBBY_TUT_TEXT, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5).setDepth(1110).setWordWrapWidth(620).setAlign('center');
+    const arrow = this.add.triangle(360, startBtn.root.y - 100, -30, -24, 30, -24, 0, 22, 0xffd34d).setStrokeStyle(4, COLOR.outline).setDepth(1110);
+    this.tweens.add({ targets: arrow, y: arrow.y + 18, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    const skip = text(this, 360, startBtn.root.y - 300, '튜토리얼 건너뛰기 ›', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(1110);
+    skip.setInteractive({ useHandCursor: true }).on('pointerup', () => {
+      Progress.skipLobbyTutorial();
+      this.scene.restart();
+    });
   }
 
   /**
@@ -403,7 +433,7 @@ export class LobbyScene extends Phaser.Scene {
       now,
       purchased: mine && (p.ndPass.pass || p.ndPass.bahamut),
       payments: purchases.available || devMode(),
-      tutorial: !tutorialDone(p), // 첫 전투 튜토리얼 완료 전(건너뛰기·첫 판 끝·기존 이용자는 완료)
+      tutorial: lobbyTutorialDue(p), // 로비 튜토리얼 중(쉬움 1단계 클리어·건너뛰기 전)이면 안 띄움(이 함수는 튜토리얼 중엔 불리지도 않음)
       hideUntil: loadSettings().ndPopHideUntil,
       shownThisRun: ndPopupShown,
     });

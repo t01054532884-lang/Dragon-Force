@@ -1,4 +1,4 @@
-import { markTutorialDone } from '../data/tutorial';
+import { markTutorialDone, skipLobbyTutorial } from '../data/tutorial';
 import { stageRule } from '../data/veryHardStages';
 import { newStamina, type StaminaState } from './Stamina';
 import {
@@ -1453,6 +1453,12 @@ export const Progress = {
   },
   markUnlockSeen(d: Difficulty): void {
     this.save(markUnlockSeen(this.load(), d));
+  },
+  /** 로비 튜토리얼 "건너뛰기"(전투 안내도 완료로) — src/data/tutorial.ts */
+  skipLobbyTutorial(): void {
+    const p = this.load();
+    const n = skipLobbyTutorial(p);
+    if (n !== p) this.save(n);
   },
   /** 첫 전투 튜토리얼 완료(건너뛰기·판 끝) — src/data/tutorial.ts */
   markTutorialDone(): void {
