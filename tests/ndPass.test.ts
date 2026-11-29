@@ -30,7 +30,7 @@ describe('신규 드래곤 패스 데이터', () => {
   });
   it('가치(%)는 드래곤 패스와 같은 방식의 계산값', () => {
     expect(ndValuePct('pass')).toBe(420);
-    expect(ndValuePct('bahamut')).toBe(180);
+    expect(ndValuePct('bahamut')).toBe(840); // 11/30: 전설 해금 = 상자 전설 기대 비용(관리자팀 승인), tests/ndPopup.test.ts 참고
   });
 });
 
