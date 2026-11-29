@@ -3,7 +3,7 @@ import { makeTextures } from '../textures';
 import { ENEMIES, HIT_CAP, type EnemyKind } from '../data/enemies';
 import { BASE_STATS, M, xpToNext, type RunStats } from '../data/stats';
 import { BOSS_ESCORT, REWARD, STAGES, type StageData } from '../data/stages';
-import { BASIC_TAGS, evoMaterialFor, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
+import { BASIC_TAGS, evoBonusOffer, evoMaterialFor, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
 import { evoOf, EVOLUTIONS } from '../data/skills10';
 import { Enemy, type EnemyAction } from '../objects/Enemy';
 import { Skills } from '../systems/Skills';
@@ -116,7 +116,7 @@ export class GameScene extends Phaser.Scene {
   private xp = 0;
   private pendingLevelUps = 0;
   /** 선택창 대기열: 레벨업 카드와 스킬 강화 상자가 겹치지 않게 들어온 순서대로 연다(v1.2) */
-  private choiceQueue: ('level' | 'box' | 'start')[] = [];
+  private choiceQueue: ('level' | 'box' | 'start' | 'evoBonus')[] = [];
   /** 어려움 단계 설정(쉬움이면 null) */
   private hard: HardStageDef | null = null;
   /** 어려움 8단계: 보스 공격 뒤 남는 위험 지대 */
@@ -2012,6 +2012,7 @@ export class GameScene extends Phaser.Scene {
     if (this.mode !== 'play' || this.choiceQueue.length === 0) return;
     if (this.choiceQueue[0] === 'start') this.openStartChoice();
     else if (this.choiceQueue[0] === 'level') this.openChoice();
+    else if (this.choiceQueue[0] === 'evoBonus') this.openEvoBonus();
     else this.openBox();
   }
 
@@ -2039,6 +2040,13 @@ export class GameScene extends Phaser.Scene {
     if (choices.some((u) => u.kind === 'basic')) this.basicEverOffered = true;
     if (k === 1) playSfx(this, 'sfx-hard-start');
     this.showCards(`시작 스킬 ${k}/${total}`, this.difficulty === 'extreme' ? '매우 어려움: 전투 전에 스킬을 하나씩 골라요' : '어려움: 전투 전에 스킬을 하나씩 골라요', choices, false);
+  }
+
+  /** 1.0.5 진화 보너스: 진화 직후 한 번, 아직 없는 액티브 중 하나(칸이 다 찼으면 가진 액티브 강화, 그것도 없으면 골드) */
+  private openEvoBonus(): void {
+    const { kind, cards } = evoBonusOffer(this.upgradeLevels, () => this.rng.frac());
+    const sub = kind === 'new' ? '진화 보너스: 새 스킬 선택' : kind === 'up' ? '진화 보너스: 액티브 칸이 다 차서 스킬 강화' : '진화 보너스: 보물';
+    this.showCards('진화 보너스', sub, cards, false);
   }
 
   /** 스킬 강화 상자: 이미 가진 기본공격·액티브 중 더 올릴 수 있는 것 최대 3개 (새 스킬 없음) */
@@ -2154,6 +2162,7 @@ export class GameScene extends Phaser.Scene {
         playSfx(this, SKILL10_SFX.evolve);
         this.cameras.main.flash(220, 255, 214, 110);
         this.popText(this.player.x, this.player.y - 70, `✨ ${u.name}`, '#ffd34d', 36);
+        this.choiceQueue.splice(1, 0, 'evoBonus'); // 진화 보너스 창을 바로 다음에(한 번)
       }
     }
     this.choiceLayer.forEach((o) => o.destroy());

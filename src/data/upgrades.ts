@@ -256,6 +256,25 @@ export const evolutionsReady = (levels: Map<string, number>) => readyEvolutions(
  * 1) 슬롯·최대 레벨로 유효 후보를 거르고  2) 보장 규칙(진화 → 기본공격 → 초반 새 액티브 → 강화)과 가중치로 유형을 뽑고
  * 3) 한 화면에 같은 카드가 없게 3장을 채운다. 모자라면 보조 카드.
  */
+/**
+ * 1.0.5 진화 보너스(제작자 제안 11/30): 진화 카드를 고른 직후 한 번 더 고르는 창.
+ * - 액티브 칸이 남았으면 아직 없는 액티브 최대 3장(고르면 Lv.1) — 'new'
+ * - 칸이 다 찼으면 가진 액티브 강화 1장 — 'up', 그것도 없으면 보물 더미(골드) — 'filler'
+ */
+export const EVO_BONUS = { cards: 3 };
+export function evoBonusOffer(levels: Map<string, number>, rnd: () => number = Math.random): { kind: 'new' | 'up' | 'filler'; cards: Upgrade[] } {
+  const lv = (id: string) => levels.get(id) ?? 0;
+  const ownedActives = UPGRADES.filter((u) => u.kind === 'active' && lv(u.id) > 0).length;
+  if (ownedActives < ACTIVE_SLOTS) {
+    const pool = UPGRADES.filter((u) => u.kind === 'active' && lv(u.id) === 0 && !OFFER_RULES.exclude.includes(u.id));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    if (pool.length) return { kind: 'new', cards: pool.slice(0, EVO_BONUS.cards) };
+  }
+  const up = UPGRADES.filter((u) => u.kind === 'active' && lv(u.id) > 0 && lv(u.id) < u.maxLevel);
+  if (up.length) return { kind: 'up', cards: [up[Math.floor(rnd() * up.length)]] };
+  return { kind: 'filler', cards: [FILLERS.find((u) => u.id === 'gold')!] };
+}
+
 export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgrade[] {
   const lv = (id: string) => st.levels.get(id) ?? 0;
   const owned = (kind: CardKind) => UPGRADES.filter((u) => u.kind === kind && lv(u.id) > 0).length;
