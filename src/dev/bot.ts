@@ -25,6 +25,12 @@ export interface BotOpt {
   immortal?: boolean;
   /** 1.0.5: 사람처럼 진화를 노림(진화 재료 패시브 우선, 같은 액티브 강화 우선) — 진화 비율 측정용 */
   evoAware?: boolean;
+  /** 진화 노리기(관리자팀 11/30): 진화 > 가진 액티브 Lv.5까지 > 짝 패시브 Lv.2까지 > 기본 공격, 나머지는 무작위 봇과 같음 */
+  evoChase?: boolean;
+  /** 1.0.5 집중 봇: 처음 나온 액티브 N개만 얻고 그다음은 강화·짝 패시브만(새 액티브는 더 안 받음) */
+  focus?: number;
+  /** 1.0.5 지정 빌드 봇: 이 액티브들만 얻고 강화(그 밖의 액티브는 안 받음), 짝 패시브는 고름 */
+  build?: string[];
 }
 
 export function installBot(game: Phaser.Game): void {
@@ -68,6 +74,7 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
     s.hp = s.stats.maxHp;
   }
   const deaths: { sec: number; by: string }[] = [];
+  const evoTimes: { id: string; sec: number }[] = []; // 진화 카드를 고른 시각(초)
   if (opt.immortal) {
     const orig = s.fail.bind(s);
     s.fail = (why: string) => {
@@ -89,7 +96,9 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
   const snapBoss = () => {
     const L = s.upgradeLevels as Map<string, number>;
     const acts = UPGRADES.filter((u) => u.kind === 'active').map((u) => L.get(u.id) ?? 0).filter((x) => x > 0).sort((a, b) => b - a);
-    atBoss = { sec: Math.round(s.elapsed / 1000), level: s.level, basic: L.get('basic') ?? 0, actives: acts, evolved: [...(s.upgradeLevels as Map<string, number>).keys()].filter((k) => k.startsWith('evo-')).length };
+    atBoss = { sec: Math.round(s.elapsed / 1000), level: s.level, basic: L.get('basic') ?? 0, actives: acts, evolved: [...(s.upgradeLevels as Map<string, number>).keys()].filter((k) => k.startsWith('evo-')).length,
+      levels: Object.fromEntries(UPGRADES.filter((u) => u.kind === 'active' || u.kind === 'basic').map((u) => [u.id, L.get(u.id) ?? 0]).filter(([, v]) => (v as number) > 0)),
+      evos: [...L.keys()].filter((k) => k.startsWith('evo-')) };
   };
   const maxMs = (opt.maxSec ?? 660) * 1000;
   let tieSeed = (Math.imul(opt.seed ?? 1, 2654435761) ^ 0x9e3779b9) >>> 0;
@@ -99,12 +108,33 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
         const ch = s.currentChoices as Any[];
         const base = (u: Any) => (u.kind === 'evolve' ? 6 : u.kind === 'basic' ? 5 : u.kind === 'active' ? 4 : u.id === 'heart' || u.id === 'scale' ? 2 : u.kind === 'passive' ? 1.5 : 0);
         const L0 = s.upgradeLevels as Map<string, number>;
-        const score = (u: Any) => (opt.evoAware ? (evoMaterialFor(u, L0) ? 4.5 : u.kind === 'active' && (L0.get(u.id) ?? 0) > 0 ? 4.2 + (L0.get(u.id) ?? 0) * 0.1 : base(u)) : base(u));
+        const score0 = (u: Any) => (opt.evoAware ? (evoMaterialFor(u, L0) ? 4.5 : u.kind === 'active' && (L0.get(u.id) ?? 0) > 0 ? 4.2 + (L0.get(u.id) ?? 0) * 0.1 : base(u)) : base(u));
+        // 집중·지정 빌드 봇(관리자팀 11/30 비교용): 가진 액티브 강화 > 짝 패시브 > 기본 공격, 빌드 밖·정원 밖 새 액티브는 안 받음
+        const ownedActs = UPGRADES.filter((x) => x.kind === 'active' && (L0.get(x.id) ?? 0) > 0).length;
+        const score = (u: Any) => {
+          if (opt.evoChase) {
+            if (u.kind === 'evolve') return 6;
+            if (u.kind === 'active' && (L0.get(u.id) ?? 0) > 0) return 5.3 + (L0.get(u.id) ?? 0) * 0.01;
+            if (u.kind === 'passive' && evoMaterialFor(u, L0)) return 5.2;
+            return base(u);
+          }
+          if (!opt.focus && !opt.build) return score0(u);
+          if (u.kind === 'evolve') return 6;
+          if (u.kind === 'active') {
+            if ((L0.get(u.id) ?? 0) > 0) return 4.6 + (L0.get(u.id) ?? 0) * 0.01;
+            if (opt.build) return opt.build.includes(u.id) ? 4.8 : -1;
+            return ownedActs < (opt.focus ?? 3) ? 4.8 : -1;
+          }
+          if (u.kind === 'passive' && evoMaterialFor(u, L0)) return 4.5;
+          if (opt.focus && (u.id === 'heart' || u.id === 'scale')) return 4.4; // 집중 봇: 생존 카드도 고름
+          return base(u);
+        };
         // 점수가 같으면 무작위(시드 고정) — 앞자리 카드만 고르던 치우침 수정(11/29, 관리자팀 승인)
         const best = Math.max(...ch.map(score));
         const ties = ch.map((u, k) => (score(u) === best ? k : -1)).filter((k) => k >= 0);
         tieSeed = (Math.imul(tieSeed, 1664525) + 1013904223) >>> 0;
         const bi = ties[Math.floor((tieSeed / 4294967296) * ties.length)];
+        if (ch[bi]?.kind === 'evolve') evoTimes.push({ id: ch[bi].id, sec: Math.round(s.elapsed / 1000) });
         s.pickChoice(bi);
       }
       if (s.mode === 'paused') s.closePause(); // 창이 숨겨지면 게임이 스스로 일시정지함
@@ -129,6 +159,9 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
         bossAt: sec(d.record.bossSpawnAt), bossKill: sec(d.record.bossKillMs), firstLevels: lv.slice(0, 5),
         hurt: Math.round(s.hurtLog.total), hurtAura: Math.round(s.hurtLog.aura), hurtTrap: Math.round(s.hurtLog.trap), maxHp: Math.round(s.stats.maxHp),
         ...hitStats(s), deaths, atBoss,
+        bossDmg: Object.fromEntries(Object.entries(s.bossDmgLog as Record<string, number>).map(([k, v]) => [k, Math.round(v)])),
+        bossHpLeft: s.director.bosses?.[0]?.active ? +(s.director.bosses[0].hp / s.director.bosses[0].maxHp).toFixed(3) : null,
+        evoTimes,
         evolvedEnd: [...(s.upgradeLevels as Map<string, number>).keys()].filter((k) => k.startsWith('evo-')).length,
         passives: Object.fromEntries(UPGRADES.filter((u) => u.kind === 'passive').map((u) => [u.id, (s.upgradeLevels as Map<string, number>).get(u.id) ?? 0]).filter(([, v]) => (v as number) > 0)),
         sigUses: s.signature.uses, sigDmg: Math.round(s.dmgLog.signature ?? 0), dmg: Math.round(Object.values(s.dmgLog as Record<string, number>).reduce((a, b) => a + b, 0)),

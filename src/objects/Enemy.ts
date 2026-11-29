@@ -803,6 +803,12 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     const cur = this.expo.get(src);
     this.expo.set(src, { v: Math.max(cur ? cur.v : 0, v), left: Math.max(cur ? cur.left : 0, ms) });
   }
+  /** 이 출처의 취약이 지금 적용 중인 값이면(가장 큰 값) 늘어난 배율 몫(exposeMult − 1), 아니면 0 — 측정용 */
+  exposeFrom(src: string): number {
+    const e = this.expo.get(src);
+    if (!e) return 0;
+    return e.v >= Math.max(...[...this.expo.values()].map((x) => x.v)) ? this.exposeMult - 1 : 0;
+  }
   get exposeMult(): number {
     if (!this.expo.size) return 1;
     return 1 + vulnValue([...this.expo.values()].map((e) => e.v), this.def.rank);

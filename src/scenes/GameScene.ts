@@ -222,6 +222,8 @@ export class GameScene extends Phaser.Scene {
   private currentChoices: Upgrade[] = [];
   /** 전투 로그: 공격 원천별 누적 피해(밸런스 검증용) */
   dmgLog: Record<string, number> = {};
+  /** 보스에게 준 피해(출처별) + 사슬 취약으로 늘어난 몫(chain-vuln) — 측정용(1.0.5 보스전 분석), 개발 빌드에서만 쌓음 */
+  bossDmgLog: Record<string, number> = {};
   /** 스테이지 이벤트 기록(기획서 17장): 테스트·밸런스 확인용 */
   stageLog: { name: string; at: number; data?: unknown }[] = [];
 
@@ -354,6 +356,7 @@ export class GameScene extends Phaser.Scene {
     this.choiceLayer = [];
     this.edgeArrows = [];
     this.dmgLog = {};
+    this.bossDmgLog = {};
     this.stageLog = [];
     this.stickPointerId = null;
     this.stickVec.set(0, 0);
@@ -1767,6 +1770,11 @@ export class GameScene extends Phaser.Scene {
     const crit = res.crit;
     const tag = spec.tag ?? spec.source;
     this.dmgLog[tag] = (this.dmgLog[tag] ?? 0) + amount;
+    if (import.meta.env.DEV && enemy.def.rank === 'boss') {
+      this.bossDmgLog[tag] = (this.bossDmgLog[tag] ?? 0) + amount;
+      const cv = enemy.exposeFrom('chain');
+      if (cv > 0) this.bossDmgLog['chain-vuln'] = (this.bossDmgLog['chain-vuln'] ?? 0) + (amount * cv) / (1 + cv);
+    }
     if (spec.source !== 'dot') {
       this.fx.hit(enemy.x, enemy.y, crit, PALETTE[this.dragon.id]);
       playSfx(this, crit ? 'sfx-crit' : 'sfx-hit', { pitch: 0.9 + Math.random() * 0.2 });

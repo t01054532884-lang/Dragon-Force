@@ -215,7 +215,9 @@ export const OFFER_RULES = {
   pairNearLv: 1,
   /** 짝 패시브 가중치: 레벨이 가장 높은 보유 액티브 2개(아직 진화 안 함)의 짝 패시브에만, 패시브 칸이 남았거나 이미 가진 패시브일 때 */
   pairBoost: 2, pairTop: 2, // ×4 → ×2(E안 시험, 11/29: ×4에서 20단계 쓰러짐 47.4회 — 생존 패시브가 밀림)
-  tagBoost: 1.5 };
+  tagBoost: 1.5,
+  /** 측정용: 카드 후보에서 뺄 스킬(예: 기존 6종만, 메테오·번개 빼기). 배포 값은 빈 목록 */
+  exclude: [] as string[] };
 
 export interface OfferState {
   levels: Map<string, number>; // 카드별 현재 레벨(0 = 없음)
@@ -257,10 +259,10 @@ export const evolutionsReady = (levels: Map<string, number>) => readyEvolutions(
 export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgrade[] {
   const lv = (id: string) => st.levels.get(id) ?? 0;
   const owned = (kind: CardKind) => UPGRADES.filter((u) => u.kind === kind && lv(u.id) > 0).length;
-  const notMax = (u: Upgrade) => lv(u.id) < u.maxLevel;
+  const notMax = (u: Upgrade) => lv(u.id) < u.maxLevel && !OFFER_RULES.exclude.includes(u.id);
 
   const pools: Record<OfferType, Upgrade[]> = {
-    newActive: owned('active') < ACTIVE_SLOTS ? UPGRADES.filter((u) => u.kind === 'active' && lv(u.id) === 0) : [],
+    newActive: owned('active') < ACTIVE_SLOTS ? UPGRADES.filter((u) => u.kind === 'active' && lv(u.id) === 0 && !OFFER_RULES.exclude.includes(u.id)) : [],
     upActive: UPGRADES.filter((u) => u.kind === 'active' && lv(u.id) > 0 && notMax(u)),
     basic: UPGRADES.filter((u) => u.kind === 'basic' && notMax(u)),
     passive: UPGRADES.filter(
