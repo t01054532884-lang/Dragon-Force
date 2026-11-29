@@ -209,8 +209,13 @@ const WEIGHTS: Record<OfferType, number> = { newActive: 35, upActive: 30, basic:
  */
 export const OFFER_RULES = {
   /** 새 10종 카드가 후보로 뽑힐 가중치(1.0.5 밸런스 대비, 관리자팀 11/29: 더 어려우면 0.7 — 진화 카드 보장은 그대로) */
-  newSkillWeight: 0.7, // 11/29 같은 시드 10판: 쉬움 20단계 클리어 10/10 → 7/10(±15% 밖) → 관리자팀 규칙대로 0.7
-  focusFrom: 4, focusWeights: { newActive: 20, upActive: 45, basic: 15, passive: 20 } as Record<OfferType, number>, upGuaranteeFrom: 6, pairNearLv: 4, pairBoost: 1.5, tagBoost: 1.5 };
+  newSkillWeight: 1, // 11/29 ×0.7(275be84)은 효과 없음(쉬움 15단계 16/30 → 16/30) → 관리자팀 B안 결정으로 1.0으로 되돌림
+  focusFrom: 4, focusWeights: { newActive: 20, upActive: 45, basic: 15, passive: 20 } as Record<OfferType, number>, upGuaranteeFrom: 6,
+  /** 진화 재료 표시: 보유 액티브 Lv.1부터(기획서 v0.3 3-1, 11/29 결정) */
+  pairNearLv: 1,
+  /** 짝 패시브 가중치: 레벨이 가장 높은 보유 액티브 2개(아직 진화 안 함)의 짝 패시브에만, 패시브 칸이 남았거나 이미 가진 패시브일 때 */
+  pairBoost: 4, pairTop: 2,
+  tagBoost: 1.5 };
 
 export interface OfferState {
   levels: Map<string, number>; // 카드별 현재 레벨(0 = 없음)
@@ -227,6 +232,18 @@ export function evoMaterialFor(u: Upgrade, levels: Map<string, number>): string 
   if (u.kind !== 'passive' || (levels.get(u.id) ?? 0) >= EVO_PASSIVE_LV) return null;
   const e = EVOLUTIONS.find((x) => x.passive === u.id && (levels.get(x.id) ?? 0) === 0 && (levels.get(x.base) ?? 0) >= OFFER_RULES.pairNearLv);
   return e ? (UPGRADES.find((a) => a.id === e.base)?.name ?? null) : null;
+}
+
+/** 짝 패시브 가중치(×pairBoost)를 받는 패시브인지: 레벨이 가장 높은 보유 액티브 2개(진화 안 함)의 짝, 패시브 Lv.3 미만, 패시브 칸이 남았거나 이미 가짐 */
+export function evoBoosted(u: Upgrade, levels: Map<string, number>): boolean {
+  const lv = (id: string) => levels.get(id) ?? 0;
+  if (u.kind !== 'passive' || lv(u.id) >= EVO_PASSIVE_LV) return false;
+  const ownedPassives = UPGRADES.filter((p) => p.kind === 'passive' && lv(p.id) > 0).length;
+  if (lv(u.id) === 0 && ownedPassives >= PASSIVE_SLOTS) return false;
+  const top = UPGRADES.filter((a) => a.kind === 'active' && lv(a.id) > 0 && EVOLUTIONS.some((e) => e.base === a.id && lv(e.id) === 0))
+    .sort((a, b) => lv(b.id) - lv(a.id))
+    .slice(0, OFFER_RULES.pairTop);
+  return EVOLUTIONS.some((e) => e.passive === u.id && lv(e.id) === 0 && top.some((a) => a.id === e.base));
 }
 
 /** 진화 카드를 지금 받을 수 있는 것(기획서 순서) */
@@ -250,11 +267,11 @@ export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgr
       (u) => u.kind === 'passive' && notMax(u) && (lv(u.id) > 0 || owned('passive') < PASSIVE_SLOTS),
     ),
   };
-  // 후보 안 가중치: 짝 패시브(진화 재료) ×1.5, 보유 스킬과 태그가 겹치는 새 액티브 ×1.5
+  // 후보 안 가중치: 짝 패시브(상위 액티브 2개의 진화 재료) ×4, 보유 스킬과 태그가 겹치는 새 액티브 ×1.5
   const ownedTags = new Set(UPGRADES.filter((u) => u.kind !== 'passive' && lv(u.id) > 0).flatMap((u) => u.tags ?? []).filter((t) => !WEAK_TAGS.includes(t)));
   const isNew = (u: Upgrade) => (NEW_SKILL_IDS as string[]).includes(u.id);
   const itemWeight = (u: Upgrade, type: OfferType) => {
-    if (type === 'passive' && evoMaterialFor(u, st.levels)) return OFFER_RULES.pairBoost;
+    if (type === 'passive') return evoBoosted(u, st.levels) ? OFFER_RULES.pairBoost : 1;
     const nw = type === 'newActive' && isNew(u) ? OFFER_RULES.newSkillWeight : 1; // 처음 나오는 새 스킬만(가진 스킬 강화는 그대로)
     if (type === 'newActive' && (u.tags ?? []).some((t) => ownedTags.has(t))) return OFFER_RULES.tagBoost * nw;
     return nw;

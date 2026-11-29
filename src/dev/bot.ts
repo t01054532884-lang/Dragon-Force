@@ -87,7 +87,7 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
   const snapBoss = () => {
     const L = s.upgradeLevels as Map<string, number>;
     const acts = UPGRADES.filter((u) => u.kind === 'active').map((u) => L.get(u.id) ?? 0).filter((x) => x > 0).sort((a, b) => b - a);
-    atBoss = { sec: Math.round(s.elapsed / 1000), level: s.level, basic: L.get('basic') ?? 0, actives: acts, evolved: (s.evolved as Set<string> | undefined)?.size ?? 0 };
+    atBoss = { sec: Math.round(s.elapsed / 1000), level: s.level, basic: L.get('basic') ?? 0, actives: acts, evolved: [...(s.upgradeLevels as Map<string, number>).keys()].filter((k) => k.startsWith('evo-')).length };
   };
   const maxMs = (opt.maxSec ?? 660) * 1000;
   const chunk = () => {
@@ -125,6 +125,8 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
         bossAt: sec(d.record.bossSpawnAt), bossKill: sec(d.record.bossKillMs), firstLevels: lv.slice(0, 5),
         hurt: Math.round(s.hurtLog.total), hurtAura: Math.round(s.hurtLog.aura), hurtTrap: Math.round(s.hurtLog.trap), maxHp: Math.round(s.stats.maxHp),
         ...hitStats(s), deaths, atBoss,
+        evolvedEnd: [...(s.upgradeLevels as Map<string, number>).keys()].filter((k) => k.startsWith('evo-')).length,
+        passives: Object.fromEntries(UPGRADES.filter((u) => u.kind === 'passive').map((u) => [u.id, (s.upgradeLevels as Map<string, number>).get(u.id) ?? 0]).filter(([, v]) => (v as number) > 0)),
         sigUses: s.signature.uses, sigDmg: Math.round(s.dmgLog.signature ?? 0), dmg: Math.round(Object.values(s.dmgLog as Record<string, number>).reduce((a, b) => a + b, 0)),
       });
       return;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EVOLUTIONS, NEW_ACTIVES, vulnValue, VULN } from '../src/data/skills10';
-import { ACTIVE_SLOTS, evoMaterialFor, evolutionsReady, OFFER_RULES, rollOffer, UPGRADES } from '../src/data/upgrades';
+import { ACTIVE_SLOTS, evoBoosted, evoMaterialFor, evolutionsReady, OFFER_RULES, rollOffer, UPGRADES } from '../src/data/upgrades';
 
 // 1.0.5 전투 스킬 10종 · 진화 16종 · 카드 제시 규칙 · 취약(기획팀 v0.3, 축소안 2 집중 확인 2·5번)
 
@@ -106,12 +106,36 @@ describe('카드 제시 규칙', () => {
     }
     expect(up).toBeGreaterThan(fresh * 1.5);
   });
-  it('짝 패시브 "진화 재료" 표시: 액티브 Lv.4 이상 · 패시브 Lv.3 미만 · 아직 진화 안 함', () => {
+  it('짝 패시브 "진화 재료" 표시: 보유 액티브 Lv.1부터 · 패시브 Lv.3 미만 · 아직 진화 안 함', () => {
     const amp = UPGRADES.find((u) => u.id === 'amp')!;
-    expect(evoMaterialFor(amp, L({ fang: 4 }))).toBe('용의 이빨');
-    expect(evoMaterialFor(amp, L({ fang: 3 }))).toBeNull();
+    expect(evoMaterialFor(amp, L({ fang: 1 }))).toBe('용의 이빨');
+    expect(evoMaterialFor(amp, L({}))).toBeNull();
     expect(evoMaterialFor(amp, L({ fang: 5, amp: 3 }))).toBeNull();
-    expect(evoMaterialFor(amp, L({ fang: 5, 'evo-fang': 1, meteor: 2 }))).toBeNull();
+    expect(evoMaterialFor(amp, L({ fang: 5, 'evo-fang': 1, meteor: 2 }))).toBe('드래곤 메테오'); // 이빨은 진화 끝, 메테오 Lv.2의 재료
+    expect(evoMaterialFor(amp, L({ fang: 5, 'evo-fang': 1 }))).toBeNull();
+  });
+});
+
+describe('짝 패시브 ×4: 레벨 가장 높은 보유 액티브 2개의 짝만, 패시브 칸 규칙', () => {
+  const P = (id: string) => UPGRADES.find((u) => u.id === id)!;
+  it('상위 2개 액티브의 짝만 받음', () => {
+    // 이빨 Lv.4(짝 amp) · 도탄 Lv.3(짝 eye) · 맹독 Lv.1(짝 wings)
+    const lv = L({ fang: 4, ricochet: 3, venom: 1 });
+    expect(evoBoosted(P('amp'), lv)).toBe(true);
+    expect(evoBoosted(P('eye'), lv)).toBe(true);
+    expect(evoBoosted(P('wings'), lv)).toBe(false);
+    expect(evoMaterialFor(P('wings'), lv)).not.toBeNull(); // 표시는 Lv.1부터 그대로
+  });
+  it('패시브 칸이 차면 새 패시브는 안 받고, 가진 패시브는 받음', () => {
+    const full = L({ fang: 4, heart: 1, scale: 1, clock: 1, greed: 1 });
+    expect(evoBoosted(P('amp'), full)).toBe(false);
+    const own = L({ fang: 4, amp: 2, heart: 1, scale: 1, clock: 1 });
+    expect(evoBoosted(P('amp'), own)).toBe(true);
+    expect(evoBoosted(P('amp'), L({ fang: 4, amp: 3 }))).toBe(false); // Lv.3이면 끝
+  });
+  it('진화한 액티브는 상위 2개에서 빠짐', () => {
+    const lv = L({ fang: 5, 'evo-fang': 1, ricochet: 3, venom: 2 });
+    expect(evoBoosted(P('wings'), lv)).toBe(true);
   });
 });
 
