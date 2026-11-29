@@ -100,7 +100,7 @@ export class LobbyScene extends Phaser.Scene {
     }
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => (this.exitLayer.push(o), o);
     const dz = this.lobbyTut ? 1000 : 0; // 로비 튜토리얼의 어두운 막(1100)보다 위에
-    add(this.add.rectangle(360, 640, 720, fullH(this), 0x000000, 0.7).setInteractive().setDepth(500 + dz));
+    add(this.add.rectangle(360, 640, 720, fullH(this), 0x10131f, 0.7).setInteractive().setDepth(500 + dz));
     add(plate(this, 360, 640, 560, 340, { r: 28 }).setDepth(501 + dz));
     add(text(this, 360, 570, '게임을 종료할까요?', TYPE.title, COLOR.text, true, true).setOrigin(0.5).setDepth(502 + dz));
     add(text(this, 360, 622, '진행 상황은 저장돼 있어요', TYPE.caption, COLOR.textSub).setOrigin(0.5).setDepth(502 + dz));
@@ -725,7 +725,7 @@ export class LobbyScene extends Phaser.Scene {
   /** 짧은 안내(화면 가운데 1.6초) */
   private toast(msg: string): void {
     const t = text(this, 360, 640, msg, TYPE.body, COLOR.text, true, true).setOrigin(0.5).setDepth(1000);
-    const bg = this.add.rectangle(360, 640, t.width + 60, 70, 0x000000, 0.75).setDepth(999);
+    const bg = this.add.rectangle(360, 640, t.width + 60, 70, 0x10131f, 0.75).setDepth(999);
     this.tweens.add({ targets: [t, bg], alpha: 0, delay: 1200, duration: 400, onComplete: () => (t.destroy(), bg.destroy()) });
   }
 

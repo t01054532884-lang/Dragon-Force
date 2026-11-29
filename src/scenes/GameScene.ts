@@ -973,7 +973,7 @@ export class GameScene extends Phaser.Scene {
       return o;
     };
     const oy = offY(this);
-    ui(this.add.rectangle(360, 640 + oy, 720, fullH(this), 0x000000, 0.35));
+    ui(this.add.rectangle(360, 640 + oy, 720, fullH(this), 0x10131f, 0.35));
     // 강조: 이동·공격은 드래곤, 보석·아이템은 그 자리(월드 좌표), 경고는 화면 위쪽
     const focus = step === 'move' || step === 'attack' ? { x: this.player.x, y: this.player.y } : at;
     if (focus) {
@@ -2178,7 +2178,7 @@ export class GameScene extends Phaser.Scene {
       (o as unknown as { y: number }).y += oy;
       return o;
     };
-    add(this.add.rectangle(360, 640, 720, fullH(this), 0x000000, 0.7).setDepth(UI_DEPTH + 10));
+    add(this.add.rectangle(360, 640, 720, fullH(this), 0x10131f, 0.7).setDepth(UI_DEPTH + 10));
     // 제목 리본(150~220ms 등장 — 기획 7.4)
     const rb = add(ribbon(this, 360, 300, 420, title, isBox ? 0xe0a032 : COLOR.ember, 78).setDepth(UI_DEPTH + 11));
     rb.setScale(0.6).setAlpha(0);
@@ -2499,7 +2499,7 @@ export class GameScene extends Phaser.Scene {
       (o as unknown as { y: number }).y += oy;
       return o.setScrollFactor(0).setDepth(UI_DEPTH + 50);
     };
-    add(this.add.rectangle(360, 640, 720, fullH(this), 0x000000, 0.72));
+    add(this.add.rectangle(360, 640, 720, fullH(this), 0x10131f, 0.72));
     add(plate(this, 360, 680, 620, 560, { r: 28 }));
     add(ribbon(this, 360, 420, 420, '쓰러졌어요!', COLOR.danger, 74));
     add(ktext(this, 360, 540, '광고를 보면 체력을 가득 채워\n이 자리에서 다시 싸울 수 있어요', TYPE.body, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(10));
@@ -2673,7 +2673,7 @@ export class GameScene extends Phaser.Scene {
       (o as unknown as { y: number }).y += oy;
       return o.setScrollFactor(0).setDepth(UI_DEPTH + 50);
     };
-    add(this.add.rectangle(360, 640, 720, fullH(this), 0x000000, 0.7));
+    add(this.add.rectangle(360, 640, 720, fullH(this), 0x10131f, 0.7));
     // 시안 형식: 판 + 리본 제목 + 두께 있는 버튼
     const button = (y: number, label: string, kind: 'cta' | 'danger' | 'secondary', onClick: () => void) => add(kitButton(this, 360, y, 440, 92, label, onClick, { kind, size: TYPE.heading }).root);
     if (!confirm) {
@@ -2823,7 +2823,7 @@ export class GameScene extends Phaser.Scene {
       return o;
     };
     const T = (x: number, y: number, str: string, size: number, color: number = COLOR.text, ox = 0.5) => add(ktext(this, x, y, str, size, color, true, true).setOrigin(ox, 0.5));
-    add(this.add.rectangle(360, 640, 720, fullH(this), 0x000000, 0.82));
+    add(this.add.rectangle(360, 640, 720, fullH(this), 0x10131f, 0.82));
     const titleTxt = clear ? '성지 탈환!' : reason === 'timeout' ? '시간 초과' : reason === 'quit' ? '전투 포기' : '드래곤이 쓰러졌다';
     // 승리·패배 배너 그림(2026-11-26 Higgsfield) 위에 제목 글자. 그림이 없으면 예전 리본
     const resKey = clear ? 'res-victory' : 'res-defeat';

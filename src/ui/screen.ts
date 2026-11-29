@@ -137,7 +137,7 @@ export function toast(scene: Phaser.Scene, msg: string, color: number = COLOR.te
   if (color === COLOR.danger) playSfx(scene, 'sfx-ui-error'); // 처리 불가 안내
   const t = text(scene, 360, y, msg, TYPE.body, color, true, true).setOrigin(0.5).setDepth(1000);
   t.setWordWrapWidth(600).setAlign('center');
-  const bg = scene.add.rectangle(360, y, Math.min(680, t.width + 60), t.height + 36, 0x000000, 0.78).setDepth(999);
+  const bg = scene.add.rectangle(360, y, Math.min(680, t.width + 60), t.height + 36, 0x10131f, 0.78).setDepth(999);
   scene.tweens.add({ targets: [t, bg], alpha: 0, delay: 1300, duration: 400, onComplete: () => (t.destroy(), bg.destroy()) });
 }
 

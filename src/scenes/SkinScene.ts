@@ -202,7 +202,7 @@ export class SkinScene extends Phaser.Scene {
     }
     if (slot.duplicate) this.A(text(this, x, y - size / 2 + 20, '보유 → 루비', 16, COLOR.gold, true, true).setOrigin(0.5));
     if (got) {
-      this.A(this.add.rectangle(x, y, size, size, 0x000000, 0.62));
+      this.A(this.add.rectangle(x, y, size, size, 0x10131f, 0.62));
       this.A(text(this, x, y, '획득', slot.center ? 40 : 30, COLOR.ok, true, true).setOrigin(0.5).setAngle(-12));
     }
   }

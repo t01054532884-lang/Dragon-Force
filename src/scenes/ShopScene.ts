@@ -515,7 +515,7 @@ export class ShopScene extends Phaser.Scene {
   private overlay(title: string, h = 980): <T extends Phaser.GameObjects.GameObject>(o: T) => T {
     this.clearLayer();
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => (this.layer.push(o), (o as unknown as { setDepth: (n: number) => T }).setDepth?.(100) ?? o);
-    add(this.add.rectangle(360, 640, 720, fullH(this), 0x000000, 0.82).setInteractive());
+    add(this.add.rectangle(360, 640, 720, fullH(this), 0x10131f, 0.82).setInteractive());
     add(plate(this, 360, 660, 680, h, { r: 28 }));
     const rb = add(this.add.container(360, 660 - h / 2, []));
     rb.add(plate(this, 0, 0, 360, 70, { r: 35, gold: true, fill: 0x3a2a6b }));

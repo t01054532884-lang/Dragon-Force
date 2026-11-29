@@ -291,7 +291,7 @@ export function modal(scene: Phaser.Scene, w: number, h: number, title: string, 
   const depth = opts.depth ?? 900;
   // 화면에 고정(전투 카메라가 움직여도 그대로) — 세로가 긴 화면이면 실제 화면 가운데(640 + 늘어난 높이 절반)
   const cy = 640 + offY(scene);
-  const dim = scene.add.rectangle(360, cy, 720, fullH(scene), 0x000000, 0.72).setInteractive().setDepth(depth).setScrollFactor(0);
+  const dim = scene.add.rectangle(360, cy, 720, fullH(scene), 0x10131f, 0.72).setInteractive().setDepth(depth).setScrollFactor(0);
   const box = panel(scene, 360, cy, w, h, { radius: RADIUS.l, fill: opts.fill }).setDepth(depth + 1).setScrollFactor(0);
   box.add(ribbon(scene, 0, -h / 2, Math.min(w - 80, 440), title, opts.ribbonColor ?? COLOR.ember, 70));
   box.setScale(0.9).setAlpha(0);
