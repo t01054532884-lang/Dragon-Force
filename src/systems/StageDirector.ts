@@ -75,7 +75,7 @@ export class StageDirector {
   }
 
   /** 1.0.5 쉬움 15~19단계 완화(MID_EASE): 어려움이면 1 */
-  private midEase(k: 'normalDmg' | 'eliteHp' | 'bossHp'): number {
+  private midEase(k: 'normalDmg' | 'eliteHp' | 'bossHp' | 'eliteDmg' | 'bossDmg'): number {
     return this.hard ? 1 : (MID_EASE[k][this.stage.id] ?? 1);
   }
 
@@ -219,7 +219,7 @@ export class StageDirector {
         const group = pts.map((p, k) => {
           const en = this.h.spawn(e.eliteId, p.x, p.y, hpMult);
           en.eliteSlot = i + 1;
-          en.damageMult = this.diff.damage;
+          en.damageMult = this.diff.damage * this.midEase('eliteDmg');
           en.spawnedAtMs = elapsed;
           if (mech.eliteChase) en.speedMult *= 1 + mech.eliteChase;
           if (mech.eliteEcho) en.echo = true;
@@ -339,7 +339,7 @@ export class StageDirector {
     const mech = this.hard?.specialMechanic ?? {};
     this.bosses = this.bossSpawnPoints.map((p, k) => {
       const boss = this.h.spawn(s.bossId, p.x, p.y, this.diff.hp * rankHpMult(s, 'boss') * pace(s.id).bossHp * hpBuff * each * this.midEase('bossHp'));
-      boss.damageMult = this.diff.damage * dmgBuff;
+      boss.damageMult = this.diff.damage * dmgBuff * this.midEase('bossDmg');
       boss.spawnedAtMs = elapsed;
       if (mech.bossAreaMult) boss.areaMult = mech.bossAreaMult;
       if (mech.fanShots) boss.projBonus = mech.fanShots;
@@ -373,7 +373,7 @@ export class StageDirector {
       const y = b0.y + oy * a.r * 0.3;
       const hp = this.diff.hp * rankHpMult(s, slot === 0 ? 'elite1' : 'elite2') * pace(s.id).eliteHp * (this.hard ? (this.hard.pace ?? HARD_PACE).eliteHp : 1) * BOSS_ESCORT.hpMult * this.midEase('eliteHp');
       const en = this.h.spawn(s.eliteSpawns[slot].eliteId, x, y, hp);
-      en.damageMult = this.diff.damage;
+      en.damageMult = this.diff.damage * this.midEase('eliteDmg');
       en.spawnedAtMs = elapsed;
       en.resetPattern(2200 + k * 900);
       return en;

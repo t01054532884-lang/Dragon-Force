@@ -149,11 +149,17 @@ export const earlyEase = (S: number): number => EARLY_EASE[S] ?? 1;
  * normalDmg = 일반 몬스터가 주는 피해 배율, eliteHp·bossHp = 엘리트·보스(호위 포함) 체력 배율, potion = 일반 몬스터 물약 드롭 확률 배율(판당 상한 6개는 그대로).
  * 쉬움만, 어려움·매우 어려움·20단계는 그대로.
  */
-export const MID_EASE: { normalDmg: Record<number, number>; eliteHp: Record<number, number>; bossHp: Record<number, number>; potion: Record<number, number> } = {
-  normalDmg: {},
+export const MID_EASE: { normalDmg: Record<number, number>; eliteHp: Record<number, number>; bossHp: Record<number, number>; potion: Record<number, number>; eliteDmg: Record<number, number>; bossDmg: Record<number, number> } = {
+  // 1.0.5 확정(관리자팀·제작자 11/30, 측정 docs/SKILLS10.md 10절): 영웅 + 권장 CP 무작위 봇
+  // 15단계: 시간 기준 클리어가 18/30 경계(60판 60%) → 일반 몹 피해 ×0.9 + 엘리트·보스 체력 ×0.95
+  // 18단계: 30/30·보스 처치 135초로 다른 단계(약 210초)보다 쉬움 → 엘리트·보스 체력 ×1.4 · 공격력 ×1.15
+  normalDmg: { 15: 0.9 },
+  /** 엘리트(호위 포함)·보스가 주는 피해 배율(한 방 35%·1초 50% 상한은 그대로) */
+  eliteDmg: { 18: 1.15 },
+  bossDmg: { 18: 1.15 },
   potion: {},
-  eliteHp: {},
-  bossHp: {},
+  eliteHp: { 15: 0.95, 18: 1.4 },
+  bossHp: { 15: 0.95, 18: 1.4 },
 };
 
 /** 개체별 체력 배율: 엘리트 2는 ×1.15, 일반 보스 ×1.30, 최종보스 ×1.70~2.00 */
