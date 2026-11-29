@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
 import { M } from '../data/stats';
-import { SKILL10 } from '../data/skills10';
+import { SKILL10, SKILL10_BOSS_MULT } from '../data/skills10';
 import type { CombatHost } from './CombatHost';
 import { angleBetween, segDist } from './geom';
 import { playSfx, SKILL10_CAST_VOL, SKILL10_SFX, SKILL_SFX } from './Sfx';
@@ -63,6 +63,12 @@ export class NewSkills {
   private art(key: string, x: number, y: number, w: number, h = w): Phaser.GameObjects.Image | null {
     const sc = this.h.scene;
     return sc.textures.exists(key) ? sc.add.image(x, y, key).setDisplaySize(w, h) : null;
+  }
+
+  /** 1.0.5 보스 피해 보강(관리자팀 B안, 임시): 새 10종이 엘리트·보스에게 주는 피해 ×BOSS_MULT. 균열·역류·맹독(웅덩이)은 각자 ×1.8이라 겹쳐 곱하지 않음 */
+  private hit(e: Enemy, spec: { source: 'active'; coef: number; tag: string }): boolean | void {
+    const boss = e.rank !== 'normal' && !['fault', 'reverse', 'venom', 'venom-pool'].includes(spec.tag);
+    return this.h.hit(e, boss ? { ...spec, coef: spec.coef * SKILL10_BOSS_MULT } : spec);
   }
 
   private lv(id: Id): number {
@@ -190,7 +196,7 @@ export class NewSkills {
       const pc = S.dps(l) * (TICK / 1000) * P.mult;
       for (const e of enemies) {
         if (e.rank === 'normal') continue;
-        if (this.puddles.some((pd) => Math.hypot(pd.x - e.x, pd.y - e.y) < pd.r + e.def.radius)) this.h.hit(e, { source: 'active', coef: pc, tag: 'venom-pool' });
+        if (this.puddles.some((pd) => Math.hypot(pd.x - e.x, pd.y - e.y) < pd.r + e.def.radius)) this.hit(e, { source: 'active', coef: pc, tag: 'venom-pool' });
       }
     }
     if (!doTick || !this.segs.length || l === 0) return;
@@ -199,7 +205,7 @@ export class NewSkills {
       const r = e.def.radius;
       if (this.segs.some((s) => Math.abs(s.x - e.x) < s.r + r && Math.abs(s.y - e.y) < s.r + r && Math.hypot(s.x - e.x, s.y - e.y) < s.r + r)) {
         if (S.poison(l)) e.poison(0.2, 3000, 3);
-        this.h.hit(e, { source: 'active', coef, tag: 'venom' });
+        this.hit(e, { source: 'active', coef, tag: 'venom' });
       }
     }
   }
@@ -232,12 +238,12 @@ export class NewSkills {
     const t = TICK / 1000;
     for (const k of this.links) {
       if (S.vuln(l) > 0) k.e.expose('chain', S.vuln(l), TICK + 100);
-      this.h.hit(k.e, { source: 'active', coef: S.dps(l) * t, tag: 'chain' });
+      this.hit(k.e, { source: 'active', coef: S.dps(l) * t, tag: 'chain' });
       for (const e of enemies) {
         if (e === k.e || !e.active) continue;
         if (segDist(e.x, e.y, p.x, p.y, k.e.x, k.e.y) < e.def.radius + 10) {
           if (evo && e.rank === 'normal') e.root(500);
-          this.h.hit(e, { source: 'active', coef: S.lineDps() * t, tag: 'chain' });
+          this.hit(e, { source: 'active', coef: S.lineDps() * t, tag: 'chain' });
         }
       }
     }
@@ -295,7 +301,7 @@ export class NewSkills {
       s.o.x += s.vx * dt;
       s.o.y += s.vy * dt;
       const hit = s.left > 0 && enemies.find((e) => e.active && Math.hypot(s.o.x - e.x, s.o.y - e.y) < e.def.radius + 8);
-      if (hit) this.h.hit(hit, { source: 'active', coef: s.coef, tag: 'aegis' });
+      if (hit) this.hit(hit, { source: 'active', coef: s.coef, tag: 'aegis' });
       if (hit || s.left <= 0) {
         s.o.destroy();
         return false;
@@ -340,7 +346,7 @@ export class NewSkills {
             e.root(ms);
             e.expose('gaze', S.vuln(sw.lv), ms);
           } else e.root(ms); // 엘리트·보스: 15% 둔화 1초(속박 규칙)
-          this.h.hit(e, { source: 'active', coef: S.coef(sw.lv), tag: 'gaze' });
+          this.hit(e, { source: 'active', coef: S.coef(sw.lv), tag: 'gaze' });
         }
       }
       return sw.t < sw.dur;
@@ -384,7 +390,7 @@ export class NewSkills {
       }
     }
     e.expose('fang', S.vuln(l), S.vulnMs());
-    this.h.hit(e, { source: 'active', coef, tag: 'fang' });
+    this.hit(e, { source: 'active', coef, tag: 'fang' });
   }
 
   private jawFx(x: number, y: number): void {
@@ -474,7 +480,7 @@ export class NewSkills {
       for (const e of enemies) {
         let best = 0;
         for (const c of this.cycs) if (c.left > 0 && Math.hypot(c.x - e.x, c.y - e.y) < c.r + e.def.radius) best = Math.max(best, c.dps);
-        if (best > 0) this.h.hit(e, { source: 'active', coef: best * t, tag: 'cyclone' });
+        if (best > 0) this.hit(e, { source: 'active', coef: best * t, tag: 'cyclone' });
       }
     }
     this.cycs = this.cycs.filter((c) => {
@@ -529,7 +535,7 @@ export class NewSkills {
       } else {
         const hit = enemies.find((e) => e.active && e !== b.last && Math.hypot(b.o.x - e.x, b.o.y - e.y) < e.def.radius + 9);
         if (hit) {
-          this.h.hit(hit, { source: 'active', coef: S.coef(b.lv) * b.mult, tag: 'ricochet' });
+          this.hit(hit, { source: 'active', coef: S.coef(b.lv) * b.mult, tag: 'ricochet' });
           playSfx(this.h.scene, SKILL10_SFX.bounce, { vol: 0.45, pitch: 0.9 + b.mult * 0.15 });
           b.hits--;
           b.last = hit;
@@ -608,7 +614,7 @@ export class NewSkills {
           b.y += ((t.y - b.y) / d) * 760 * dt;
           if (d < t.def.radius + 12) {
             if (S.status(l)) this.status(t);
-            if (this.h.hit(t, { source: 'active', coef: S.coef(l) * nest, tag: 'wyrmling' })) this.nestKills++;
+            if (this.hit(t, { source: 'active', coef: S.coef(l) * nest, tag: 'wyrmling' })) this.nestKills++;
             playSfx(this.h.scene, SKILL10_SFX.bite, { vol: 0.5, pitch: 1.5 }); // 새끼 용: 이빨 소리를 작고 높게
             b.state = 'back';
           }
@@ -668,7 +674,7 @@ export class NewSkills {
         if (segDist(e.x, e.y, p.x, p.y, ex, ey) < S.width() / 2 + e.def.radius) {
           hit.add(e.uid);
           if (S.slow(l) > 0) e.slow(S.slow(l), 2000);
-          this.h.hit(e, { source: 'active', coef: S.coef(l) * (e.rank === 'normal' ? 1 : S.bossMult), tag: 'fault' });
+          this.hit(e, { source: 'active', coef: S.coef(l) * (e.rank === 'normal' ? 1 : S.bossMult), tag: 'fault' });
         }
       }
       // 끝 돌기둥: 밀쳐냄(진화면 3초 동안 적을 막음)
@@ -742,7 +748,7 @@ export class NewSkills {
         if (d > rPrev + e.def.radius || d < rNow - e.def.radius) continue;
         rg.hit.add(e.uid);
         const inner = rg.evo ? 1 + 0.5 * (1 - Math.min(1, d / rg.r0)) : 1;
-        this.h.hit(e, { source: 'active', coef: S.coef(rg.lv) * inner * (e.rank === 'normal' ? 1 : S.bossMult), tag: 'reverse' });
+        this.hit(e, { source: 'active', coef: S.coef(rg.lv) * inner * (e.rank === 'normal' ? 1 : S.bossMult), tag: 'reverse' });
       }
       return rg.t < dur;
     });
@@ -754,7 +760,7 @@ export class NewSkills {
     for (const e of this.live()) {
       if (Math.hypot(e.x - x, e.y - y) < rr + e.def.radius) {
         also?.(e);
-        this.h.hit(e, { source: 'active', coef, tag });
+        this.hit(e, { source: 'active', coef, tag });
       }
     }
     const sc = this.h.scene;

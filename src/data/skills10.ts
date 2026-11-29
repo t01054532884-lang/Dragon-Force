@@ -105,6 +105,9 @@ export const SKILL10 = {
   },
 } as const;
 
+/** 새 10종이 엘리트·보스에게 주는 피해 배율(균열·역류·맹독 웅덩이는 각자 1.8) — 1.0.5 밸런스 B안(임시) */
+export const SKILL10_BOSS_MULT = 1.5;
+
 export type NewSkillId = keyof typeof SKILL10;
 export const NEW_SKILL_IDS = Object.keys(SKILL10) as NewSkillId[];
 
