@@ -1,0 +1,140 @@
+diff --git a/src/data/upgrades.ts b/src/data/upgrades.ts
+index 540c74f..2cdfd6b 100644
+--- a/src/data/upgrades.ts
++++ b/src/data/upgrades.ts
+@@ -256,6 +256,25 @@ export const evolutionsReady = (levels: Map<string, number>) => readyEvolutions(
+  * 1) 슬롯·최대 레벨로 유효 후보를 거르고  2) 보장 규칙(진화 → 기본공격 → 초반 새 액티브 → 강화)과 가중치로 유형을 뽑고
+  * 3) 한 화면에 같은 카드가 없게 3장을 채운다. 모자라면 보조 카드.
+  */
++/**
++ * 1.0.5 진화 보너스(제작자 제안 11/30): 진화 카드를 고른 직후 한 번 더 고르는 창.
++ * - 액티브 칸이 남았으면 아직 없는 액티브 최대 3장(고르면 Lv.1) — 'new'
++ * - 칸이 다 찼으면 가진 액티브 강화 1장 — 'up', 그것도 없으면 보물 더미(골드) — 'filler'
++ */
++export const EVO_BONUS = { cards: 3 };
++export function evoBonusOffer(levels: Map<string, number>, rnd: () => number = Math.random): { kind: 'new' | 'up' | 'filler'; cards: Upgrade[] } {
++  const lv = (id: string) => levels.get(id) ?? 0;
++  const ownedActives = UPGRADES.filter((u) => u.kind === 'active' && lv(u.id) > 0).length;
++  if (ownedActives < ACTIVE_SLOTS) {
++    const pool = UPGRADES.filter((u) => u.kind === 'active' && lv(u.id) === 0 && !OFFER_RULES.exclude.includes(u.id));
++    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
++    if (pool.length) return { kind: 'new', cards: pool.slice(0, EVO_BONUS.cards) };
++  }
++  const up = UPGRADES.filter((u) => u.kind === 'active' && lv(u.id) > 0 && lv(u.id) < u.maxLevel);
++  if (up.length) return { kind: 'up', cards: [up[Math.floor(rnd() * up.length)]] };
++  return { kind: 'filler', cards: [FILLERS.find((u) => u.id === 'gold')!] };
++}
++
+ export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgrade[] {
+   const lv = (id: string) => st.levels.get(id) ?? 0;
+   const owned = (kind: CardKind) => UPGRADES.filter((u) => u.kind === kind && lv(u.id) > 0).length;
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 8608a94..b1028f0 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -1043,6 +1043,10 @@ export const EN: Record<string, string> = {
+  "스킨 획득!": "Skin Acquired!",
+  "스킨은 꾸미기 전용(능력치 없음) · 모든 드래곤에 함께 적용": "Skins are cosmetic only (no stats) · apply to all dragons",
+  "스킬 강화 상자": "Skill Upgrade Chest",
++ "진화 보너스": "Evolution Bonus",
++ "진화 보너스: 새 스킬 선택": "Evolution bonus: pick a new skill",
++ "진화 보너스: 액티브 칸이 다 차서 스킬 강화": "Evolution bonus: active slots full, upgrade a skill",
++ "진화 보너스: 보물": "Evolution bonus: treasure",
+  "스킬 재사용 대기시간 감소": "Skill Cooldown Reduction",
+  "스킬 쿨타임 감소": "Skill cooldown down",
+  "스킬 피해": "Skill Damage",
+diff --git a/src/scenes/GameScene.ts b/src/scenes/GameScene.ts
+index 852470c..31acb5c 100644
+--- a/src/scenes/GameScene.ts
++++ b/src/scenes/GameScene.ts
+@@ -3,7 +3,7 @@ import { makeTextures } from '../textures';
+ import { ENEMIES, HIT_CAP, type EnemyKind } from '../data/enemies';
+ import { BASE_STATS, M, xpToNext, type RunStats } from '../data/stats';
+ import { BOSS_ESCORT, REWARD, STAGES, type StageData } from '../data/stages';
+-import { BASIC_TAGS, evoMaterialFor, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
++import { BASIC_TAGS, evoBonusOffer, evoMaterialFor, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
+ import { evoOf, EVOLUTIONS } from '../data/skills10';
+ import { Enemy, type EnemyAction } from '../objects/Enemy';
+ import { Skills } from '../systems/Skills';
+@@ -116,7 +116,7 @@ export class GameScene extends Phaser.Scene {
+   private xp = 0;
+   private pendingLevelUps = 0;
+   /** 선택창 대기열: 레벨업 카드와 스킬 강화 상자가 겹치지 않게 들어온 순서대로 연다(v1.2) */
+-  private choiceQueue: ('level' | 'box' | 'start')[] = [];
++  private choiceQueue: ('level' | 'box' | 'start' | 'evoBonus')[] = [];
+   /** 어려움 단계 설정(쉬움이면 null) */
+   private hard: HardStageDef | null = null;
+   /** 어려움 8단계: 보스 공격 뒤 남는 위험 지대 */
+@@ -2012,6 +2012,7 @@ export class GameScene extends Phaser.Scene {
+     if (this.mode !== 'play' || this.choiceQueue.length === 0) return;
+     if (this.choiceQueue[0] === 'start') this.openStartChoice();
+     else if (this.choiceQueue[0] === 'level') this.openChoice();
++    else if (this.choiceQueue[0] === 'evoBonus') this.openEvoBonus();
+     else this.openBox();
+   }
+ 
+@@ -2041,6 +2042,13 @@ export class GameScene extends Phaser.Scene {
+     this.showCards(`시작 스킬 ${k}/${total}`, this.difficulty === 'extreme' ? '매우 어려움: 전투 전에 스킬을 하나씩 골라요' : '어려움: 전투 전에 스킬을 하나씩 골라요', choices, false);
+   }
+ 
++  /** 1.0.5 진화 보너스: 진화 직후 한 번, 아직 없는 액티브 중 하나(칸이 다 찼으면 가진 액티브 강화, 그것도 없으면 골드) */
++  private openEvoBonus(): void {
++    const { kind, cards } = evoBonusOffer(this.upgradeLevels, () => this.rng.frac());
++    const sub = kind === 'new' ? '진화 보너스: 새 스킬 선택' : kind === 'up' ? '진화 보너스: 액티브 칸이 다 차서 스킬 강화' : '진화 보너스: 보물';
++    this.showCards('진화 보너스', sub, cards, false);
++  }
++
+   /** 스킬 강화 상자: 이미 가진 기본공격·액티브 중 더 올릴 수 있는 것 최대 3개 (새 스킬 없음) */
+   private boxCandidates(): Upgrade[] {
+     return UPGRADES.filter((u) => (u.kind === 'basic' || u.kind === 'active') && (this.upgradeLevels.get(u.id) ?? 0) > 0 && (this.upgradeLevels.get(u.id) ?? 0) < u.maxLevel);
+@@ -2154,6 +2162,7 @@ export class GameScene extends Phaser.Scene {
+         playSfx(this, SKILL10_SFX.evolve);
+         this.cameras.main.flash(220, 255, 214, 110);
+         this.popText(this.player.x, this.player.y - 70, `✨ ${u.name}`, '#ffd34d', 36);
++        this.choiceQueue.splice(1, 0, 'evoBonus'); // 진화 보너스 창을 바로 다음에(한 번)
+       }
+     }
+     this.choiceLayer.forEach((o) => o.destroy());
+diff --git a/tests/evoBonus.test.ts b/tests/evoBonus.test.ts
+new file mode 100644
+index 0000000..528cf0b
+--- /dev/null
++++ b/tests/evoBonus.test.ts
+@@ -0,0 +1,37 @@
++import { describe, expect, it } from 'vitest';
++import { ACTIVE_SLOTS, EVO_BONUS, evoBonusOffer, UPGRADES } from '../src/data/upgrades';
++
++// 1.0.5 진화 보너스(제작자 제안 11/30): 진화 직후 한 번 더 고르는 창
++const actives = UPGRADES.filter((u) => u.kind === 'active');
++const rnd = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
++
++describe('진화 보너스 카드', () => {
++  it('칸이 남았으면 아직 없는 액티브만 3장(Lv.1로 얻음)', () => {
++    const levels = new Map<string, number>([['basic', 3], [actives[0].id, 5], [actives[1].id, 2], ['evo-x', 1]]);
++    const { kind, cards } = evoBonusOffer(levels, rnd);
++    expect(kind).toBe('new');
++    expect(cards).toHaveLength(EVO_BONUS.cards);
++    for (const c of cards) {
++      expect(c.kind).toBe('active');
++      expect(levels.get(c.id) ?? 0).toBe(0);
++    }
++    expect(new Set(cards.map((c) => c.id)).size).toBe(cards.length);
++  });
++
++  it('액티브 칸 6개가 다 찼으면 가진 액티브 강화 1장', () => {
++    const levels = new Map<string, number>(actives.slice(0, ACTIVE_SLOTS).map((a, i) => [a.id, i === 0 ? 5 : 2]));
++    const { kind, cards } = evoBonusOffer(levels, rnd);
++    expect(kind).toBe('up');
++    expect(cards).toHaveLength(1);
++    expect(cards[0].kind).toBe('active');
++    expect(levels.get(cards[0].id)!).toBeGreaterThan(0);
++    expect(levels.get(cards[0].id)!).toBeLessThan(cards[0].maxLevel);
++  });
++
++  it('칸이 다 찼고 모두 최대 레벨이면 골드 카드', () => {
++    const levels = new Map<string, number>(actives.slice(0, ACTIVE_SLOTS).map((a) => [a.id, a.maxLevel]));
++    const { kind, cards } = evoBonusOffer(levels, rnd);
++    expect(kind).toBe('filler');
++    expect(cards.map((c) => c.id)).toEqual(['gold']);
++  });
++});
