@@ -285,7 +285,7 @@ export class NdPassScene extends Phaser.Scene {
     bahaBtn.setEnabled(open && !nd.bahamut);
     bahaBtn.root.setDepth(36);
     const t1 = badge(this, 360, cy - 42, `${ndValuePct('pass').toLocaleString()}% 가치`, COLOR.ruby).setDepth(37);
-    // 가치 %(관리자팀 11/30): 신규 패스 줄 + 바하무트 해금(160조각 × 10루비) — 이미 신규 패스를 샀으면 남는 몫이 해금뿐이라 문구만
+    // 가치 %(관리자팀 11/30): 신규 패스 줄 + 바하무트 해금(상자 전설 기대 비용) — 이미 신규 패스를 샀으면 남는 몫이 해금뿐이라 문구만
     const t2 = badge(this, 598, cy - 42, nd.pass && !nd.bahamut ? '바하무트 즉시 해금' : `${ndValuePct('bahamut').toLocaleString()}% 가치 · 전설 확정 해금`, 0x7a1a9a).setDepth(37);
     if (!nd.pass) this.tweens.add({ targets: t1, scale: 1.08, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     if (!nd.bahamut) this.tweens.add({ targets: t2, scale: 1.08, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut', delay: 300 });

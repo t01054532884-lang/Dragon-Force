@@ -35,7 +35,7 @@ import { accountLevel } from '../systems/AccountLevel';
 import { claimablePass, syncPass } from '../systems/Pass';
 import { claimableRubyPass } from '../systems/RubyPass';
 import { claimableNd, syncNd } from '../systems/NdPass';
-import { ND_PASS, ndEnd, ndOpen, ndPopupDue, ndPopupHideUntil, ndValuePct } from '../data/ndPass';
+import { ND_PASS, ndEnd, ndMaxValuePct, ndOpen, ndPopupDue, ndPopupHideUntil } from '../data/ndPass';
 import { tutorialDone } from '../data/tutorial';
 import { rubyPassValuePct } from '../data/rubyPass';
 import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/activity';
@@ -424,7 +424,7 @@ export class LobbyScene extends Phaser.Scene {
     const left = Math.max(0, Math.ceil((ndEnd() - now) / 86_400_000));
     m.body(text(this, 0, 70, `새 드래곤 5종 등장! 남은 ${left}일`, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5));
     m.body(text(this, 0, 118, `${DRAGONS[ND_PASS.freeDragon].short} 무료 해금 · 영웅 1종 골라 해금 · 바하무트 즉시 해금`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
-    m.body(text(this, 0, 156, `최대 ${ndValuePct('pass').toLocaleString()}% 가치`, TYPE.caption, 0xffe14d, true, true).setOrigin(0.5));
+    m.body(text(this, 0, 156, `최대 ${ndMaxValuePct().toLocaleString()}% 가치`, TYPE.caption, 0xffe14d, true, true).setOrigin(0.5));
     m.body(button(this, 0, 250, 360, 80, '보러 가기', go, { kind: 'cta', size: TYPE.caption }).root);
     m.body(button(this, 0, 350, 300, 60, '3일 동안 보지 않기', () => {
       saveSettings({ ...loadSettings(), ndPopHideUntil: ndPopupHideUntil(gameNow()) });
@@ -495,7 +495,7 @@ export class LobbyScene extends Phaser.Scene {
       const np = syncNd(p, now);
       const ready = claimableNd(np, now);
       const left = Math.max(0, Math.ceil((ndEnd() - now) / 86_400_000));
-      row(280 + dy, `portrait-${ND_PASS.legendary}`, '신규 드래곤 패스', `남은 ${left}일 · ${DRAGONS[ND_PASS.freeDragon].short} 무료 해금 · 최대 ${ndValuePct('pass').toLocaleString()}% 가치`, ready.length > 0, ready.filter((c) => c.t === 'free').length, () => this.scene.start('ndpass'));
+      row(280 + dy, `portrait-${ND_PASS.legendary}`, '신규 드래곤 패스', `남은 ${left}일 · ${DRAGONS[ND_PASS.freeDragon].short} 무료 해금 · 최대 ${ndMaxValuePct().toLocaleString()}% 가치`, ready.length > 0, ready.filter((c) => c.t === 'free').length, () => this.scene.start('ndpass'));
       const tag = text(this, 200, 280 + dy - 56, 'NEW', 22, 0xff5a5a, true, true).setOrigin(0.5);
       m.body(tag);
       this.tweens.add({ targets: tag, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });

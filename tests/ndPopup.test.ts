@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ND_PASS, ND_POPUP, ndPopupDue, ndPopupHideUntil, ndTrackRubyValue, ndValuePct } from '../src/data/ndPass';
+import { expectedPullsForLegendary, legendaryUnlockRubies, ND_PASS, ND_POPUP, ndMaxValuePct, ndPopupDue, ndPopupHideUntil, ndTrackRubyValue, ndValuePct } from '../src/data/ndPass';
 import { RUBY_KRW } from '../src/data/pass';
 
 // 1.0.5 신규 드래곤 패스 로비 팝업(제작자 요청 11/30) · 가치 %
@@ -32,10 +32,16 @@ describe('신규 드래곤 패스 로비 팝업', () => {
 });
 
 describe('신규 드래곤 패스 가치 %(루비 환산 × 루비 1개 원화 ÷ 가격, 10% 단위)', () => {
-  it('신규 패스 줄 = 5,700루비 → 420%, 바하무트 = 5,700 + 160조각 × 10 → 180%', () => {
+  it('신규 패스 줄 = 5,700루비 → 420%', () => {
     expect(ndTrackRubyValue('pass')).toBe(5700);
     expect(Math.round((5700 * RUBY_KRW) / ND_PASS.price.pass * 100)).toBe(422);
     expect(ndValuePct('pass')).toBe(420);
-    expect(ndValuePct('bahamut')).toBe(180);
+  });
+  it('바하무트 = 5,700 + 상자 전설 기대 비용(128.1회 × 220 = 28,187루비) → 840%, 로비 "최대"도 840%', () => {
+    // 상자 확률·보장·가격이 바뀌면 여기서 실패 → 가치 %와 docs/PAYMENTS.md를 다시 계산할 것
+    expect(+expectedPullsForLegendary().toFixed(1)).toBe(128.1);
+    expect(legendaryUnlockRubies()).toBe(28187);
+    expect(ndValuePct('bahamut')).toBe(840);
+    expect(ndMaxValuePct()).toBe(840);
   });
 });

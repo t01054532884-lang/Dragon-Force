@@ -1,5 +1,6 @@
 import type { DragonId } from './dragons';
 import { itemRubyValue, RUBY_KRW, type PassItem } from './pass';
+import { BOXES, DRAGON_BOX } from './economy';
 
 /**
  * 신규 드래곤 패스(제작자 확정 2026-11-28, 기획 docs/NEW_DRAGON_PASS.md — 관리자팀 1차안 그대로 시작).
@@ -76,12 +77,46 @@ export const ndItemRubyValue = (it: NdItem): number =>
 export const ndTrackRubyValue = (t: NdTrack) => ND_REWARDS[t].reduce((s, it) => s + ndItemRubyValue(it), 0);
 
 /**
+ * 드래곤·스킬 상자에서 아무 전설 정수 1개를 얻을 때까지의 기대 개봉 수(openDragonBoxOnce 규칙 그대로):
+ * 매 회 정수 kind.essence% × 전설 essenceRarity.legendary%, 희귀 이상 정수 없이 rareGuarantee−1회면 다음은 희귀 이상(guaranteeWeights),
+ * 전설 없이 legendaryGuarantee−1회면 다음은 전설. 보장 카운터 상태(10 × 150)마다 정확히 계산(지금 값 128.1회).
+ */
+export function expectedPullsForLegendary(): number {
+  const B = DRAGON_BOX;
+  const kT = Object.values(B.kind).reduce((a, b) => a + b, 0);
+  const rT = Object.values(B.essenceRarity).reduce((a, b) => a + b, 0);
+  const gT = B.guaranteeWeights.rare + B.guaranteeWeights.epic + B.guaranteeWeights.legendary;
+  const ess = B.kind.essence / kT;
+  const pLeg = ess * (B.essenceRarity.legendary / rT);
+  const pRareUp = ess * ((B.essenceRarity.rare + B.essenceRarity.epic) / rT);
+  const gLeg = B.guaranteeWeights.legendary / gT;
+  const T = B.rareGuarantee;
+  const L = B.legendaryGuarantee;
+  // E[ten][leg] = 남은 기대 개봉 수. leg가 큰 쪽부터 채운다
+  const E: number[][] = Array.from({ length: T }, () => new Array<number>(L).fill(0));
+  for (let leg = L - 1; leg >= 0; leg--) {
+    for (let ten = T - 1; ten >= 0; ten--) {
+      if (leg >= L - 1) E[ten][leg] = 1;
+      else if (ten >= T - 1) E[ten][leg] = 1 + (1 - gLeg) * E[0][leg + 1];
+      else E[ten][leg] = 1 + pRareUp * E[0][leg + 1] + (1 - pLeg - pRareUp) * E[ten + 1][leg + 1];
+    }
+  }
+  return E[0][0];
+}
+/** 전설 해금 1번의 루비 가치 = 기대 개봉 수 × 10회 묶음 1회 단가(더 싼 쪽). 지금 128.1 × 220 = 28,187루비 */
+export const legendaryUnlockRubies = (): number => Math.round(expectedPullsForLegendary() * (BOXES.dragon.price10 / 10));
+
+/**
  * 가격 대비 가치(%) — passValuePct와 같은 방식(루비 환산 × 루비 1개 원화 ÷ 가격, 10% 단위).
- * 바하무트 패스는 신규 패스 줄 + 바하무트 즉시 해금(전설 해금량 160조각 × 10루비로 환산).
- * 2026-11-30 관리자팀 승인: 신규 패스 5,700루비 → 420%, 바하무트 7,300루비 → 180%. 근거·환산표는 docs/PAYMENTS.md "신규 드래곤 패스 가치 %".
- * 보상 칸을 바꾸면 tests/ndPopup.test.ts가 실패한다 → %와 문서를 다시 맞출 것.
+ * - 신규 패스: 신규 패스 줄(고른 영웅 조각 1개 = 10루비, 기존 드래곤 패스 기준) — 5,700루비 → 420%
+ * - 바하무트 패스: 신규 패스 줄 + 바하무트 즉시 해금 = 상자에서 아무 전설 1개를 얻는 기대 비용(legendaryUnlockRubies, 28,187루비)
+ *   → 33,887루비 → 840%. 특정 전설 확정(바하무트)은 랜덤 전설보다 비싸지만 보수적으로 반영하지 않음.
+ * 2026-11-30 관리자팀 승인(420%·840%). 근거는 docs/PAYMENTS.md "신규 드래곤 패스 가치 %".
+ * 보상 칸·가격·상자 확률·상자 가격이 바뀌면 tests/ndPopup.test.ts가 실패한다 → %와 문서를 다시 맞출 것.
  */
 export function ndValuePct(kind: 'pass' | 'bahamut'): number {
-  const rubies = ndTrackRubyValue('pass') + (kind === 'bahamut' ? ND_PASS.bahamutDupFragments * FRAG_RUBY : 0);
+  const rubies = ndTrackRubyValue('pass') + (kind === 'bahamut' ? legendaryUnlockRubies() : 0);
   return Math.round(((rubies * RUBY_KRW) / ND_PASS.price[kind]) * 100 / 10) * 10;
 }
+/** 로비·패스 메뉴의 "최대 ○○% 가치"(두 패스 중 큰 값) */
+export const ndMaxValuePct = (): number => Math.max(ndValuePct('pass'), ndValuePct('bahamut'));
