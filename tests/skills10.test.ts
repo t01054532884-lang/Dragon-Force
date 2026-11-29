@@ -38,9 +38,9 @@ describe('진화 16종 구성', () => {
   });
 });
 
-describe('진화 조건(Lv.5 + 짝 패시브 Lv.3)', () => {
+describe('진화 조건(Lv.5 + 짝 패시브 Lv.2 — 1.0.5 예비안)', () => {
   it('조건 전에는 진화 카드가 나오지 않음', () => {
-    for (const lv of [L({ fang: 4, amp: 3 }), L({ fang: 5, amp: 2 }), L({ fang: 5 })]) {
+    for (const lv of [L({ fang: 4, amp: 3 }), L({ fang: 5, amp: 1 }), L({ fang: 5 })]) {
       expect(evolutionsReady(lv)).toEqual([]);
       for (let s = 1; s <= 50; s++) expect(rollOffer({ levels: lv, playerLevel: 12, basicEverOffered: true }, rng(s)).some((u) => u.kind === 'evolve')).toBe(false);
     }
@@ -129,9 +129,9 @@ describe('짝 패시브 ×4: 레벨 가장 높은 보유 액티브 2개의 짝�
   it('패시브 칸이 차면 새 패시브는 안 받고, 가진 패시브는 받음', () => {
     const full = L({ fang: 4, heart: 1, scale: 1, clock: 1, greed: 1 });
     expect(evoBoosted(P('amp'), full)).toBe(false);
-    const own = L({ fang: 4, amp: 2, heart: 1, scale: 1, clock: 1 });
+    const own = L({ fang: 4, amp: 1, heart: 1, scale: 1, clock: 1 });
     expect(evoBoosted(P('amp'), own)).toBe(true);
-    expect(evoBoosted(P('amp'), L({ fang: 4, amp: 3 }))).toBe(false); // Lv.3이면 끝
+    expect(evoBoosted(P('amp'), L({ fang: 4, amp: 2 }))).toBe(false); // 짝 패시브 조건(Lv.2)을 채우면 끝
   });
   it('진화한 액티브는 상위 2개에서 빠짐', () => {
     const lv = L({ fang: 5, 'evo-fang': 1, ricochet: 3, venom: 2 });

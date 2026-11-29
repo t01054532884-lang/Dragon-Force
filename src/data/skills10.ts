@@ -229,7 +229,7 @@ export const NEW_ACTIVES: Upgrade[] = [
   },
 ];
 
-// ───────── 진화 16종(기획서 3절): 액티브 Lv.5 + 짝 패시브 Lv.3 → 진화 카드(레벨업 때만, 한 번에 1장) ─────────
+// ───────── 진화 16종(기획서 3절): 액티브 Lv.5 + 짝 패시브 Lv.2(EVO_PASSIVE_LV, 1.0.5 예비안 11/29 — 처음 기획 Lv.3) → 진화 카드(레벨업 때만, 한 번에 1장) ─────────
 export interface Evolution {
   id: string; // 카드 아이디(upgradeLevels에 1로 저장)
   base: string; // 액티브 아이디
@@ -257,7 +257,7 @@ export const EVOLUTIONS: Evolution[] = [
   { id: 'evo-lightning', base: 'lightning', passive: 'greed', name: '뇌운', text: '연쇄 마지막 적 위에 2초 뇌운, 0.5초마다 낙뢰(80%)' },
 ];
 
-export const EVO_PASSIVE_LV = 3;
+export const EVO_PASSIVE_LV = 2; // 1.0.5 예비안(기획팀·관리자팀 11/29): 기획 Lv.3 → 진화율 20단계 쉬움 25%·매우 어려움 40%(목표 35·50%), Lv.2 → 50%·65%
 
 /**
  * 취약(받는 피해 증가, 기획서 4-1): 출처가 여럿이어도 가장 큰 값 하나만, 일반 적 최대 +25%, 엘리트·보스는 절반(최대 +12.5%).

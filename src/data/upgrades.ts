@@ -7,7 +7,7 @@ import { EVOLUTIONS, EVOLVE_CARDS, EVO_PASSIVE_LV, NEW_ACTIVES, NEW_SKILL_IDS, r
 // - active:  공격 스킬 (액티브 슬롯 최대 6, Lv.5까지). 효과는 src/systems/Skills.ts
 // - passive: 능력치 (패시브 슬롯 최대 4, Lv.5까지)
 // - filler:  유효 후보가 3장보다 적을 때 채우는 보조 카드
-// - evolve:  진화(1.0.5): 액티브 Lv.5 + 짝 패시브 Lv.3이면 레벨업 때 1장 보장(src/data/skills10.ts)
+// - evolve:  진화(1.0.5): 액티브 Lv.5 + 짝 패시브 Lv.2(EVO_PASSIVE_LV)이면 레벨업 때 1장 보장(src/data/skills10.ts)
 export type CardKind = 'basic' | 'active' | 'passive' | 'filler' | 'evolve';
 
 export interface Upgrade {
@@ -227,14 +227,14 @@ export interface OfferState {
 
 const maxOf = (id: string) => UPGRADES.find((u) => u.id === id)?.maxLevel ?? 5;
 
-/** 이 패시브 카드가 진화 재료인 액티브 이름(진화가 가까움: 액티브 Lv.4 이상, 아직 진화 안 함, 패시브 Lv.3 미만). 없으면 null */
+/** 이 패시브 카드가 진화 재료인 액티브 이름(진화가 가까움: 액티브 Lv.4 이상, 아직 진화 안 함, 패시브 EVO_PASSIVE_LV 미만). 없으면 null */
 export function evoMaterialFor(u: Upgrade, levels: Map<string, number>): string | null {
   if (u.kind !== 'passive' || (levels.get(u.id) ?? 0) >= EVO_PASSIVE_LV) return null;
   const e = EVOLUTIONS.find((x) => x.passive === u.id && (levels.get(x.id) ?? 0) === 0 && (levels.get(x.base) ?? 0) >= OFFER_RULES.pairNearLv);
   return e ? (UPGRADES.find((a) => a.id === e.base)?.name ?? null) : null;
 }
 
-/** 짝 패시브 가중치(×pairBoost)를 받는 패시브인지: 레벨이 가장 높은 보유 액티브 2개(진화 안 함)의 짝, 패시브 Lv.3 미만, 패시브 칸이 남았거나 이미 가짐 */
+/** 짝 패시브 가중치(×pairBoost)를 받는 패시브인지: 레벨이 가장 높은 보유 액티브 2개(진화 안 함)의 짝, 패시브 EVO_PASSIVE_LV 미만, 패시브 칸이 남았거나 이미 가짐 */
 export function evoBoosted(u: Upgrade, levels: Map<string, number>): boolean {
   const lv = (id: string) => levels.get(id) ?? 0;
   if (u.kind !== 'passive' || lv(u.id) >= EVO_PASSIVE_LV) return false;
