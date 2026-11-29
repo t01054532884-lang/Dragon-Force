@@ -8,7 +8,7 @@
   - 토스: 콘솔 광고 그룹(보상형) ID → `VITE_TOSS_AD_REWARDED`
   - AdMob: 앱 ID(iOS `Info.plist` GADApplicationIdentifier · 안드로이드 `AndroidManifest` APPLICATION_ID — 지금은 Google 시험용 ID), 보상형 광고 단위 → `VITE_ADMOB_REWARDED_IOS` / `_ANDROID`(Codemagic 환경 변수 그룹 firebase). 시험 빌드는 `VITE_ADMOB_TEST=1`이면 Google 시험 광고.
   - 맞춤 광고 끔(npa) → ATT 팝업 없음.
-- **AdMob 설정 완료(2026-11-26 밤)**: 계정 t01054532884@gmail.com, 게시자 `pub-1538981463091871`.
+- **AdMob 설정 완료(2026-11-26 밤)**: 계정 제작자 구글 계정(주소는 공개 저장소에 적지 않음), 게시자 `pub-1538981463091871`.
   - iOS 앱 "드래곤 특공대"(App Store 6837190960 연결) 앱 ID `~5530802817`, 보상형 단위 `rewarded_ios` `/6269169414`
   - 안드로이드 앱 "Dragon Force Android"(스토어 미연결 — Play 출시 뒤 연결) 앱 ID `~1260385313`, 보상형 단위 `rewarded_android` `/9427097052`
   - `app-ads.txt`: 새 저장소 `t01054532884-lang/t01054532884-lang.github.io`(사이트 최상위, 로컬 `C:\Users\t0105\dragon-force-site`) → https://t01054532884-lang.github.io/app-ads.txt. AdMob 앱 인증은 크롤링 대기.
