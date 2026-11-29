@@ -7,6 +7,7 @@
 import type Phaser from 'phaser';
 import { evoMaterialFor, OFFER_RULES, UPGRADES } from '../data/upgrades';
 import { SKILL10_BOSS_MULT, SKILL10_CROWD_MULT } from '../data/skills10';
+import { MID_EASE } from '../data/stages';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -35,7 +36,7 @@ export interface BotOpt {
 
 export function installBot(game: Phaser.Game): void {
   (window as Any).botRun = (opt: BotOpt) => run(game, opt);
-  (window as Any).__tune = { crowd: SKILL10_CROWD_MULT, boss: SKILL10_BOSS_MULT, offer: OFFER_RULES }; // 측정 때 빌드 없이 배율을 바꿔 보는 용도(개발 전용)
+  (window as Any).__tune = { crowd: SKILL10_CROWD_MULT, boss: SKILL10_BOSS_MULT, offer: OFFER_RULES, mid: MID_EASE }; // 측정 때 빌드 없이 배율을 바꿔 보는 용도(개발 전용)
 }
 
 function run(game: Phaser.Game, opt: BotOpt): Promise<unknown> {
@@ -237,6 +238,7 @@ function steer(s: Any, opt: BotOpt): void {
   // 위험한 예고 범위(붉은 원·부채꼴)는 크게 피한다
   for (const h of s.hazards as Any[]) {
     for (const o of h.objs as Any[]) {
+      if (!o.active || !o.geom) continue; // 이미 사라진 예고 도형(읽으면 오류로 봇이 멈춤 — 11/30 발견)
       if (o.radius == null || o.radius < 30) continue;
       const dx = px - o.x;
       const dy = py - o.y;

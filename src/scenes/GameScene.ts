@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { ENEMIES, HIT_CAP, type EnemyKind } from '../data/enemies';
 import { BASE_STATS, M, xpToNext, type RunStats } from '../data/stats';
-import { BOSS_ESCORT, REWARD, STAGES, type StageData } from '../data/stages';
+import { BOSS_ESCORT, MID_EASE, REWARD, STAGES, type StageData } from '../data/stages';
 import { BASIC_TAGS, evoBonusOffer, evoMaterialFor, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
 import { evoOf, EVOLUTIONS } from '../data/skills10';
 import { Enemy, type EnemyAction } from '../objects/Enemy';
@@ -17,6 +17,7 @@ import { preloadStageArt } from '../ui/art';
 import { preloadBattleArt, releaseLobbyArt } from '../ui/artMemory';
 import { badge, button as kitButton, ribbon, text as ktext } from '../ui/kit';
 import { plate } from '../ui/kit2';
+import { TUT_ITEM_FALLBACK_MS, TUT_STEPS, TUT_TEXT, tutorialDue, type TutStep } from '../data/tutorial';
 import { ads } from '../systems/Ads';
 import { COLOR, TYPE } from '../ui/theme';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
@@ -88,7 +89,7 @@ function upgradeIcon(u: Upgrade, dragonId: string): string | null {
 /** 카드 종류 색(그림 요청서 3: 기본공격 주황 · 액티브 남보라 · 패시브 청록) */
 const KIND_COLOR = { basic: 0xff8a3d, active: 0x6d5bd0, passive: 0x22b8a8, filler: 0x8a8f9e, evolve: 0xffc83d } as const;
 const KIND_LABEL = { basic: '기본 공격', active: '액티브', passive: '패시브', filler: '보급', evolve: '진화' } as const;
-type Mode = 'play' | 'choose' | 'paused' | 'clearing' | 'result' | 'ult' | 'revive'; // ult = 필살기 컷신 3초(게임 멈춤), revive = 쓰러짐 → 광고 부활 선택 창
+type Mode = 'play' | 'choose' | 'paused' | 'clearing' | 'result' | 'ult' | 'revive' | 'tut'; // tut = 첫 전투 튜토리얼 안내(게임 멈춤) // ult = 필살기 컷신 3초(게임 멈춤), revive = 쓰러짐 → 광고 부활 선택 창
 
 interface Hazard {
   left: number;
@@ -210,6 +211,8 @@ export class GameScene extends Phaser.Scene {
   private emberAt = 0;
   /** 첫 전투 안내(이동·자동 공격). 움직이거나 7초가 지나면 사라지고 다시 안 나옴 */
   private moveTip: Phaser.GameObjects.GameObject[] = [];
+  /** 첫 전투 튜토리얼(1.0.5): 아직 안 보여 준 단계 · 띄울 대기열 · 화면 물체. 꺼져 있으면 null */
+  private tut: { left: TutStep[]; queue: { step: TutStep; at?: { x: number; y: number } }[]; layer: Phaser.GameObjects.GameObject[] } | null = null;
   private basicTraits = NO_TRAITS;
   private hazards: Hazard[] = [];
   // ── 7단계 공통 패턴 ──
@@ -508,7 +511,10 @@ export class GameScene extends Phaser.Scene {
           this.stageLog.push({ name, at: Math.round(this.elapsed), data });
           if (name === 'boss:warning') playMusic(this, 'bgm-boss'); // 보스 경고부터 보스전 곡
           // 없던 순간 소리(2026-11-26): 엘리트·보스 경고 뿔피리, 보스 등장 포효, 출격
-          if (name === 'elite:warning' || name === 'boss:warning') playSfx(this, 'sfx-warn');
+          if (name === 'elite:warning' || name === 'boss:warning') {
+            playSfx(this, 'sfx-warn');
+            this.tutAsk('warn');
+          }
           else if (name === 'boss:spawn') playSfx(this, 'sfx-boss-appear');
           else if (name === 'stage:start') this.time.delayedCall(300, () => playSfx(this, 'sfx-battle-start'));
         },
@@ -535,7 +541,10 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.clampAfterPhysics));
     playMusic(this, 'bgm-battle');
     this.moveTip = [];
-    if (!tipSeen('battle-move')) this.showMoveTip();
+    this.tut = null;
+    if (!this.hard && tutorialDue(Progress.load(), this.difficulty, this.stage.id)) {
+      this.tut = { left: [...TUT_STEPS], queue: [{ step: 'move' }, { step: 'attack' }], layer: [] };
+    } else if (!tipSeen('battle-move')) this.showMoveTip();
     // 맵 기믹은 안내하지 않는다(제작자 2026-11-25: "말 안 해야 더 재밌어")
     // 어려움 기믹 설명 줄은 뺌(제작자 2026-11-25: 큰 글씨로 알려줄 필요 없음 — 맵 기믹 안내를 뺀 것과 같은 이유)
     this.banner(this.hard ? (this.difficulty === 'extreme' ? `매우 어려움 ${this.stage.id}단계 — ${this.hard.title}` : `어려움 ${this.stage.id}단계 — ${this.hard.title}`) : `${this.stage.id}단계 — ${this.stage.name}${this.difficulty === 'easy' ? '' : ` (${DIFFICULTY_LABEL[this.difficulty]})`}`, this.hard ? (this.difficulty === 'extreme' ? '#d59bff' : '#ff8a80') : '#e0e0e0');
@@ -937,6 +946,87 @@ export class GameScene extends Phaser.Scene {
     this.specialText.setText(sg.reduce > 0 ? `🛡 ${sg.def.name}` : '');
   }
 
+  // ───────── 첫 전투 튜토리얼(1.0.5, src/data/tutorial.ts) ─────────
+  /** 단계 요청: 아직 안 보여 준 단계면 대기열에(전투 중일 때 update가 띄움) */
+  private tutAsk(step: TutStep, at?: { x: number; y: number }): void {
+    if (!this.tut || !this.tut.left.includes(step) || this.tut.queue.some((q) => q.step === step)) return;
+    this.tut.queue.push({ step, at });
+  }
+
+  /** 대기열 맨 앞 단계를 띄운다: 전투 멈춤 + 반투명 판 + 한 줄 문구 + 강조 원/손가락 + 다음·건너뛰기 */
+  private tutNext(): void {
+    const t = this.tut;
+    if (!t || this.mode !== 'play' || !t.queue.length) return;
+    const { step, at } = t.queue.shift()!;
+    if (!t.left.includes(step)) return;
+    t.left = t.left.filter((s) => s !== step);
+    this.mode = 'tut';
+    this.physics.pause();
+    this.time.paused = true;
+    this.releaseStick();
+    this.player.setVelocity(0, 0);
+    const ui = <T extends Phaser.GameObjects.GameObject>(o: T, world = false): T => {
+      const g = o as unknown as { setScrollFactor: (n: number) => void; setDepth: (n: number) => void };
+      if (!world) g.setScrollFactor(0);
+      g.setDepth(UI_DEPTH + 20);
+      t.layer.push(o);
+      return o;
+    };
+    const oy = offY(this);
+    ui(this.add.rectangle(360, 640 + oy, 720, fullH(this), 0x000000, 0.35));
+    // 강조: 이동·공격은 드래곤, 보석·아이템은 그 자리(월드 좌표), 경고는 화면 위쪽
+    const focus = step === 'move' || step === 'attack' ? { x: this.player.x, y: this.player.y } : at;
+    if (focus) {
+      const ring = ui(this.add.circle(focus.x, focus.y, step === 'attack' ? 150 : 46).setStrokeStyle(6, 0xffd34d, 1), true);
+      this.tweens.add({ targets: ring, scale: 1.15, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+    if (step === 'move') {
+      const hand = ui(this.add.text(300, 1060 + oy, '\u{1F446}', { fontSize: '64px' }).setOrigin(0.5));
+      this.tweens.add({ targets: hand, x: 420, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+    if (step === 'warn') {
+      const bar = ui(this.add.rectangle(360, 230, 680, 70).setStrokeStyle(5, 0xff5a4a, 1));
+      this.tweens.add({ targets: bar, alpha: 0.4, duration: 400, yoyo: true, repeat: -1 });
+    }
+    const n = TUT_STEPS.indexOf(step) + 1;
+    ui(plate(this, 360, 880 + oy, 640, 190, { r: 24, fill: 0x1d3a52 }));
+    ui(ktext(this, 360, 818 + oy, `안내 ${n}/${TUT_STEPS.length}`, 18, COLOR.textSub, true, true).setOrigin(0.5));
+    ui(ktext(this, 360, 862 + oy, TUT_TEXT[step], TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setWordWrapWidth(600).setAlign('center'));
+    ui(kitButton(this, 470, 932 + oy, 200, 60, '다음', () => this.tutClose(), { kind: 'cta', size: TYPE.caption }).root);
+    ui(kitButton(this, 250, 932 + oy, 200, 60, '건너뛰기', () => this.tutDone(), { kind: 'secondary', size: TYPE.caption }).root);
+  }
+
+  /** 지금 안내를 닫고 전투로(다음 안내가 대기 중이면 update가 이어서 띄움) */
+  private tutClose(): void {
+    const t = this.tut;
+    if (!t) return;
+    t.layer.forEach((o) => o.destroy());
+    t.layer = [];
+    if (this.mode === 'tut') {
+      this.mode = 'play';
+      this.physics.resume();
+      this.time.paused = false;
+    }
+    if (!t.left.length) this.tutDone();
+    else this.openNext();
+  }
+
+  /** 튜토리얼 끝(건너뛰기·모두 봄·판 끝): 계정 저장에 완료 기록, 다시 안 뜸 */
+  private tutDone(): void {
+    const t = this.tut;
+    if (!t) return;
+    this.tut = null;
+    t.layer.forEach((o) => o.destroy());
+    if (this.mode === 'tut') {
+      this.mode = 'play';
+      this.physics.resume();
+      this.time.paused = false;
+      this.openNext();
+    }
+    markTip('battle-move');
+    Progress.markTutorialDone();
+  }
+
   /** 첫 전투 안내: 화면 아래 손가락 + "드래그해서 이동 · 공격은 자동" (기획자 요청 6) */
   private showMoveTip(): void {
     const ui = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
@@ -1108,6 +1198,11 @@ export class GameScene extends Phaser.Scene {
     if (this.mode === 'play') this.perfWatch();
     if (this.skin && this.skin !== this.player) this.skin.setPosition(this.player.x, this.player.y).setRotation(this.player.rotation);
     this.updateSkinFx(_time);
+    if (this.tut && this.mode === 'play') {
+      // 아이템이 안 나오면 90초에(경고 안내 뒤) 아이템 안내만
+      if (this.tut.left.includes('item') && !this.tut.left.includes('warn') && this.elapsed >= TUT_ITEM_FALLBACK_MS) this.tutAsk('item');
+      if (this.tut.queue.length) this.tutNext();
+    }
     if (this.moveTip.length && this.mode === 'play' && this.player.body && (this.player.body as Phaser.Physics.Arcade.Body).speed > 10) this.hideMoveTip();
     if (this.mode !== 'play' && this.mode !== 'clearing') return;
     const delta = rawDelta * this.timeScale;
@@ -1905,7 +2000,7 @@ export class GameScene extends Phaser.Scene {
     } else if (enemy.rank === 'normal' && !enemy.def.noReward) {
       this.dropGem(enemy.x, enemy.y, enemy.def.xp);
       // 처치마다 한 번, 최대 1종. 오래 안 나오면 천장, 체력이 낮으면 물약 확률 ×2, 물약은 판당 상한
-      let drop = decideDrop(this.dropState, this.itemRng.frac(), this.hp / this.stats.maxHp);
+      let drop = decideDrop(this.dropState, this.itemRng.frac(), this.hp / this.stats.maxHp, this.hard ? 1 : (MID_EASE.potion[this.stage.id] ?? 1));
       // 매우 어려움 후보: 한 판 물약 상한을 낮춤(기본 6, 설정 없으면 그대로)
       if (drop === 'potion' && this.hard?.potionCap !== undefined && this.dropState.potions > this.hard.potionCap) drop = null;
       // 매우 어려움 후보 수식어: 일반 적 처치 시 확률로 예고 뒤 작은 폭발(설정 없으면 꺼짐)
@@ -1935,6 +2030,7 @@ export class GameScene extends Phaser.Scene {
     const tier = gemTier(value);
     const gem = this.physics.add.image(x, y, `gem-${tier}`).setDepth(2);
     this.gems.add(gem);
+    if (this.tut?.left.includes('gem')) this.tutAsk('gem', { x, y });
     gem.setData({ value, kind: 'xp', tier });
     if (tier === 'large') this.tweens.add({ targets: gem, scale: 1.15, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     return gem;
@@ -2089,7 +2185,14 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: rb, scale: 1, alpha: 1, duration: 190, ease: 'Back.Out' });
     if (subtitle) add(ktext(this, 360, 372, subtitle, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 11));
     // 첫 레벨업 안내(기획자 요청 6): 카드 종류 설명 — 고르면 다시 안 나옴
-    if (!isBox && !tipSeen('first-card')) {
+    if (!isBox && this.tut?.left.includes('card')) {
+      // 첫 전투 튜토리얼: 카드 고르기 안내(기존 첫 카드 안내 대신, 카드 창이 이미 멈춰 있음)
+      this.tut.left = this.tut.left.filter((s) => s !== 'card');
+      add(plate(this, 360, 1150, 640, 150, { r: 22, fill: 0x1d3a52 }).setDepth(UI_DEPTH + 11));
+      add(ktext(this, 360, 1124, TUT_TEXT.card, TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12).setWordWrapWidth(600).setAlign('center'));
+      add(ktext(this, 360, 1186, '액티브 = 자동 공격 기술 · 패시브 = 능력치', 18, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
+      markTip('first-card');
+    } else if (!isBox && !tipSeen('first-card')) {
       add(plate(this, 360, 1150, 640, 150, { r: 22, fill: 0x1d3a52 }).setDepth(UI_DEPTH + 11));
       add(ktext(this, 360, 1112, '카드 하나를 골라 이번 판의 스킬을 키워요', TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
       add(ktext(this, 360, 1150, '액티브: 자동으로 나가는 공격 기술 · 패시브: 능력치 상승', 18, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
@@ -2182,6 +2285,7 @@ export class GameScene extends Phaser.Scene {
     if (id === 'box' && this.boxCandidates().length === 0) id = 'potion'; // 모든 스킬 만렙이면 물약으로
     ({ x, y } = clampToArena(this.arena, x, y, 50)); // 벽·장애물 안이면 밖으로
     const it = this.physics.add.image(x, y, `item-${id}`).setDepth(2.5); // 공격 예고보다 아래
+    if (id !== 'coin' && id !== 'box' && this.tut?.left.includes('item') && !this.tut.left.includes('warn')) this.tutAsk('item', { x, y });
     this.items.add(it);
     it.setData({ id, expireAt: persistent ? Infinity : this.elapsed + ITEM_RULES.lifetimeMs });
     this.tweens.add({ targets: it, scale: 1.15, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
@@ -2523,6 +2627,10 @@ export class GameScene extends Phaser.Scene {
 
   /** 뒤로가기: 전투 중엔 일시정지 창, 일시정지 중엔 닫기. 다른 창(카드·결과)에서는 무시(실수로 나가지 않게) */
   onPlatformBack(): boolean {
+    if (this.mode === 'tut') {
+      this.tutClose(); // 튜토리얼 안내 중 뒤로 = 다음
+      return true;
+    }
     if (this.mode === 'play') this.openPause();
     else if (this.mode === 'paused') this.closePause();
     return true;
@@ -2659,6 +2767,7 @@ export class GameScene extends Phaser.Scene {
   /** 결과 화면: 골드 정산 + 전투 기록 + 다음 단계/재도전/연구소/로비 */
   private showResult(clear: boolean, reason?: 'dead' | 'timeout' | 'quit'): void {
     if (this.mode === 'result') return;
+    if (this.tut) this.tutDone(); // 첫 판이 끝나면(클리어·실패·포기) 튜토리얼 완료
     this.mode = 'result';
     stopMusic(this);
     if (clear) playSfx(this, 'sfx-victory');

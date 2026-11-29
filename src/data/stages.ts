@@ -144,6 +144,18 @@ export function difficulty(S: number) {
 export const EARLY_EASE: Record<number, number> = { 1: 0.85, 2: 0.85, 3: 0.88, 4: 0.9, 5: 0.92 };
 export const earlyEase = (S: number): number => EARLY_EASE[S] ?? 1;
 
+/**
+ * 1.0.5 쉬움 15~19단계 완화(제작자 지시 11/30): 같은 권장 CP 비율에서 15~19단계가 20단계보다 어렵지 않게.
+ * normalDmg = 일반 몬스터가 주는 피해 배율, eliteHp·bossHp = 엘리트·보스(호위 포함) 체력 배율, potion = 일반 몬스터 물약 드롭 확률 배율(판당 상한 6개는 그대로).
+ * 쉬움만, 어려움·매우 어려움·20단계는 그대로.
+ */
+export const MID_EASE: { normalDmg: Record<number, number>; eliteHp: Record<number, number>; bossHp: Record<number, number>; potion: Record<number, number> } = {
+  normalDmg: {},
+  potion: {},
+  eliteHp: {},
+  bossHp: {},
+};
+
 /** 개체별 체력 배율: 엘리트 2는 ×1.15, 일반 보스 ×1.30, 최종보스 ×1.70~2.00 */
 export function rankHpMult(stage: StageData, rank: 'normal' | 'elite1' | 'elite2' | 'boss'): number {
   if (rank === 'elite2') return 1.15;

@@ -36,6 +36,7 @@ import { claimablePass, syncPass } from '../systems/Pass';
 import { claimableRubyPass } from '../systems/RubyPass';
 import { claimableNd, syncNd } from '../systems/NdPass';
 import { ND_PASS, ndEnd, ndOpen, ndPopupDue, ndPopupHideUntil, ndValuePct } from '../data/ndPass';
+import { tutorialDone } from '../data/tutorial';
 import { rubyPassValuePct } from '../data/rubyPass';
 import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/activity';
 import { fullH } from '../ui/layout';
@@ -402,7 +403,7 @@ export class LobbyScene extends Phaser.Scene {
       now,
       purchased: mine && (p.ndPass.pass || p.ndPass.bahamut),
       payments: purchases.available || devMode(),
-      tutorial: !p.unlockedStages.includes(2),
+      tutorial: !tutorialDone(p), // 첫 전투 튜토리얼 완료 전(건너뛰기·첫 판 끝·기존 이용자는 완료)
       hideUntil: loadSettings().ndPopHideUntil,
       shownThisRun: ndPopupShown,
     });

@@ -3,7 +3,7 @@ import { Enemy, type EnemyAction } from '../objects/Enemy';
 import type { EnemyKind } from '../data/enemies';
 import { PATTERN } from '../data/enemies';
 import { M } from '../data/stats';
-import { baseSpawn, BOSS_ESCORT, difficulty, earlyEase, pace, rankHpMult, TIMELINE, type StageData } from '../data/stages';
+import { baseSpawn, BOSS_ESCORT, difficulty, earlyEase, MID_EASE, pace, rankHpMult, TIMELINE, type StageData } from '../data/stages';
 import { edgePointAt, type ArenaGeom } from '../data/arenas';
 import { HARD_ATTACK_GAP_MS, HARD_PACE, type HardStageDef } from '../data/hardStages';
 
@@ -72,6 +72,11 @@ export class StageDirector {
   /** 이 판의 일반 적 체력 배율(스테이지 × 난이도). 소환수가 같은 배율을 쓴다 */
   get hpMult(): number {
     return this.diff.hp;
+  }
+
+  /** 1.0.5 쉬움 15~19단계 완화(MID_EASE): 어려움이면 1 */
+  private midEase(k: 'normalDmg' | 'eliteHp' | 'bossHp'): number {
+    return this.hard ? 1 : (MID_EASE[k][this.stage.id] ?? 1);
   }
 
   /** 이 판의 적 피해 배율(스테이지 × 난이도) — 장애물 기믹도 같은 배율 */
@@ -210,7 +215,7 @@ export class StageDirector {
         const n = pts.length;
         const mech = this.hard?.specialMechanic ?? {};
         const each = (n > 1 ? this.hard!.eliteHpEachMultiplier : 1) * (this.hard ? (this.hard.pace ?? HARD_PACE).eliteHp : 1);
-        const hpMult = this.diff.hp * rankHpMult(this.stage, i === 0 ? 'elite1' : 'elite2') * pace(this.stage.id).eliteHp * each;
+        const hpMult = this.diff.hp * rankHpMult(this.stage, i === 0 ? 'elite1' : 'elite2') * pace(this.stage.id).eliteHp * each * this.midEase('eliteHp');
         const group = pts.map((p, k) => {
           const en = this.h.spawn(e.eliteId, p.x, p.y, hpMult);
           en.eliteSlot = i + 1;
@@ -333,7 +338,7 @@ export class StageDirector {
     const each = (n > 1 ? this.hard!.bossHpMultiplier : (this.hard?.soloBossHpMultiplier ?? 1)) * (this.hard ? (this.hard.pace ?? HARD_PACE).bossHp : 1);
     const mech = this.hard?.specialMechanic ?? {};
     this.bosses = this.bossSpawnPoints.map((p, k) => {
-      const boss = this.h.spawn(s.bossId, p.x, p.y, this.diff.hp * rankHpMult(s, 'boss') * pace(s.id).bossHp * hpBuff * each);
+      const boss = this.h.spawn(s.bossId, p.x, p.y, this.diff.hp * rankHpMult(s, 'boss') * pace(s.id).bossHp * hpBuff * each * this.midEase('bossHp'));
       boss.damageMult = this.diff.damage * dmgBuff;
       boss.spawnedAtMs = elapsed;
       if (mech.bossAreaMult) boss.areaMult = mech.bossAreaMult;
@@ -366,7 +371,7 @@ export class StageDirector {
       const [ox, oy] = off[k % off.length];
       const x = b0.x + ox * a.r * 0.3;
       const y = b0.y + oy * a.r * 0.3;
-      const hp = this.diff.hp * rankHpMult(s, slot === 0 ? 'elite1' : 'elite2') * pace(s.id).eliteHp * (this.hard ? (this.hard.pace ?? HARD_PACE).eliteHp : 1) * BOSS_ESCORT.hpMult;
+      const hp = this.diff.hp * rankHpMult(s, slot === 0 ? 'elite1' : 'elite2') * pace(s.id).eliteHp * (this.hard ? (this.hard.pace ?? HARD_PACE).eliteHp : 1) * BOSS_ESCORT.hpMult * this.midEase('eliteHp');
       const en = this.h.spawn(s.eliteSpawns[slot].eliteId, x, y, hp);
       en.damageMult = this.diff.damage;
       en.spawnedAtMs = elapsed;
@@ -508,7 +513,7 @@ export class StageDirector {
         const n = this.h.rng.between(pick.pack[0], pick.pack[1]);
         for (let k = 0; k < n; k++) {
           const e = this.h.spawn(pick.kind, p.x + this.h.rng.between(-40, 40), p.y + this.h.rng.between(-40, 40), this.diff.hp);
-          e.damageMult = this.diff.damage;
+          e.damageMult = this.diff.damage * this.midEase('normalDmg');
         }
       }
       return;
@@ -520,7 +525,7 @@ export class StageDirector {
       const pack = kind === 'shadow_wolf' ? this.h.rng.between(2, 3) : 1;
       for (let k = 0; k < pack; k++) {
         const e = this.h.spawn(kind, p.x + this.h.rng.between(-40, 40), p.y + this.h.rng.between(-40, 40), this.diff.hp);
-        e.damageMult = this.diff.damage;
+        e.damageMult = this.diff.damage * this.midEase('normalDmg');
       }
     }
   }

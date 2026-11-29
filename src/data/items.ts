@@ -65,13 +65,13 @@ export const newDropState = (): DropState => ({ sincePotion: 0, sinceMagnet: 0, 
 
 /**
  * 일반 몬스터 처치 한 번의 드롭: 확률 판정 → 천장 보정 → 물약 상한.
- * hpRatio: 지금 체력 비율(0~1). 반환값과 함께 상태를 갱신한다.
+ * hpRatio: 지금 체력 비율(0~1). potionMult: 단계별 물약 확률 배율(쉬움 15~19단계 MID_EASE.potion). 반환값과 함께 상태를 갱신한다.
  */
-export function decideDrop(st: DropState, r: number, hpRatio: number): ItemId | null {
+export function decideDrop(st: DropState, r: number, hpRatio: number, potionMult = 1): ItemId | null {
   const R = ITEM_RULES;
   st.sincePotion++;
   st.sinceMagnet++;
-  let id = rollNormalDrop(r, hpRatio <= R.lowHp ? R.lowHpPotionMult : 1);
+  let id = rollNormalDrop(r, (hpRatio <= R.lowHp ? R.lowHpPotionMult : 1) * potionMult);
   if (!id || id === 'coin') {
     // 천장: 자석이 먼저(성장 체감), 물약은 체력이 부족할 때만
     if (st.sinceMagnet >= R.pityKills.magnet) id = 'magnet';

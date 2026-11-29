@@ -1,3 +1,4 @@
+import { markTutorialDone } from '../data/tutorial';
 import { stageRule } from '../data/veryHardStages';
 import { newStamina, type StaminaState } from './Stamina';
 import {
@@ -1452,6 +1453,12 @@ export const Progress = {
   },
   markUnlockSeen(d: Difficulty): void {
     this.save(markUnlockSeen(this.load(), d));
+  },
+  /** 첫 전투 튜토리얼 완료(건너뛰기·판 끝) — src/data/tutorial.ts */
+  markTutorialDone(): void {
+    const p = this.load();
+    const n = markTutorialDone(p);
+    if (n !== p) this.save(n);
   },
   claimStageBox: (d: Difficulty, stage: number, tier: ChestTier) => act((p) => claimStageBox(p, d, stage, tier)),
   claimAllStageBoxes: (d: Difficulty) => act((p) => claimAllStageBoxes(p, d)),
