@@ -209,7 +209,7 @@ const WEIGHTS: Record<OfferType, number> = { newActive: 35, upActive: 30, basic:
  */
 export const OFFER_RULES = {
   /** 새 10종 카드가 후보로 뽑힐 가중치(1.0.5 밸런스 대비, 관리자팀 11/29: 더 어려우면 0.7 — 진화 카드 보장은 그대로) */
-  newSkillWeight: 1,
+  newSkillWeight: 0.7, // 11/29 같은 시드 10판: 쉬움 20단계 클리어 10/10 → 7/10(±15% 밖) → 관리자팀 규칙대로 0.7
   focusFrom: 4, focusWeights: { newActive: 20, upActive: 45, basic: 15, passive: 20 } as Record<OfferType, number>, upGuaranteeFrom: 6, pairNearLv: 4, pairBoost: 1.5, tagBoost: 1.5 };
 
 export interface OfferState {
