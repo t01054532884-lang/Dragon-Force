@@ -14,6 +14,8 @@ export interface Settings {
   tips: string[];
   /** 언어(2026-11-25): 한국어 / English — 게임 글자 전체(src/i18n)와 필살기 외침 목소리. 처음엔 기기 언어를 따른다(토스는 늘 한국어) */
   lang: 'ko' | 'en';
+  /** 신규 드래곤 패스 로비 팝업 "3일 동안 보지 않기"를 누른 시각 + 3일(ms, 0 = 없음) — 기기 저장 */
+  ndPopHideUntil: number;
 }
 
 /** 저장된 값이 없을 때: 기기 언어가 한국어면 한국어, 아니면 영어(토스 앱은 한국 전용이라 한국어) */
@@ -23,7 +25,7 @@ function deviceLang(): 'ko' | 'en' {
   return l.toLowerCase().startsWith('ko') ? 'ko' : 'en';
 }
 
-const DEFAULTS: Settings = { sound: true, music: true, tips: [], lang: 'ko' };
+const DEFAULTS: Settings = { sound: true, music: true, tips: [], lang: 'ko', ndPopHideUntil: 0 };
 
 export function loadSettings(): Settings {
   try {
@@ -34,9 +36,10 @@ export function loadSettings(): Settings {
       music: typeof j.music === 'boolean' ? j.music : typeof j.sound === 'boolean' ? j.sound : DEFAULTS.music,
       tips: Array.isArray(j.tips) ? j.tips.filter((t: unknown): t is string => typeof t === 'string') : [],
       lang: PLATFORM === 'toss' ? 'ko' : j.lang === 'en' || j.lang === 'ko' ? j.lang : deviceLang(),
+      ndPopHideUntil: typeof j.ndPopHideUntil === 'number' && Number.isFinite(j.ndPopHideUntil) ? j.ndPopHideUntil : 0,
     };
   } catch {
-    return { ...DEFAULTS, tips: [], lang: deviceLang() };
+    return { ...DEFAULTS, tips: [], lang: deviceLang(), ndPopHideUntil: 0 };
   }
 }
 

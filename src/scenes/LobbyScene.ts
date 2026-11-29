@@ -35,7 +35,7 @@ import { accountLevel } from '../systems/AccountLevel';
 import { claimablePass, syncPass } from '../systems/Pass';
 import { claimableRubyPass } from '../systems/RubyPass';
 import { claimableNd, syncNd } from '../systems/NdPass';
-import { ND_PASS, ndEnd, ndOpen, ndValuePct } from '../data/ndPass';
+import { ND_PASS, ndEnd, ndOpen, ndPopupDue, ndPopupHideUntil, ndValuePct } from '../data/ndPass';
 import { rubyPassValuePct } from '../data/rubyPass';
 import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/activity';
 import { fullH } from '../ui/layout';
@@ -51,6 +51,8 @@ const LEGAL_BASE = 'https://t01054532884-lang.github.io/Dragon-Force/';
 
 /** 접속 출석 팝업을 이번 실행에서 이미 띄운 날(같은 날 로비에 다시 와도 또 뜨지 않게) */
 let attendancePopupShown = '';
+/** 신규 드래곤 패스 로비 팝업을 이번 실행에서 이미 띄웠는지(X·보러 가기 모두 이번 실행만 닫힘, 앱을 다시 켜면 다시 뜸) */
+let ndPopupShown = false;
 /** 계정 레벨 축하·권유 팝업을 띄우는 레벨(2026-11-26 제작자) */
 const LV_PROMO = [5, 10, 15, 20, 25, 30];
 
@@ -313,7 +315,7 @@ export class LobbyScene extends Phaser.Scene {
     // 클라우드 저장: 이 기기와 서버 기록이 둘 다 바뀌었으면 고르기(자동 덮어쓰기 금지)
     if (cloud.conflict) this.openCloudChoice();
     else {
-      this.maybeUnlockPopup(() => this.maybeRuneGiftPopup(() => this.maybeLevelPromo(() => this.maybeAttendancePopup())));
+      this.maybeUnlockPopup(() => this.maybeRuneGiftPopup(() => this.maybeLevelPromo(() => this.maybeNdPassPopup(() => this.maybeAttendancePopup()))));
       const watch = () => {
         if (cloud.conflict && this.scene.isActive()) this.openCloudChoice();
       };
@@ -386,6 +388,49 @@ export class LobbyScene extends Phaser.Scene {
     card(215, ['pkg-dragon', 'pkg-gear', 'pkg-rune'][PACKAGES.indexOf(pk)] ?? 'pkg-dragon', pk.name, `₩${pk.krw.toLocaleString()}`, '계정당 1회 한정', () => this.scene.start('shop', { focus: 'package' }), 'growth');
     m.body(button(this, 0, 340, 260, 64, '닫기', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
     m.box.once('destroy', then); // 닫으면 이어서 출석 팝업
+  }
+
+  /**
+   * 신규 드래곤 패스 로비 팝업(제작자 요청 11/30): 규칙은 ndPopupDue(src/data/ndPass.ts). 다른 로비 팝업과 겹치면 차례로(닫으면 다음 팝업).
+   * 그림은 기존 드래곤 초상화(바하무트 + 신규 5종)를 다시 씀.
+   */
+  private maybeNdPassPopup(then: () => void): void {
+    const now = gameNow();
+    const p = Progress.load();
+    const mine = p.ndPass.id === ND_PASS.id;
+    const due = !DEMO && ndPopupDue({
+      now,
+      purchased: mine && (p.ndPass.pass || p.ndPass.bahamut),
+      payments: purchases.available || devMode(),
+      tutorial: !p.unlockedStages.includes(2),
+      hideUntil: loadSettings().ndPopHideUntil,
+      shownThisRun: ndPopupShown,
+    });
+    if (!due) return then();
+    ndPopupShown = true;
+    const m = modal(this, 660, 880, '신규 드래곤 패스', { closeOnBackdrop: true, ribbonColor: COLOR.gold, depth: 900 });
+    let leaving = false; // 패스 화면으로 가면 다음 로비 팝업은 이번에 띄우지 않음(돌아왔을 때 로비가 다시 확인)
+    const go = () => { leaving = true; m.close(); this.scene.start('ndpass'); };
+    if (this.textures.exists(`portrait-${ND_PASS.legendary}`)) {
+      const big = this.add.image(0, -200, `portrait-${ND_PASS.legendary}`).setDisplaySize(250, 250).setInteractive({ useHandCursor: true });
+      big.on('pointerup', go);
+      m.body(big);
+    }
+    const others = ND_PASS.newDragons.filter((id) => id !== ND_PASS.legendary);
+    others.forEach((id, i) => {
+      if (this.textures.exists(`portrait-${id}`)) m.body(this.add.image(-165 + i * 110, -20, `portrait-${id}`).setDisplaySize(92, 92));
+    });
+    const left = Math.max(0, Math.ceil((ndEnd() - now) / 86_400_000));
+    m.body(text(this, 0, 70, `새 드래곤 5종 등장! 남은 ${left}일`, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5));
+    m.body(text(this, 0, 118, `${DRAGONS[ND_PASS.freeDragon].short} 무료 해금 · 영웅 1종 골라 해금 · 바하무트 즉시 해금`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
+    m.body(text(this, 0, 156, `최대 ${ndValuePct('pass').toLocaleString()}% 가치`, TYPE.caption, 0xffe14d, true, true).setOrigin(0.5));
+    m.body(button(this, 0, 250, 360, 80, '보러 가기', go, { kind: 'cta', size: TYPE.caption }).root);
+    m.body(button(this, 0, 350, 300, 60, '3일 동안 보지 않기', () => {
+      saveSettings({ ...loadSettings(), ndPopHideUntil: ndPopupHideUntil(gameNow()) });
+      m.close();
+    }, { kind: 'secondary', size: TYPE.tiny }).root);
+    m.body(button(this, 280, -400, 64, 64, '✕', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
+    m.box.once('destroy', () => { if (!leaving) then(); }); // 닫으면 이어서 다음 팝업
   }
 
   /**

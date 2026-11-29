@@ -30,6 +30,19 @@ export const ND_PASS = {
   productId: { pass: 'newdragon_pass_1', bahamut: 'newdragon_bahamut_1' },
 } as const;
 
+/**
+ * 로비 진입 팝업(제작자 요청 11/30, 1.0.5): 패스 기간 안, 앱을 켜고 로비에 처음 들어올 때 한 번.
+ * - "3일 동안 보지 않기": 누른 시각부터 hideDays일 동안 안 뜸(기기 설정 Settings.ndPopHideUntil)
+ * - X(또는 바깥 누르기)·보러 가기: 이번 실행에서만 닫힘 — 같은 실행 안에서 로비로 돌아와도 다시 안 뜸, 앱을 다시 켜면 뜸
+ * - 띄우지 않음: 패스(신규·바하무트)를 산 계정, 결제가 없는 빌드(웹·토스), 첫 실행 튜토리얼 중(쉬움 1단계를 아직 못 깸)
+ */
+export const ND_POPUP = { hideDays: 3 };
+export function ndPopupDue(o: { now: number; purchased: boolean; payments: boolean; tutorial: boolean; hideUntil: number; shownThisRun: boolean }): boolean {
+  if (!ndOpen(o.now) || o.purchased || !o.payments || o.tutorial || o.shownThisRun) return false;
+  return o.now >= o.hideUntil;
+}
+export const ndPopupHideUntil = (now: number) => now + ND_POPUP.hideDays * 86_400_000;
+
 export const ndEnd = () => ND_PASS.start + ND_PASS.days * 86_400_000;
 /** 패스 기간 안인가(판매·보상 받기 모두 이 안에서만) */
 export const ndOpen = (now: number) => now >= ND_PASS.start && now < ndEnd();
@@ -65,6 +78,8 @@ export const ndTrackRubyValue = (t: NdTrack) => ND_REWARDS[t].reduce((s, it) => 
 /**
  * 가격 대비 가치(%) — passValuePct와 같은 방식(루비 환산 × 루비 1개 원화 ÷ 가격, 10% 단위).
  * 바하무트 패스는 신규 패스 줄 + 바하무트 즉시 해금(전설 해금량 160조각 × 10루비로 환산).
+ * 2026-11-30 관리자팀 승인: 신규 패스 5,700루비 → 420%, 바하무트 7,300루비 → 180%. 근거·환산표는 docs/PAYMENTS.md "신규 드래곤 패스 가치 %".
+ * 보상 칸을 바꾸면 tests/ndPopup.test.ts가 실패한다 → %와 문서를 다시 맞출 것.
  */
 export function ndValuePct(kind: 'pass' | 'bahamut'): number {
   const rubies = ndTrackRubyValue('pass') + (kind === 'bahamut' ? ND_PASS.bahamutDupFragments * FRAG_RUBY : 0);

@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { ND_PASS, ND_POPUP, ndPopupDue, ndPopupHideUntil, ndTrackRubyValue, ndValuePct } from '../src/data/ndPass';
+import { RUBY_KRW } from '../src/data/pass';
+
+// 1.0.5 신규 드래곤 패스 로비 팝업(제작자 요청 11/30) · 가치 %
+const DAY = 86_400_000;
+const t0 = ND_PASS.start + 2 * DAY;
+const base = { now: t0, purchased: false, payments: true, tutorial: false, hideUntil: 0, shownThisRun: false };
+
+describe('신규 드래곤 패스 로비 팝업', () => {
+  it('기간 안, 처음 로비에 오면 뜬다', () => {
+    expect(ndPopupDue(base)).toBe(true);
+  });
+  it('"3일 동안 보지 않기": 2일 뒤엔 안 뜨고 3일 뒤엔 뜬다', () => {
+    const hideUntil = ndPopupHideUntil(t0);
+    expect(ND_POPUP.hideDays).toBe(3);
+    expect(ndPopupDue({ ...base, hideUntil, now: t0 + 2 * DAY })).toBe(false);
+    expect(ndPopupDue({ ...base, hideUntil, now: t0 + 3 * DAY - 1 })).toBe(false);
+    expect(ndPopupDue({ ...base, hideUntil, now: t0 + 3 * DAY })).toBe(true);
+  });
+  it('X: 같은 실행에서는 다시 안 뜨고, 앱을 다시 켜면(새 실행) 뜬다', () => {
+    expect(ndPopupDue({ ...base, shownThisRun: true })).toBe(false);
+    expect(ndPopupDue({ ...base, shownThisRun: false })).toBe(true);
+  });
+  it('패스를 산 계정·결제 없는 빌드·튜토리얼 중·기간 밖에는 안 뜬다', () => {
+    expect(ndPopupDue({ ...base, purchased: true })).toBe(false);
+    expect(ndPopupDue({ ...base, payments: false })).toBe(false);
+    expect(ndPopupDue({ ...base, tutorial: true })).toBe(false);
+    expect(ndPopupDue({ ...base, now: ND_PASS.start - 1 })).toBe(false);
+    expect(ndPopupDue({ ...base, now: ND_PASS.start + ND_PASS.days * DAY })).toBe(false);
+  });
+});
+
+describe('신규 드래곤 패스 가치 %(루비 환산 × 루비 1개 원화 ÷ 가격, 10% 단위)', () => {
+  it('신규 패스 줄 = 5,700루비 → 420%, 바하무트 = 5,700 + 160조각 × 10 → 180%', () => {
+    expect(ndTrackRubyValue('pass')).toBe(5700);
+    expect(Math.round((5700 * RUBY_KRW) / ND_PASS.price.pass * 100)).toBe(422);
+    expect(ndValuePct('pass')).toBe(420);
+    expect(ndValuePct('bahamut')).toBe(180);
+  });
+});
