@@ -113,8 +113,14 @@ export type NewSkillId = keyof typeof SKILL10;
  * 키는 피해 태그 전체(예: chain-line)가 먼저, 없으면 앞부분(venom-pool → venom).
  */
 export const SKILL10_CROWD_MULT: Record<string, number> = { venom: 1, chain: 1, 'chain-line': 2.3, aegis: 1, gaze: 1, fang: 1, cyclone: 1.7, ricochet: 2.0, wyrmling: 8.5, fault: 3, reverse: 1 };
-/** 1.0.5 E안(임시): 새 10종이 엘리트·보스에게 주는 피해 배율 — 첫 시험 ×1.3(관리자팀 11/29), 이빨은 보스 피해를 오브 바로 아래로(×1.1) */
-export const SKILL10_BOSS_MULT: Record<string, number> = { venom: 1.3, chain: 1.3, aegis: 1.3, gaze: 1.3, fang: 1.1, cyclone: 1.3, ricochet: 1.3, wyrmling: 1.3, fault: 1.3, reverse: 1.3 };
+/**
+ * 1.0.5 새 10종이 엘리트·보스에게 주는 피해 배율. 일반 적 피해는 SKILL10_CROWD_MULT 그대로.
+ * 11/29 첫 시험 ×1.3, 이빨 ×1.1(보스 피해를 오브 바로 아래로).
+ * 11/30 집중 봇 비교에서 보스 등장 때 레벨 1당 보스 초당 피해가 얼음(7.6)보다 낮은 6종을 얼음 근처로 올림
+ * (독 1.9 → ×5, 균열 3.5 → ×2.8, 사슬 4.3 → ×2.3, 새끼 용 4.6 → ×2.1, 튕김 5.4 → ×1.8, 반사 6.3 → ×1.6).
+ * 통과 확인: 영웅 빙하 + 권장 CP, 무작위 봇, 쉬움 15단계 20/30 · 20단계 25/30(기준 18/30).
+ */
+export const SKILL10_BOSS_MULT: Record<string, number> = { venom: 5, chain: 2.3, aegis: 1.3, gaze: 1.3, fang: 1.1, cyclone: 1.3, ricochet: 1.8, wyrmling: 2.1, fault: 2.8, reverse: 1.6 };
 export const NEW_SKILL_IDS = Object.keys(SKILL10) as NewSkillId[];
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
