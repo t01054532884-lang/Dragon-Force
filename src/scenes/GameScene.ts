@@ -2223,7 +2223,10 @@ export class GameScene extends Phaser.Scene {
       card.add(ktext(this, -140, -16, `${i + 1}. ${u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
       // 설명은 회색 한 줄만(제작자 2026-11-25: 범위·각도 같은 노란 숫자 줄은 없앰, "피해 +15%" → "피해 15% 증가")
       const desc = getLang() === 'ko' ? plainPct(u.describe(next)) : u.describe(next);
-      card.add(ktext(this, -140, 30, desc, 20, COLOR.textSub, true).setOrigin(0, 0.5).setWordWrapWidth(450).setAlign('left'));
+      const dt = ktext(this, -140, 30, desc, 20, COLOR.textSub, true).setOrigin(0, 0.5).setWordWrapWidth(450).setAlign('left');
+      // 긴 설명(영어 새 스킬 등 3줄)이 이름과 겹치지 않게: 이름 아래에서 시작해 아래로, 글씨 조금 작게(11/30 점검)
+      if (dt.height > 52) dt.setFontSize(18).setOrigin(0, 0).setY(10);
+      card.add(dt);
       // 지금 보유한 스킬과 어울리는 카드
       const syn = synergyWith(u, this.upgradeLevels);
       const mat = evoMaterialFor(u, this.upgradeLevels); // 1.0.5: 진화가 가까운 스킬의 짝 패시브
