@@ -18,8 +18,8 @@ export const SKILL10 = {
     poison: (lv: number) => lv >= 5,
     dropEvery: 70, // 이 거리(px)마다 띠 조각 하나
     // 1.0.5 보스 피해 보강(관리자팀·기획팀 11/29, 임시): 독 띠에서 3m 안 엘리트·보스 발밑에 웅덩이(반지름 1.2m, 1.5초, 따라다니지 않음),
-    // 같은 대상 4초에 1번, 피해 = 띠 초당 값 × 1.8(엘리트·보스만). 일반 적 피해는 그대로
-    puddle: { range: 3 * M, radius: 1.2 * M, ms: 1500, everyMs: 4000, mult: 1.8 },
+    // 같은 대상 4초에 1번, 피해 = 띠 초당 값(엘리트·보스만). ×1.8은 E안으로 대체(기획서 5-1-2)
+    puddle: { range: 3 * M, radius: 1.2 * M, ms: 1500, everyMs: 4000, mult: 1 },
   },
   chain: { // 그림자 사슬
     interval: (lv: number) => (lv >= 3 ? 5000 : 6000),
@@ -43,7 +43,7 @@ export const SKILL10 = {
     beams: (lv: number) => (lv >= 4 ? 2 : 1),
     petrifyMs: (lv: number) => pick([1000, 1400, 1400, 1400, 2000], lv),
     vuln: (lv: number) => pick([0.15, 0.15, 0.2, 0.2, 0.25], lv),
-    coef: (lv: number) => pick([0.5, 0.7, 0.7, 0.9, 1.1], lv),
+    coef: (lv: number) => pick([0.5, 0.7, 0.7, 0.9, 1.4], lv), // Lv.5 1.1 → 1.4(E안, 기획서 5-1-2)
     sweepMs: () => 800,
   },
   fang: { // 용의 이빨
@@ -53,7 +53,8 @@ export const SKILL10 = {
     vuln: (lv: number) => pick([0.08, 0.08, 0.12, 0.12, 0.15], lv),
     vulnMs: () => 4000,
     execute: (lv: number) => lv >= 3,
-    executeAt: () => 0.3,
+    executeAt: () => 0.4, // E안(기획서 5-1-2): 30% → 40%
+    /** Lv.5: 두 번 물기 + 처형은 한 번에 2마리까지(E안, 임시) */
     double: (lv: number) => lv >= 5,
   },
   cyclone: { // 떠도는 회오리
@@ -90,8 +91,8 @@ export const SKILL10 = {
     width: () => 0.9 * M,
     pillarR: () => 1 * M,
     slow: (lv: number) => (lv >= 5 ? 0.3 : 0),
-    /** 1.0.5 엘리트·보스에게만 ×1.8(군중 처리는 그대로, 임시) */
-    bossMult: 1.8,
+    /** 엘리트·보스 배율 — 1.0.5 ×1.8은 E안으로 대체(1) */
+    bossMult: 1,
   },
   reverse: { // 역류 파동
     interval: () => 6000,
@@ -100,15 +101,20 @@ export const SKILL10 = {
     rings: (lv: number) => (lv >= 4 ? 2 : 1),
     gapMs: () => 700,
     shrinkMs: () => 1500,
-    /** 1.0.5 엘리트·보스에게만 ×1.8(군중 처리는 그대로, 임시) */
-    bossMult: 1.8,
+    /** 엘리트·보스 배율 — 1.0.5 ×1.8은 E안으로 대체(1) */
+    bossMult: 1,
   },
 } as const;
 
-/** 새 10종이 엘리트·보스에게 주는 피해 배율(균열·역류·맹독 웅덩이는 각자 1.8) — 1.0.5 밸런스 B안(임시) */
-export const SKILL10_BOSS_MULT = 1.5;
-
 export type NewSkillId = keyof typeof SKILL10;
+/**
+ * 1.0.5 E안(제작자 지시 11/29, 임시): 새 10종이 일반 적에게 주는 피해 배율(군중 처리 보강, 엘리트·보스는 그대로).
+ * 기준: 기존 6종 군중 처리 중간값(약 430), 스킬마다 350 이상. 예외(기획서 5-1-2): 이빨은 처형으로 250, 방벽·석화는 생존 판정, 사슬은 선(chain-line) 피해로.
+ * 키는 피해 태그 전체(예: chain-line)가 먼저, 없으면 앞부분(venom-pool → venom).
+ */
+export const SKILL10_CROWD_MULT: Record<string, number> = { venom: 1, chain: 1, 'chain-line': 2.3, aegis: 1, gaze: 1, fang: 1, cyclone: 1.7, ricochet: 2.0, wyrmling: 8.5, fault: 3, reverse: 1 };
+/** 1.0.5 E안(임시): 새 10종이 엘리트·보스에게 주는 피해 배율 — 첫 시험 ×1.3(관리자팀 11/29), 이빨은 보스 피해를 오브 바로 아래로(×1.1) */
+export const SKILL10_BOSS_MULT: Record<string, number> = { venom: 1.3, chain: 1.3, aegis: 1.3, gaze: 1.3, fang: 1.1, cyclone: 1.3, ricochet: 1.3, wyrmling: 1.3, fault: 1.3, reverse: 1.3 };
 export const NEW_SKILL_IDS = Object.keys(SKILL10) as NewSkillId[];
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -167,9 +173,9 @@ export const NEW_ACTIVES: Upgrade[] = [
     describe: (lv) => [
       `${sec(SKILL10.fang.interval(1))}마다 8m 안 적을 물어 ${pct(SKILL10.fang.coef(1))} + 출혈(취약 8%, 4초)`,
       `피해 ${pct(SKILL10.fang.coef(2))}`,
-      '체력 30% 이하 일반 적 처형, 취약 12%',
+      `체력 ${pct(SKILL10.fang.executeAt())} 이하 일반 적 처형, 취약 12%`,
       `간격 ${sec(SKILL10.fang.interval(4))}, 피해 ${pct(SKILL10.fang.coef(4))}`,
-      `피해 ${pct(SKILL10.fang.coef(5))}, 0.3초 뒤 한 번 더, 취약 15%`,
+      `피해 ${pct(SKILL10.fang.coef(5))}, 0.3초 뒤 한 번 더, 처형 한 번에 2마리, 취약 15%`,
     ][lv - 1],
   },
   {

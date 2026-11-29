@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
 import { M } from '../data/stats';
-import { SKILL10, SKILL10_BOSS_MULT } from '../data/skills10';
+import { SKILL10, SKILL10_BOSS_MULT, SKILL10_CROWD_MULT } from '../data/skills10';
 import type { CombatHost } from './CombatHost';
 import { angleBetween, segDist } from './geom';
 import { playSfx, SKILL10_CAST_VOL, SKILL10_SFX, SKILL_SFX } from './Sfx';
@@ -49,6 +49,8 @@ export class NewSkills {
   private later: Later[] = [];
   private bites = new Map<number, number>();
   private fangHealed = 0;
+  /** 석화된 일반 적 수(측정용) */
+  petrified = 0;
   private nestKills = 0;
   private fault = { draw: [] as { pts: { x: number; y: number }[]; left: number }[] };
   /** 비늘 방벽 보호막(남은 양·남은 시간) */
@@ -65,10 +67,11 @@ export class NewSkills {
     return sc.textures.exists(key) ? sc.add.image(x, y, key).setDisplaySize(w, h) : null;
   }
 
-  /** 1.0.5 보스 피해 보강(관리자팀 B안, 임시): 새 10종이 엘리트·보스에게 주는 피해 ×BOSS_MULT. 균열·역류·맹독(웅덩이)은 각자 ×1.8이라 겹쳐 곱하지 않음 */
+  /** 1.0.5 E안(임시): 일반 적 피해 ×SKILL10_CROWD_MULT, 엘리트·보스 피해 ×SKILL10_BOSS_MULT(태그 앞부분이 스킬 아이디: venom-pool → venom) */
   private hit(e: Enemy, spec: { source: 'active'; coef: number; tag: string }): boolean | void {
-    const boss = e.rank !== 'normal' && !['fault', 'reverse', 'venom', 'venom-pool'].includes(spec.tag);
-    return this.h.hit(e, boss ? { ...spec, coef: spec.coef * SKILL10_BOSS_MULT } : spec);
+    const id = spec.tag.split('-')[0];
+    const m = e.rank === 'normal' ? (SKILL10_CROWD_MULT[spec.tag] ?? SKILL10_CROWD_MULT[id] ?? 1) : (SKILL10_BOSS_MULT[id] ?? 1);
+    return this.h.hit(e, m === 1 ? spec : { ...spec, coef: spec.coef * m });
   }
 
   private lv(id: Id): number {
@@ -243,7 +246,7 @@ export class NewSkills {
         if (e === k.e || !e.active) continue;
         if (segDist(e.x, e.y, p.x, p.y, k.e.x, k.e.y) < e.def.radius + 10) {
           if (evo && e.rank === 'normal') e.root(500);
-          this.hit(e, { source: 'active', coef: S.lineDps() * t, tag: 'chain' });
+          this.hit(e, { source: 'active', coef: S.lineDps() * t, tag: 'chain-line' });
         }
       }
     }
@@ -343,6 +346,7 @@ export class NewSkills {
           sw.hit.add(key);
           const ms = petrify || S.petrifyMs(sw.lv);
           if (e.rank === 'normal') {
+            this.petrified++;
             e.root(ms);
             e.expose('gaze', S.vuln(sw.lv), ms);
           } else e.root(ms); // 엘리트·보스: 15% 둔화 1초(속박 규칙)
@@ -361,11 +365,16 @@ export class NewSkills {
     const near = enemies.filter((e) => this.dist(p, e) < range + e.def.radius);
     if (!near.length) return false;
     const byDist = (a: Enemy, b: Enemy) => this.dist(p, a) - this.dist(p, b);
-    const exec = S.execute(l) ? near.filter((e) => e.rank === 'normal' && e.hp <= e.maxHp * S.executeAt()).sort(byDist)[0] : undefined;
+    // 처형: 체력 40% 이하 일반 적(Lv.5는 한 번에 2마리까지, E안 기획서 5-1-2)
+    const execs = S.execute(l) ? near.filter((e) => e.rank === 'normal' && e.hp <= e.maxHp * S.executeAt()).sort(byDist).slice(0, S.double(l) ? 2 : 1) : [];
+    if (execs.length) {
+      for (const e of execs) this.bite(e, l, true);
+      return true;
+    }
     const big = near.filter((e) => e.rank !== 'normal').sort(byDist)[0];
-    const target = exec ?? big ?? near.filter((e) => e.rank === 'normal').sort((a, b) => b.hp - a.hp)[0];
+    const target = big ?? near.filter((e) => e.rank === 'normal').sort((a, b) => b.hp - a.hp)[0];
     if (!target) return false;
-    this.bite(target, l, !!exec);
+    this.bite(target, l, false);
     if (S.double(l)) this.later.push({ left: 300, run: () => target.active && this.bite(target, l, false) });
     return true;
   }

@@ -116,7 +116,17 @@ describe('카드 제시 규칙', () => {
   });
 });
 
-describe('짝 패시브 ×4: 레벨 가장 높은 보유 액티브 2개의 짝만, 패시브 칸 규칙', () => {
+describe('카드 순서 섞기: 보장 카드가 늘 같은 자리에 나오지 않음', () => {
+  it('진화 카드 자리가 시드마다 바뀜', () => {
+    const lv = L({ fang: 5, amp: 2, basic: 3 });
+    const at = new Set<number>();
+    for (let s = 1; s <= 60; s++) at.add(rollOffer({ levels: lv, playerLevel: 12, basicEverOffered: true }, rng(s)).findIndex((u) => u.kind === 'evolve'));
+    expect(at.has(-1)).toBe(false);
+    expect(at.size).toBeGreaterThan(1);
+  });
+});
+
+describe('짝 패시브 가중치: 레벨 가장 높은 보유 액티브 2개의 짝만, 패시브 칸 규칙', () => {
   const P = (id: string) => UPGRADES.find((u) => u.id === id)!;
   it('상위 2개 액티브의 짝만 받음', () => {
     // 이빨 Lv.4(짝 amp) · 도탄 Lv.3(짝 eye) · 맹독 Lv.1(짝 wings)

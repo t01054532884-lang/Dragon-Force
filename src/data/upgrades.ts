@@ -214,7 +214,7 @@ export const OFFER_RULES = {
   /** 진화 재료 표시: 보유 액티브 Lv.1부터(기획서 v0.3 3-1, 11/29 결정) */
   pairNearLv: 1,
   /** 짝 패시브 가중치: 레벨이 가장 높은 보유 액티브 2개(아직 진화 안 함)의 짝 패시브에만, 패시브 칸이 남았거나 이미 가진 패시브일 때 */
-  pairBoost: 4, pairTop: 2,
+  pairBoost: 2, pairTop: 2, // ×4 → ×2(E안 시험, 11/29: ×4에서 20단계 쓰러짐 47.4회 — 생존 패시브가 밀림)
   tagBoost: 1.5 };
 
 export interface OfferState {
@@ -316,6 +316,11 @@ export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgr
     take(type);
   }
   for (const f of FILLERS) if (picked.length < 3) picked.push(f);
+  // 보장 카드(진화·기본 공격·강화)가 늘 같은 자리에 나오지 않게 순서를 섞음(11/29, 관리자팀 승인)
+  for (let i = picked.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [picked[i], picked[j]] = [picked[j], picked[i]];
+  }
   return picked;
 }
 

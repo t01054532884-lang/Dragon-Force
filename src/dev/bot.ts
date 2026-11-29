@@ -5,7 +5,8 @@
  * atk·hp: 판 시작 능력치 배율(성장한 드래곤 흉내). 이동은 단순한 회피 + 보석 줍기라 사람보다 약하다(하한 측정용).
  */
 import type Phaser from 'phaser';
-import { evoMaterialFor, UPGRADES } from '../data/upgrades';
+import { evoMaterialFor, OFFER_RULES, UPGRADES } from '../data/upgrades';
+import { SKILL10_BOSS_MULT, SKILL10_CROWD_MULT } from '../data/skills10';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -28,6 +29,7 @@ export interface BotOpt {
 
 export function installBot(game: Phaser.Game): void {
   (window as Any).botRun = (opt: BotOpt) => run(game, opt);
+  (window as Any).__tune = { crowd: SKILL10_CROWD_MULT, boss: SKILL10_BOSS_MULT, offer: OFFER_RULES }; // 측정 때 빌드 없이 배율을 바꿔 보는 용도(개발 전용)
 }
 
 function run(game: Phaser.Game, opt: BotOpt): Promise<unknown> {
@@ -90,6 +92,7 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
     atBoss = { sec: Math.round(s.elapsed / 1000), level: s.level, basic: L.get('basic') ?? 0, actives: acts, evolved: [...(s.upgradeLevels as Map<string, number>).keys()].filter((k) => k.startsWith('evo-')).length };
   };
   const maxMs = (opt.maxSec ?? 660) * 1000;
+  let tieSeed = (Math.imul(opt.seed ?? 1, 2654435761) ^ 0x9e3779b9) >>> 0;
   const chunk = () => {
     for (let i = 0; i < 900; i++) {
       if (s.mode === 'choose') {
@@ -97,10 +100,11 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
         const base = (u: Any) => (u.kind === 'evolve' ? 6 : u.kind === 'basic' ? 5 : u.kind === 'active' ? 4 : u.id === 'heart' || u.id === 'scale' ? 2 : u.kind === 'passive' ? 1.5 : 0);
         const L0 = s.upgradeLevels as Map<string, number>;
         const score = (u: Any) => (opt.evoAware ? (evoMaterialFor(u, L0) ? 4.5 : u.kind === 'active' && (L0.get(u.id) ?? 0) > 0 ? 4.2 + (L0.get(u.id) ?? 0) * 0.1 : base(u)) : base(u));
-        let bi = 0;
-        ch.forEach((u, k) => {
-          if (score(u) > score(ch[bi])) bi = k;
-        });
+        // 점수가 같으면 무작위(시드 고정) — 앞자리 카드만 고르던 치우침 수정(11/29, 관리자팀 승인)
+        const best = Math.max(...ch.map(score));
+        const ties = ch.map((u, k) => (score(u) === best ? k : -1)).filter((k) => k >= 0);
+        tieSeed = (Math.imul(tieSeed, 1664525) + 1013904223) >>> 0;
+        const bi = ties[Math.floor((tieSeed / 4294967296) * ties.length)];
         s.pickChoice(bi);
       }
       if (s.mode === 'paused') s.closePause(); // 창이 숨겨지면 게임이 스스로 일시정지함
