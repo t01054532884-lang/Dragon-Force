@@ -15,6 +15,8 @@ import { playSfx, SKILL10_CAST_VOL, SKILL10_SFX, SKILL_SFX } from './Sfx';
 
 type Id = 'venom' | 'chain' | 'aegis' | 'gaze' | 'fang' | 'cyclone' | 'ricochet' | 'wyrmling' | 'fault' | 'reverse';
 const TICK = 250; // 지속 피해 판정 간격(ms)
+/** fx-reverse-ring 그림에서 고리 띠 가운데의 반지름 비율(그림 반쪽 너비 대비) */
+const REV_RING_BAND = 0.82;
 
 type Vis = Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
 interface Seg { x: number; y: number; r: number; left: number; boom: boolean; img?: Phaser.GameObjects.Image }
@@ -24,7 +26,7 @@ interface Sweep { t: number; dur: number; beams: number; turns: number; r: numbe
 interface Cyc { x: number; y: number; r: number; dps: number; left: number; tx: number; ty: number; retarget: number; merged: boolean; img?: Phaser.GameObjects.Image }
 interface Orb { o: Vis; vx: number; vy: number; left: number; hits: number; last: Enemy | null; mult: number; extra: boolean; lv: number }
 interface Baby { o: Vis; cd: number; state: 'follow' | 'dive' | 'back'; target: Enemy | null; x: number; y: number }
-interface Ring { cx: number; cy: number; r0: number; t: number; delay: number; hit: Set<number>; lv: number; evo: boolean }
+interface Ring { cx: number; cy: number; r0: number; t: number; delay: number; hit: Set<number>; lv: number; evo: boolean; img?: Phaser.GameObjects.Image }
 interface Puddle { x: number; y: number; r: number; left: number; img?: Phaser.GameObjects.Image }
 interface Pillar { x: number; y: number; r: number; left: number; block: boolean; img?: Phaser.GameObjects.Image }
 interface Later { left: number; run: () => void }
@@ -735,6 +737,10 @@ export class NewSkills {
     const evo = this.evo('reverse');
     const n = evo ? 3 : S.rings(l);
     for (let i = 0; i < n; i++) this.rings.push({ cx: p.x, cy: p.y, r0, t: 0, delay: i * S.gapMs(), hit: new Set(), lv: l, evo });
+    // 시작 섬광(드래곤 쪽 작은 금빛 번쩍임 — 우리 편 스킬 표시, 보기만)
+    const sc = this.h.scene;
+    const fl = sc.add.circle(p.x, p.y, 22, 0xffe082, 0.9).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
+    sc.tweens.add({ targets: fl, scale: 2.4, alpha: 0, duration: 240, ease: 'Quad.easeOut', onComplete: () => fl.destroy() });
     return true;
   }
 
@@ -750,6 +756,13 @@ export class NewSkills {
       const rPrev = rg.r0 * (1 - rg.t / dur);
       rg.t = Math.min(dur, rg.t + delta);
       const rNow = rg.r0 * (1 - rg.t / dur);
+      // 고리 그림(fx-reverse-ring, 금빛 용 문양 + 안쪽 물결 화살표): 그림의 띠 가운데(반지름의 약 82%)가 판정 고리에 오게
+      if (!rg.img && rg.t < dur) rg.img = this.art('fx-reverse-ring', rg.cx, rg.cy, 8)?.setDepth(7.9) ?? undefined;
+      if (rg.img) {
+        const k = rg.t / dur;
+        rg.img.setDisplaySize(Math.max(4, (rNow / REV_RING_BAND) * 2), Math.max(4, (rNow / REV_RING_BAND) * 2)).setRotation(k * 1.2).setAlpha(k < 0.85 ? 0.8 : 0.8 * (1 - k) / 0.15);
+        if (rg.t >= dur) rg.img.destroy();
+      }
       // 고리가 이번 프레임에 지나간 띠(rNow ~ rPrev) 안의 적, 고리 하나당 한 번만
       for (const e of enemies) {
         if (rg.hit.has(e.uid)) continue;
@@ -841,8 +854,20 @@ export class NewSkills {
     for (const rg of this.rings) {
       if (rg.delay > 0) continue;
       const r = rg.r0 * (1 - rg.t / SKILL10.reverse.shrinkMs());
-      g.lineStyle(12, 0x4fc3f7, 0.25).strokeCircle(rg.cx, rg.cy, r);
-      g.lineStyle(4, 0xe1f5fe, 0.95).strokeCircle(rg.cx, rg.cy, r);
+      // 안쪽으로 빨려 드는 잔광: 고리 바깥에 뒤따르는 금빛 띠 2겹 + 안쪽으로 흐르는 빛줄기(보기만, 판정 없음)
+      g.lineStyle(10, 0xffb300, 0.16).strokeCircle(rg.cx, rg.cy, r * 1.12 + 6);
+      g.lineStyle(6, 0xffd54f, 0.1).strokeCircle(rg.cx, rg.cy, r * 1.25 + 12);
+      const streaks = 14;
+      for (let k = 0; k < streaks; k++) {
+        const a = (k / streaks) * Math.PI * 2 + this.spin * 0.8;
+        const ph = ((this.spin * 2.2 + k * 0.37) % 1);
+        const r1 = r * (1.3 - ph * 0.3) + 10;
+        const r2 = r1 - 18 - r * 0.08;
+        g.lineStyle(3, 0xffe082, 0.55 * (1 - ph)).lineBetween(rg.cx + Math.cos(a) * r1, rg.cy + Math.sin(a) * r1, rg.cx + Math.cos(a) * r2, rg.cy + Math.sin(a) * r2);
+      }
+      if (rg.img) continue;
+      g.lineStyle(12, 0xff8f00, 0.25).strokeCircle(rg.cx, rg.cy, r);
+      g.lineStyle(4, 0xfff3c4, 0.95).strokeCircle(rg.cx, rg.cy, r);
     }
   }
 
@@ -856,6 +881,7 @@ export class NewSkills {
     for (const k of this.links) k.ts?.destroy();
     for (const c of this.cycs) c.img?.destroy();
     for (const pl of this.pillars) pl.img?.destroy();
+    for (const rg of this.rings) rg.img?.destroy();
     this.g.destroy();
   }
 }
