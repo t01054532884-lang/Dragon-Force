@@ -13,8 +13,8 @@ const started = () => syncNd(defaultProgress(T0 - 10 * DAY), T0);
 const maxed = (p: PlayerProgress) => withXp(p, Math.ceil(ndPointsTo(ND_PASS.levels) / 100) + 1);
 
 describe('신규 드래곤 패스 데이터', () => {
-  it('21일 · 20레벨 · 합계 9,025P', () => {
-    expect(ndEnd() - ND_PASS.start).toBe(21 * DAY);
+  it('22일 · 20레벨 · 합계 9,025P', () => {
+    expect(ndEnd() - ND_PASS.start).toBe(22 * DAY);
     expect(ndPointsTo(20)).toBe(9025);
     expect(ND_REWARDS.free.length).toBe(20);
     expect(ND_REWARDS.pass.length).toBe(20);

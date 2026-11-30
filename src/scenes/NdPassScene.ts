@@ -18,7 +18,7 @@ import { makeScroll, type Scroller } from '../ui/scroll';
 import { COLOR, TYPE } from '../ui/theme';
 
 /**
- * 신규 드래곤 패스 화면(1.0.5, 기획 docs/NEW_DRAGON_PASS.md): 21일 · 20레벨 · 무료 줄(기어스 해금) / 신규 패스 줄(영웅 1종 골라 해금).
+ * 신규 드래곤 패스 화면(1.0.5, 기획 docs/NEW_DRAGON_PASS.md): 22일 · 20레벨 · 무료 줄(기어스 해금) / 신규 패스 줄(영웅 1종 골라 해금).
  * 아래 고정 줄: 일괄 수령 · 신규 패스 ₩11,000 · 바하무트 패스 ₩33,000(바하무트 즉시 해금 + 신규 패스 줄).
  * 유료 줄은 iOS 앱에서만(웹·토스는 무료 줄만, 개발 서버 ?dev=1은 모두 보임).
  */
