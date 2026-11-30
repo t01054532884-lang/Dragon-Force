@@ -214,7 +214,7 @@ export const ART_FILES: Record<string, string> = {
   // 21차분(2026-11-24, scripts/process_art_batch21.py): 진화·적중 효과 6장 256px(BasicAttack.flashArt)
   ...Object.fromEntries(['fx-aurora-split', 'fx-mirror-bounce', 'fx-void-burst', 'fx-sand-pillar', 'fx-bloom-burst', 'fx-heal-flower'].map((k) => [k, `fx/${k}.webp`])),
   // 1.0.5 전투 스킬 10종 효과(제작자 GPT 그림 v2): 전투에서만 읽고 로비로 돌아오면 내림(fx-)
-  ...Object.fromEntries(['fx-venom-trail', 'fx-shadow-chain', 'fx-scale-shard', 'fx-fang-jaw', 'fx-cyclone', 'fx-wyrmling', 'fx-fault-crack', 'fx-rock-pillar', 'fx-ricochet-orb', 'fx-thundercloud'].map((k) => [k, `fx/${k}.webp`])),
+  ...Object.fromEntries(['fx-venom-trail', 'fx-shadow-chain', 'fx-scale-shard', 'fx-fang-jaw', 'fx-cyclone', 'fx-wyrmling', 'fx-fault-crack', 'fx-rock-pillar', 'fx-ricochet-orb', 'fx-thundercloud', 'fx-reverse-ring'].map((k) => [k, `fx/${k}.webp`])),
   // 20차분(2026-11-24, scripts/process_art_batch20.py): 탄 수정본(아래 같은 파일 덮어씀) + 신규 9종 전용 스킬 전투 연출 512px(Signature.ts SIGART)
   ...Object.fromEntries(['aurora', 'void', 'chrono', 'mirror', 'howl', 'crimson', 'sand', 'steel', 'bloom'].map((id) => [`sigart-${id}`, `sigfx/sigart-${id}.webp`])),
   ...Object.fromEntries(['proj-aurora', 'proj-mirror', 'proj-chrono', 'proj-void', 'proj-sand', 'proj-steel', 'proj-bloom', 'fx-sound-ring', 'fx-crimson-slash'].map((k) => [k, `proj/${k}.webp`])),
