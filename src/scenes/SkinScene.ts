@@ -5,7 +5,7 @@ import { SKIN_ROULETTE as R, skinDef } from '../data/skins';
 import { Progress } from '../systems/Progress';
 import { applyServerSpin, boardSlots, nextRotationAt, resetLeftText, skinOdds, slotLabel, spinSkinRoulette, syncServerSkinState, syncSkinBoard, type BoardSlot, type SkinSpinResult } from '../systems/Skins';
 import type { ServerSkinState } from '../data/skinRoulette';
-import { buyFailText, buyProduct, grantLine, PAY_NOTICE, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, grantLine, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { button, modal, text, type KitButton } from '../ui/kit';
@@ -167,7 +167,7 @@ export class SkinScene extends Phaser.Scene {
     const spinBtn = this.keep(button(this, canBuy ? 270 : 360, 1026, canBuy ? 360 : 400, 88, left ? '1회 뽑기' : '이번 판을 다 받았어요', () => this.spin(), { kind: 'cta', size: 34, sub: left ? '열쇠 1개' : '다음 주 새 판' }));
     spinBtn.setEnabled(left > 0);
     if (canBuy) {
-      const buy = this.keep(button(this, 572, 1026, 210, 78, '열쇠 구매', () => this.buyKey(), { kind: 'secondary', size: TYPE.caption, sub: `${R.keyKrw.toLocaleString()}원` }));
+      const buy = this.keep(button(this, 572, 1026, 210, 78, '열쇠 구매', () => this.buyKey(), { kind: 'secondary', size: TYPE.caption, sub: `${priceKrw(R.keyProductId).toLocaleString()}원` }));
       if (this.textures.exists('ui-skinkey')) buy.root.add(this.add.image(-78, 0, 'ui-skinkey').setDisplaySize(46, 46));
     }
     this.A(this.add.text(360, 1080, PAY_NOTICE, { fontFamily: FONT, fontSize: '13px', color: '#b9a9d9', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
@@ -322,7 +322,7 @@ export class SkinScene extends Phaser.Scene {
       ...odds.map((o) => `${o.picked ? '✓ ' : '· '}${tr(slotLabel(o.slot))}${o.slot.center ? tr(' (대표)') : ''}  ${o.picked ? '받았어요' : `${o.pct.toFixed(2)}%`}`),
       '',
       `규칙`,
-      `· 열쇠 1개(${R.keyKrw.toLocaleString()}원)로 1회. 뽑힌 칸은 다시 나오지 않고, 남은 칸의 가중치로 확률을 다시 나눕니다.`,
+      `· 열쇠 1개(${priceKrw(R.keyProductId).toLocaleString()}원)로 1회. 뽑힌 칸은 다시 나오지 않고, 남은 칸의 가중치로 확률을 다시 나눕니다.`,
       `· 열쇠 9개면 이 판의 9칸을 모두 받습니다.`,
       `· 매주 월요일 0시(한국 시간)에 새 판으로 바뀝니다. 남은 열쇠는 그대로이고, 받지 못한 칸은 사라집니다.`,
       `· 이미 가진 스킨이 판에 오면 그 칸은 루비 ${R.duplicateRubies.toLocaleString()}로 바뀝니다.`,

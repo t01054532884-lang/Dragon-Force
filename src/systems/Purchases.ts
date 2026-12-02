@@ -8,11 +8,13 @@ import { PLATFORM } from '../platform';
  * (let 내보내기: 불러간 화면들도 바뀐 값을 본다)
  */
 export let CASH_SHOP = PLATFORM !== 'toss';
+/** 화면에 쓰는 상품 가격(원): 토스 빌드는 토스 판매가(TOSS_KRW), 그 밖은 기획 가격 — 스토어 가격 문자열이 없을 때·'% 가치' 계산용 */
+export const priceKrw = (productId: string): number => krwFor(productId, PLATFORM === 'toss');
 export const enableCashShop = (): void => {
   CASH_SHOP = true;
 };
 import { DEALS, FREE_DAILY_GIFT, PACKAGES, RUBY_PRODUCTS, type PackageDef } from '../data/economy';
-import { iapProduct, passSeasonOf, type IapGrant, type ServerGrant } from '../data/iap';
+import { iapProduct, krwFor, passSeasonOf, type IapGrant, type ServerGrant } from '../data/iap';
 import { grantVerifiedPass } from './Pass';
 import { grantVerifiedRubyPass } from './RubyPass';
 import { grantVerifiedNdPass } from './NdPass';

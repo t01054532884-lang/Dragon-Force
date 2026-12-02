@@ -3,7 +3,7 @@ import { PASS, PASS_ITEM_ICON, PASS_ITEM_LABEL, PASS_REWARDS, passValuePct, type
 import { DRAGONS } from '../data/dragons';
 import { cellState, claimPass, passLevel, seasonEnd, syncPass, type PassGot } from '../systems/Pass';
 import { Progress } from '../systems/Progress';
-import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, progressBar, text } from '../ui/kit';
@@ -142,11 +142,11 @@ export class PassScene extends Phaser.Scene {
     (['premium', 'royal'] as const).forEach((k, i) => {
       const x = 360 + i * 232;
       const owned = k === 'royal' ? p.pass.royal : p.pass.premium;
-      const b = button(this, x, cy + 10, 216, 78, owned ? '구매함 ✔' : `${PASS.price[k].toLocaleString()}원`, () => this.buy(k), { kind: k === 'royal' ? 'cta' : 'magic', size: TYPE.body });
+      const b = button(this, x, cy + 10, 216, 78, owned ? '구매함 ✔' : `${priceKrw(PASS.productId[k]).toLocaleString()}원`, () => this.buy(k), { kind: k === 'royal' ? 'cta' : 'magic', size: TYPE.body });
       b.setEnabled(!owned && !(k === 'premium' && p.pass.royal));
       b.root.setDepth(36);
       // 가치 리본: "N% 가치" (제작자 요청: 몇 퍼센트 이득인지 강조)
-      const tag = badge(this, x, cy - 42, `${k === 'royal' ? '로열' : '프리미엄'} ${passValuePct(k).toLocaleString()}% 가치`, k === 'royal' ? COLOR.ruby : 0x7b3fe4).setDepth(37);
+      const tag = badge(this, x, cy - 42, `${k === 'royal' ? '로열' : '프리미엄'} ${passValuePct(k, priceKrw(PASS.productId[k])).toLocaleString()}% 가치`, k === 'royal' ? COLOR.ruby : 0x7b3fe4).setDepth(37);
       if (!owned) this.tweens.add({ targets: tag, scale: 1.08, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       if (!owned && purchases.available)
         void purchases.products().then((list) => {

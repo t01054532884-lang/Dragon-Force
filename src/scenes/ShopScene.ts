@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { BOXES, DEALS, DRAGON_BOX, EQUIPMENT_BOX, ESSENCE, FREE_DAILY_GIFT, GOLD_OFFERS, PACKAGES, RARITIES, RUBY_PRODUCTS, type BoxId, type PackageDef } from '../data/economy';
-import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, purchases, restoreAll, type RubyProduct } from '../systems/Purchases';
+import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, priceKrw, purchases, restoreAll, type RubyProduct } from '../systems/Purchases';
 import { rewardPopup } from '../ui/celebrate';
 import { gameNow } from '../ui/widgets';
 import { tabs } from '../ui/kit2';
@@ -254,7 +254,7 @@ export class ShopScene extends Phaser.Scene {
       }
       card.add(text(this, 0, 14, (def.rubies + def.bonus).toLocaleString(), TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
       card.add(text(this, 0, 46, def.bonus ? `보너스 +${def.bonus.toLocaleString()}` : '루비', TYPE.tiny, def.bonus ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5));
-      const price = () => this.storeProducts.find((x) => x.productId === def.productId)?.priceLabel ?? `₩${def.krw.toLocaleString()}`;
+      const price = () => this.storeProducts.find((x) => x.productId === def.productId)?.priceLabel ?? `₩${priceKrw(def.productId).toLocaleString()}`;
       button(this, x, cy + 88, 180, 58, price(), () => this.buyRuby(def.productId), { kind: 'cta', size: TYPE.caption });
     });
     return y0 + 160 + 250 + 120;
@@ -335,7 +335,7 @@ export class ShopScene extends Phaser.Scene {
         cell.add(text(this, 0, 24, it.amount, 14, COLOR.text, true, true).setOrigin(0.5));
         card.add(cell);
       });
-      const price = this.storeProducts.find((x) => x.productId === pk.productId)?.priceLabel ?? `₩${pk.krw.toLocaleString()}`;
+      const price = this.storeProducts.find((x) => x.productId === pk.productId)?.priceLabel ?? `₩${priceKrw(pk.productId).toLocaleString()}`;
       const b = button(this, 360 + 236, cy + 62, 160, 56, left ? price : '구매 완료', () => this.buyPackage(pk), { kind: 'cta', size: TYPE.caption });
       b.setEnabled(left > 0);
     });

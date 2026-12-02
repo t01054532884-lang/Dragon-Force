@@ -114,9 +114,9 @@ export const legendaryUnlockRubies = (): number => Math.round(expectedPullsForLe
  * 2026-11-30 관리자팀 승인(420%·840%). 근거는 docs/PAYMENTS.md "신규 드래곤 패스 가치 %".
  * 보상 칸·가격·상자 확률·상자 가격이 바뀌면 tests/ndPopup.test.ts가 실패한다 → %와 문서를 다시 맞출 것.
  */
-export function ndValuePct(kind: 'pass' | 'bahamut'): number {
+export function ndValuePct(kind: 'pass' | 'bahamut', price: number = ND_PASS.price[kind]): number {
   const rubies = ndTrackRubyValue('pass') + (kind === 'bahamut' ? legendaryUnlockRubies() : 0);
-  return Math.round(((rubies * RUBY_KRW) / ND_PASS.price[kind]) * 100 / 10) * 10;
+  return Math.round(((rubies * RUBY_KRW) / price) * 100 / 10) * 10;
 }
 /** 로비·패스 메뉴의 "최대 ○○% 가치"(두 패스 중 큰 값) */
 export const ndMaxValuePct = (): number => Math.max(ndValuePct('pass'), ndValuePct('bahamut'));

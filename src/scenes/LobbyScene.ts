@@ -17,7 +17,7 @@ import { button, modal, navBar, text, type KitButton } from '../ui/kit';
 import { applySound, loadSettings, markTip, saveSettings, tipSeen } from '../systems/Settings';
 import { PACKAGES } from '../data/economy';
 import { RUNE_MILESTONES, runeGiftId, runeMilestoneTickets } from '../systems/Mailbox';
-import { passValuePct } from '../data/pass';
+import { PASS, passValuePct } from '../data/pass';
 import { playSfx, preloadSfx, UI_SFX_FILES } from '../systems/Sfx';
 import { playMusic, preloadMusic, refreshMusic } from '../systems/Music';
 import { altar, iconTile, plate, tabs, topBar, torch, wingBanner } from '../ui/kit2';
@@ -37,10 +37,10 @@ import { claimableRubyPass } from '../systems/RubyPass';
 import { claimableNd, syncNd } from '../systems/NdPass';
 import { ND_PASS, ndEnd, ndMaxValuePct, ndOpen, ndPopupDue, ndPopupHideUntil } from '../data/ndPass';
 import { LOBBY_TUT_TEXT, lobbyTutorialDue } from '../data/tutorial';
-import { rubyPassValuePct } from '../data/rubyPass';
+import { RUBY_PASS, rubyPassValuePct } from '../data/rubyPass';
 import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/activity';
 import { fullH } from '../ui/layout';
-import { CASH_SHOP, purchases } from '../systems/Purchases';
+import { CASH_SHOP, priceKrw, purchases } from '../systems/Purchases';
 import { rotationIndex, syncSkinBoard } from '../systems/Skins';
 import { SKIN_ROULETTE } from '../data/skins';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
@@ -414,9 +414,9 @@ export class LobbyScene extends Phaser.Scene {
       m.body(text(this, x, 134, line2, 14, COLOR.textSub, true, true).setOrigin(0.5).setAlign('center'));
       m.body(button(this, x, 198, 170, 58, '보러 가기', () => { m.close(); go(); }, { kind, size: TYPE.caption }).root);
     };
-    card(-215, royalFirst ? 'pass-royal' : 'pass-premium', '드래곤 패스', `최대 ${passValuePct('royal').toLocaleString()}% 가치`, '시즌마다 새 보상', () => this.scene.start('pass'), 'magic');
-    card(0, this.textures.exists('ruby-pack-5') ? 'ruby-pack-5' : 'ui-ruby', '루비 패스', `${rubyPassValuePct().toLocaleString()}% 가치`, '레벨만 올려도\n루비가 쏟아져요', () => this.scene.start('rubypass'), 'cta');
-    card(215, ['pkg-dragon', 'pkg-gear', 'pkg-rune'][PACKAGES.indexOf(pk)] ?? 'pkg-dragon', pk.name, `₩${pk.krw.toLocaleString()}`, '계정당 1회 한정', () => this.scene.start('shop', { focus: 'package' }), 'growth');
+    card(-215, royalFirst ? 'pass-royal' : 'pass-premium', '드래곤 패스', `최대 ${passValuePct('royal', priceKrw(PASS.productId.royal)).toLocaleString()}% 가치`, '시즌마다 새 보상', () => this.scene.start('pass'), 'magic');
+    card(0, this.textures.exists('ruby-pack-5') ? 'ruby-pack-5' : 'ui-ruby', '루비 패스', `${rubyPassValuePct(priceKrw(RUBY_PASS.productId)).toLocaleString()}% 가치`, '레벨만 올려도\n루비가 쏟아져요', () => this.scene.start('rubypass'), 'cta');
+    card(215, ['pkg-dragon', 'pkg-gear', 'pkg-rune'][PACKAGES.indexOf(pk)] ?? 'pkg-dragon', pk.name, `₩${priceKrw(pk.productId).toLocaleString()}`, '계정당 1회 한정', () => this.scene.start('shop', { focus: 'package' }), 'growth');
     m.body(button(this, 0, 340, 260, 64, '닫기', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
     m.box.once('destroy', then); // 닫으면 이어서 출석 팝업
   }
@@ -519,8 +519,8 @@ export class LobbyScene extends Phaser.Scene {
       hit.on('pointerup', () => { m.close(); go(); });
       m.body(hit);
     };
-    row(-100 + dy, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '드래곤 패스', CASH_SHOP ? `28일 시즌 · 최대 ${passValuePct('royal').toLocaleString()}% 가치` : '28일 시즌 · 레벨 보상', claimablePass(syncPass(p, gameNow())).length > 0, claimablePass(syncPass(p, gameNow())).filter((c) => c.t === 'free').length, () => this.scene.start('pass'));
-    row(90 + dy, this.textures.exists('ruby-pack-5') ? 'ruby-pack-5' : 'ui-ruby', '루비 패스', CASH_SHOP ? `계정 레벨 보상 · ${rubyPassValuePct().toLocaleString()}% 가치` : '계정 레벨 보상', claimableRubyPass(p).length > 0, claimableRubyPass(p).filter((c) => c.t === 'free').length, () => this.scene.start('rubypass'));
+    row(-100 + dy, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '드래곤 패스', CASH_SHOP ? `28일 시즌 · 최대 ${passValuePct('royal', priceKrw(PASS.productId.royal)).toLocaleString()}% 가치` : '28일 시즌 · 레벨 보상', claimablePass(syncPass(p, gameNow())).length > 0, claimablePass(syncPass(p, gameNow())).filter((c) => c.t === 'free').length, () => this.scene.start('pass'));
+    row(90 + dy, this.textures.exists('ruby-pack-5') ? 'ruby-pack-5' : 'ui-ruby', '루비 패스', CASH_SHOP ? `계정 레벨 보상 · ${rubyPassValuePct(priceKrw(RUBY_PASS.productId)).toLocaleString()}% 가치` : '계정 레벨 보상', claimableRubyPass(p).length > 0, claimableRubyPass(p).filter((c) => c.t === 'free').length, () => this.scene.start('rubypass'));
     if (nd) {
       const np = syncNd(p, now);
       const ready = claimableNd(np, now);

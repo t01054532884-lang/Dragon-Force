@@ -20,6 +20,6 @@ export const RUBY_PASS = {
 export const rubyPassPaidTotal = () => RUBY_PASS.paid.reduce((a, b) => a + b, 0);
 
 /** 가격 대비 가치(%) — 10 단위 반올림(드래곤 패스와 같은 방식) */
-export function rubyPassValuePct(): number {
-  return Math.round(((rubyPassPaidTotal() * RUBY_KRW) / RUBY_PASS.price) * 100 / 10) * 10;
+export function rubyPassValuePct(price: number = RUBY_PASS.price): number {
+  return Math.round(((rubyPassPaidTotal() * RUBY_KRW) / price) * 100 / 10) * 10;
 }

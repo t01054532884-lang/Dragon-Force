@@ -68,3 +68,30 @@ describe('토스 주문 ID 모양', () => {
     expect(isTossOrderId(123)).toBe(false);
   });
 });
+
+// 토스 판매가(제작자 결정 2026-12-02 "딱 떨어지게 바꾸기"): 판매가 = 공급가(10원 단위, 400원 이상) × 1.1, 반올림 없음
+import { TOSS_KRW, krwFor } from '../src/data/iap';
+import { PASS, passValuePct } from '../src/data/pass';
+import { RUBY_PASS, rubyPassValuePct } from '../src/data/rubyPass';
+describe('토스 판매가', () => {
+  it('20종 모두 토스 콘솔에서 만들 수 있는 금액(공급가 10원 단위 × 1.1)', () => {
+    for (const p of IAP_PRODUCTS) {
+      const sale = krwFor(p.productId, true);
+      const supply = (sale * 10) / 11;
+      expect(Number.isInteger(supply) && supply % 10 === 0 && supply >= 400, `${p.productId} ${sale}`).toBe(true);
+    }
+  });
+  it('바뀐 것은 iOS 가격으로 만들 수 없던 5가지 가격뿐', () => {
+    const changed = IAP_PRODUCTS.filter((p) => krwFor(p.productId, true) !== p.krw).map((p) => `${p.krw}→${krwFor(p.productId, true)}`);
+    expect(new Set(changed)).toEqual(new Set(['1200→1100', '4900→4400', '5900→5500', '19000→19800', '25000→24200']));
+    expect(Object.keys(TOSS_KRW).length).toBe(8);
+  });
+  it('iOS·웹은 기획 가격 그대로', () => {
+    for (const p of IAP_PRODUCTS) expect(krwFor(p.productId, false)).toBe(p.krw);
+  });
+  it('% 가치는 토스 가격 기준으로 다시 계산', () => {
+    expect(passValuePct('royal')).toBe(passValuePct('royal', PASS.price.royal));
+    expect(passValuePct('royal', krwFor(PASS.productId.royal, true))).toBeLessThan(passValuePct('royal'));
+    expect(rubyPassValuePct(krwFor(RUBY_PASS.productId, true))).toBeGreaterThanOrEqual(rubyPassValuePct());
+  });
+});

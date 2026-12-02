@@ -90,9 +90,9 @@ export const itemRubyValue = (it: PassItem) => it.n * RUBY_VALUE[it.kind];
 export const trackRubyValue = (t: PassTrack) => PASS_REWARDS[t].reduce((s, it) => s + itemRubyValue(it), 0);
 
 /** 가격 대비 가치(%) — 로열은 프리미엄 줄까지 받으므로 두 줄 합계 */
-export function passValuePct(kind: 'premium' | 'royal'): number {
+export function passValuePct(kind: 'premium' | 'royal', price: number = PASS.price[kind]): number {
   const rubies = trackRubyValue('premium') + (kind === 'royal' ? trackRubyValue('royal') : 0);
-  return Math.round(((rubies * RUBY_KRW) / PASS.price[kind]) * 100 / 10) * 10;
+  return Math.round(((rubies * RUBY_KRW) / price) * 100 / 10) * 10;
 }
 
 export const PASS_ITEM_LABEL: Record<PassItem['kind'], string> = {

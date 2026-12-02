@@ -7,7 +7,7 @@ import { PLATFORM } from '../platform';
 import { gameNow } from '../ui/widgets';
 import { choosePick, claimNd, ndCellState, ndLevel, pickLocked, syncNd, type NdGot } from '../systems/NdPass';
 import { Progress, type PlayerProgress } from '../systems/Progress';
-import { buyFailText, buyProduct, PAY_NOTICE, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, modal, progressBar, text } from '../ui/kit';
@@ -278,15 +278,15 @@ export class NdPassScene extends Phaser.Scene {
     all.root.setDepth(36);
     const open = ndOpen(now);
     const nd = p.ndPass;
-    const passBtn = button(this, 360, cy + 10, 230, 78, nd.pass ? '신규 패스 ✔' : `신규 패스\n${ND_PASS.price.pass.toLocaleString()}원`, () => this.buy('pass'), { kind: 'cta', size: TYPE.tiny });
+    const passBtn = button(this, 360, cy + 10, 230, 78, nd.pass ? '신규 패스 ✔' : `신규 패스\n${priceKrw(ND_PASS.productId.pass).toLocaleString()}원`, () => this.buy('pass'), { kind: 'cta', size: TYPE.tiny });
     passBtn.setEnabled(open && !nd.pass);
     passBtn.root.setDepth(36);
-    const bahaBtn = button(this, 598, cy + 10, 230, 78, nd.bahamut ? '바하무트 ✔' : `바하무트 패스\n${ND_PASS.price.bahamut.toLocaleString()}원`, () => this.buy('bahamut'), { kind: 'cta', size: TYPE.tiny });
+    const bahaBtn = button(this, 598, cy + 10, 230, 78, nd.bahamut ? '바하무트 ✔' : `바하무트 패스\n${priceKrw(ND_PASS.productId.bahamut).toLocaleString()}원`, () => this.buy('bahamut'), { kind: 'cta', size: TYPE.tiny });
     bahaBtn.setEnabled(open && !nd.bahamut);
     bahaBtn.root.setDepth(36);
-    const t1 = badge(this, 360, cy - 42, `${ndValuePct('pass').toLocaleString()}% 가치`, COLOR.ruby).setDepth(37);
+    const t1 = badge(this, 360, cy - 42, `${ndValuePct('pass', priceKrw(ND_PASS.productId.pass)).toLocaleString()}% 가치`, COLOR.ruby).setDepth(37);
     // 가치 %(관리자팀 11/30): 신규 패스 줄 + 바하무트 해금(상자 전설 기대 비용) — 이미 신규 패스를 샀으면 남는 몫이 해금뿐이라 문구만
-    const t2 = badge(this, 598, cy - 42, nd.pass && !nd.bahamut ? '바하무트 즉시 해금' : `${ndValuePct('bahamut').toLocaleString()}% 가치 · 전설 확정 해금`, 0x7a1a9a).setDepth(37);
+    const t2 = badge(this, 598, cy - 42, nd.pass && !nd.bahamut ? '바하무트 즉시 해금' : `${ndValuePct('bahamut', priceKrw(ND_PASS.productId.bahamut)).toLocaleString()}% 가치 · 전설 확정 해금`, 0x7a1a9a).setDepth(37);
     if (!nd.pass) this.tweens.add({ targets: t1, scale: 1.08, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     if (!nd.bahamut) this.tweens.add({ targets: t2, scale: 1.08, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut', delay: 300 });
     if (purchases.available)

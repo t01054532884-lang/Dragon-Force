@@ -174,6 +174,26 @@ export const ledgerId = (store: string, transactionId: string) => `${store}_${tr
 // sku는 비밀 값이 아니다(앱이 결제 창을 열 때 쓰는 공개 식별자).
 export const TOSS_SKU: Record<string, string> = Object.fromEntries(IAP_PRODUCTS.map((p) => [p.productId, '']));
 
+/**
+ * 토스 판매가(원, 부가세 포함) — 토스는 판매가 = 공급가(10원 단위) × 1.1, 반올림 없음(관리자팀이 콘솔에서 확인 2026-12-02).
+ * 제작자 결정 "딱 떨어지게 바꾸기": iOS 가격으로는 만들 수 없는 5개 가격만 아래처럼(지급량은 그대로). 나머지는 iOS와 같음.
+ * 1,200→1,100(공급가 1,000) · 4,900→4,400(4,000) · 5,900→5,500(5,000) · 19,000→19,800(18,000) · 25,000→24,200(22,000)
+ * 화면은 토스가 알려 주는 displayAmount를 먼저 쓰고, 이 표는 그 전·'% 가치' 계산용. 서버는 가격을 비교하지 않는다(상품 ID로만 지급).
+ */
+export const TOSS_KRW: Record<string, number> = {
+  ruby_100: 1_100,
+  deal_daily_ruby: 1_100,
+  [SKIN_ROULETTE.keyProductId]: 4_400,
+  ruby_550: 5_500,
+  pkg_growth_1: 5_500,
+  deal_weekly_growth: 5_500,
+  [PASS.productId.royal]: 19_800,
+  [RUBY_PASS.productId]: 24_200,
+};
+
+/** 상품 가격(원): 토스면 토스 판매가, 아니면 기획 가격(App Store) */
+export const krwFor = (productId: string, toss: boolean): number => (toss ? TOSS_KRW[productId] : undefined) ?? iapProduct(productId)?.krw ?? 0;
+
 /** 토스 sku → 우리 상품 ID(표에 없거나 빈 칸이면 undefined) */
 export function productIdOfTossSku(sku: string, table: Record<string, string> = TOSS_SKU): string | undefined {
   if (!sku) return undefined;
