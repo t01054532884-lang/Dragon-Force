@@ -14,6 +14,9 @@ import { offY } from '../ui/layout';
 import { RUNE_BOX } from '../data/runes';
 import { popPurchase, popWord, PURCHASE_POP_MS, toast } from '../ui/screen';
 import { ads } from '../systems/Ads';
+import { cloud } from '../systems/Cloud';
+import { iapProduct, type IapHistoryItem } from '../data/iap';
+import { PLATFORM } from '../platform';
 import { equipDef, SLOT_ICON, SLOT_LABEL } from '../data/equipment';
 import { specialDef } from '../data/specials';
 import { poolOf, Progress, type BoxResult, type Reward } from '../systems/Progress';
@@ -152,6 +155,11 @@ export class ShopScene extends Phaser.Scene {
     y = CASH_SHOP ? this.packageSection(y + SEC_GAP) : this.freeGiftSection(y + SEC_GAP);
     button(this, CASH_SHOP ? 200 : 360, y + 50, 300, 54, '확률 · 보장 안내', () => this.showRates(), { kind: 'secondary', size: TYPE.tiny });
     if (CASH_SHOP) button(this, 520, y + 50, 300, 54, '구매 복원', () => this.restorePurchases(), { kind: 'secondary', size: TYPE.tiny });
+    // 앱인토스(toss-iap): 결제 내역을 사용자가 볼 수 있어야 함(게임 출시 체크리스트) → 구매 내역 버튼
+    if (CASH_SHOP && PLATFORM === 'toss') {
+      button(this, 360, y + 115, 300, 54, '구매 내역', () => this.showHistory(), { kind: 'secondary', size: TYPE.tiny });
+      y += 65;
+    }
     text(this, 360, y + 135, CASH_SHOP ? PAY_NOTICE : '', 15, COLOR.textSub, true)
       .setOrigin(0.5).setAlign('center').setLineSpacing(6);
     this.makeScroll(before, y + 200);
@@ -586,7 +594,7 @@ export class ShopScene extends Phaser.Scene {
       lines.push(`[Rune Chest] Rune Shards ${RUNE_BOX.bundles.map(([n, w]) => `x${n} ${w}%`).join(' · ')} (15 runes, equal chance) · Guarantee: every ${RUNE_BOX.guaranteeEvery}th pull gives x10 or more (${RUNE_BOX.guaranteeBundles.map(([n, w]) => `x${n} ${w}`).join(':')})`);
       lines.push(`[Buy Gold] ${GOLD_OFFERS.map((o) => `${o.rubies.toLocaleString()} Rubies → ${o.gold.toLocaleString()}G`).join(' · ')}`);
       lines.push('');
-      lines.push(CASH_SHOP ? 'Rubies can be earned in-game or purchased on the App Store.' : 'Rubies can be earned in-game.');
+      lines.push(!CASH_SHOP ? 'Rubies can be earned in-game.' : PLATFORM === 'toss' ? 'Rubies can be earned in-game or purchased with Toss in-app payments.' : 'Rubies can be earned in-game or purchased on the App Store.');
     } else {
       lines.push(`[드래곤·스킬 상자] 1차: 카드 ${B.kind.card}% · 조각 ${B.kind.fragment}% · 정수 ${B.kind.essence}%`);
       for (const r of RARITIES) {
@@ -603,9 +611,30 @@ export class ShopScene extends Phaser.Scene {
       lines.push(`[룬 상자] 룬 조각 ${RUNE_BOX.bundles.map(([n, w]) => `${n}개 ${w}%`).join(' · ')} (15종 균등) · 보장: 매 ${RUNE_BOX.guaranteeEvery}회째 10개 이상(${RUNE_BOX.guaranteeBundles.map(([n, w]) => `${n}개 ${w}`).join(':')})`);
       lines.push(`[골드 구매] ${GOLD_OFFERS.map((o) => `루비 ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join(' · ')}`);
       lines.push('');
-      lines.push(CASH_SHOP ? '루비는 게임 보상과 App Store 구매로 얻을 수 있어요.' : '루비는 게임 보상으로 얻을 수 있어요.');
+      lines.push(!CASH_SHOP ? '루비는 게임 보상으로 얻을 수 있어요.' : PLATFORM === 'toss' ? '루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요.' : '루비는 게임 보상과 App Store 구매로 얻을 수 있어요.');
     }
     add(this.add.text(48, 230, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: '18px', color: css(0xe1d5f5), lineSpacing: 9, wordWrap: { width: 624 } }));
+  }
+
+  /** 구매 내역(앱인토스, 서버 장부 최근 100건): 날짜 · 상품 · 환불 여부 */
+  private showHistory(): void {
+    const add = this.overlay('구매 내역');
+    const status = add(text(this, 360, 300, '불러오는 중…', TYPE.body, COLOR.textSub, true).setOrigin(0.5));
+    cloud
+      .call<IapHistoryItem[]>('iapHistory')
+      .then((list) => {
+        if (!this.sys.isActive() || !status.active) return;
+        if (!list.length) return void status.setText(tr('구매 내역이 없어요'));
+        status.destroy();
+        const day = (t: number) => new Date(t + 9 * 3_600_000).toISOString().slice(0, 10); // KST 날짜
+        const lines = list.slice(0, 22).map((h) => {
+          const name = iapProduct(h.productId)?.name ?? h.productId;
+          return `${day(h.purchasedAt)}  ${tr(name)}${h.refunded ? `  (${tr('환불됨')})` : ''}`;
+        });
+        if (list.length > 22) lines.push(tr('최근 22건까지 보여요'));
+        add(this.add.text(64, 240, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: '20px', color: css(0xe1d5f5), lineSpacing: 12, wordWrap: { width: 600 } }));
+      })
+      .catch(() => status.active && status.setText(tr('구매 내역을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요')));
   }
 }
 

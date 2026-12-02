@@ -21,6 +21,7 @@ import { applySound, loadSettings, SETTINGS_KEY } from './systems/Settings';
 import { installTextFit, installTextTranslation, setLang } from './i18n';
 import { installDeepLinks } from './systems/DeepLink';
 import { initAds } from './systems/Ads';
+import { audioHeld, setAudioControl } from './systems/audioHold';
 import { devMode } from './ui/widgets';
 import { ACCOUNT_KEY, account } from './systems/Account';
 import { cloud } from './systems/Cloud';
@@ -81,8 +82,12 @@ async function boot(): Promise<void> {
   // Phaser 기본(창 blur 때 멈춤)만으로는 배경음이 이어질 수 있음. 소리 장치(AudioContext)를 통째로 멈춰 필살기 영상 소리까지 함께
   if (import.meta.env.VITE_PLATFORM === 'toss') {
     const ctx = () => (game.sound as Phaser.Sound.WebAudioSoundManager).context as AudioContext | undefined;
-    platform.onPause(() => void ctx()?.suspend?.().catch(() => {}));
-    platform.onResume(() => void ctx()?.resume?.().catch(() => {}));
+    const suspend = () => void ctx()?.suspend?.().catch(() => {});
+    const resume = () => void ctx()?.resume?.().catch(() => {});
+    platform.onPause(suspend);
+    // 결제 창·광고가 아직 떠 있으면(audioHeld) 돌아와도 켜지 않는다 — 끝날 때 audioHold가 켠다
+    platform.onResume(() => !audioHeld() && resume());
+    setAudioControl(suspend, resume);
   }
 
   // 개발 중에만 브라우저 콘솔에서 게임 상태를 볼 수 있게 열어 둔다(배포본에는 빠짐).

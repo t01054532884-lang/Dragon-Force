@@ -49,7 +49,8 @@ const userListeners: ((uid: string) => void)[] = [];
 export const FUNCTIONS_REGION = 'asia-northeast3';
 
 export const cloud = {
-  enabled: !!(CONFIG.apiKey && CONFIG.projectId && CONFIG.appId) && PLATFORM !== 'toss' && !DEMO,
+  // 토스(toss-iap 2026-12-02 제작자 결정): 토스 사용자 키로 서버 저장 — 기기를 바꿔도 진행·산 아이템 유지(출시 체크리스트)
+  enabled: !!(CONFIG.apiKey && CONFIG.projectId && (CONFIG.appId || PLATFORM === 'toss')) && !DEMO,
   status: 'off' as CloudStatus,
   lastSyncAt: 0,
   conflict: null as { local: SaveSummary; remote: SaveSummary; remoteRev: number } | null,
@@ -69,12 +70,12 @@ export const cloud = {
   /** 선택 창에서 고른 결과 반영 */
   async resolve(choice: 'local' | 'remote'): Promise<boolean> {
     const c = this.conflict;
-    if (!fb || !c) return false;
+    if (!be || !c) return false;
     try {
       if (choice === 'remote') {
-        const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'users', uid));
-        if (!snap.exists()) return false;
-        applyRemote(snap.data() as RemoteDoc);
+        const remote = await be.read();
+        if (!remote) return false;
+        applyRemote(remote);
       } else {
         await upload(c.remoteRev);
       }
@@ -88,7 +89,7 @@ export const cloud = {
   },
 
   /** 지금 바로 올리기(백그라운드로 갈 때) */
-  flush: () => (fb && meta()?.dirty && cloud.status !== 'conflict' ? sync() : Promise.resolve()),
+  flush: () => (be && meta()?.dirty && cloud.status !== 'conflict' ? sync() : Promise.resolve()),
   onChange(cb: () => void) {
     this.listeners.push(cb);
   },
@@ -101,10 +102,8 @@ export const cloud = {
   },
   /** 서버 함수 호출(functions/, 서울 지역). 로그인 토큰이 자동으로 붙는다 */
   async call<T = unknown>(name: string, data: unknown = {}): Promise<T> {
-    if (!fb || import.meta.env.VITE_PLATFORM === 'toss') throw new Error('cloud-off'); // 토스 빌드: 빌드 때 상수라 아래 firebase 묶음이 빠짐
-    const { getFunctions, httpsCallable } = await import('firebase/functions');
-    const res = await httpsCallable(getFunctions(fb.app, FUNCTIONS_REGION), name, { timeout: 20_000 })(data);
-    return res.data as T;
+    if (!be) throw new Error('cloud-off');
+    return be.call<T>(name, data);
   },
 };
 
@@ -112,6 +111,41 @@ interface RemoteDoc {
   save: string;
   rev: number;
   summary?: SaveSummary;
+}
+
+/**
+ * 서버 창구(toss-iap): iOS·안드로이드·웹 = Firebase SDK, 토스 = HTTPS fetch(tossServer.ts — firebase 묶음 없음).
+ * 맞추기 규칙(decideSync·autoResolve·rev 하나씩)은 둘이 같다.
+ */
+interface Backend {
+  read(): Promise<RemoteDoc | null>;
+  /** 서버 rev가 expectedRev일 때만 rev+1로 씀(아니면 Conflict). 새 rev를 돌려줌 */
+  write(expectedRev: number, save: string, summary: SaveSummary): Promise<number>;
+  call<T>(name: string, data: unknown): Promise<T>;
+}
+let be: Backend | null = null;
+
+function firebaseBackend(f: Fb): Backend {
+  const ref = () => f.F.doc(f.db, 'users', uid);
+  return {
+    async read() {
+      const snap = await f.F.getDoc(ref());
+      return snap.exists() ? (snap.data() as RemoteDoc) : null;
+    },
+    write: (expectedRev, save, summary) =>
+      f.F.runTransaction(f.db, async (tx) => {
+        const snap = await tx.get(ref());
+        const cur = snap.exists() ? Number((snap.data() as RemoteDoc).rev) || 0 : 0;
+        if (cur !== expectedRev) throw new Conflict();
+        tx.set(ref(), { save, rev: cur + 1, summary, schema: 1, platform: PLATFORM, updatedAt: f.F.serverTimestamp() });
+        return cur + 1;
+      }),
+    async call<T>(name: string, data: unknown) {
+      const { getFunctions, httpsCallable } = await import('firebase/functions');
+      const res = await httpsCallable(getFunctions(f.app, FUNCTIONS_REGION), name, { timeout: 20_000 })(data);
+      return res.data as T;
+    },
+  };
 }
 
 function setStatus(s: CloudStatus): void {
@@ -123,20 +157,93 @@ const meta = (): CloudMeta | null => readMeta(store.getItem(CLOUD_KEY));
 const writeMeta = (m: CloudMeta) => store.setItem(CLOUD_KEY, JSON.stringify(m));
 
 async function connect(): Promise<void> {
-  // 앱인토스(1.0.6 점검): 클라우드 저장을 쓰지 않음(cloud.enabled false) — 빌드 때 상수라 firebase 묶음(인증 iframe 문자열 포함)이 토스 빌드에서 빠짐
-  if (import.meta.env.VITE_PLATFORM === 'toss') throw new Error('cloud-off');
+  // 앱인토스: firebase 묶음 없이 fetch로(빌드 때 상수라 아래 firebase 코드는 토스 빌드에서 빠짐 — 인증 iframe 문자열 포함)
+  if (import.meta.env.VITE_PLATFORM === 'toss') return connectToss();
   const [{ initializeApp }, A, F] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
   const app = initializeApp(CONFIG as Required<typeof CONFIG>);
   // 웹뷰(iOS)에서도 팝업 없이 동작하도록 기기 저장 방식 지정
   const auth = A.initializeAuth(app, { persistence: [A.indexedDBLocalPersistence, A.browserLocalPersistence] });
   const db = F.getFirestore(app);
   fb = { app, auth, db, A, F };
+  be = firebaseBackend(fb);
   await auth.authStateReady();
   const user = auth.currentUser ?? (await A.signInAnonymously(auth)).user;
   uid = user.uid;
   adoptUid(uid, providerOf(user));
   setAccountProvider(FirebaseAccount);
 
+  await startSyncLoop();
+  // 결제: iOS·안드로이드 앱 + 그 플랫폼 RevenueCat 공개 키가 있을 때만(웹은 결제 없음, 토스는 connectToss). 앱이 꺼져 못 받은 지급이 있으면 지금 받는다
+  // 안드로이드(2026-11-26 Google Play): 같은 RevenueCat SDK·같은 서버 함수, 키만 VITE_REVENUECAT_ANDROID_KEY
+  const rcKey = (PLATFORM === 'android' ? env.VITE_REVENUECAT_ANDROID_KEY : env.VITE_REVENUECAT_IOS_KEY) as string | undefined;
+  if ((PLATFORM === 'ios' || PLATFORM === 'android') && rcKey) {
+    void import('./iosPurchases')
+      .then((m) => m.installIosPurchases(rcKey))
+      .catch((e) => console.warn('결제 준비 실패', e));
+  }
+}
+
+/**
+ * 앱인토스(toss-iap): 토스 사용자 키 → 서버 로그인(tossServer.ts) → 같은 맞추기 규칙으로 users/{uid} 저장 → 토스 인앱결제 준비.
+ * 계정 화면(Apple 연결·삭제)은 붙이지 않는다(토스는 토스 계정이 곧 계정).
+ */
+async function connectToss(): Promise<void> {
+  const T = await import('./tossServer');
+  uid = await T.tossSignIn();
+  adoptUid(uid, 'guest');
+  be = {
+    async read() {
+      const d = await T.readUserDoc(uid);
+      return d ? (d.data as unknown as RemoteDoc) : null;
+    },
+    async write(expectedRev, save, summary) {
+      const prev = await T.readUserDoc(uid);
+      const cur = prev ? Number(prev.data.rev) || 0 : 0;
+      if (cur !== expectedRev) throw new Conflict();
+      try {
+        await T.writeUserDoc(uid, { save, rev: cur + 1, summary, schema: 1, platform: PLATFORM }, prev);
+      } catch (e) {
+        if (e instanceof T.TossServerError && e.code === 'conflict') throw new Conflict();
+        throw e;
+      }
+      return cur + 1;
+    },
+    call: (name, data) => T.callFn(name, data),
+  };
+  setAccountProvider({
+    label: '토스',
+    canLinkApple: false,
+    current: () => ({ uid, provider: 'guest', createdAt: Date.now() }),
+    linkApple: async () => ({ ok: false, reason: 'unavailable' }),
+    switchToApple: async () => ({ ok: false, reason: 'unavailable' }),
+    /** 서버 기록 → 이 기기 저장 순서로 지우고 처음부터(토스 사용자 UID는 그대로 — 결제 장부는 법정 보관 기간 동안 남음) */
+    deleteAccount: async () => {
+      try {
+        if (timer) clearTimeout(timer);
+        await T.deleteUserDoc(uid);
+        applying = true;
+        wipeLocalData();
+        applying = false;
+        store.setItem(CLOUD_KEY, '');
+        store.setItem(BEFORE_KEY, '');
+        cloud.conflict = null;
+        setStatus('synced');
+        return { ok: true };
+      } catch (e) {
+        applying = false;
+        console.warn('toss account delete failed', e);
+        return { ok: false, reason: offline() ? 'offline' : 'failed' };
+      }
+    },
+  });
+  await startSyncLoop();
+  void import('./tossPurchases')
+    .then((m) => m.installTossPurchases())
+    .catch((e) => console.warn('toss IAP setup failed', e));
+}
+
+/** 저장이 바뀌면 8초 뒤 올리기 · 백그라운드 때 바로 올리기 · 돌아오면/온라인되면 맞추기 → 첫 맞추기 */
+async function startSyncLoop(): Promise<void> {
   onStoreWrite((k) => {
     if (k !== SAVE_KEY || applying) return;
     const m = meta();
@@ -148,14 +255,6 @@ async function connect(): Promise<void> {
   platform.onResume(() => void sync());
   window.addEventListener('online', () => void sync());
   await sync();
-  // 결제: iOS·안드로이드 앱 + 그 플랫폼 RevenueCat 공개 키가 있을 때만(웹·토스는 결제 없음). 앱이 꺼져 못 받은 지급이 있으면 지금 받는다
-  // 안드로이드(2026-11-26 Google Play): 같은 RevenueCat SDK·같은 서버 함수, 키만 VITE_REVENUECAT_ANDROID_KEY
-  const rcKey = (PLATFORM === 'android' ? env.VITE_REVENUECAT_ANDROID_KEY : env.VITE_REVENUECAT_IOS_KEY) as string | undefined;
-  if ((PLATFORM === 'ios' || PLATFORM === 'android') && rcKey) {
-    void import('./iosPurchases')
-      .then((m) => m.installIosPurchases(rcKey))
-      .catch((e) => console.warn('결제 준비 실패', e));
-  }
 }
 
 const providerOf = (user: import('firebase/auth').User): AccountState['provider'] =>
@@ -218,10 +317,9 @@ function sync(): Promise<void> {
 }
 
 async function syncOnce(): Promise<void> {
-  if (!fb || cloud.status === 'conflict') return;
+  if (!be || cloud.status === 'conflict') return;
   try {
-    const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'users', uid));
-    const remote = snap.exists() ? (snap.data() as RemoteDoc) : null;
+    const remote = await be.read();
     let m = meta();
     // 올렸는데 응답 전에 앱이 꺼졌던 경우: 서버 다음 버전이 바로 그 저장이면 내 것으로 받아들임(이후 바뀐 것만 다시 올림)
     if (m && remote && ownUploadLanded(m, uid, remote)) {
@@ -246,21 +344,13 @@ async function syncOnce(): Promise<void> {
 }
 
 async function upload(expectedRev: number): Promise<void> {
-  if (!fb) return;
-  const { F, db } = fb;
-  const ref = F.doc(db, 'users', uid);
+  if (!be) return;
   const p = loadProgress(store);
   const text = store.getItem(SAVE_KEY) ?? JSON.stringify(p);
   const before = meta();
   // 응답을 못 받고 앱이 꺼져도 다음 실행 때 "서버 rev = expectedRev + 1 이고 지문이 같으면 내 업로드"로 알아보게 미리 적어 둠
   writeMeta({ uid, rev: expectedRev, dirty: true, syncedAt: before?.syncedAt ?? 0, pending: saveHash(text) });
-  const rev = await F.runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    const cur = snap.exists() ? Number((snap.data() as RemoteDoc).rev) || 0 : 0;
-    if (cur !== expectedRev) throw new Conflict();
-    tx.set(ref, { save: text, rev: cur + 1, summary: summarize(p), schema: 1, platform: PLATFORM, updatedAt: F.serverTimestamp() });
-    return cur + 1;
-  });
+  const rev = await be.write(expectedRev, text, summarize(p));
   cloud.lastSyncAt = Date.now();
   writeMeta({ uid, rev, dirty: false, syncedAt: cloud.lastSyncAt });
 }

@@ -4,7 +4,7 @@ import { PLATFORM } from '../platform';
  * 보상형 광고(2026-11-26 제작자 결정: 토스·App Store·Google Play 모두).
  * 사용자가 스스로 버튼을 눌러 끝까지 본 경우에만 보상 — 전면·배너 광고는 넣지 않는다(docs/TOSS_ADS.md).
  * - 자리: 'revive' 전투에서 쓰러졌을 때 부활(판당 1회) · 'ruby' 루비 상점 루비 100(하루 1회)
- * - 토스: 앱인토스 SDK(GoogleAdMob.*AppsInTossAdMob), 콘솔에서 만든 광고 그룹 ID = VITE_TOSS_AD_REWARDED
+ * - 토스: 앱인토스 통합 광고(loadFullScreenAd/showFullScreenAd), 콘솔에서 만든 광고 그룹 ID = VITE_TOSS_AD_REWARDED(없으면 시험 ID)
  * - iOS·안드로이드: AdMob(@capacitor-community/admob), 광고 단위 = 아래 LIVE_UNIT(환경 변수 VITE_ADMOB_REWARDED_IOS / _ANDROID로 덮어쓰기 가능)
  *   VITE_ADMOB_TEST=1이면 Google 시험 광고 단위로(TestFlight 시험용).
  *   맞춤 광고는 쓰지 않는다(npa: 비개인 맞춤) → 앱 추적 투명성(ATT) 팝업 없음.
@@ -70,19 +70,32 @@ async function admobAds(unit: string): Promise<AdImpl> {
   };
 }
 
-/** 토스: 앱인토스 광고(AdMob 연동) */
+/**
+ * 토스: 앱인토스 통합 광고(인앱 광고 2.0 ver2 — loadFullScreenAd/showFullScreenAd, 토스 애즈 + AdMob을 SDK가 고름. 외부 광고 SDK 없음)
+ * 문서 documentation/common/monetization/iaa/interstitial-rewarded-ad (toss-iap 2026-12-02 제작자 결정: 토스 광고 부활)
+ * - load → loaded 이벤트 → show → (닫히면) 다음 load. 보상은 userEarnedReward가 온 경우에만(dismissed만으로는 주지 않음)
+ * - 광고가 떠 있는 동안 게임 소리 멈춤, 끝나면 다시(출시 체크리스트)
+ * - 광고 ID: VITE_TOSS_AD_REWARDED(콘솔에서 만든 실제 광고 그룹). 없으면 시험 ID — 실제 ID로 시험하면 제재라 개발·QR 시험은 시험 ID로
+ */
+const TOSS_TEST_REWARDED = 'ait-ad-test-rewarded-id';
 async function tossAds(adGroupId: string): Promise<AdImpl> {
-  const { GoogleAdMob } = await import('@apps-in-toss/web-framework');
-  if (!GoogleAdMob.loadAppsInTossAdMob.isSupported()) return none;
+  const { loadFullScreenAd, showFullScreenAd } = await import('@apps-in-toss/web-framework');
+  const { holdAudio } = await import('./audioHold');
+  if (!loadFullScreenAd.isSupported() || !showFullScreenAd.isSupported()) return none;
   let loaded = false;
+  let retry = 0;
   const load = () => {
     loaded = false;
-    GoogleAdMob.loadAppsInTossAdMob({
+    loadFullScreenAd({
       options: { adGroupId },
       onEvent: (e) => {
-        if (e.type === 'loaded') loaded = true;
+        if (e.type === 'loaded') {
+          loaded = true;
+          retry = 0;
+        }
       },
-      onError: () => setTimeout(load, 60_000),
+      // 실패하면 1분 → 2분 → … 최대 10분 뒤 다시(앱 브리지 과다 호출 금지 — 출시 체크리스트)
+      onError: () => setTimeout(load, Math.min(10, 2 ** retry++) * 60_000),
     });
   };
   load();
@@ -90,23 +103,30 @@ async function tossAds(adGroupId: string): Promise<AdImpl> {
     ready: () => loaded,
     show: () =>
       new Promise<AdResult>((resolve) => {
+        const release = holdAudio();
         let earned = false;
         let finished = false;
         const done = (r: AdResult) => {
           if (finished) return;
           finished = true;
+          release();
           load();
           resolve(r);
         };
-        GoogleAdMob.showAppsInTossAdMob({
-          options: { adGroupId },
-          onEvent: (e) => {
-            if (e.type === 'userEarnedReward') earned = true;
-            else if (e.type === 'dismissed') done(earned ? 'rewarded' : 'cancelled');
-            else if (e.type === 'failedToShow') done('unavailable');
-          },
-          onError: () => done(earned ? 'rewarded' : 'unavailable'),
-        });
+        loaded = false;
+        try {
+          showFullScreenAd({
+            options: { adGroupId },
+            onEvent: (e) => {
+              if (e.type === 'userEarnedReward') earned = true;
+              else if (e.type === 'dismissed') done(earned ? 'rewarded' : 'cancelled');
+              else if (e.type === 'failedToShow') done('unavailable');
+            },
+            onError: () => done(earned ? 'rewarded' : 'unavailable'),
+          });
+        } catch {
+          done('unavailable');
+        }
       }),
   };
 }
@@ -115,8 +135,7 @@ async function tossAds(adGroupId: string): Promise<AdImpl> {
 export async function initAds(dev: boolean): Promise<void> {
   try {
     if (PLATFORM === 'toss') {
-      const id = env.VITE_TOSS_AD_REWARDED;
-      if (id) impl = await tossAds(id);
+      impl = await tossAds(env.VITE_TOSS_AD_REWARDED || TOSS_TEST_REWARDED);
     } else if (PLATFORM === 'ios' || PLATFORM === 'android') {
       const unit = TEST ? TEST_UNIT[PLATFORM] : (PLATFORM === 'ios' ? env.VITE_ADMOB_REWARDED_IOS : env.VITE_ADMOB_REWARDED_ANDROID) || LIVE_UNIT[PLATFORM];
       if (unit) impl = await admobAds(unit);

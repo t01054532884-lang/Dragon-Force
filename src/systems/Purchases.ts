@@ -4,9 +4,13 @@ import { PLATFORM } from '../platform';
 /**
  * 현금 상품(루비 구매·패키지·특혜·구매 복원)을 화면에 보일지(2026-11-26).
  * 앱인토스는 디지털 상품을 토스 인앱결제로만 팔 수 있고 다른 결제·다른 앱 안내("App Store에서…")가 금지라,
- * 토스 인앱결제를 붙이기 전까지 토스 빌드에서는 현금 상품 칸을 아예 숨긴다. iOS·웹은 그대로.
+ * 토스 빌드는 처음엔 숨기고, 토스 인앱결제가 준비되면(tossPurchases.installTossPurchases — sku 20종 등록·지원 버전) 켠다. iOS·웹은 그대로.
+ * (let 내보내기: 불러간 화면들도 바뀐 값을 본다)
  */
-export const CASH_SHOP = PLATFORM !== 'toss';
+export let CASH_SHOP = PLATFORM !== 'toss';
+export const enableCashShop = (): void => {
+  CASH_SHOP = true;
+};
 import { DEALS, FREE_DAILY_GIFT, PACKAGES, RUBY_PRODUCTS, type PackageDef } from '../data/economy';
 import { iapProduct, passSeasonOf, type IapGrant, type ServerGrant } from '../data/iap';
 import { grantVerifiedPass } from './Pass';
@@ -37,8 +41,8 @@ export interface PurchaseProvider {
   products(): Promise<StoreProduct[]>;
   /** 서버: 지금 살 수 있나(기간·계정당 구매 횟수) */
   check(productId: string): Promise<CheckResult>;
-  /** 스토어 결제 창. 끝나면 'done', 사용자가 닫으면 'cancelled', 보호자 승인 대기 등은 'pending' */
-  purchase(productId: string): Promise<'done' | 'cancelled' | 'pending'>;
+  /** 스토어 결제 창. 끝나면 'done', 사용자가 닫으면 'cancelled', 보호자 승인 대기 등은 'pending', 토스 앱이 오래돼 결제를 못 하면 'update' */
+  purchase(productId: string): Promise<'done' | 'cancelled' | 'pending' | 'update'>;
   /** 스토어 구매 복원(애플 필수 버튼) */
   restore(): Promise<void>;
   /** 서버: RevenueCat 거래 확인 → 장부 기록 → 아직 앱에 지급하지 않은 것 */
@@ -149,6 +153,21 @@ export interface Delivered {
 }
 
 let delivering: Promise<Delivered> | null = null;
+/**
+ * 반영한 지급 기록(번호 순, 최근 50건). 토스는 지급이 결제 창 안(processProductGrant)에서 끝나서
+ * 결제 뒤 deliverPending에는 새 지급이 없다 → buyProduct가 "결제를 시작한 뒤 반영된 것"을 이 기록에서 모은다(toss-iap).
+ */
+let appliedSeq = 0;
+let appliedLog: { seq: number; g: ServerGrant }[] = [];
+const appliedSince = (mark: number): ServerGrant[] => appliedLog.filter((x) => x.seq > mark).map((x) => x.g);
+const totalOf = (applied: ServerGrant[]): IapGrant => {
+  const total = emptyTotal();
+  for (const g of applied) {
+    for (const k of ['rubies', 'gold', 'dragonTickets', 'equipTickets', 'runeTickets'] as const) total[k] += g.grant[k] ?? 0;
+    total.skinKeys = (total.skinKeys ?? 0) + (g.grant.skinKeys ?? 0);
+  }
+  return total;
+};
 
 /** 서버가 돌려준 "아직 안 받은 지급"을 모두 반영하고 받았다고 알린다. 동시에 여러 번 불러도 한 번만 돈다. */
 export function deliverPending(now = Date.now()): Promise<Delivered> {
@@ -163,17 +182,13 @@ export function deliverPending(now = Date.now()): Promise<Delivered> {
         if (r.ok) {
           Progress.save(r.progress);
           applied.push(g);
+          appliedLog = [...appliedLog, { seq: ++appliedSeq, g }].slice(-50);
         }
         // 성공·이미 받음·지난 시즌 패스 모두 "처리 끝". 상품을 모르는 것(앱이 옛 버전)은 남겨 두고 업데이트 뒤 받는다
         if (r.ok || r.reason !== 'product') done.push(g.id);
       }
       if (done.length) await purchases.ack(done).catch((e) => console.warn('지급 확인 알림 실패(다음에 다시)', e));
-      const total = emptyTotal();
-      for (const g of applied) {
-        for (const k of ['rubies', 'gold', 'dragonTickets', 'equipTickets', 'runeTickets'] as const) total[k] += g.grant[k] ?? 0;
-        total.skinKeys = (total.skinKeys ?? 0) + (g.grant.skinKeys ?? 0);
-      }
-      return { applied, total };
+      return { applied, total: totalOf(applied) };
     } finally {
       delivering = null;
     }
@@ -185,7 +200,7 @@ const emptyTotal = (): IapGrant => ({ rubies: 0, gold: 0, dragonTickets: 0, equi
 
 export type BuyResult =
   | { ok: true; delivered: Delivered }
-  | { ok: false; reason: 'unavailable' | 'busy' | 'cancelled' | 'pending' | 'limit' | 'owned' | 'product' | 'offline' | 'failed' | 'undelivered' | 'closed' };
+  | { ok: false; reason: 'unavailable' | 'busy' | 'cancelled' | 'pending' | 'limit' | 'owned' | 'product' | 'offline' | 'failed' | 'undelivered' | 'closed' | 'update' };
 
 let buying = false;
 
@@ -197,11 +212,13 @@ export async function buyProduct(productId: string): Promise<BuyResult> {
   try {
     const c = await purchases.check(productId);
     if (!c.ok) return { ok: false, reason: c.reason };
+    const mark = appliedSeq;
     const r = await purchases.purchase(productId);
     if (r !== 'done') return { ok: false, reason: r };
-    const delivered = await deliverPending();
-    // 결제는 됐는데 서버 확인이 아직이면(드묾) 다음 실행·구매 복원 때 지급된다
-    return delivered.applied.length ? { ok: true, delivered } : { ok: false, reason: 'undelivered' };
+    await deliverPending();
+    // 결제를 시작한 뒤 반영된 지급(토스는 결제 창 안에서 이미 반영됨). 결제는 됐는데 서버 확인이 아직이면(드묾) 다음 실행·구매 복원 때 지급된다
+    const applied = appliedSince(mark);
+    return applied.length ? { ok: true, delivered: { applied, total: totalOf(applied) } } : { ok: false, reason: 'undelivered' };
   } catch (e) {
     console.warn('결제 실패', e);
     return { ok: false, reason: 'failed' };
@@ -219,8 +236,12 @@ export async function restoreAll(): Promise<Delivered | null> {
 
 /** 결제 전 안내(상점·루비 충전·패스 화면 공통, 전자상거래법 청약철회 고지 — 법률 검토 전 초안, docs/legal/) */
 export const PAY_NOTICE =
-  (PLATFORM === 'android' ? '결제·환불은 Google Play 정책을 따라요' : '결제·환불은 App Store 정책을 따라요') + ' · 미성년자는 보호자 동의 후 구매해 주세요\n' +
-  '받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고,\n쓰거나 연 상품은 철회가 제한돼요 · 유료 상품은 결제 서버 확인 뒤 지급돼요';
+  PLATFORM === 'toss'
+    ? // 앱인토스(toss-iap): 결제는 토스 인앱결제, 환불은 iOS = Apple 고객센터 · Android = 토스 앱 '환불받기'(문서 guide/monetization/in-app-payment FAQ)
+      "결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'\n" +
+      '미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에\n청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요'
+    : (PLATFORM === 'android' ? '결제·환불은 Google Play 정책을 따라요' : '결제·환불은 App Store 정책을 따라요') + ' · 미성년자는 보호자 동의 후 구매해 주세요\n' +
+      '받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고,\n쓰거나 연 상품은 철회가 제한돼요 · 유료 상품은 결제 서버 확인 뒤 지급돼요';
 
 /** 화면 안내 문구 */
 export function buyFailText(reason: Exclude<BuyResult, { ok: true }>['reason']): string | null {
@@ -229,7 +250,9 @@ export function buyFailText(reason: Exclude<BuyResult, { ok: true }>['reason']):
     case 'busy':
       return null;
     case 'unavailable':
-      return '결제는 App Store 앱에서 할 수 있어요';
+      return PLATFORM === 'toss' ? '지금은 결제할 수 없어요. 잠시 뒤 다시 시도해 주세요' : '결제는 App Store 앱에서 할 수 있어요';
+    case 'update':
+      return '이 기능을 쓰려면 토스 앱을 최신 버전으로 업데이트해 주세요';
     case 'limit':
       return '이번 기간에 살 수 있는 횟수를 모두 샀어요';
     case 'owned':

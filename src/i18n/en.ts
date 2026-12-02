@@ -2298,5 +2298,18 @@ export const EN: Record<string, string> = {
  "28일 시즌 · 레벨 보상": "28-day season · Level rewards",
  "남은 {0}일 · {1} 무료 해금{2}": "{0}d left · Free {1} unlock{2}",
  "시즌마다 레벨을 올려 무료 패스 보상을 받으세요": "Level up each season to claim free pass rewards",
- "계정 레벨을 올려 무료 루비 보상을 받으세요": "Raise your account level to claim free ruby rewards"
+ "계정 레벨을 올려 무료 루비 보상을 받으세요": "Raise your account level to claim free ruby rewards",
+ "구매 내역": "Purchase History",
+ "루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요.": "Rubies can be earned in-game or purchased with Toss in-app payments.",
+ "구매 내역이 없어요": "No purchases yet",
+ "최근 22건까지 보여요": "Showing the latest 22 purchases",
+ "구매 내역을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요": "Couldn't load purchase history. Please try again later",
+ "환불됨": "Refunded",
+ "지금은 결제할 수 없어요. 잠시 뒤 다시 시도해 주세요": "Payments aren't available right now. Please try again later",
+ "이 기능을 쓰려면 토스 앱을 최신 버전으로 업데이트해 주세요": "Please update the Toss app to the latest version to use this",
+ "결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'\n": "Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app\n",
+ "미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에\n청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요": "Minors need guardian consent before purchasing · If you haven't used a paid item, you can request\na withdrawal within 7 days; used or opened items can't be withdrawn",
+ "결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'\n미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에\n청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요": "Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app\nMinors need guardian consent before purchasing · If you haven't used a paid item, you can request\na withdrawal within 7 days; used or opened items can't be withdrawn",
+ "결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요": "Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing · If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn",
+ "토스": "Toss"
 };
