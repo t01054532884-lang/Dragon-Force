@@ -166,3 +166,65 @@ export interface ServerGrant {
 
 /** 장부 문서 ID: 스토어 + 거래 ID(같은 거래는 한 번만 기록·지급) */
 export const ledgerId = (store: string, transactionId: string) => `${store}_${transactionId}`.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 200);
+
+// ───────── 앱인토스 인앱결제(toss-iap, 제작자 결정 2026-12-02) ─────────
+// 토스 콘솔이 상품마다 sku(예: ait.0000010000.af647449.3bd55cfd00.0000000475)를 만들어 준다 → 우리 상품 ID와 잇는 표.
+// 상품 유형은 전부 '소모품'으로 등록하고 구매 횟수는 서버 장부(canBuy)가 지킨다(iOS와 같은 규칙).
+// 콘솔 등록 전이라 비어 있다. 빈 칸 상품은 토스 상점에 나오지 않고, 서버도 모르는 sku는 지급하지 않는다.
+// sku는 비밀 값이 아니다(앱이 결제 창을 열 때 쓰는 공개 식별자).
+export const TOSS_SKU: Record<string, string> = Object.fromEntries(IAP_PRODUCTS.map((p) => [p.productId, '']));
+
+/** 토스 sku → 우리 상품 ID(표에 없거나 빈 칸이면 undefined) */
+export function productIdOfTossSku(sku: string, table: Record<string, string> = TOSS_SKU): string | undefined {
+  if (!sku) return undefined;
+  for (const [productId, s] of Object.entries(table)) if (s && s === sku) return productId;
+  return undefined;
+}
+
+/** 토스 주문 상태(파트너 API get-order-status 응답의 success) */
+export type TossOrderStatus = 'MINIAPP_MISMATCH' | 'NOT_FOUND' | 'ORDER_IN_PROGRESS' | 'PAYMENT_COMPLETED' | 'PURCHASED' | 'FAILED' | 'REFUNDED' | 'ERROR';
+export interface TossOrder {
+  orderId: string;
+  status: TossOrderStatus | string;
+  sku?: string;
+  statusDeterminedAt?: string;
+  purchaserMatched?: boolean;
+}
+
+/** 토스 시각('yyyy-MM-ddTHH:mm:ss', KST 고정 · 시간대 표시 없음) → ms. 시간대가 붙어 있으면 그대로 읽는다 */
+export function tossTimeMs(s: string | undefined): number | undefined {
+  if (!s) return undefined;
+  const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : `${s}+09:00`);
+  return Number.isFinite(t) ? t : undefined;
+}
+
+/**
+ * 서버가 토스 주문을 장부에 적을지 판단(순수 함수 — tests/tossIap.test.ts).
+ * - 결제 완료(PAYMENT_COMPLETED)·구매 완료(PURCHASED)만 지급. 환불(REFUNDED)은 표시만
+ * - purchaserMatched가 false면 다른 사람 주문 → 거절. 값이 없으면(헤더를 안 받는 경우 — 문서끼리 설명이 다름) 받아들이고 표시
+ */
+export type TossDecision =
+  | { action: 'grant'; productId: string; purchasedAt: number; purchaserUnverified: boolean }
+  | { action: 'refund' }
+  | { action: 'wait' }
+  | { action: 'reject'; reason: 'status' | 'purchaser' | 'product' };
+export function decideTossOrder(o: TossOrder, now: number, table: Record<string, string> = TOSS_SKU): TossDecision {
+  if (o.status === 'REFUNDED') return { action: 'refund' };
+  if (o.status === 'ORDER_IN_PROGRESS') return { action: 'wait' };
+  if (o.status !== 'PAYMENT_COMPLETED' && o.status !== 'PURCHASED') return { action: 'reject', reason: 'status' };
+  if (o.purchaserMatched === false) return { action: 'reject', reason: 'purchaser' };
+  const productId = productIdOfTossSku(o.sku ?? '', table);
+  if (!productId) return { action: 'reject', reason: 'product' };
+  return { action: 'grant', productId, purchasedAt: tossTimeMs(o.statusDeterminedAt) ?? now, purchaserUnverified: o.purchaserMatched !== true };
+}
+
+/** 토스 주문 ID 모양 확인(uuid 계열 — 영문·숫자·하이픈, 길이 제한) */
+export const isTossOrderId = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9-]{8,80}$/.test(s);
+
+/** 구매 내역 한 줄(서버 iapHistory → 화면) */
+export interface IapHistoryItem {
+  id: string;
+  productId: string;
+  purchasedAt: number;
+  refunded: boolean;
+}

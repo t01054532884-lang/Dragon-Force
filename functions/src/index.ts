@@ -13,8 +13,23 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
-import { randomInt } from 'node:crypto';
-import { canBuy, iapPeriodKey, iapProduct, ledgerId, passSeasonOf, readRcTransactions, type IapGrant, type LedgerLite, type ServerGrant } from '../../src/data/iap';
+import { getAuth } from 'firebase-admin/auth';
+import { createHash, randomInt } from 'node:crypto';
+import {
+  canBuy,
+  decideTossOrder,
+  iapPeriodKey,
+  iapProduct,
+  isTossOrderId,
+  ledgerId,
+  passSeasonOf,
+  readRcTransactions,
+  type IapGrant,
+  type IapHistoryItem,
+  type LedgerLite,
+  type ServerGrant,
+} from '../../src/data/iap';
+import { exchangeAnonCode, getOrderStatus, TossApiError, type MtlsCred } from './tossApi';
 import { boardSlots, drawSlot, syncBoard, type BoardState, type ServerSkinState, type ServerSpin } from '../../src/data/skinRoulette';
 
 initializeApp();
@@ -64,6 +79,8 @@ export const iapCheck = onCall(async (req) => {
 /** RevenueCat에 이 사용자의 거래를 묻고, 새 거래를 장부에 적은 뒤, 아직 지급 안 한 것을 돌려준다 */
 export const iapSync = onCall({ secrets: [RC_SECRET] }, async (req): Promise<ServerGrant[]> => {
   const uid = requireUid(req.auth);
+  // 앱인토스 사용자: RevenueCat에 묻지 않는다(토스 주문은 tossVerify가 장부에 적음) → 장부에서 아직 지급 안 한 것만
+  if (isTossUid(uid)) return undelivered(await ledgerOf(uid));
   const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(uid)}`, {
     headers: { Authorization: `Bearer ${RC_SECRET.value()}`, Accept: 'application/json' },
   });
@@ -106,11 +123,15 @@ export const iapSync = onCall({ secrets: [RC_SECRET] }, async (req): Promise<Ser
     }
   }
 
-  return ledger
+  return undelivered(ledger);
+});
+
+/** 장부에서 아직 앱에 지급하지 않은 것(환불 제외, 산 순서) */
+const undelivered = (ledger: (LedgerDoc & { id: string })[]): ServerGrant[] =>
+  ledger
     .filter((e) => !e.delivered && !e.refunded)
     .sort((a, b) => a.purchasedAt - b.purchasedAt)
     .map((e) => ({ id: e.id, productId: e.productId, transactionId: e.transactionId, purchasedAt: e.purchasedAt, grant: e.grant, ...(e.season ? { season: e.season } : {}) }));
-});
 
 /** 앱이 지급을 저장까지 끝냄 → 다음부터 돌려주지 않는다(본인 장부만) */
 export const iapAck = onCall(async (req) => {
@@ -147,6 +168,104 @@ export const iapRedeliver = onCall(async (req) => {
     marked++;
   }
   return { marked };
+});
+
+// ───────────────────────── 앱인토스(toss-iap, 2026-12-02) ─────────────────────────
+// 토스 사용자 = 토스 익명 사용자 식별 키(anonKey, 미니앱마다 고정) → Firebase UID 'toss_<sha256 앞 40자>'.
+// - tossLogin : 앱이 SDK로 받은 일회용 인증 코드를 서버가 mTLS로 교환 → anonKey → Firebase 커스텀 토큰
+//               (앱이 보낸 anonKey는 믿지 않는다 — 문서 guide/authentication/anonymous-key-auth-code)
+// - tossVerify: 결제 직후(processProductGrant)·미지급 복구 때 주문 ID로 토스 서버에 상태를 묻고, 결제됐으면 장부에 한 번만 적는다
+//               → 지급은 기존 iapSync/iapAck(iOS와 같은 장부·같은 구매 제한 canBuy)
+// - iapHistory: 구매 내역 화면(게임 출시 체크리스트 "결제 내역을 사용자가 확인할 수 있어요")
+// 인증서·개인 키: 콘솔 → 개발 > mTLS 인증서 → `firebase functions:secrets:set TOSS_MTLS_CERT` / `TOSS_MTLS_KEY`(제작자가 직접)
+const TOSS_MTLS_CERT = defineSecret('TOSS_MTLS_CERT');
+const TOSS_MTLS_KEY = defineSecret('TOSS_MTLS_KEY');
+const TOSS_USERS = 'tossUsers'; // 서버만 읽고 씀(firestore.rules 기본 거부): anonKey(구매자 확인 헤더용)
+const isTossUid = (uid: string) => uid.startsWith('toss_');
+const tossCred = (): MtlsCred => ({ cert: TOSS_MTLS_CERT.value(), key: TOSS_MTLS_KEY.value() });
+
+export const tossLogin = onCall({ secrets: [TOSS_MTLS_CERT, TOSS_MTLS_KEY] }, async (req) => {
+  const code = String((req.data as { code?: unknown })?.code ?? '');
+  if (!code || code.length > 512) throw new HttpsError('invalid-argument', 'code');
+  let anonKey: string;
+  try {
+    anonKey = await exchangeAnonCode(tossCred(), code);
+  } catch (e) {
+    console.warn('토스 인증 코드 교환 실패', e instanceof TossApiError ? e.code : e);
+    throw new HttpsError(e instanceof TossApiError && e.code === '4011' ? 'unauthenticated' : 'unavailable', 'toss-auth');
+  }
+  if (!anonKey) throw new HttpsError('unavailable', 'toss-auth');
+  const uid = `toss_${createHash('sha256').update(anonKey).digest('hex').slice(0, 40)}`;
+  await db.collection(TOSS_USERS).doc(uid).set({ anonKey, lastLoginAt: FieldValue.serverTimestamp() }, { merge: true });
+  return { token: await getAuth().createCustomToken(uid, { toss: true }) };
+});
+
+export const tossVerify = onCall({ secrets: [TOSS_MTLS_CERT, TOSS_MTLS_KEY] }, async (req) => {
+  const uid = requireUid(req.auth);
+  if (!isTossUid(uid)) throw new HttpsError('permission-denied', 'toss-only');
+  const orderId = (req.data as { orderId?: unknown })?.orderId;
+  if (!isTossOrderId(orderId)) throw new HttpsError('invalid-argument', 'orderId');
+  const anonKey = ((await db.collection(TOSS_USERS).doc(uid).get()).get('anonKey') as string | undefined) ?? undefined;
+  let order;
+  try {
+    order = await getOrderStatus(tossCred(), orderId, anonKey);
+  } catch (e) {
+    console.warn('토스 주문 조회 실패', orderId, e instanceof TossApiError ? e.code : e);
+    throw new HttpsError('unavailable', 'toss-order');
+  }
+  const now = Date.now();
+  const d = decideTossOrder(order, now);
+  const id = ledgerId('toss', orderId);
+  const ref = db.collection(LEDGER).doc(id);
+  if (d.action === 'refund') {
+    const snap = await ref.get();
+    if (snap.exists && snap.get('uid') === uid && !snap.get('refunded')) await ref.update({ refunded: true, refundedAt: FieldValue.serverTimestamp() });
+    return { ok: false, reason: 'refunded' };
+  }
+  if (d.action === 'wait') return { ok: false, reason: 'pending' };
+  if (d.action === 'reject') {
+    console.warn('토스 주문 지급 거절', uid, orderId, order.status, d.reason);
+    return { ok: false, reason: d.reason };
+  }
+  const def = iapProduct(d.productId)!;
+  const ledger = await ledgerOf(uid);
+  const doc: LedgerDoc = {
+    uid,
+    productId: d.productId,
+    kind: def.kind,
+    transactionId: orderId,
+    store: 'toss',
+    sandbox: false,
+    purchasedAt: d.purchasedAt,
+    periodKey: iapPeriodKey(def.period, d.purchasedAt),
+    ...(def.kind === 'pass' ? { season: passSeasonOf(d.purchasedAt) } : {}),
+    grant: def.grant,
+    paidRubies: def.grant.rubies,
+    delivered: false,
+    overLimit: !canBuy(d.productId, ledger.filter((e) => e.id !== id), d.purchasedAt).ok,
+    refunded: false,
+  };
+  try {
+    // 같은 주문은 한 번만(재시도·복구·동시 요청). 다른 계정이 먼저 적은 주문이면 지급하지 않는다
+    await ref.create({ ...doc, purchaserUnverified: d.purchaserUnverified, createdAt: FieldValue.serverTimestamp() });
+    if (doc.overLimit) console.warn('구매 제한 초과 결제(지급함, 운영 확인 필요)', uid, id);
+  } catch (e) {
+    if ((e as { code?: number }).code !== 6) throw e; // 6 = ALREADY_EXISTS
+    const owner = (await ref.get()).get('uid');
+    if (owner !== uid) {
+      console.warn('다른 계정이 이미 적은 토스 주문', uid, orderId);
+      return { ok: false, reason: 'purchaser' };
+    }
+  }
+  return { ok: true, id };
+});
+
+export const iapHistory = onCall(async (req): Promise<IapHistoryItem[]> => {
+  const uid = requireUid(req.auth);
+  return (await ledgerOf(uid))
+    .sort((a, b) => b.purchasedAt - a.purchasedAt)
+    .slice(0, 100)
+    .map((e) => ({ id: e.id, productId: e.productId, purchasedAt: e.purchasedAt, refunded: !!e.refunded }));
 });
 
 // ───────────────────────── 스킨 룰렛(서버 추첨, 2026-11-24) ─────────────────────────
