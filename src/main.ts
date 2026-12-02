@@ -22,6 +22,7 @@ import { installTextFit, installTextTranslation, setLang } from './i18n';
 import { installDeepLinks } from './systems/DeepLink';
 import { initAds } from './systems/Ads';
 import { audioHeld, setAudioControl } from './systems/audioHold';
+import { setTossGrowth } from './systems/tossGrowthRef';
 import { devMode } from './ui/widgets';
 import { ACCOUNT_KEY, account } from './systems/Account';
 import { cloud } from './systems/Cloud';
@@ -46,6 +47,8 @@ async function boot(): Promise<void> {
   account.current(); // 첫 실행이면 게스트 계정 만들기
   await cloud.start(); // 클라우드 저장(설정 값이 있을 때만, 최대 4초 기다리고 시작 — docs/CLOUD.md)
   if (DEMO) Progress.seedDemo(); // 시험용 저장(진짜 진행과 따로)
+  // 앱인토스(toss-growth): 리더보드·리뷰·공유·프로모션 모듈(토스 빌드에서만 묶음에 들어감)
+  if (import.meta.env.VITE_PLATFORM === 'toss') await import('./systems/tossGrowth').then((m) => setTossGrowth(m)).catch((e) => console.warn('toss growth load failed', e));
 
   // 게임 전체 설정. 설계 기준은 세로형 휴대폰(720×1280, 9:16)이고, Scale.FIT으로 비율을 지키며 꽉 차게 한다(안전 영역 안쪽에서).
   // 세로가 더 긴 화면(요즘 아이폰 약 9:19.5)은 높이를 그만큼 늘려 위아래 빈 띠가 생기지 않게 한다(src/ui/layout.ts).

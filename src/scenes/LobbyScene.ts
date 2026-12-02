@@ -41,6 +41,7 @@ import { RUBY_PASS, rubyPassValuePct } from '../data/rubyPass';
 import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/activity';
 import { fullH } from '../ui/layout';
 import { CASH_SHOP, priceKrw, purchases } from '../systems/Purchases';
+import { tossGrowth } from '../systems/tossGrowthRef';
 import { rotationIndex, syncSkinBoard } from '../systems/Skins';
 import { SKIN_ROULETTE } from '../data/skins';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
@@ -308,6 +309,12 @@ export class LobbyScene extends Phaser.Scene {
       if (canGo) enterBattle(this, { stageId: this.stageId, difficulty: curDiff }, { free: !!this.devDiff });
     };
     // 로비 튜토리얼 동안은 "게임 시작"(안내 문구와 같은 이름) · 행동력 0
+    // 앱인토스(toss-growth): '전투 시작' 오른쪽 빈자리에 '랭킹'(토스 게임센터 리더보드, 토스앱 5.221.0+).
+    // 오른쪽 칸 줄은 축제 기간에 넘친 '출석'이 쓰고 그 아래는 단계 상자 판이라 여기에 둔다. 로비 튜토리얼 중에는 숨김
+    if (import.meta.env.VITE_PLATFORM === 'toss' && !this.lobbyTut && tossGrowth?.leaderboardSupported()) {
+      const g = tossGrowth;
+      iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => g.openLeaderboard() });
+    }
     const startBtn: KitButton = button(this, 360, 1088, 420, 80, this.lobbyTut ? '게임 시작' : !s ? '준비 중' : !isOpen ? '잠김' : '전투 시작', go, {
       kind: 'cta', size: 36, icon: canGo || this.lobbyTut ? 'ic-swords' : undefined, sub: this.lobbyTut ? '쉬움 1단계 · 행동력 0' : canGo ? `${DIFFICULTY_LABEL[curDiff]} · 행동력 ${this.devDiff ? 0 : STAMINA.entryCost}` : undefined,
     });
@@ -655,6 +662,11 @@ export class LobbyScene extends Phaser.Scene {
       const legal = (page: string) => () => window.open(`${LEGAL_BASE}${page}${st.lang === 'en' ? '-en' : ''}.html`, '_system');
       m.body(button(this, -135, 220, 250, 56, '개인정보처리방침', legal('privacy'), { kind: 'secondary', size: TYPE.tiny }).root);
       m.body(button(this, 135, 220, 250, 56, '이용약관', legal('terms'), { kind: 'secondary', size: TYPE.tiny }).root);
+    }
+    // 앱인토스(toss-growth): 처리방침 자리에 친구 초대 공유(보상 없음)
+    if (import.meta.env.VITE_PLATFORM === 'toss' && tossGrowth) {
+      const g = tossGrowth;
+      m.body(button(this, 0, 220, 300, 56, '친구에게 공유', () => void g.shareInvite('드래곤 특공대에서 같이 드래곤을 키워요!'), { kind: 'secondary', size: TYPE.tiny }).root);
     }
     m.body(button(this, 0, 300, 220, 70, '닫기', () => this.closeSettings(), { kind: 'secondary', size: TYPE.caption }).root);
     this.settingsUi = m;

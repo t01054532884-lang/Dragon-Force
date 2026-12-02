@@ -2311,5 +2311,12 @@ export const EN: Record<string, string> = {
  "미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에\n청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요": "Minors need guardian consent before purchasing · If you haven't used a paid item, you can request\na withdrawal within 7 days; used or opened items can't be withdrawn",
  "결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'\n미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에\n청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요": "Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app\nMinors need guardian consent before purchasing · If you haven't used a paid item, you can request\na withdrawal within 7 days; used or opened items can't be withdrawn",
  "결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요": "Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing · If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn",
- "토스": "Toss"
+ "토스": "Toss",
+ "튜토리얼 완료": "Tutorial complete",
+ "드래곤 특공대 {0}{1}단계를 깼어요! 같이 해요": "I cleared {0}Stage {1} in Dragon Force! Play with me",
+ "자랑하기": "Share",
+ "랭킹": "Ranking",
+ "친구에게 공유": "Invite friends",
+ "드래곤 특공대에서 같이 드래곤을 키워요!": "Let's raise dragons together in Dragon Force!",
+ "{0}! 토스 포인트 {1}원을 받았어요": "{0}! You received {1} Toss points"
 };

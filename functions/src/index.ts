@@ -30,6 +30,7 @@ import {
   type ServerGrant,
 } from '../../src/data/iap';
 import { exchangeAnonCode, getOrderStatus, TossApiError, type MtlsCred } from './tossApi';
+import { promoById, promoMayGrant, promoReady, promoStatusOf, type PromoStatus } from '../../src/data/promo';
 import { boardSlots, drawSlot, syncBoard, type BoardState, type ServerSkinState, type ServerSpin } from '../../src/data/skinRoulette';
 
 initializeApp();
@@ -266,6 +267,43 @@ export const iapHistory = onCall(async (req): Promise<IapHistoryItem[]> => {
     .sort((a, b) => b.purchasedAt - a.purchasedAt)
     .slice(0, 100)
     .map((e) => ({ id: e.id, productId: e.productId, purchasedAt: e.purchasedAt, refunded: !!e.refunded }));
+});
+
+// ───────────────────────── 앱인토스 프로모션(토스 포인트) 중복 방지(2026-12-03, docs/TOSS_GROWTH.md) ─────────────────────────
+// 앱이 SDK(grantPromotionRewardForGame)로 지급하기 전에 서버가 promoGrants/{uid}_{code}를 먼저 잡는다 → 계정당 1번(기기를 바꿔도).
+// 상태: claimed(시도 중·결과 모름 → 다시 시도하지 않음) · done · retry(4110·ERROR → 다시 가능) · failed.
+// 코드가 src/data/promo.ts에 없거나 비어 있으면 거절(승인 전에는 아무것도 안 함). 배포는 프로모션 승인 뒤.
+const PROMO = 'promoGrants';
+
+export const promoClaim = onCall(async (req) => {
+  const uid = requireUid(req.auth);
+  if (!isTossUid(uid)) throw new HttpsError('permission-denied', 'toss-only');
+  const code = String((req.data as { code?: unknown })?.code ?? '');
+  if (!promoReady(promoById(code))) return { ok: false, reason: 'code' };
+  const ref = db.collection(PROMO).doc(`${uid}_${code}`.replace(/[^A-Za-z0-9_.-]/g, '_'));
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const cur = snap.exists ? (snap.get('status') as PromoStatus) : undefined;
+    if (!promoMayGrant(cur)) return { ok: false, reason: 'claimed' };
+    tx.set(ref, { uid, code, status: 'claimed', claimedAt: FieldValue.serverTimestamp(), tries: FieldValue.increment(1) }, { merge: true });
+    return { ok: true };
+  });
+});
+
+export const promoDone = onCall(async (req) => {
+  const uid = requireUid(req.auth);
+  if (!isTossUid(uid)) throw new HttpsError('permission-denied', 'toss-only');
+  const { code, result } = (req.data ?? {}) as { code?: unknown; result?: unknown };
+  const ref = db.collection(PROMO).doc(`${uid}_${String(code ?? '')}`.replace(/[^A-Za-z0-9_.-]/g, '_'));
+  const status = promoStatusOf(result);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.get('uid') !== uid || snap.get('status') !== 'claimed') return { status: snap.get('status') ?? 'none' };
+    const rewardKey = result && typeof result === 'object' && 'key' in result ? String((result as { key: unknown }).key).slice(0, 200) : null;
+    const errorCode = result && typeof result === 'object' && 'errorCode' in result ? String((result as { errorCode: unknown }).errorCode).slice(0, 40) : null;
+    tx.update(ref, { status, rewardKey, errorCode, doneAt: FieldValue.serverTimestamp() });
+    return { status };
+  });
 });
 
 // ───────────────────────── 스킨 룰렛(서버 추첨, 2026-11-24) ─────────────────────────

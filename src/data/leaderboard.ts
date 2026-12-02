@@ -1,0 +1,28 @@
+import type { Difficulty } from './economy';
+
+/**
+ * 토스 게임센터 리더보드 점수(관리자팀 승인 2026-12-03, docs/TOSS_GROWTH.md).
+ * 점수 = (난이도 순번 × 20 + 클리어 단계) × 1000 + 남은 시간(초, 0~999)
+ * - 쉬움 0 · 어려움 1 · 매우 어려움 2 → 더 어려운 난이도·더 높은 단계가 먼저, 같은 단계면 빨리 깬 사람이 위
+ * - 토스가 최고점을 남기는지 마지막 점수를 남기는지 문서에 없어 → 계정 최고점보다 높을 때만 제출(저장 claimed 'lb:<점수>')
+ */
+export const DIFF_INDEX: Record<Difficulty, number> = { easy: 0, hard: 1, extreme: 2 };
+
+export function leaderboardScore(d: Difficulty, stageId: number, remainingMs: number): number {
+  const sec = Math.max(0, Math.min(999, Math.floor(remainingMs / 1000)));
+  return (DIFF_INDEX[d] * 20 + stageId) * 1000 + sec;
+}
+
+const LB = 'lb:';
+/** 저장된 최고점(없으면 0) */
+export function bestScoreOf(claimed: readonly string[]): number {
+  let best = 0;
+  for (const c of claimed) if (c.startsWith(LB)) best = Math.max(best, Number(c.slice(LB.length)) || 0);
+  return best;
+}
+/** 최고점 기록을 하나로 바꿔 넣음 */
+export const withBestScore = (claimed: readonly string[], score: number): string[] => [...claimed.filter((c) => !c.startsWith(LB)), `${LB}${score}`];
+
+/** 리뷰 요청(쉬움 3단계 첫 클리어 결과 화면, 계정당 1번) */
+export const REVIEW_KEY = 'toss-review-asked';
+export const REVIEW_AT = { difficulty: 'easy' as Difficulty, stageId: 3 };

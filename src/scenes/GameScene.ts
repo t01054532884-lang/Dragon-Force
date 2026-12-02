@@ -20,6 +20,7 @@ import { plate } from '../ui/kit2';
 import { TUT_ITEM_FALLBACK_MS, TUT_STEPS, TUT_TEXT, tutorialDue, type TutStep } from '../data/tutorial';
 import { ads } from '../systems/Ads';
 import { COLOR, TYPE } from '../ui/theme';
+import { toast } from '../ui/screen';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
 import type { CombatHost } from '../systems/CombatHost';
 import { StageDirector } from '../systems/StageDirector';
@@ -2805,6 +2806,8 @@ export class GameScene extends Phaser.Scene {
     let paid = false;
     if (!this.settled) {
       this.settled = true;
+      // 앱인토스(toss-growth): 이번 판 전에 이 난이도·단계를 깬 적이 없는지(리뷰·프로모션 1회 조건) — 정산 전에 확인
+      const firstClear = clear && !(Progress.load().difficulty[this.difficulty]?.cleared ?? []).includes(this.stage.id);
       const next = clear ? this.stage.id + 1 : undefined;
       const r = Progress.settle(this.runId, gold.total, next, {
         stageId: this.stage.id, cleared: clear, elapsedMs: this.elapsed, normalKills: this.normalKills, eliteKills: this.eliteKills,
@@ -2812,6 +2815,11 @@ export class GameScene extends Phaser.Scene {
       }, gameNow());
       paid = r.paid;
       this.runRewards = r.rewards;
+      // 앱인토스: 리더보드 점수(최고점일 때만) · 쉬움 3단계 첫 클리어 리뷰 요청 · 튜토리얼 완료 프로모션(코드 승인 전엔 없음)
+      if (import.meta.env.VITE_PLATFORM === 'toss' && clear) {
+        const info = { difficulty: this.difficulty, stageId: this.stage.id, remainingMs: this.stage.durationMs - this.elapsed, firstClear };
+        void import('../systems/tossGrowth').then((m) => m.onStageClear(info, (msg) => this.sys.isActive() && toast(this, msg, COLOR.ok, 300)));
+      }
       // 겨울 축제 기간이면 룰렛 진행(정상 종료 + 60초 이상만 1판)
       if (eventActive(gameNow())) {
         const st = eventState(r.progress);
@@ -2934,7 +2942,11 @@ export class GameScene extends Phaser.Scene {
     T(664, ty + 4, `${paid ? '+' : ''}${gold.total}G`, 26, COLOR.gold, 1);
     const extra = [cards ? `🃏 카드 +${cards}장` : '', rubies ? `루비 +${rubies}` : '', `보유 ${bank.toLocaleString()}G`].filter(Boolean).join('  ·  ');
     T(360, gy + gh / 2 + 30, extra, 19, COLOR.text);
-    T(360, gy + gh / 2 + 60, `시드 ${this.seed}`, 14, COLOR.textDim);
+    // 앱인토스: 클리어하면 시드 글자 자리에 '자랑하기'(친구 초대 공유, 보상 없음)
+    if (import.meta.env.VITE_PLATFORM === 'toss' && clear) {
+      const msg = `드래곤 특공대 ${this.difficulty === 'extreme' ? '매우 어려움 ' : this.difficulty === 'hard' ? '어려움 ' : '쉬움 '}${this.stage.id}단계를 깼어요! 같이 해요`;
+      add(kitButton(this, 360, gy + gh / 2 + 76, 220, 52, '자랑하기', () => void import('../systems/tossGrowth').then((m) => m.shareInvite(msg)), { kind: 'secondary', size: TYPE.tiny }).root);
+    } else T(360, gy + gh / 2 + 60, `시드 ${this.seed}`, 14, COLOR.textDim);
 
     const next = STAGES.find((s) => s.id === this.stage.id + 1);
     type K = 'cta' | 'primary' | 'secondary' | 'growth' | 'magic';
