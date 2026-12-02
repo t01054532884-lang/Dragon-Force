@@ -652,7 +652,10 @@ export class BasicAttack {
     const artKey = breath ? 'fx-breath' : 'fx-crimson-slash';
     const art = this.h.scene.textures.exists(artKey);
     g.fillStyle(breath ? 0xffb300 : 0xc2185b, art ? 0.12 : breath ? 0.3 : 0.35).lineStyle(art ? 0 : 5, breath ? 0xfff176 : 0xff5c7a, 0.9);
-    if (spin) g.strokeCircle(x, y, range).fillCircle(x, y, range);
+    // 바하무트 진화 360° 브레스(1.0.6 제작자: 노란 원만 나가던 것) — 전용 그림 fx-breath-nova가 드래곤에서 바깥으로 터지며 돌고, 8방향 브레스 줄기
+    const nova = spin && breath && this.h.scene.textures.exists('fx-breath-nova');
+    if (spin && !nova) g.strokeCircle(x, y, range).fillCircle(x, y, range);
+    if (nova) this.breathNova(x, y, range, art ? artKey : null);
     for (const a of dirs) {
       g.slice(x, y, range, a - m.arc / 2, a + m.arc / 2).fillPath();
       if (!art) g.strokePath();
@@ -675,6 +678,25 @@ export class BasicAttack {
     }
     this.h.onFire?.(ang);
     return true;
+  }
+
+  /** 바하무트 360° 브레스 연출(보기만 — 판정은 fireMelee 그대로 range 원) */
+  private breathNova(x: number, y: number, range: number, jet: string | null): void {
+    const sc = this.h.scene;
+    // 그림의 불꽃 띠 바깥 끝 ≈ 그림 반쪽 너비 → 끝 크기 range × 2.1(판정 원보다 살짝 밖까지)
+    const n = sc.add.image(x, y, 'fx-breath-nova').setDepth(8.2).setDisplaySize(range * 0.7, range * 0.7).setRotation(Math.random() * Math.PI);
+    sc.tweens.add({ targets: n, displayWidth: range * 2.1, displayHeight: range * 2.1, rotation: n.rotation + 0.7, duration: 260, ease: 'Cubic.Out' });
+    sc.tweens.add({ targets: n, alpha: 0, delay: 170, duration: 200, onComplete: () => n.destroy() });
+    const core = sc.add.circle(x, y, range * 0.25, 0xfff8e1, 0.85).setDepth(8.3).setBlendMode(Phaser.BlendModes.ADD);
+    sc.tweens.add({ targets: core, scale: 2.2, alpha: 0, duration: 200, onComplete: () => core.destroy() });
+    if (jet) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + n.rotation;
+        const j = sc.add.image(x + Math.cos(a) * range * 0.35, y + Math.sin(a) * range * 0.35, jet).setDepth(8.1).setRotation(a).setDisplaySize(range * 0.6, range * 0.6).setAlpha(0.9);
+        sc.tweens.add({ targets: j, x: x + Math.cos(a) * range * 0.75, y: y + Math.sin(a) * range * 0.75, alpha: 0, duration: 260, ease: 'Quad.Out', onComplete: () => j.destroy() });
+      }
+    }
+    sc.cameras.main.shake(120, 0.004);
   }
 
   /** 크림슨 흡수: 기본 공격 피해(공격력 × 계수, 치명타 제외 어림값)의 x만큼 회복, 1초에 최대 HP 1%까지 */
