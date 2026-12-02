@@ -921,8 +921,9 @@ export function openDragonBoxOnce(p: PlayerProgress, rnd: () => number): { progr
   } else if (kind === 'fragment') {
     const r = rarityRoll(B.essenceRarity, rnd());
     const id = pickIn(poolOf(r, false), rnd());
-    next = addFragments(next, id, B.fragmentCount[r]);
-    result = { kind: 'fragment', dragonId: id, rarity: r, count: B.fragmentCount[r] };
+    const n = pickWeighted<number>(B.fragmentBundles, rnd()); // 등급 상관없이 5·10·15개(1.0.6)
+    next = addFragments(next, id, n);
+    result = { kind: 'fragment', dragonId: id, rarity: r, count: n };
   } else {
     // (v1.2부터 드래곤 상자에서 룬 조각은 나오지 않음 — 1차 추첨표에 없음)
     result = { kind: 'card', dragonId: 'red', rarity: 'common', count: 1 };

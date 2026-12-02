@@ -194,7 +194,7 @@ describe('성장 최대 드래곤으로 깰 수 있는 권장치(2026-11-27 제�
 describe('매우 어려움 보상 늘림(2026-11-27 제작자)', () => {
   it('단계 상자·카드·행동력·골드·개봉권: 새 안 그대로', async () => {
     const { runeMilestoneTickets } = await import('../src/systems/Mailbox');
-    expect(STAGE_BOX.extreme).toEqual({ gold: 400, rubies: 100, fragments: 40 });
+    expect(STAGE_BOX.extreme).toEqual({ gold: 2500, rubies: 150, fragments: 40 }); // 골드·25·50% 루비는 1.0.6(12/2) 진행도 상자 늘림
     expect(DIFFICULTY_REWARD.extreme).toEqual({ gold: 2.5, clearRubies: 300, cards: { first: 5, repeat: 3 }, stamina: 5 });
     expect([runeMilestoneTickets('extreme', 10), runeMilestoneTickets('extreme', 20), runeMilestoneTickets('hard', 20), runeMilestoneTickets('easy', 10)]).toEqual([10, 20, 10, 10]);
     // 매우 어려움 20단계 첫 클리어 → 20회권 선물

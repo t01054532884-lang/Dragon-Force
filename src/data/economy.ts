@@ -68,23 +68,31 @@ export type RewardBundle = { gold?: number; rubies?: number; fragments?: { drago
  * 상자 하나는 작게 — 20개 합계가 예전 3개 상자 합계와 같도록(골드만 조금 더): 쉬움 루비 300·레드 조각 20·골드 1,000.
  * 5단계마다(5·10·15·20) 레드 조각이 더 들어 있다. 수치는 임시(제작자 확인 전).
  */
+/**
+ * 진행도 상자 칸별 값(1.0.6 제작자 확정 2026-12-02: 골드 5G·10G 수준이라 너무 적음 → 늘림, 25·50% 칸 루비도 늘림, 100% 칸 루비는 그대로).
+ * gold = 25·50·100% 칸, rubies = 25·50% 칸(100% 칸은 DIFFICULTY_REWARD.clearRubies). 골드 배율 1 : 1.5 : 2.5(전투 골드 배율과 같음).
+ * 이미 받은 칸은 소급하지 않음(받은 기록 chests는 그대로 — 새로 여는 칸부터 이 값).
+ */
+export const STAGE_CHEST: Record<Difficulty, { gold: [number, number, number]; rubies: [number, number] }> = {
+  easy: { gold: [200, 300, 500], rubies: [20, 30] }, // 1.0.5: 15·15·20G, 5·5루비
+  hard: { gold: [300, 450, 750], rubies: [30, 45] }, // 1.0.5: 30·30·40G, 10·10루비
+  extreme: { gold: [500, 750, 1250], rubies: [60, 90] }, // 1.0.5: 120·120·160G, 33·33루비
+};
+/** 한 단계 세 칸 합계(골드·25·50% 칸 루비)와 5단계마다 100% 칸 레드 조각 */
 export const STAGE_BOX: Record<Difficulty, { gold: number; rubies: number; fragments: number }> = {
-  easy: { gold: 50, rubies: 15, fragments: 5 },
-  hard: { gold: 100, rubies: 30, fragments: 10 },
-  extreme: { gold: 400, rubies: 100, fragments: 40 }, // 2026-11-27 늘림
+  easy: { gold: 1000, rubies: 50, fragments: 5 },
+  hard: { gold: 1500, rubies: 75, fragments: 10 },
+  extreme: { gold: 2500, rubies: 150, fragments: 40 }, // 조각 2026-11-27 늘림
 };
 export const STAGE_BOX_FRAGMENT_EVERY = 5;
 /** 100% 칸(단계 클리어) 루비는 난이도와 상관없이 100개(제작자 결정 2026-11-24: 초반 루비가 너무 적다는 테스터 피드백 → 쉬움 20 + 어려움 20 = 4,000개). 25·50% 칸은 그대로 */
 export const STAGE_CLEAR_RUBIES = 100; // 쉬움 값. 난이도별은 DIFFICULTY_REWARD.clearRubies(11/25)
-/** 한 단계 상자 몫을 25·50·100% 세 칸으로 나눔(2026-11-23 밤): 골드 30%·30%·40%, 루비 ⅓씩, 조각은 100% 칸에. 단계 합계는 그대로 */
-export const STAGE_CHEST_SPLIT = { gold: [0.3, 0.3, 0.4], rubies: [1 / 3, 1 / 3, 1 / 3] };
 export function stageBoxReward(d: Difficulty, stage: number, tier: 1 | 2 | 3 = 3): RewardBundle {
   const b = STAGE_BOX[d];
-  // 마지막 칸이 나머지를 가져가 세 칸 합 = 단계 몫(반올림 오차 없음)
-  const part = (total: number, ratios: number[]) => (tier === 3 ? total - Math.round(total * ratios[0]) - Math.round(total * ratios[1]) : Math.round(total * ratios[tier - 1]));
+  const c = STAGE_CHEST[d];
   return {
-    gold: part(b.gold, STAGE_CHEST_SPLIT.gold),
-    rubies: tier === 3 ? DIFFICULTY_REWARD[d].clearRubies : part(b.rubies, STAGE_CHEST_SPLIT.rubies),
+    gold: c.gold[tier - 1],
+    rubies: tier === 3 ? DIFFICULTY_REWARD[d].clearRubies : c.rubies[tier - 1],
     ...(tier === 3 && stage % STAGE_BOX_FRAGMENT_EVERY === 0 ? { fragments: { dragonId: 'red' as DragonId, count: b.fragments } } : {}),
   };
 }
@@ -118,7 +126,8 @@ export const DRAGON_BOX = {
   // 카드·조각을 줄 드래곤: 희귀도를 정수와 같은 70/22/7/1로 뽑고 그 안에서 균등(AI 1차안).
   // 카드는 레드(일반 취급) 포함, 조각·정수는 레드 제외(원문: 레드는 소환 제외, 조각은 진행도·이벤트·미션).
   cardCount: { common: 3, rare: 2, epic: 2, legendary: 1 } as Record<Rarity, number>, // AI 1차안
-  fragmentCount: { common: 10, rare: 6, epic: 4, legendary: 2 } as Record<Rarity, number>, // AI 1차안
+  /** 조각 결과 수량(1.0.6 제작자 확정 2026-12-02 "2~5개가 뜨면 너무 적다, 5~15로"): 등급 상관없이 5·10·15개 = 25·50·25%(평균 10). 1.0.5: 등급별 10/6/4/2 */
+  fragmentBundles: [[5, 25], [10, 50], [15, 25]] as [number, number][],
   specialFragments: 5, // 특수 스킬 조각 5개(15종 균등) — AI 1차안
 };
 

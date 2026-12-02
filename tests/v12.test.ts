@@ -145,8 +145,8 @@ describe('6-4 난이도·진행도', () => {
     const a = claimStageBox(p, 'easy', 1, 1);
     expect(a.ok).toBe(true);
     if (!a.ok) return;
-    expect(a.reward).toEqual({ gold: 15, rubies: 5 });
-    expect(a.progress.gold - g0).toBe(15);
+    expect(a.reward).toEqual({ gold: 200, rubies: 20 }); // 1.0.6(12/2 제작자 확정): 15G·5루비 → 200G·20루비
+    expect(a.progress.gold - g0).toBe(200);
     expect(stageChestState(a.progress, 'easy', 1, 1)).toBe('opened');
     expect(claimStageBox(a.progress, 'easy', 1, 1)).toMatchObject({ ok: false, reason: 'claimed' });
     // 클리어하면 50·100% 둘 다
@@ -159,25 +159,25 @@ describe('6-4 난이도·진행도', () => {
     const again = clear(clear(all.progress, 2, 's2'), 1, 's1b');
     expect(CHEST_TIERS.map((t) => stageChestState(again, 'easy', 1, t))).toEqual(['opened', 'opened', 'opened']);
     expect(claimableStageBoxes(again, 'easy').every((c) => c.stage === 2)).toBe(true);
-    // 세 칸 합: 골드는 예전 단계 상자 1개 몫, 루비는 25·50% 칸 5개씩 + 100% 칸 100개(2026-11-24), 조각은 5단계마다 100% 칸에
+    // 세 칸(1.0.6): 골드 200·300·500, 루비 20·30 + 100% 칸 100개(2026-11-24 그대로), 조각은 5단계마다 100% 칸에
     const sum = CHEST_TIERS.map((t) => stageBoxReward('easy', 5, t));
-    expect(sum.reduce((s, r) => s + (r.gold ?? 0), 0)).toBe(50);
-    expect(sum.map((r) => r.rubies)).toEqual([5, 5, STAGE_CLEAR_RUBIES]);
+    expect(sum.map((r) => r.gold)).toEqual([200, 300, 500]);
+    expect(sum.map((r) => r.rubies)).toEqual([20, 30, STAGE_CLEAR_RUBIES]);
     // 어려울수록 100% 칸 루비도 많게(제작자 원칙 11/25): 쉬움 100 < 어려움 150 < 매우 어려움 200
     expect([stageBoxReward('easy', 1, 3).rubies, stageBoxReward('hard', 1, 3).rubies, stageBoxReward('extreme', 1, 3).rubies]).toEqual([100, 150, 300]); // 매우 어려움 300(11/27)
     expect(sum.map((r) => r.fragments?.count ?? 0)).toEqual([0, 0, 5]);
   });
-  it('단계 상자 모두 받기: 20단계 × 3칸 합계 = 루비 2,200(100% 칸 100 × 20 + 25·50% 칸 200) · 골드 1,000 · 레드 조각 20(쉬움), 어려움은 2배', () => {
+  it('단계 상자 모두 받기(1.0.6): 20단계 × 3칸 합계 = 루비 3,000(100% 칸 100 × 20 + 25·50% 칸 50 × 20) · 골드 20,000 · 레드 조각 20(쉬움)', () => {
     let p = defaultProgress();
     for (let s = 1; s <= 20; s++) p = clear(p, s, `s${s}`);
     const before = { r: p.rubies, g: p.gold, f: p.dragons.red.fragments };
     const r = claimAllStageBoxes(p, 'easy');
     expect(r.ok && r.count).toBe(60);
     if (!r.ok) return;
-    expect(r.reward).toEqual({ gold: 1000, rubies: 2200, fragments: { dragonId: 'red', count: 20 } });
-    expect([r.progress.rubies - before.r, r.progress.gold - before.g]).toEqual([2200, 1000]);
+    expect(r.reward).toEqual({ gold: 20000, rubies: 3000, fragments: { dragonId: 'red', count: 20 } });
+    expect([r.progress.rubies - before.r, r.progress.gold - before.g]).toEqual([3000, 20000]);
     expect(claimableStageBoxes(r.progress, 'easy')).toEqual([]);
-    expect(STAGE_BOX.hard).toEqual({ gold: 100, rubies: 30, fragments: 10 });
+    expect(STAGE_BOX.hard).toEqual({ gold: 1500, rubies: 75, fragments: 10 });
   });
   it('예전 기록 이어받기: 진행도 상자(25·50·100)는 버리고, 단계 상자 1개로 받은 단계는 세 칸 모두 열림', () => {
     const raw = JSON.parse(JSON.stringify(defaultProgress()));
