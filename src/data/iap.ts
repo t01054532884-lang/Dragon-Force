@@ -170,9 +170,30 @@ export const ledgerId = (store: string, transactionId: string) => `${store}_${tr
 // ───────── 앱인토스 인앱결제(toss-iap, 제작자 결정 2026-12-02) ─────────
 // 토스 콘솔이 상품마다 sku(예: ait.0000010000.af647449.3bd55cfd00.0000000475)를 만들어 준다 → 우리 상품 ID와 잇는 표.
 // 상품 유형은 전부 '소모품'으로 등록하고 구매 횟수는 서버 장부(canBuy)가 지킨다(iOS와 같은 규칙).
-// 콘솔 등록 전이라 비어 있다. 빈 칸 상품은 토스 상점에 나오지 않고, 서버도 모르는 sku는 지급하지 않는다.
+// 2026-12-02 관리자팀이 콘솔에 20종 등록(모두 소모품·노출 켬) → 받은 sku. 빈 칸이 있으면 토스 상점에 현금 상품이 나오지 않고, 서버는 표에 없는 sku를 지급하지 않는다.
 // sku는 비밀 값이 아니다(앱이 결제 창을 열 때 쓰는 공개 식별자).
-export const TOSS_SKU: Record<string, string> = Object.fromEntries(IAP_PRODUCTS.map((p) => [p.productId, '']));
+export const TOSS_SKU: Record<string, string> = {
+  ruby_100: 'ait.0000107708.7b99b3b8.c933a5c78c.6205856442',
+  ruby_550: 'ait.0000107708.98627c0c.d3624ddfb2.6205919344',
+  ruby_1350: 'ait.0000107708.02ff0a2d.61de1d6e17.6205966114',
+  ruby_2800: 'ait.0000107708.23146c0c.0b8c667d36.6205999632',
+  ruby_7500: 'ait.0000107708.66bea3e9.6b812fb11c.6206011346',
+  pkg_growth_1: 'ait.0000107708.ebf8e843.d611f1e155.6206054508',
+  pkg_gear_1: 'ait.0000107708.a1eb71fb.194926c779.6206065610',
+  pkg_rune_1: 'ait.0000107708.72d4e700.04c1d274ce.6206078226',
+  deal_daily_ruby: 'ait.0000107708.4e032136.6fb00f731b.6206123048',
+  deal_daily_summon: 'ait.0000107708.9ee43bc2.54e7feb9b2.6206134472',
+  deal_weekly_growth: 'ait.0000107708.aef99aac.b53bd2838f.6206145686',
+  deal_weekly_summon: 'ait.0000107708.19c63406.f3e1d3a2c6.6206191070',
+  deal_monthly_res: 'ait.0000107708.9c539e2a.0b5f1b519d.6206420156',
+  deal_monthly_summon: 'ait.0000107708.8dea6354.37c8474c92.6206214424',
+  pass_premium_s: 'ait.0000107708.d5171bc7.1d12950ba7.6206260153',
+  pass_royal_s: 'ait.0000107708.a0d42727.e5432e3a70.6206271512',
+  ruby_pass_1: 'ait.0000107708.6fbec959.12f40f91cf.6206283145',
+  skin_key_1: 'ait.0000107708.29b79965.4253983357.6206328927',
+  newdragon_pass_1: 'ait.0000107708.7286757c.861e0a5aac.6206432022',
+  newdragon_bahamut_1: 'ait.0000107708.7fab1a67.c549fba8fa.6206376931',
+};
 
 /**
  * 토스 판매가(원, 부가세 포함) — 토스는 판매가 = 공급가(10원 단위) × 1.1, 반올림 없음(관리자팀이 콘솔에서 확인 2026-12-02).

@@ -5,9 +5,14 @@ import { IAP_PRODUCTS, TOSS_SKU, decideTossOrder, isTossOrderId, productIdOfToss
 const table = { ruby_100: 'ait.0000010000.aaaa.0001', newdragon_bahamut_1: 'ait.0000010000.aaaa.0002', ruby_550: '' };
 
 describe('토스 sku 표', () => {
-  it('상품 20종 모두 칸이 있고, 아직 콘솔 등록 전이라 비어 있다', () => {
+  it('상품 20종 모두 콘솔 sku가 채워져 있다(빠짐·남는 칸 없음, 토스 sku 모양)', () => {
     expect(Object.keys(TOSS_SKU).sort()).toEqual(IAP_PRODUCTS.map((p) => p.productId).sort());
     expect(IAP_PRODUCTS.length).toBe(20);
+    for (const s of Object.values(TOSS_SKU)) expect(s).toMatch(/^ait\.\d{10}\.[0-9a-f]{8}\.[0-9a-f]{10}\.\d{10}$/);
+  });
+  it('실제 sku로 거꾸로 찾기', () => {
+    expect(productIdOfTossSku('ait.0000107708.7b99b3b8.c933a5c78c.6205856442')).toBe('ruby_100');
+    expect(productIdOfTossSku('ait.0000107708.7fab1a67.c549fba8fa.6206376931')).toBe('newdragon_bahamut_1');
   });
   it('채워진 sku는 서로 겹치지 않는다', () => {
     const filled = Object.values(TOSS_SKU).filter(Boolean);

@@ -103,8 +103,8 @@ describe('토스 결제 켜기', () => {
     await installTossPurchases();
     expect(purchases.available).toBe(false);
   });
-  it('지금 저장소의 표(콘솔 등록 전)는 전부 빈칸 → 꺼짐', () => {
-    expect(tossSkusReady(saved)).toBe(false);
+  it('저장소의 표(2026-12-02 콘솔 등록)는 20종이 다 채워져 있음 → 켜짐', () => {
+    expect(tossSkusReady(saved)).toBe(true);
   });
   it('20종 다 채워지면 결제 창구·현금 상품이 켜지고 토스 가격 문자열을 쓴다', async () => {
     await installTossPurchases();
