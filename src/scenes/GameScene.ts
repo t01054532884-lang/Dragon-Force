@@ -1533,10 +1533,12 @@ export class GameScene extends Phaser.Scene {
         t.warn = this.hazardWarn(o, h);
       }
       if (t.left > 0) continue;
+      // 직선은 예고 때 정한 방향으로 발동(1.0.6 버그 수정: 발동 순간 드래곤 쪽으로 다시 조준해 예고 줄 밖에서도 맞던 것)
+      const warnAngle = t.warn?.getData('angle') as number | undefined;
       t.warn?.destroy();
       t.warn = null;
       t.left += h.every;
-      this.fireHazard(o, h);
+      this.fireHazard(o, h, warnAngle);
     }
   }
 
@@ -1556,7 +1558,7 @@ export class GameScene extends Phaser.Scene {
     return g;
   }
 
-  private fireHazard(o: Extract<Obstacle, { kind: 'pillar' }>, h: ObstacleHazard): void {
+  private fireHazard(o: Extract<Obstacle, { kind: 'pillar' }>, h: ObstacleHazard, warnAngle?: number): void {
     const mult = this.director.damageMult;
     const px = this.player.x;
     const py = this.player.y;
@@ -1572,7 +1574,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (h.kind === 'line') {
       // 예고 때 정한 방향 그대로(예고와 판정이 같은 자리) — 예고 없이 불리면 지금 방향
-      const a = Phaser.Math.Angle.Between(o.x, o.y, px, py);
+      const a = warnAngle ?? Phaser.Math.Angle.Between(o.x, o.y, px, py);
       const sx = o.x + Math.cos(a) * o.r;
       const sy = o.y + Math.sin(a) * o.r;
       const fx = this.add.rectangle(sx + (Math.cos(a) * h.length) / 2, sy + (Math.sin(a) * h.length) / 2, h.length, h.width, h.color, 0.7).setRotation(a).setDepth(8);
