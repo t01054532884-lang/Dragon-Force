@@ -3,7 +3,7 @@ import { PASS, PASS_ITEM_ICON, PASS_ITEM_LABEL, PASS_REWARDS, passValuePct, type
 import { DRAGONS } from '../data/dragons';
 import { cellState, claimPass, passLevel, seasonEnd, syncPass, type PassGot } from '../systems/Pass';
 import { Progress } from '../systems/Progress';
-import { buyFailText, buyProduct, PAY_NOTICE, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, progressBar, text } from '../ui/kit';
@@ -114,7 +114,8 @@ export class PassScene extends Phaser.Scene {
     }
     let y = ROW0 + PASS.levels * ROW_GAP + 10;
 
-    text(this, 360, y + 20, `유료 패스는 구매한 시즌에만 적용돼요\n${PAY_NOTICE.replace(/\n/g, ' ')}`, 13, COLOR.textSub, true)
+    // 앱인토스(CASH_SHOP false, 1.0.6 점검): 결제가 없어 App Store 결제 안내 대신 무료 패스 안내
+    text(this, 360, y + 20, CASH_SHOP ? `유료 패스는 구매한 시즌에만 적용돼요\n${PAY_NOTICE.replace(/\n/g, ' ')}` : '시즌마다 레벨을 올려 무료 패스 보상을 받으세요', 13, COLOR.textSub, true)
       .setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(660).setLineSpacing(4);
     y += 130 + BAR_H; // 맨 아래 칸이 고정 줄에 가리지 않게
 
@@ -134,9 +135,10 @@ export class PassScene extends Phaser.Scene {
     this.add.rectangle(360, cy - BAR_H / 2, 720, 4, COLOR.gold, 0.9).setDepth(35);
     void bg;
     const n = (['free', 'premium', 'royal'] as const).reduce((s, t) => s + PASS_REWARDS[t].filter((_, i) => cellState(p, t, i + 1) === 'ready').length, 0);
-    const all = button(this, 128, cy + 10, 212, 78, n ? `일괄 수령 ${n}` : '받을 보상이 없어요', () => this.claim(), { kind: 'growth', size: TYPE.caption });
+    const all = button(this, CASH_SHOP ? 128 : 360, cy + 10, CASH_SHOP ? 212 : 320, 78, n ? `일괄 수령 ${n}` : '받을 보상이 없어요', () => this.claim(), { kind: 'growth', size: TYPE.caption });
     all.setEnabled(n > 0);
     all.root.setDepth(36);
+    if (!CASH_SHOP) return; // 앱인토스: 구매 버튼·가치 리본 없음(눌러도 살 수 없는 빈 버튼이 되므로)
     (['premium', 'royal'] as const).forEach((k, i) => {
       const x = 360 + i * 232;
       const owned = k === 'royal' ? p.pass.royal : p.pass.premium;

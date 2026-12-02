@@ -77,6 +77,13 @@ async function boot(): Promise<void> {
     game.scene.getScenes(true)[0] as (Phaser.Scene & PlatformAware) | undefined;
   platform.onBack(() => active()?.onPlatformBack?.() ?? false);
   platform.onPause(() => active()?.onPlatformPause?.());
+  // 1.0.6(앱인토스 점검): 토스 앱이 뒤로 가면 소리를 멈추고 돌아오면 다시 — 웹뷰는 창 blur 없이 visibilitychange만 올 수 있어
+  // Phaser 기본(창 blur 때 멈춤)만으로는 배경음이 이어질 수 있음. 소리 장치(AudioContext)를 통째로 멈춰 필살기 영상 소리까지 함께
+  if (import.meta.env.VITE_PLATFORM === 'toss') {
+    const ctx = () => (game.sound as Phaser.Sound.WebAudioSoundManager).context as AudioContext | undefined;
+    platform.onPause(() => void ctx()?.suspend?.().catch(() => {}));
+    platform.onResume(() => void ctx()?.resume?.().catch(() => {}));
+  }
 
   // 개발 중에만 브라우저 콘솔에서 게임 상태를 볼 수 있게 열어 둔다(배포본에는 빠짐).
   applySound(game); // 저장된 소리 설정(끔이면 처음부터 음소거)

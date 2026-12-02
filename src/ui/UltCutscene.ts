@@ -644,8 +644,14 @@ export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
             if (video) video.stop();
             objs.forEach((g) => g.destroy());
             // 영상 소리는 끝까지(폭발 꼬리) 울리고 스스로 정리
-            if (sfx?.isPlaying) sfx.once('complete', () => sfx?.destroy());
-            else sfx?.destroy();
+            // 1.0.6(앱인토스 메모리 점검): 'complete'가 안 오는 경우(멈춤·장면 바뀜)에 소리 객체가 판마다 1개씩 남던 것(디코딩된 소리 약 1MB씩) → 멈춤·8초 안전 타이머로도 정리
+            const s = sfx;
+            if (s?.isPlaying) {
+              const done = () => { if (!s.pendingRemove) s.destroy(); };
+              s.once('complete', done);
+              s.once('stop', done);
+              setTimeout(done, 8000);
+            } else s?.destroy();
             o.onDone();
           },
         });

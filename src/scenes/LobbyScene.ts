@@ -519,13 +519,13 @@ export class LobbyScene extends Phaser.Scene {
       hit.on('pointerup', () => { m.close(); go(); });
       m.body(hit);
     };
-    row(-100 + dy, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '드래곤 패스', `28일 시즌 · 최대 ${passValuePct('royal').toLocaleString()}% 가치`, claimablePass(syncPass(p, gameNow())).length > 0, claimablePass(syncPass(p, gameNow())).filter((c) => c.t === 'free').length, () => this.scene.start('pass'));
-    row(90 + dy, this.textures.exists('ruby-pack-5') ? 'ruby-pack-5' : 'ui-ruby', '루비 패스', `계정 레벨 보상 · ${rubyPassValuePct().toLocaleString()}% 가치`, claimableRubyPass(p).length > 0, claimableRubyPass(p).filter((c) => c.t === 'free').length, () => this.scene.start('rubypass'));
+    row(-100 + dy, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '드래곤 패스', CASH_SHOP ? `28일 시즌 · 최대 ${passValuePct('royal').toLocaleString()}% 가치` : '28일 시즌 · 레벨 보상', claimablePass(syncPass(p, gameNow())).length > 0, claimablePass(syncPass(p, gameNow())).filter((c) => c.t === 'free').length, () => this.scene.start('pass'));
+    row(90 + dy, this.textures.exists('ruby-pack-5') ? 'ruby-pack-5' : 'ui-ruby', '루비 패스', CASH_SHOP ? `계정 레벨 보상 · ${rubyPassValuePct().toLocaleString()}% 가치` : '계정 레벨 보상', claimableRubyPass(p).length > 0, claimableRubyPass(p).filter((c) => c.t === 'free').length, () => this.scene.start('rubypass'));
     if (nd) {
       const np = syncNd(p, now);
       const ready = claimableNd(np, now);
       const left = Math.max(0, Math.ceil((ndEnd() - now) / 86_400_000));
-      row(280 + dy, `portrait-${ND_PASS.legendary}`, '신규 드래곤 패스', `남은 ${left}일 · ${DRAGONS[ND_PASS.freeDragon].short} 무료 해금 · 최대 ${ndMaxValuePct().toLocaleString()}% 가치`, ready.length > 0, ready.filter((c) => c.t === 'free').length, () => this.scene.start('ndpass'));
+      row(280 + dy, `portrait-${ND_PASS.legendary}`, '신규 드래곤 패스', `남은 ${left}일 · ${DRAGONS[ND_PASS.freeDragon].short} 무료 해금${CASH_SHOP ? ` · 최대 ${ndMaxValuePct().toLocaleString()}% 가치` : ''}`, ready.length > 0, ready.filter((c) => c.t === 'free').length, () => this.scene.start('ndpass'));
       const tag = text(this, 200, 280 + dy - 56, 'NEW', 22, 0xff5a5a, true, true).setOrigin(0.5);
       m.body(tag);
       this.tweens.add({ targets: tag, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });

@@ -101,7 +101,7 @@ export const cloud = {
   },
   /** 서버 함수 호출(functions/, 서울 지역). 로그인 토큰이 자동으로 붙는다 */
   async call<T = unknown>(name: string, data: unknown = {}): Promise<T> {
-    if (!fb) throw new Error('cloud-off');
+    if (!fb || import.meta.env.VITE_PLATFORM === 'toss') throw new Error('cloud-off'); // 토스 빌드: 빌드 때 상수라 아래 firebase 묶음이 빠짐
     const { getFunctions, httpsCallable } = await import('firebase/functions');
     const res = await httpsCallable(getFunctions(fb.app, FUNCTIONS_REGION), name, { timeout: 20_000 })(data);
     return res.data as T;
@@ -123,6 +123,8 @@ const meta = (): CloudMeta | null => readMeta(store.getItem(CLOUD_KEY));
 const writeMeta = (m: CloudMeta) => store.setItem(CLOUD_KEY, JSON.stringify(m));
 
 async function connect(): Promise<void> {
+  // 앱인토스(1.0.6 점검): 클라우드 저장을 쓰지 않음(cloud.enabled false) — 빌드 때 상수라 firebase 묶음(인증 iframe 문자열 포함)이 토스 빌드에서 빠짐
+  if (import.meta.env.VITE_PLATFORM === 'toss') throw new Error('cloud-off');
   const [{ initializeApp }, A, F] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
   const app = initializeApp(CONFIG as Required<typeof CONFIG>);
   // 웹뷰(iOS)에서도 팝업 없이 동작하도록 기기 저장 방식 지정

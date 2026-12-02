@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:ios": "tsc --noEmit && vite build --mode ios && cap sync ios",
     "build:android": "tsc --noEmit && vite build --mode android && cap sync android",
-    "build:toss": "tsc --noEmit && vite build --mode toss && ait build",
+    "build:toss": "tsc --noEmit && vite build --mode toss && node scripts/toss_shrink_video.mjs && ait build",
     "preview": "vite preview",
     "test": "vitest run"
   },

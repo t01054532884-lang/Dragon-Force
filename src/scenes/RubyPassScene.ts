@@ -3,7 +3,7 @@ import { RUBY_PASS, rubyPassPaidTotal, rubyPassValuePct } from '../data/rubyPass
 import { accountLevel } from '../systems/AccountLevel';
 import { claimRubyPass, rubyCellState, rubyPassLevel, type RubyTrack } from '../systems/RubyPass';
 import { Progress } from '../systems/Progress';
-import { buyFailText, buyProduct, PAY_NOTICE, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup } from '../ui/celebrate';
 import { badge, button, progressBar, text } from '../ui/kit';
@@ -94,7 +94,8 @@ export class RubyPassScene extends Phaser.Scene {
       for (const t of ['free', 'paid'] as const) this.cell(p, t, n, y);
     }
     let y = ROW0 + RUBY_PASS.levels * ROW_GAP + 10;
-    text(this, 360, y + 20, `루비 패스는 계정당 한 번 살 수 있어요\n${PAY_NOTICE.replace(/\n/g, ' ')}`, 13, COLOR.textSub, true)
+    // 앱인토스: 결제 안내 대신 무료 줄 안내
+    text(this, 360, y + 20, CASH_SHOP ? `루비 패스는 계정당 한 번 살 수 있어요\n${PAY_NOTICE.replace(/\n/g, ' ')}` : '계정 레벨을 올려 무료 루비 보상을 받으세요', 13, COLOR.textSub, true)
       .setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(660).setLineSpacing(4);
     y += 130 + BAR_H;
 
@@ -142,9 +143,10 @@ export class RubyPassScene extends Phaser.Scene {
     this.add.rectangle(360, cy, 720, BAR_H, 0x1a1430, 0.96).setDepth(35);
     this.add.rectangle(360, cy - BAR_H / 2, 720, 4, COLOR.gold, 0.9).setDepth(35);
     const n = (['free', 'paid'] as const).reduce((s, t) => s + RUBY_PASS[t].filter((_, i) => rubyCellState(p, t, i + 1) === 'ready').length, 0);
-    const all = button(this, 190, cy + 10, 300, 78, n ? `일괄 수령 ${n}` : '받을 보상이 없어요', () => this.claim(), { kind: 'growth', size: TYPE.caption });
+    const all = button(this, CASH_SHOP ? 190 : 360, cy + 10, CASH_SHOP ? 300 : 340, 78, n ? `일괄 수령 ${n}` : '받을 보상이 없어요', () => this.claim(), { kind: 'growth', size: TYPE.caption });
     all.setEnabled(n > 0);
     all.root.setDepth(36);
+    if (!CASH_SHOP) return; // 앱인토스: 구매 버튼·가치 리본 없음
     const owned = p.rubyPass.owned;
     const b = button(this, 520, cy + 10, 300, 78, owned ? '구매함 ✔' : `${RUBY_PASS.price.toLocaleString()}원`, () => this.buy(), { kind: 'cta', size: TYPE.body });
     b.setEnabled(!owned);

@@ -2294,5 +2294,9 @@ export const EN: Record<string, string> = {
  "파편 {0}개": "{0} shards",
  "파편 피해 {0}": "Shard DMG {0}",
  "보호막 최대 HP {0}": "Shield {0} Max HP",
- "새끼 용 1마리가 {0}마다 날아가 물고 돌아옴": "A wyrmling flies out every {0} to bite and returns"
+ "새끼 용 1마리가 {0}마다 날아가 물고 돌아옴": "A wyrmling flies out every {0} to bite and returns",
+ "28일 시즌 · 레벨 보상": "28-day season · Level rewards",
+ "남은 {0}일 · {1} 무료 해금{2}": "{0}d left · Free {1} unlock{2}",
+ "시즌마다 레벨을 올려 무료 패스 보상을 받으세요": "Level up each season to claim free pass rewards",
+ "계정 레벨을 올려 무료 루비 보상을 받으세요": "Raise your account level to claim free ruby rewards"
 };

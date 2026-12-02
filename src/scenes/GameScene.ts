@@ -13,7 +13,7 @@ import { BASIC_VS_NORMAL_MULT } from '../data/basicAttack';
 import { BattleFx, FX, PALETTE } from '../fx/BattleFx';
 import { BASIC_FIRE_SFX, BATTLE_SFX_FILES, playSfx, preloadSfx, SIGNATURE_SFX, SKILL10_SFX } from '../systems/Sfx';
 import { playMusic, preloadMusic, refreshMusic, stopMusic } from '../systems/Music';
-import { preloadStageArt } from '../ui/art';
+import { ART_FILES, preloadStageArt } from '../ui/art';
 import { preloadBattleArt, releaseLobbyArt } from '../ui/artMemory';
 import { badge, button as kitButton, ribbon, text as ktext } from '../ui/kit';
 import { plate } from '../ui/kit2';
@@ -260,11 +260,18 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     // 전투에서 쓰는 그림 중 없는 것만(로비 전용 큰 그림은 건너뜀 — 다시 도전할 때 내린 그림을 또 읽지 않게, artMemory.ts)
-    preloadBattleArt(this, this.forcedDragon ?? Progress.load().selectedDragonId);
+    // 1.0.6: create()와 같은 규칙으로 출격 드래곤을 정함(예전엔 보유하지 않은 드래곤 id가 오면 그 그림을 읽고 실제로는 선택 드래곤으로 출격 → 도형 그림)
+    const did = this.battleDragonId();
+    preloadBattleArt(this, did);
     preloadStageArt(this, this.stage.id); // 이 단계 바닥·적 그림(받은 것만, 그림 요청서 10)
     preloadSfx(this, BATTLE_SFX_FILES); // 전투 효과음(실제 실행 경로에서만 읽음 — 기획 13.2)
     preloadMusic(this, ['bgm-battle', 'bgm-boss']);
-    preloadUlt(this, this.forcedDragon ?? Progress.load().selectedDragonId); // 필살기 영상(받은 드래곤만)·공통 배경
+    preloadUlt(this, did); // 필살기 영상(받은 드래곤만)·공통 배경
+  }
+
+  /** 이번 판에 출격하는 드래곤: 지정한 드래곤이 있고 보유(또는 개발 측정)면 그것, 아니면 선택 드래곤 */
+  private battleDragonId(prog = Progress.load()): DragonId {
+    return this.forcedDragon && (prog.dragons[this.forcedDragon]?.unlocked || this.anyDragon) ? this.forcedDragon : prog.selectedDragonId;
   }
 
   /** 개발 전용(측정 봇): 보유하지 않은 드래곤도 그대로 출격(저장은 건드리지 않음). 배포본에서는 무시 */
@@ -293,7 +300,7 @@ export class GameScene extends Phaser.Scene {
     this.popLive = 0;
     // 출격 드래곤 확인 → 연구소·드래곤 레벨·승급을 판 시작 때 한 번만 적용해 고정(전투 중에는 바뀌지 않음)
     const prog = Progress.load();
-    const did = this.forcedDragon && (prog.dragons[this.forcedDragon]?.unlocked || this.anyDragon) ? this.forcedDragon : prog.selectedDragonId;
+    const did = this.battleDragonId(prog);
     this.dragon = DRAGONS[did] ?? DRAGONS.red;
     // 드래곤(종·영구 레벨·승급) + 연구소 + 장비 + 장착형 특수 스킬. 장비·특수 스킬이 없으면 5·6단계와 같은 값.
     const built = loadout(prog, this.dragon.id);
@@ -399,6 +406,18 @@ export class GameScene extends Phaser.Scene {
       this.skin = this.add.image(this.player.x, this.player.y, topKey).setDepth(10).setDisplaySize(SKIN_SIZE, SKIN_SIZE);
     } else {
       this.skin = this.player; // 그림이 없으면 예전 도형 그림 그대로
+      // 1.0.6(앱인토스 점검): 그림이 아직 안 읽혔으면(느린 망·읽기 실패·다른 드래곤으로 미리 읽음) 지금 읽어서 읽히는 즉시 바꿔 낀다
+      const file = ART_FILES[topKey];
+      if (file) {
+        this.load.once(`filecomplete-image-${topKey}`, () => {
+          if (!this.scene.isActive() || this.skin !== this.player || !this.textures.exists(topKey)) return;
+          this.player.setVisible(false);
+          this.skin = this.add.image(this.player.x, this.player.y, topKey).setDepth(10).setDisplaySize(SKIN_SIZE, SKIN_SIZE).setVisible(this.mode !== 'ult');
+          this.skinScale = this.skin.scaleX;
+        });
+        this.load.image(topKey, `art/${file}`);
+        this.load.start();
+      }
     }
     this.skinScale = this.skin.scaleX;
     {
