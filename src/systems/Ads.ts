@@ -1,4 +1,5 @@
 import { PLATFORM } from '../platform';
+import { holdAudio } from './audioHold';
 
 /**
  * 보상형 광고(2026-11-26 제작자 결정: 토스·App Store·Google Play 모두).
@@ -80,7 +81,6 @@ async function admobAds(unit: string): Promise<AdImpl> {
 const TOSS_TEST_REWARDED = 'ait-ad-test-rewarded-id';
 async function tossAds(adGroupId: string): Promise<AdImpl> {
   const { loadFullScreenAd, showFullScreenAd } = await import('@apps-in-toss/web-framework');
-  const { holdAudio } = await import('./audioHold');
   if (!loadFullScreenAd.isSupported() || !showFullScreenAd.isSupported()) return none;
   let loaded = false;
   let retry = 0;
