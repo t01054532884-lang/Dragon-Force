@@ -5,7 +5,7 @@ import { holdAudio } from './audioHold';
  * 보상형 광고(2026-11-26 제작자 결정: 토스·App Store·Google Play 모두).
  * 사용자가 스스로 버튼을 눌러 끝까지 본 경우에만 보상 — 전면·배너 광고는 넣지 않는다(docs/TOSS_ADS.md).
  * - 자리: 'revive' 전투에서 쓰러졌을 때 부활(판당 1회) · 'ruby' 루비 상점 루비 100(하루 1회)
- * - 토스: 앱인토스 통합 광고(loadFullScreenAd/showFullScreenAd), 콘솔에서 만든 광고 그룹 ID = VITE_TOSS_AD_REWARDED(없으면 시험 ID)
+ * - 토스: 앱인토스 통합 광고(loadFullScreenAd/showFullScreenAd), 콘솔에서 만든 광고 그룹 ID = VITE_TOSS_AD_REWARDED(없으면 출시본은 광고 끔, 개발·VITE_TOSS_AD_TEST=1은 시험 ID)
  * - iOS·안드로이드: AdMob(@capacitor-community/admob), 광고 단위 = 아래 LIVE_UNIT(환경 변수 VITE_ADMOB_REWARDED_IOS / _ANDROID로 덮어쓰기 가능)
  *   VITE_ADMOB_TEST=1이면 Google 시험 광고 단위로(TestFlight 시험용).
  *   맞춤 광고는 쓰지 않는다(npa: 비개인 맞춤) → 앱 추적 투명성(ATT) 팝업 없음.
@@ -76,9 +76,16 @@ async function admobAds(unit: string): Promise<AdImpl> {
  * 문서 documentation/common/monetization/iaa/interstitial-rewarded-ad (toss-iap 2026-12-02 제작자 결정: 토스 광고 부활)
  * - load → loaded 이벤트 → show → (닫히면) 다음 load. 보상은 userEarnedReward가 온 경우에만(dismissed만으로는 주지 않음)
  * - 광고가 떠 있는 동안 게임 소리 멈춤, 끝나면 다시(출시 체크리스트)
- * - 광고 ID: VITE_TOSS_AD_REWARDED(콘솔에서 만든 실제 광고 그룹). 없으면 시험 ID — 실제 ID로 시험하면 제재라 개발·QR 시험은 시험 ID로
+ * - 광고 ID(관리자팀 결정 2026-12-02): VITE_TOSS_AD_REWARDED(콘솔에서 만든 실제 광고 그룹)가 있으면 그것.
+ *   없으면 출시용 빌드는 광고를 끈다(시험 광고가 출시본에 나가면 정책 위반). 시험 ID는 개발 빌드나 VITE_TOSS_AD_TEST=1일 때만
+ *   — 실제 ID로 시험하면 제재라 개발·QR 시험은 시험 ID로
  */
 const TOSS_TEST_REWARDED = 'ait-ad-test-rewarded-id';
+/** 토스 보상형 광고 그룹 ID. '' = 광고 끔 */
+export function tossAdGroupId(e: Record<string, string | undefined>, devBuild: boolean): string {
+  if (e.VITE_TOSS_AD_REWARDED) return e.VITE_TOSS_AD_REWARDED;
+  return devBuild || e.VITE_TOSS_AD_TEST === '1' ? TOSS_TEST_REWARDED : '';
+}
 async function tossAds(adGroupId: string): Promise<AdImpl> {
   const { loadFullScreenAd, showFullScreenAd } = await import('@apps-in-toss/web-framework');
   if (!loadFullScreenAd.isSupported() || !showFullScreenAd.isSupported()) return none;
@@ -135,7 +142,8 @@ async function tossAds(adGroupId: string): Promise<AdImpl> {
 export async function initAds(dev: boolean): Promise<void> {
   try {
     if (PLATFORM === 'toss') {
-      impl = await tossAds(env.VITE_TOSS_AD_REWARDED || TOSS_TEST_REWARDED);
+      const id = tossAdGroupId(env, !!import.meta.env.DEV);
+      if (id) impl = await tossAds(id);
     } else if (PLATFORM === 'ios' || PLATFORM === 'android') {
       const unit = TEST ? TEST_UNIT[PLATFORM] : (PLATFORM === 'ios' ? env.VITE_ADMOB_REWARDED_IOS : env.VITE_ADMOB_REWARDED_ANDROID) || LIVE_UNIT[PLATFORM];
       if (unit) impl = await admobAds(unit);
