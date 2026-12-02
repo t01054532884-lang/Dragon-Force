@@ -593,8 +593,11 @@ export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
           const sk = ultSfxKey(o.dragonId);
           if (soundOn() && !scene.sound.locked && scene.cache.audio.exists(sk)) {
             try {
-              sfx = scene.sound.add(sk, { volume: 0.9 });
-              sfx.play({ seek: clip.from });
+              const so = scene.sound.add(sk, { volume: 0.9 });
+              sfx = so;
+              so.play({ seek: clip.from });
+              // 컷신 도중 장면이 끝나도(포기·앱 종료 흐름) 소리 객체가 남지 않게
+              scene.events.once('shutdown', () => { if (!so.pendingRemove) so.destroy(); });
             } catch {
               sfx = null;
             }
