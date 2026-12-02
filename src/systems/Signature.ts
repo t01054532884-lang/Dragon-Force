@@ -365,7 +365,8 @@ export class Signature {
       case 'bloom': { // 가시 정원: 드래곤 둘레에 가시 꽃(다가온 적을 붙잡고 피해, 꽃마다 3번)
         for (let i = 0; i < g.count; i++) {
           const a = (i / g.count) * Math.PI * 2 + Math.PI / 4;
-          this.addZone({ x: x + Math.cos(a) * rad, y: y + Math.sin(a) * rad, r: 1.2 * 50 * g.radius, left: g.lingerMs, every: 250, perTick: dps * 2, kind: 'thorn', follow: false, tex: SIGART(this.scene, 'bloom') ?? 'fx-thorn', charges: 3 }, true);
+          const z = this.addZone({ x: x + Math.cos(a) * rad, y: y + Math.sin(a) * rad, r: 1.2 * 50 * g.radius, left: g.lingerMs, every: 250, perTick: dps * 2, kind: 'thorn', follow: false, tex: SIGART(this.scene, 'bloom') ?? 'fx-thorn', charges: 3 }, true);
+          this.bloomIn(z, x, y, i);
         }
         break;
       }
@@ -624,19 +625,73 @@ export class Signature {
 
   // ───────── 남는 바닥 효과 ─────────
   /** many = 한 번에 여러 개를 까는 경우(가시 꽃) — 개수 상한 대신 같은 종류끼리만 바꾼다 */
-  private addZone(z: Omit<Zone, 'acc' | 'img'> & { tex: string }, many = false): void {
+  private addZone(z: Omit<Zone, 'acc' | 'img'> & { tex: string }, many = false): Zone {
     if (!many && this.zones.length >= MAX_ZONES) this.dropZone(this.zones[0]);
     const color = z.kind === 'fire' ? 0xff7a1a : z.kind === 'frost' ? 0x9be7ff : 0x8bc34a;
     const img = this.scene.add.image(z.x, z.y, z.tex).setDepth(DEPTH_GROUND).setAlpha(0).setTint(z.tex === 'fx-ice-crystal' ? 0xffffff : 0xffffff);
     img.setDisplaySize(z.r * 2, z.r * 2);
     void color;
     if (z.kind === 'sand' && z.tex === 'fx-rock-wave') img.setTint(0xe6c38f); // 모래 늪: 바위 파동 그림을 모래색으로
-    this.scene.tweens.add({ targets: img, alpha: z.kind === 'frost' ? 0.45 : z.kind === 'thorn' ? 1 : 0.6, duration: 200 });
-    this.zones.push({ ...z, acc: 0, img });
+    if (z.kind !== 'thorn') this.scene.tweens.add({ targets: img, alpha: z.kind === 'frost' ? 0.45 : 0.6, duration: 200 }); // 가시 꽃은 bloomIn이 피움
+    const zone: Zone = { ...z, acc: 0, img };
+    this.zones.push(zone);
+    return zone;
+  }
+
+  /**
+   * 가시 정원(블룸) 꽃 피우기 — 1.0.6 제작자 피드백("촌스러움"): 다른 드래곤과 다른 움직임으로
+   * 드래곤 발밑에서 덩굴이 휘어 뻗어 나가 → 그 끝에서 봉오리가 돌며 활짝 핌(차례로) → 숨 쉬듯 흔들림 → 닫히며 꽃잎이 흩날림(dropZone)
+   */
+  private bloomIn(z: Zone, fromX: number, fromY: number, i: number): void {
+    const sc = this.scene;
+    const delay = i * 110;
+    const vine = sc.add.graphics().setDepth(DEPTH_GROUND - 0.05);
+    const side = i % 2 ? 1 : -1;
+    const mx = (fromX + z.x) / 2 - (z.y - fromY) * 0.35 * side;
+    const my = (fromY + z.y) / 2 + (z.x - fromX) * 0.35 * side;
+    const curve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(fromX, fromY), new Phaser.Math.Vector2(mx, my), new Phaser.Math.Vector2(z.x, z.y));
+    const pts = curve.getPoints(18);
+    const grow = { t: 0 };
+    sc.tweens.add({
+      targets: grow, t: 1, delay, duration: 260, ease: 'Quad.Out',
+      onUpdate: () => {
+        const n = Math.max(2, Math.round(grow.t * pts.length));
+        vine.clear().lineStyle(7, 0x1b5e20, 0.85).strokePoints(pts.slice(0, n)).lineStyle(3, 0x81c784, 0.9).strokePoints(pts.slice(0, n));
+      },
+      onComplete: () => sc.tweens.add({ targets: vine, alpha: 0, duration: 500, delay: 250, onComplete: () => vine.destroy() }),
+    });
+    const full = z.img.scaleX;
+    z.img.setScale(full * 0.12).setRotation(-1.4).setAlpha(0);
+    sc.tweens.add({
+      targets: z.img, scale: full, rotation: 0, alpha: 1, delay: delay + 200, duration: 480, ease: 'Back.Out',
+      onComplete: () => {
+        if (!z.img.active) return;
+        z.img.setData('full', full);
+        sc.tweens.add({ targets: z.img, scale: full * 1.05, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      },
+    });
+    sc.time.delayedCall(delay + 260, () => this.petals(z.x, z.y, z.r * 0.6, 5, 0.6));
+  }
+
+  /** 꽃잎이 바깥으로 흩날림(블룸 전용, 그림 대신 작은 타원) */
+  private petals(x: number, y: number, r: number, n: number, alpha: number): void {
+    const sc = this.scene;
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const p = sc.add.ellipse(x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, 14, 7, k % 2 ? 0xf48fb1 : 0xff80ab, alpha).setDepth(DEPTH_FLASH).setRotation(a);
+      sc.tweens.add({ targets: p, x: x + Math.cos(a) * r * 1.6, y: y + Math.sin(a) * r * 1.6 + 10, rotation: a + 2.5, alpha: 0, duration: 650 + Math.random() * 300, ease: 'Quad.Out', onComplete: () => p.destroy() });
+    }
   }
 
   private dropZone(z: Zone): void {
     this.zones = this.zones.filter((o) => o !== z);
+    if (z.kind === 'thorn' && z.img.texture.key.startsWith('sigart-')) {
+      // 꽃이 오므라들며 돌고, 꽃잎이 흩날림
+      this.scene.tweens.killTweensOf(z.img);
+      this.petals(z.x, z.y, z.r, 7, 0.9);
+      this.scene.tweens.add({ targets: z.img, scale: z.img.scaleX * 0.25, rotation: z.img.rotation + 1.2, alpha: 0, duration: 380, ease: 'Quad.In', onComplete: () => z.img.destroy() });
+      return;
+    }
     this.scene.tweens.add({ targets: z.img, alpha: 0, duration: 300, onComplete: () => z.img.destroy() });
   }
 
@@ -660,7 +715,9 @@ export class Signature {
           if (fresh.length) {
             this.strike(fresh, z.perTick);
             z.charges = (z.charges ?? 0) - fresh.length;
-            this.scene.tweens.add({ targets: z.img, scale: z.img.scale * 1.2, duration: 90, yoyo: true });
+            // 붙잡을 때: 꽃 쪽에서 붙잡힌 적까지 가시 덩굴이 채찍처럼 뻗음 + 꽃잎 조금
+            for (const e of fresh) this.thornLash(z.x, z.y, e.x, e.y);
+            this.petals(z.x, z.y, z.r * 0.5, 3, 0.8);
             if (z.charges <= 0) z.left = 0;
           }
         } else this.strike(t, z.perTick);
@@ -705,6 +762,18 @@ export class Signature {
     const s0 = im.scale;
     im.setScale(s0 * 0.5);
     this.scene.tweens.add({ targets: im, scale: s0 * 1.35, alpha: 0, duration: 650, ease: 'Quad.Out', onComplete: () => im.destroy() });
+  }
+
+  /** 가시 정원: 꽃에서 붙잡힌 적까지 휘는 가시 덩굴(0.3초) */
+  private thornLash(x0: number, y0: number, x1: number, y1: number): void {
+    const sc = this.scene;
+    const g = sc.add.graphics().setDepth(DEPTH_FLASH - 0.1);
+    const mx = (x0 + x1) / 2 + (y1 - y0) * 0.2;
+    const my = (y0 + y1) / 2 - (x1 - x0) * 0.2;
+    const pts = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(x0, y0), new Phaser.Math.Vector2(mx, my), new Phaser.Math.Vector2(x1, y1)).getPoints(12);
+    g.lineStyle(6, 0x1b5e20, 0.95).strokePoints(pts).lineStyle(2, 0xa5d6a7, 1).strokePoints(pts);
+    for (let k = 2; k < pts.length; k += 3) g.fillStyle(0xe0e0e0, 1).fillTriangle(pts[k].x - 3, pts[k].y, pts[k].x + 3, pts[k].y, pts[k].x, pts[k].y - 7);
+    sc.tweens.add({ targets: g, alpha: 0, duration: 300, delay: 120, onComplete: () => g.destroy() });
   }
 
   private burst(x: number, y: number, r: number, color: number, tex: string | null): void {
