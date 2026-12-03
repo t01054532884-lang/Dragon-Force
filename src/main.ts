@@ -15,6 +15,7 @@ import { SkinScene } from './scenes/SkinScene';
 import { GiftScene } from './scenes/GiftScene';
 import { TitleScene } from './scenes/TitleScene';
 import { DEMO, initPlatform, platform } from './platform';
+import { installTossPerf } from './platform/tossPerf';
 import { Progress } from './systems/Progress';
 import { STORAGE_KEYS } from './systems/Progress';
 import { applySound, loadSettings, SETTINGS_KEY } from './systems/Settings';
@@ -49,6 +50,8 @@ async function boot(): Promise<void> {
   if (DEMO) Progress.seedDemo(); // 시험용 저장(진짜 진행과 따로)
   // 앱인토스(toss-growth): 리더보드·리뷰·공유·프로모션 모듈(토스 빌드에서만 묶음에 들어감)
   if (import.meta.env.VITE_PLATFORM === 'toss') await import('./systems/tossGrowth').then((m) => setTossGrowth(m)).catch((e) => console.warn('toss growth load failed', e));
+  // 앱인토스 잡렉(2026-12-03, 개발 2팀): 원·둥근 사각형 조각 수를 반지름에 맞춤(src/platform/tossPerf.ts). 토스 빌드에서만
+  if (import.meta.env.VITE_PLATFORM === 'toss') installTossPerf();
 
   // 게임 전체 설정. 설계 기준은 세로형 휴대폰(720×1280, 9:16)이고, Scale.FIT으로 비율을 지키며 꽉 차게 한다(안전 영역 안쪽에서).
   // 세로가 더 긴 화면(요즘 아이폰 약 9:19.5)은 높이를 그만큼 늘려 위아래 빈 띠가 생기지 않게 한다(src/ui/layout.ts).
@@ -98,6 +101,11 @@ async function boot(): Promise<void> {
   installTextFit(game, BASE_W); // 영어일 때 화면 밖으로 나가는 글자를 줄여 맞춤
   installDeepLinks(game); // dragonforce://event 등 앱 열기 주소(1.0.1)
   quietDuplicateArt(game);
+  // 성능 측정 하네스(개발 서버 또는 VITE_PERF=1 측정 빌드만 — 출시 빌드에서는 상수 false라 묶음에서 빠짐)
+  if (import.meta.env.DEV || import.meta.env.VITE_PERF === '1') {
+    (window as unknown as { __game: Phaser.Game }).__game = game;
+    void import('./dev/perf').then((m) => m.installPerf(game));
+  }
   if (import.meta.env.DEV) {
     (window as unknown as { __game: Phaser.Game }).__game = game;
     void import('./dev/bot').then((m) => m.installBot(game)); // 자동 전투 측정 봇(개발 전용)

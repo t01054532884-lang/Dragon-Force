@@ -49,12 +49,13 @@ import { attackTheme, BURST_CAP } from '../data/attackThemes';
 import { type HardStageDef } from '../data/hardStages';
 import { DEATH_BURST, stageRule } from '../data/veryHardStages';
 import { fullH, offY } from '../ui/layout';
-import { playUltCutscene, playUltSweep, preloadUlt } from '../ui/UltCutscene';
+import { playUltCutscene, playUltSweep, preloadUlt, prewarmUltVideo } from '../ui/UltCutscene';
 /** 필살기 영상이 걷힌 뒤 피해·전장 연출까지 텀(ms) */
 const ULT_FX_GAP_MS = 350;
 import { getLang } from '../i18n';
 import { capeKey, makeSkinTextures, trailKey } from '../ui/skinArt';
 import { skinDef } from '../data/skins';
+import { setBattleActive } from '../systems/Cloud';
 
 /** 적 투사체(직선탄·추적 구체) */
 interface EnemyShot {
@@ -292,6 +293,9 @@ export class GameScene extends Phaser.Scene {
     // 시드: 주소에 ?seed=123 이 있으면 그 값, 아니면 무작위. 같은 시드면 적 생성·위치가 똑같이 재현된다.
     const urlSeed = Number(new URLSearchParams(location.search).get('seed'));
     this.seed = data?.seed ?? (Number.isFinite(urlSeed) && urlSeed > 0 ? urlSeed : Math.floor(Math.random() * 1e9));
+    // 앱인토스: 전투 중 서버 저장 올리기를 미룸(결과 화면·장면 종료 때 다시 허용). 다른 빌드에서는 아무 일도 안 함
+    setBattleActive(true);
+    this.events.once('shutdown', () => setBattleActive(false));
   }
 
   create(): void {
@@ -394,7 +398,7 @@ export class GameScene extends Phaser.Scene {
     // 8단계 D: 기획자 탑다운 그림(top-<id>)이 있으면 그 그림을 보이고 물리 몸체(충돌 범위 그대로)는 숨긴다
     this.fx = new BattleFx(this);
     BattleFx.quality = 1; // 판마다 보통 품질로 시작(아래 perfWatch가 필요하면 낮춤)
-    this.perf = { last: 0, frames: 0, from: 0, slow: 0, fast: 0 };
+    this.perf = { last: 0, frames: 0, from: 0, slow: 0, fast: 0, drops: 0 };
     // 맵 테마 공격 효과(B안, src/data/attackThemes.ts): 그림이 있으면 바닥 효과·탄 그림, 없으면 색만
     this.atk = attackTheme(this.stage.id);
     const decal = `atk-s${((this.stage.id - 1) % 20) + 1}`;
@@ -516,6 +520,7 @@ export class GameScene extends Phaser.Scene {
 
     this.createHud();
     this.createJoystick();
+    prewarmUltVideo(this, this.dragon.id); // 앱인토스만: 필살기 영상을 미리 열어 첫 컷신 튐을 없앰(다른 빌드는 아무 일도 안 함)
 
     this.director = new StageDirector(
       {
@@ -832,7 +837,8 @@ export class GameScene extends Phaser.Scene {
 
     const bossList = d.bosses.filter((b) => b.active);
     const boss = bossList[0] ?? null;
-    this.bossTexts.forEach((t) => t.setText(''));
+    // 보스 이름표: 예전엔 매 프레임 ''로 지웠다가 다시 써서 보스 2마리 동안 글자를 프레임마다 4번 다시 그렸음 → 안 쓰는 칸만 지움(아래)
+    let bossTextUsed = 0;
     this.bossFrames.forEach((f) => f.setVisible(false));
     if (boss) {
       // 보스: 화면 전체 너비 체력바 + 패턴 변화 지점 표시. 어려움 2마리면 반폭 막대 두 개(보스별 구분)
@@ -857,6 +863,7 @@ export class GameScene extends Phaser.Scene {
         if (two) {
           if (!this.bossTexts[k]) this.bossTexts[k] = this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '20px', color: '#ffffff', stroke: '#000000', strokeThickness: 5 }).setOrigin(0.5, 1).setScrollFactor(0).setDepth(UI_DEPTH + 1);
           this.bossTexts[k].setPosition(x0 + w / 2, framed ? 253 - 83.5 * fk - 2 : 236).setText(b.active ? `${k === 0 ? '◀' : ''}${b.def.name}${b.phase === 2 ? ' 분노' : ''}${k === 1 ? '▶' : ''}` : '처치!');
+          bossTextUsed = Math.max(bossTextUsed, k + 1);
         }
       });
       this.bossText.setText(two ? '' : `${boss.def.name}${d.enraged ? ' — 격노!' : boss.phase === 2 ? ' — 분노' : ''}`);
@@ -886,7 +893,8 @@ export class GameScene extends Phaser.Scene {
       });
       // 엘리트 여러 마리: 막대는 마리마다, 이름 줄은 너무 길어지지 않게 3줄까지
       const name = (e: Enemy | undefined) => (e ? `엘리트 ${e.eliteSlot} · ${e.def.name}` : '');
-      this.eliteText.setY(240).setLineSpacing(0).setText(name(alive[0]));
+      if (this.eliteText.lineSpacing !== 0) this.eliteText.setLineSpacing(0);
+      this.eliteText.setY(240).setText(name(alive[0]));
       for (let i = 1; i < 3; i++) {
         let t = this.eliteNames[i - 1];
         if (!t && alive[i]) {
@@ -897,6 +905,7 @@ export class GameScene extends Phaser.Scene {
         t?.setY(240 + i * ELITE_GAP).setText(name(alive[i]));
       }
     }
+    for (let k = bossTextUsed; k < this.bossTexts.length; k++) this.bossTexts[k]?.setText('');
 
     // 화면 밖 등장 위치를 가리키는 가장자리 화살표
     const cam = this.cameras.main;
@@ -919,7 +928,9 @@ export class GameScene extends Phaser.Scene {
     const sec = Math.floor(this.elapsed / 1000);
     const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     this.timeText.setText(`${fmt(sec)} / ${fmt(this.stage.durationMs / 1000)}`);
-    this.timeText.setColor(d.enraged ? '#ff8a8a' : '#ffffff');
+    // 2026-12-03(토스 잡렉): setColor·setLineSpacing은 값이 같아도 글자를 다시 그려 GPU에 올림(매 프레임 2번) → 바뀔 때만
+    const timeColor = d.enraged ? '#ff8a8a' : '#ffffff';
+    if (this.timeText.style.color !== timeColor) this.timeText.setColor(timeColor);
     this.killText.setText(`처치 ${this.kills}`);
     this.levelText.setText(`Lv.${this.level}`);
     const sh = this.shieldUntil - this.elapsed;
@@ -1190,7 +1201,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 실제 프레임 감시(2026-11-26 최적화): 2초 평균 45fps 미만이 두 번 이어지면 연출을 가볍게, 57fps 이상이 다섯 번 이어지면 되돌림 */
-  private perf = { last: 0, frames: 0, from: 0, slow: 0, fast: 0 };
+  private perf = { last: 0, frames: 0, from: 0, slow: 0, fast: 0, drops: 0 };
   private perfWatch(): void {
     const now = performance.now();
     const p = this.perf;
@@ -1207,10 +1218,14 @@ export class GameScene extends Phaser.Scene {
     p.frames = 0;
     if (fps < 45) {
       p.fast = 0;
-      if (++p.slow >= 2 && BattleFx.quality > 0.4) BattleFx.quality = 0.4;
+      if (++p.slow >= 2 && BattleFx.quality > 0.4) {
+        BattleFx.quality = 0.4;
+        p.drops++;
+      }
     } else if (fps >= 57) {
       p.slow = 0;
-      if (++p.fast >= 5 && BattleFx.quality < 1) BattleFx.quality = 1;
+      // 앱인토스(2026-12-03 잡렉): 가벼운 연출 ↔ 보통을 오가면 바뀔 때마다 다시 느려져 튐 → 한 판에 두 번 내려가면 그 판은 가볍게 유지
+      if (++p.fast >= 5 && BattleFx.quality < 1 && !(import.meta.env.VITE_PLATFORM === 'toss' && p.drops >= 2)) BattleFx.quality = 1;
     }
   }
 
@@ -1954,7 +1969,11 @@ export class GameScene extends Phaser.Scene {
     if (optional && this.popLive >= 12) return;
     const style = { fontFamily: 'sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#000', strokeThickness: 4 };
     const t = this.popPool.pop() ?? this.add.text(0, 0, '', style).setOrigin(0.5).setDepth(50);
-    t.setStyle(style).setText(text).setPosition(x, y).setAlpha(1).setVisible(true).setActive(true);
+    // 2026-12-03(토스 잡렉): 예전엔 setStyle·setText가 글자 캔버스를 두 번 그리고 GPU에 두 번 올렸음 → 스타일은 그리지 않고 바꾼 뒤 한 번만 그림(화면은 같음)
+    t.style.setStyle(style, false);
+    if (t.text !== text) t.setText(text);
+    else t.updateText();
+    t.setPosition(x, y).setAlpha(1).setVisible(true).setActive(true);
     this.popLive++;
     // 떠오름 18~28px · 450~650ms(기획 7.3)
     this.tweens.add({
@@ -2245,7 +2264,7 @@ export class GameScene extends Phaser.Scene {
       card.add(ktext(this, -140, -16, `${i + 1}. ${u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
       // 설명은 회색 한 줄만(제작자 2026-11-25: 범위·각도 같은 노란 숫자 줄은 없앰, "피해 +15%" → "피해 15% 증가")
       const desc = getLang() === 'ko' ? plainPct(u.describe(next)) : u.describe(next);
-      const dt = ktext(this, -140, 30, desc, 20, COLOR.textSub, true).setOrigin(0, 0.5).setWordWrapWidth(450).setAlign('left');
+      const dt = ktext(this, -140, 30, desc, 20, COLOR.textSub, true, false, { wordWrap: { width: 450 }, align: 'left' }).setOrigin(0, 0.5); // 줄바꿈 폭·정렬을 만들 때 넣어 한 번만 그림
       // 긴 설명(영어 새 스킬 등 3줄)이 이름과 겹치지 않게: 이름 아래에서 시작해 아래로, 글씨 조금 작게(11/30 점검)
       if (dt.height > 52) dt.setFontSize(18).setOrigin(0, 0).setY(10);
       card.add(dt);
@@ -2794,6 +2813,7 @@ export class GameScene extends Phaser.Scene {
     if (this.mode === 'result') return;
     if (this.tut) this.tutDone(); // 첫 판이 끝나면(클리어·실패·포기) 튜토리얼 완료
     this.mode = 'result';
+    setBattleActive(false);
     stopMusic(this);
     if (clear) playSfx(this, 'sfx-victory');
     else if (reason !== 'quit') playSfx(this, 'sfx-defeat');

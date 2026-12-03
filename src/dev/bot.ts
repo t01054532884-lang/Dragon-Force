@@ -218,7 +218,7 @@ function hitStats(s: Any): Record<string, Any> {
 }
 
 /** 단순 조작: 가까운 적은 피하고(엘리트·보스 가중), 보석·아이템으로 다가가고, 벽에서 멀어진다. 전용 스킬은 적이 모이면 쓴다 */
-function steer(s: Any, opt: BotOpt): void {
+export function steer(s: Any, opt: BotOpt): void {
   const px = s.player.x;
   const py = s.player.y;
   let vx = 0;
