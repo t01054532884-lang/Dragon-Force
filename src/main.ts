@@ -16,6 +16,7 @@ import { GiftScene } from './scenes/GiftScene';
 import { TitleScene } from './scenes/TitleScene';
 import { DEMO, initPlatform, platform } from './platform';
 import { installTossPerf } from './platform/tossPerf';
+import { patchFrameLimit } from './systems/frameLimit';
 import { Progress } from './systems/Progress';
 import { STORAGE_KEYS } from './systems/Progress';
 import { applySound, loadSettings, SETTINGS_KEY } from './systems/Settings';
@@ -57,6 +58,8 @@ async function boot(): Promise<void> {
   // 세로가 더 긴 화면(요즘 아이폰 약 9:19.5)은 높이를 그만큼 늘려 위아래 빈 띠가 생기지 않게 한다(src/ui/layout.ts).
   const host = document.getElementById('game');
   const height = gameHeightFor(host?.clientWidth ?? window.innerWidth, host?.clientHeight ?? window.innerHeight);
+  // 프레임 상한 시간 이중 계산 수정(1.0.7) — 출시본 1.0.3~1.0.6은 60Hz에서 게임이 1.5배 빨랐음
+  patchFrameLimit(Phaser.Core.TimeStep);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
