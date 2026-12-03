@@ -72,4 +72,18 @@
 
 ## 6. 출시용 .ait
 - `C:/Users/t0105/dragon-force-ait/dragon-force-release-perf.ait` — deploymentId `01a23c16-483f-76b4-a059-9b798c5ecf43`, 62,232,482바이트(압축 해제 dist 64.3MB < 100MB)
-- 광고 그룹 ID 없음(광고 꺼짐), `VITE_TOSS_AD_TEST` 없음, 측정 도구·SDK 흉내는 묶음에 없음 확인. ID를 받으면 `VITE_TOSS_AD_REWARDED_RUBY`·`VITE_TOSS_AD_REWARDED_REVIVE`를 넣고 다시 빌드
+- 광고 그룹 ID 없음(광고 꺼짐), `VITE_TOSS_AD_TEST` 없음, 측정 도구·SDK 흉내는 묶음에 없음 확인.
+- **광고 켠 판(2026-12-03 밤)**: `C:/Users/t0105/dragon-force-ait/dragon-force-release-perf-ads.ait` — deploymentId `01a23c22-0736-7ebd-8a55-bd119c67333d`, 62,232,691바이트(압축 해제 64.3MB), 코드는 e57a04f와 같음(c48f7a9는 시험 도구만 추가).
+  빌드: `VITE_TOSS_AD_REWARDED_RUBY=ait.v2.live.1a78de2711b24a50 VITE_TOSS_AD_REWARDED_REVIVE=ait.v2.live.3f41c6c16a2c4dd9 npm run build:toss`(ID는 저장소에 넣지 않음).
+  번들의 env 객체에 두 ID가 들어 있고 `VITE_TOSS_AD_TEST` 키는 없음, 광고 ID 함수는 `(env, devBuild=false)`로 불려 시험 ID는 쓰이지 않음.
+- 광고 실패 확인(`scripts/perf/adcheck.mjs`, SDK 흉내 `?ad=` 모드, 실제 ID로 흉내만 — 실제 광고 요청 없음):
+
+| 상황 | 쓰러졌을 때 | 부활 버튼 | 상점 루비 광고 | 게임 루프 |
+|---|---|---|---|---|
+| 불러오기 실패(loadfail) | 부활 창 없이 바로 결과 화면 | — | "지금 볼 수 있는 광고가 없어요" 안내 | 계속 돎, 예외 0 |
+| SDK 호출 예외(throw) | 바로 결과 화면 | — | 같은 안내 | 계속 돎, 예외 0 |
+| 보여 주기 실패(showfail) | 부활 창 | "광고를 불러오지 못했어요" → 결과 보기 누르면 결과 화면 | "광고를 불러오지 못했어요" | 계속 돎, 예외 0 |
+| 정상(ok) | 부활 창 | 부활(HP 100/100), 전투 계속 | 루비 100 "광고 보상!" | 계속 돎 |
+
+  자리별 ID: 부활은 `…3f41c6c16a2c4dd9`, 루비는 `…1a78de2711b24a50`으로 불러오고 보여 줌(흉내 기록). 실패 뒤 다시 불러오기는 1분 → 2분 → … 최대 10분.
+  남은 위험: 토스 SDK가 광고를 띄운 뒤 아무 이벤트도 보내지 않으면(닫힘·실패 모두 없음) 부활 창의 버튼이 기다리는 상태로 남음 — 실기기에서 광고 닫기까지 한 번 확인 필요.
