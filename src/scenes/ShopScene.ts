@@ -234,7 +234,7 @@ export class ShopScene extends Phaser.Scene {
     this.sectionY.ruby = y0;
     this.section(y0, 'ui-ruby', '루비 구매', '보너스 루비 포함');
     // 광고 보고 루비(2026-11-26): 둘째 줄 빈자리(상품 5개 → 3+2)에 광고 칸을 넣어 3+3
-    const withAd = ads.supported();
+    const withAd = ads.supported('ruby');
     if (withAd) this.adRubyCard(360 + 230, y0 + 160 + 250, 216, 236);
     RUBY_PRODUCTS.forEach((def, i) => {
       const row = Math.floor(i / 3);
@@ -278,7 +278,7 @@ export class ShopScene extends Phaser.Scene {
     card.add(text(this, -196, 18, `골드 ${FREE_DAILY_GIFT.gold.toLocaleString()} + 루비 ${FREE_DAILY_GIFT.rubies}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
     const fb = button(this, 360 + 236, y, 160, 62, got ? '내일 또' : '무료 받기', () => this.claimFree(), { kind: got ? 'secondary' : 'growth', size: TYPE.caption });
     fb.setEnabled(!got);
-    if (!ads.supported()) return y + 110;
+    if (!ads.supported('ruby')) return y + 110;
     // 토스판: 광고 보고 루비 100(하루 1번) — 루비 구매 칸이 없으니 무료 선물 아래 넓은 칸으로
     const ay = y + 146;
     const adGot = adRubyClaimed(p, gameNow());
@@ -366,7 +366,7 @@ export class ShopScene extends Phaser.Scene {
   private watchAdRuby(): void {
     if (this.dragged || this.payBusy) return;
     if (adRubyClaimed(Progress.load(), gameNow())) return toast(this, '오늘은 이미 받았어요', COLOR.textSub);
-    if (!ads.ready()) return toast(this, '지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 시도해 주세요', COLOR.textSub);
+    if (!ads.ready('ruby')) return toast(this, '지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 시도해 주세요', COLOR.textSub);
     this.payBusy = true;
     void ads.show('ruby').then((r) => {
       this.payBusy = false;

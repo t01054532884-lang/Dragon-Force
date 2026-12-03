@@ -2469,7 +2469,7 @@ export class GameScene extends Phaser.Scene {
     this.deathFx(() => {
       if (!this.sys.isActive() || this.mode !== 'revive') return;
       // 광고를 지금 바로 보여 줄 수 있을 때만 창을 띄운다(AdMob 승인 전·광고 재고 없음이면 바로 결과로)
-      if (this.revived || !ads.ready()) return this.fail('dead');
+      if (this.revived || !ads.ready('revive')) return this.fail('dead');
       this.time.paused = true;
       this.drawRevive();
     });
@@ -2533,7 +2533,7 @@ export class GameScene extends Phaser.Scene {
 
   private doRevive(): void {
     if (this.reviveBusy || this.mode !== 'revive') return;
-    if (!ads.ready()) return this.drawRevive('지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 눌러 주세요');
+    if (!ads.ready('revive')) return this.drawRevive('지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 눌러 주세요');
     this.reviveBusy = true;
     void ads.show('revive').then((r) => {
       this.reviveBusy = false;
