@@ -2318,5 +2318,20 @@ export const EN: Record<string, string> = {
  "랭킹": "Ranking",
  "친구에게 공유": "Invite friends",
  "드래곤 특공대에서 같이 드래곤을 키워요!": "Let's raise dragons together in Dragon Force!",
- "{0}! 토스 포인트 {1}원을 받았어요": "{0}! You received {1} Toss points"
+ "{0}! 토스 포인트 {1}원을 받았어요": "{0}! You received {1} Toss points",
+ "코드는 영문과 숫자 4~20자예요": "Codes are 4–20 letters and numbers",
+ "없는 코드예요. 다시 확인해 주세요": "That code doesn't exist. Please check it",
+ "지금은 쓸 수 없는 코드예요": "This code can't be used right now",
+ "아직 쓸 수 없는 코드예요": "This code isn't available yet",
+ "사용 기간이 끝난 코드예요": "This code has expired",
+ "선착순이 모두 끝난 코드예요": "This code has run out",
+ "이미 코드 보상을 받은 계정이에요(계정당 한 번)": "This account already received a code reward (once per account)",
+ "지금은 코드를 쓸 수 없어요. 잠시 뒤 다시 시도해 주세요": "Codes can't be used right now. Please try again later",
+ "코드 입력": "Enter code",
+ "추천 코드 입력": "Enter promo code",
+ "예: DRAGON2200": "e.g. DRAGON2200",
+ "{0} {1}개가 선물함에 도착했어요": "{1} {0} arrived in your Mailbox",
+ "추천 코드 보상": "Promo code reward",
+ "추천 코드 {0}": "Promo code {0}",
+ "확인하는 중…": "Checking…"
 };

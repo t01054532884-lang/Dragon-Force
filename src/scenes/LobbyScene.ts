@@ -7,7 +7,7 @@ import { cpVerdict, recommendedCp } from '../data/power';
 import { stageRule } from '../data/veryHardStages';
 import { attendanceActive, attendedToday, pendingDifficultyUnlock, CHEST_TIERS, claimableMissions, claimableStageBoxes, eventActive, eventState, progressPct, Progress, spinsAvailable, stageChestState, stageReach } from '../systems/Progress';
 import { loadout } from '../systems/Loadout';
-import { pendingGifts, staminaNow } from '../systems/Mailbox';
+import { GIFT_LABEL, pendingGifts, staminaNow } from '../systems/Mailbox';
 import { STAMINA, formatLeft, nextRegenIn } from '../systems/Stamina';
 import { devMode, devQuery, gameNow } from '../ui/widgets';
 import { enterBattle } from '../ui/entry';
@@ -42,6 +42,8 @@ import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/a
 import { fullH } from '../ui/layout';
 import { CASH_SHOP, priceKrw, purchases } from '../systems/Purchases';
 import { tossGrowth } from '../systems/tossGrowthRef';
+import { redeem, redeemAvailable, redeemFailText } from '../systems/RedeemCode';
+import { openCodeInput } from '../ui/codeInput';
 import { rotationIndex, syncSkinBoard } from '../systems/Skins';
 import { SKIN_ROULETTE } from '../data/skins';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
@@ -656,7 +658,11 @@ export class LobbyScene extends Phaser.Scene {
       m.body(text(this, -240, 50, '연결하면 기기를 바꾸거나 앱을 다시 설치해도 이어서 할 수 있어요', 15, COLOR.textDim, true).setOrigin(0, 0.5));
     } else link.root.destroy();
     m.body(text(this, -240, 82, `☁ ${cloudLine()}`, 15, cloud.status === 'error' || cloud.status === 'conflict' ? COLOR.danger : COLOR.textSub, true).setOrigin(0, 0.5));
-    m.body(button(this, 0, 140, 300, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
+    // 추천 코드(쿠폰, 2026-12-03 제작자 지시): 서버에 연결되는 빌드에서만 — 계정 삭제 옆
+    if (redeemAvailable()) {
+      m.body(button(this, -145, 140, 260, 66, '코드 입력', () => this.openRedeem(), { kind: 'primary', size: TYPE.caption }).root);
+      m.body(button(this, 145, 140, 260, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
+    } else m.body(button(this, 0, 140, 300, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
     // 처리방침·약관(애플 심사 5.1.1(i): 앱 안에서 처리방침을 열 수 있어야 함). 영어 모드면 -en 페이지. 토스는 외부 링크 금지라 뺌
     if (PLATFORM !== 'toss') {
       const legal = (page: string) => () => window.open(`${LEGAL_BASE}${page}${st.lang === 'en' ? '-en' : ''}.html`, '_system');
@@ -701,6 +707,24 @@ export class LobbyScene extends Phaser.Scene {
       }, { kind: 'primary', size: TYPE.body }).root,
     );
     this.settingsUi = m;
+  }
+
+  /** 추천 코드 입력 → 서버 확인 → 선물함에 보상(계정당 한 번) */
+  private openRedeem(): void {
+    this.closeSettings();
+    openCodeInput({
+      title: '추천 코드 입력',
+      placeholder: '예: DRAGON2200',
+      submit: async (v) => {
+        const r = await redeem(v);
+        if (!r.ok) return redeemFailText(r.reason);
+        if (this.sys.isActive()) {
+          this.toast(`${GIFT_LABEL[r.gift.kind].name} ${r.gift.amount.toLocaleString()}개가 선물함에 도착했어요`);
+          this.time.delayedCall(1200, () => this.scene.restart());
+        }
+        return null;
+      },
+    });
   }
 
   /** 계정 삭제 확인: 모든 진행·루비가 사라지고 되돌릴 수 없음을 알리고 한 번 더 확인 */

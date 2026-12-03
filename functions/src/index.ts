@@ -31,6 +31,7 @@ import {
 } from '../../src/data/iap';
 import { exchangeAnonCode, getOrderStatus, TossApiError, type MtlsCred } from './tossApi';
 import { promoById, promoMayGrant, promoReady, promoStatusOf, type PromoStatus } from '../../src/data/promo';
+import { checkCodeDef, normalizeCode, type CodeDef, type RedeemGift, type RedeemResult } from '../../src/data/redeem';
 import { boardSlots, drawSlot, syncBoard, type BoardState, type ServerSkinState, type ServerSpin } from '../../src/data/skinRoulette';
 
 initializeApp();
@@ -267,6 +268,35 @@ export const iapHistory = onCall(async (req): Promise<IapHistoryItem[]> => {
     .sort((a, b) => b.purchasedAt - a.purchasedAt)
     .slice(0, 100)
     .map((e) => ({ id: e.id, productId: e.productId, purchasedAt: e.purchasedAt, refunded: !!e.refunded }));
+});
+
+// ───────────────────────── 추천 코드(쿠폰, 2026-12-03 제작자 지시, docs/REDEEM_CODE.md) ─────────────────────────
+// codes/{코드}: { active, kind, amount, startAt?, endAt?, maxUses?, used } — 운영자가 Firestore 콘솔에서 만든다
+// redemptions/{uid}: 계정당 1번(어떤 코드든). 같은 계정이 같은 코드를 다시 넣으면 같은 보상을 다시 돌려준다
+//   → 앱이 선물함 저장 전에 꺼졌어도 다시 받을 수 있고, 선물 id('code:<코드>')가 같아 두 번 들어가지는 않는다
+// 서버는 보상 내용만 정하고, 앱은 그 내용을 선물함에 넣는다(앱 혼자 지급하지 않음). 게임 재화만(결제 상품 없음)
+const CODES = 'codes';
+const REDEMPTIONS = 'redemptions';
+
+export const redeemCode = onCall(async (req): Promise<RedeemResult> => {
+  const uid = requireUid(req.auth);
+  const code = normalizeCode((req.data as { code?: unknown })?.code);
+  if (!code) return { ok: false, reason: 'format' };
+  const codeRef = db.collection(CODES).doc(code);
+  const redRef = db.collection(REDEMPTIONS).doc(uid);
+  return db.runTransaction(async (tx): Promise<RedeemResult> => {
+    const [red, def] = await Promise.all([tx.get(redRef), tx.get(codeRef)]);
+    if (red.exists) {
+      // 같은 코드를 다시: 같은 보상을 돌려줌(선물함 중복 방지는 앱의 선물 id) · 다른 코드: 계정당 한 번
+      const prev = red.get('gift') as RedeemGift | undefined;
+      return prev && red.get('code') === code ? { ok: true, gift: prev, again: true } : { ok: false, reason: 'used' };
+    }
+    const c = checkCodeDef(code, def.exists ? (def.data() as CodeDef) : undefined, Date.now());
+    if (!c.ok) return c;
+    tx.create(redRef, { uid, code, gift: c.gift, at: FieldValue.serverTimestamp() });
+    tx.update(codeRef, { used: FieldValue.increment(1) });
+    return { ok: true, gift: c.gift };
+  });
 });
 
 // ───────────────────────── 앱인토스 프로모션(토스 포인트) 중복 방지(2026-12-03, docs/TOSS_GROWTH.md) ─────────────────────────
