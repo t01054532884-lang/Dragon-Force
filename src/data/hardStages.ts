@@ -120,6 +120,20 @@ const ROWS: Row[] = [
   ['꿈의 종언', 2.0, 0.7, 1.4, 1.5, [2, 2], 1, 1, { eliteEcho: true, bossPhaseHaste: 0.15, finale: true, eliteStaggerMs: 1500 }, '3페이즈 최종보스 · 엘리트 지연 2차 공격'],
 ];
 
+/**
+ * 어려움 전투 길이 보정(AI 1차안, 자동 측정 2026-11-21): 시작 스킬 3장 덕분에 쉬움 진행표 그대로면 목표(4~10분)보다 1~3분 빨랐다.
+ * 웨이브 처치 목표 ×1.3, "단독 어려움 보스" 체력 = 쉬움 보스 × 적 체력 배율 × 1.25, 엘리트 × 1.15. 늦은 등장 시각·제한시간은 쉬움과 같다.
+ */
+export const HARD_PACE = { waveKills: 1.3, bossHp: 1.25, eliteHp: 1.15 };
+
+/**
+ * 21~30 어려움·매우 어려움 보정(1.0.7 봇 측정): 표 값만으로는 권장 전투력 영웅이 보스를 약 100초에 잡고 14/14 클리어(너무 쉬움).
+ * 보스 체력(진행 보정 bossHp에 곱함)·엘리트 체력 ×1.8·적 피해 ×1.4. 25단계는 챕터 보스(×1.8)라 낮게, 30단계는 3페이즈라 높게.
+ */
+export const S2_HARD_BOSS: Record<number, number> = { 21: 2.5, 22: 2.5, 23: 2.4, 24: 2.5, 25: 1.9, 26: 2.4, 27: 2.5, 28: 2.4, 29: 2.5, 30: 3.0 };
+export const S2_HARD_ELITE = 1.8;
+export const S2_HARD_DMG = 1.4;
+
 export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg, elites, bosses, bossHp, mech, text], i) => ({
   stageId: i + 1,
   title,
@@ -135,6 +149,7 @@ export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg
   specialMechanic: mech,
   mechanicText: text,
   clearReward: { rubies: RUBY + (MILESTONE[i + 1] ?? 0), milestone: !!MILESTONE[i + 1] },
+  ...(i >= 20 ? { enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1], eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE } } : {}),
 }));
 
 /**
@@ -145,11 +160,6 @@ export const REC_UP = { mult: 1.2, easyFrom: 6 };
 
 export const hardStage = (stageId: number): HardStageDef => HARD_STAGES[Math.max(1, Math.min(HARD_STAGES.length, stageId)) - 1];
 
-/**
- * 어려움 전투 길이 보정(AI 1차안, 자동 측정 2026-11-21): 시작 스킬 3장 덕분에 쉬움 진행표 그대로면 목표(4~10분)보다 1~3분 빨랐다.
- * 웨이브 처치 목표 ×1.3, "단독 어려움 보스" 체력 = 쉬움 보스 × 적 체력 배율 × 1.25, 엘리트 × 1.15. 늦은 등장 시각·제한시간은 쉬움과 같다.
- */
-export const HARD_PACE = { waveKills: 1.3, bossHp: 1.25, eliteHp: 1.15 };
 
 /** 어려움 반복 클리어 골드 배율(원문 "일반 대비 약 1.5배") — 최초 클리어 보상은 따로 */
 export const HARD_GOLD_MULT = 1.5; // = DIFFICULTY_REWARD.hard.gold(economy.ts)
