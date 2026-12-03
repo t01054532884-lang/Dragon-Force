@@ -2,10 +2,10 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { STAGES } from '../data/stages';
 import { DRAGONS, ELEMENT_LABEL, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
-import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_RELEASED, DIFFICULTY_UNLOCK_AT, maxStage, type Difficulty } from '../data/economy';
+import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_RELEASED, DIFFICULTY_UNLOCK_AT, maxStage, STAGE_COUNT, type Difficulty } from '../data/economy';
 import { cpVerdict, recommendedCp } from '../data/power';
 import { stageRule } from '../data/veryHardStages';
-import { attendanceActive, attendedToday, pendingDifficultyUnlock, CHEST_TIERS, claimableMissions, claimableStageBoxes, eventActive, eventState, progressPct, Progress, spinsAvailable, stageChestState, stageReach } from '../systems/Progress';
+import { attendanceActive, attendedToday, pendingDifficultyUnlock, CHEST_TIERS, claimableMissions, claimableStageBoxes, eventActive, eventState, clearedS1, progressPct, Progress, spinsAvailable, stageChestState, stageReach } from '../systems/Progress';
 import { loadout } from '../systems/Loadout';
 import { GIFT_LABEL, pendingGifts, staminaNow } from '../systems/Mailbox';
 import { STAMINA, formatLeft, nextRegenIn } from '../systems/Stamina';
@@ -166,7 +166,10 @@ export class LobbyScene extends Phaser.Scene {
     // ── 날개 배너: 단계 이름 · 난이도 · 진행도
     const s0 = STAGES.find((st) => st.id === this.stageId);
     wingBanner(this, 360, 222, 430, `${this.stageId}단계 · ${s0 ? s0.name : '준비 중'}`, {
-      sub: `${DIFFICULTY_LABEL[curDiff]} · 왕국 정복 ${p.difficulty[curDiff].cleared.length}/${maxStage(curDiff)} (${progressPct(p, curDiff)}%)`,
+      // 1~20 진행도(%)는 그대로, 21~30은 따로 센다(예전엔 "24/30 (100%)"처럼 섞여 보였음 — 1.0.7)
+      sub: maxStage(curDiff) > STAGE_COUNT
+        ? `${DIFFICULTY_LABEL[curDiff]} · 왕국 정복 ${progressPct(p, curDiff)}% · 천공 균열 ${p.difficulty[curDiff].cleared.filter((n) => n > STAGE_COUNT).length}/${maxStage(curDiff) - STAGE_COUNT}`
+        : `${DIFFICULTY_LABEL[curDiff]} · 왕국 정복 ${clearedS1(p, curDiff)}/${STAGE_COUNT} (${progressPct(p, curDiff)}%)`,
       // 어려움이면 배너 문장을 어려움 배지로(badge-hard, 요청서 6 ⑤)
       emblem: curDiff === 'hard' && this.textures.exists('badge-hard') ? 'badge-hard' : curDiff === 'extreme' && this.textures.exists('badge-extreme') ? 'badge-extreme' : 'ic-banner', // 매우 어려움 배지(2026-11-27 Higgsfield)
     });
