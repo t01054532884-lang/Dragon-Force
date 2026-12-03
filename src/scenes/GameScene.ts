@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { makeTextures } from '../textures';
-import { ENEMIES, HIT_CAP, type EnemyKind } from '../data/enemies';
+import { ENEMIES, HIT_CAP, HIT_CAP_S2_NORMAL, type EnemyKind } from '../data/enemies';
 import { BASE_STATS, M, xpToNext, type RunStats } from '../data/stats';
 import { BOSS_ESCORT, MID_EASE, REWARD, STAGES, type StageData } from '../data/stages';
 import { BASIC_TAGS, evoBonusOffer, evoMaterialFor, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
@@ -2465,7 +2465,7 @@ export class GameScene extends Phaser.Scene {
     }
     // 상한 기준 = 연구소 강화 전 최대 HP(기본 + 전투 중 패시브). 연구소 Lv.0이면 4단계와 똑같다.
     // 맵 기믹(근접 피해·방해 요소)도 한 번에 최대 HP의 20%까지(봇 측정 2026-11-25: 상한이 없어 0.5초 만에 HP가 다 닳는 구간이 있었음)
-    const cap = src ? HIT_CAP[src.rank] * (this.stats.maxHp - this.permHpBonus) : mapKind ? BURST_CAP.mapHit * (this.stats.maxHp - this.permHpBonus) : Infinity;
+    const cap = src ? (src.rank === 'normal' && this.stage.id > 20 ? HIT_CAP_S2_NORMAL : HIT_CAP[src.rank]) * (this.stats.maxHp - this.permHpBonus) : mapKind ? BURST_CAP.mapHit * (this.stats.maxHp - this.permHpBonus) : Infinity;
     // 받는 피해 감소: 드래곤 특성·장비(damageTaken) × 전용 액티브(신성한 가호·대지의 수호) × 고대의 보호막
     const aegis = 1; // 고대의 보호막은 룬(받는 피해 감소)으로 바뀌어 능력치에 이미 들어감
     // 약화된 적(샌드 모래 산탄)은 주는 피해가 줄고, 샌드 특성은 약화된 적에게 받는 피해를 한 번 더 줄인다
