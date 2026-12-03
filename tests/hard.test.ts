@@ -8,8 +8,8 @@ import { defaultProgress, sanitize, settleRun } from '../src/systems/Progress';
 
 describe('어려움 1~20단계 데이터(기획서 v1.0)', () => {
   it('20단계 모두, 원문 권장 전투력 배율 ×1.50 → ×2.00', () => {
-    expect(HARD_STAGES).toHaveLength(20);
-    expect(HARD_STAGES.map((h) => h.recommendedPowerMultiplier)).toEqual([1.5, 1.5, 1.55, 1.55, 1.6, 1.6, 1.65, 1.65, 1.7, 1.7, 1.75, 1.75, 1.8, 1.8, 1.85, 1.85, 1.9, 1.9, 1.95, 2.0]);
+    expect(HARD_STAGES).toHaveLength(30); // 21~30(1.0.7)은 tests/season2.test.ts
+    expect(HARD_STAGES.slice(0, 20).map((h) => h.recommendedPowerMultiplier)).toEqual([1.5, 1.5, 1.55, 1.55, 1.6, 1.6, 1.65, 1.65, 1.7, 1.7, 1.75, 1.75, 1.8, 1.8, 1.85, 1.85, 1.9, 1.9, 1.95, 2.0]);
     // 예: 쉬움 10단계 1,550 → 어려움 ×1.70 × 1.2(2026-11-27 권장 상향) = 3,162
     expect(recommendedCp(10, 'hard')).toBe(Math.round(RECOMMENDED_EASY[9] * 1.7 * 1.2));
     expect(recommendedCp(10, 'easy')).toBe(Math.round(RECOMMENDED_EASY[9] * 1.2));
@@ -27,7 +27,7 @@ describe('어려움 1~20단계 데이터(기획서 v1.0)', () => {
     expect(hardStage(1).eliteSpawnCount).toEqual([1, 1]);
     expect(hardStage(2).eliteSpawnCount).toEqual([1, 2]);
     const two = HARD_STAGES.filter((h) => h.bossSpawnCount === 2).map((h) => h.stageId);
-    expect(two).toEqual([5, 10, 14, 17, 19, 20]);
+    expect(two).toEqual([5, 10, 14, 17, 19, 20, 23, 26, 28]);
     for (const h of HARD_STAGES) {
       if (h.bossSpawnCount === 2) {
         expect(h.bossHpMultiplier).toBeGreaterThanOrEqual(0.6);
@@ -58,7 +58,8 @@ describe('어려움 보상·기록', () => {
     expect(a.rewards.find((r) => r.id === 'hard-first:5')?.rubies).toBe(hardStage(5).clearReward.rubies); // 업적 루비는 따로
     expect(hardStage(5).clearReward.rubies).toBe(100); // v1.1: 단계마다 100
     expect(hardStage(20).clearReward.rubies).toBe(400); // 20단계 100 + 장식 대체 300
-    expect(HARD_STAGES.reduce((a, h) => a + h.clearReward.rubies, 0)).toBe(2300);
+    expect(HARD_STAGES.slice(0, 20).reduce((a, h) => a + h.clearReward.rubies, 0)).toBe(2300);
+    expect(HARD_STAGES.reduce((a, h) => a + h.clearReward.rubies, 0)).toBe(4400); // 21~30: 100씩 + 25단계 300 · 30단계 800
     expect(a.progress.difficulty.hard.best?.['5']).toBe(300_000);
     const b = settleRun(a.progress, 'h2', 0, 6, { ...run, elapsedMs: 280_000 });
     expect(b.progress.rubies).toBe(a.progress.rubies); // 반복 클리어엔 루비 없음

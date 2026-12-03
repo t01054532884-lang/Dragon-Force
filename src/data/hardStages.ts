@@ -82,7 +82,7 @@ const ELITE_EACH = 0.75;
  * 20단계는 장식 시스템 전까지 장식 대신 추가 300(제안) → 20단계 합계 2,300
  */
 const RUBY = 100;
-const MILESTONE: Record<number, number> = { 20: 300 };
+const MILESTONE: Record<number, number> = { 20: 300, 25: 300, 30: 800 }; // 25·30(기획서 v0.3 4-3 제안)
 
 type Row = [title: string, rec: number, arena: number, hp: number, dmg: number, elites: [number, number], bosses: 1 | 2, bossHp: number, mech: HardMechanics, text: string];
 const ROWS: Row[] = [
@@ -106,6 +106,18 @@ const ROWS: Row[] = [
   ['최후의 생존', 1.9, 0.72, 1.28, 1.37, [2, 2], 1, 1, { bossEcho: true, eliteStaggerMs: 1500 }, '보스 일부 공격 연속 2회'],
   ['최종 관문', 1.95, 0.7, 1.3, 1.4, [2, 2], 2, 0.6, { bossRoleSplit: true, bossKillHaste: 0.15, eliteStaggerMs: 1500 }, '보스 2마리 서로 다른 패턴 · 한 마리 처치 시 +15%'],
   ['드래곤의 최종 시련', 2.0, 0.7, 1.3, 1.45, [2, 2], 2, 0.65, { bossRoleSplit: true, finalEnrage: 0.15, finale: true, eliteStaggerMs: 1500 }, '보스 2마리 · 50% 강화 · 한 마리 처치 시 최종 광폭화'],
+  // 21~30 천공 균열 지대(기획팀 21~30 기획서 v0.3 4-2·4-4, 1.0.7 제작자 12/3 "어려움·매우 어려움도"): 권장 = 쉬움 기준값 × 2.0 × 1.2,
+  // 적 체력 +0.01·공격력 +0.005/단계. 기획서의 새 환경 기믹(바람·밀물·모래 침식 등)은 다음 — 지금은 1~20에서 만든 기믹을 겹쳐 씀. 보스 2마리 = 23·26·28
+  ['폭풍의 해안', 2.0, 0.7, 1.31, 1.455, [2, 2], 1, 1, { bossPhaseHaste: 0.1, eliteStaggerMs: 1500 }, '보스 HP 50% 이하 공격 간격 −10%'],
+  ['소용돌이 협공', 2.0, 0.7, 1.32, 1.46, [2, 2], 1, 1, { bossAreaMult: 1.1, eliteStaggerMs: 1500 }, '보스 공격 범위 +10%(예고 시간 그대로)'],
+  ['심해의 쌍왕', 2.0, 0.7, 1.33, 1.465, [2, 2], 2, 0.65, { bossRoleSplit: true, bossKillHaste: 0.1, eliteStaggerMs: 1500 }, '보스 2마리: 근거리·원거리 · 한 마리 처치 시 +10%'],
+  ['번개의 공명', 2.0, 0.7, 1.34, 1.47, [2, 2], 1, 1, { eliteEnrage: { at: 0.5, haste: 0.1 }, eliteStaggerMs: 1500 }, '엘리트 HP 50% 이하 공격 주기 −10%(붉은 오라)'],
+  ['유리 관문', 2.0, 0.7, 1.35, 1.475, [2, 2], 1, 1, { bossThresholdAoe: [0.7, 0.4], eliteStaggerMs: 1500 }, '보스 HP 70%·40%에서 범위 공격(안전지대 있음)'],
+  ['신기루 쌍왕', 2.0, 0.7, 1.36, 1.48, [2, 2], 2, 0.65, { bossKillHaste: 0.1, eliteStaggerMs: 1500 }, '보스 2마리 · 한 마리 처치 시 남은 보스 공격속도 +10%'],
+  ['정오의 가속', 2.0, 0.7, 1.37, 1.485, [2, 2], 1, 1, { bossEnrage: { at: 0.4, haste: 0.15 }, eliteStaggerMs: 1500 }, '보스 HP 40% 이하 광폭화(공격속도 +15%)'],
+  ['왕릉의 쌍둥이', 2.0, 0.7, 1.38, 1.49, [2, 2], 2, 0.6, { bossRoleSplit: true, bossKillHaste: 0.15, eliteStaggerMs: 1500 }, '보스 2마리 서로 다른 패턴 · 한 마리 처치 시 +15%'],
+  ['뒤집힌 탄막', 2.0, 0.7, 1.39, 1.495, [2, 2], 1, 1, { fanShots: 2, eliteStaggerMs: 1500 }, '보스 원거리 공격이 부채꼴로(+2발)'],
+  ['꿈의 종언', 2.0, 0.7, 1.4, 1.5, [2, 2], 1, 1, { eliteEcho: true, bossPhaseHaste: 0.15, finale: true, eliteStaggerMs: 1500 }, '3페이즈 최종보스 · 엘리트 지연 2차 공격'],
 ];
 
 export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg, elites, bosses, bossHp, mech, text], i) => ({
@@ -131,7 +143,7 @@ export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg
  */
 export const REC_UP = { mult: 1.2, easyFrom: 6 };
 
-export const hardStage = (stageId: number): HardStageDef => HARD_STAGES[Math.max(1, Math.min(20, stageId)) - 1];
+export const hardStage = (stageId: number): HardStageDef => HARD_STAGES[Math.max(1, Math.min(HARD_STAGES.length, stageId)) - 1];
 
 /**
  * 어려움 전투 길이 보정(AI 1차안, 자동 측정 2026-11-21): 시작 스킬 3장 덕분에 쉬움 진행표 그대로면 목표(4~10분)보다 1~3분 빨랐다.

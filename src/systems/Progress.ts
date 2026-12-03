@@ -323,6 +323,12 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
       ),
     };
   }
+  // 깬 단계의 다음 단계는 열려 있어야 함(1.0.7: 1.0.6까지 20단계를 깬 저장은 21이 안 열려 있음)
+  for (const k of DIFFICULTIES) {
+    const dp = difficulty[k];
+    const add = dp.cleared.map((s) => s + 1).filter((s) => s <= maxStage(k) && !dp.unlocked.includes(s));
+    if (add.length) difficulty[k] = { ...dp, unlocked: [...dp.unlocked, ...add].sort((a, b) => a - b) };
+  }
   // 쉬움은 항상 1단계부터. 4·5단계 저장의 해금 목록도 합친다.
   const legacyUnlocked = ints(raw.unlockedStages, 1, STAGE_COUNT);
   difficulty.easy.unlocked = [...new Set([1, ...difficulty.easy.unlocked, ...legacyUnlocked])].sort((a, b) => a - b);

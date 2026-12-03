@@ -5,7 +5,7 @@ import { chapterOf } from '../src/data/season1';
 import { SEASON2_STAGE_ROWS, SEASON2_WAVES } from '../src/data/season2';
 import { recommendedCp } from '../src/data/power';
 import { maxStage, STAGE_COUNT } from '../src/data/economy';
-import { progressPct, clearedS1, type PlayerProgress } from '../src/systems/Progress';
+import { progressPct, clearedS1, sanitize, defaultProgress, type PlayerProgress } from '../src/systems/Progress';
 import { leaderboardScore } from '../src/data/leaderboard';
 
 // 21~30단계(기획서 v0.3, 1.0.7 제작자 12/3: 쉬움 먼저 — 어려움·매우 어려움 21~30은 숨김)
@@ -44,14 +44,17 @@ describe('21~30단계 데이터', () => {
     expect(rankHpMult(st(30), 'boss')).toBe(2.0);
     expect(rankHpMult(st(21), 'boss')).toBe(1.3);
   });
-  it('권장 전투력(쉬움) 3,096 … 3,960, 어려움·매우 어려움은 20단계까지', () => {
+  it('권장 전투력 쉬움 3,096 … 3,960 · 어려움 = 쉬움 기준 × 2.0 × 1.2 · 매우 어려움 = 어려움 × 1.05, 세 난이도 모두 30단계', () => {
     expect(recommendedCp(20, 'easy')).toBe(3000);
     expect(recommendedCp(21, 'easy')).toBe(3096);
     expect(recommendedCp(25, 'easy')).toBe(3480);
     expect(recommendedCp(30, 'easy')).toBe(3960);
     expect(maxStage('easy')).toBe(30);
-    expect(maxStage('hard')).toBe(20);
-    expect(maxStage('extreme')).toBe(20);
+    expect(maxStage('hard')).toBe(30);
+    expect(maxStage('extreme')).toBe(30);
+    expect(recommendedCp(21, 'hard')).toBe(6192);
+    expect(recommendedCp(30, 'hard')).toBe(7920);
+    for (let s = 21; s <= 30; s++) expect(recommendedCp(s, 'extreme')).toBeGreaterThan(recommendedCp(s, 'hard'));
   });
   it('30단계 최종보스 3페이즈(66% → 33%)', () => {
     const b = ENEMIES.somnir;
@@ -66,5 +69,15 @@ describe('21~30단계 데이터', () => {
   });
   it('리더보드: 쉬움 30단계보다 어려움 1단계가 위', () => {
     expect(leaderboardScore('hard', 1, 0)).toBeGreaterThan(leaderboardScore('easy', 30, 999_000));
+  });
+  it('1.0.6까지 20단계를 깬 저장: 불러오면 21단계가 열림(세 난이도), 안 깬 난이도는 그대로', () => {
+    const all20 = Array.from({ length: 20 }, (_, i) => i + 1);
+    const p0 = defaultProgress();
+    const raw = { ...p0, difficulty: { ...p0.difficulty, easy: { ...p0.difficulty.easy, unlocked: all20, cleared: all20 }, hard: { ...p0.difficulty.hard, unlocked: all20, cleared: all20 } } };
+    const p = sanitize(JSON.parse(JSON.stringify(raw)));
+    expect(p.difficulty.easy.unlocked).toContain(21);
+    expect(p.difficulty.hard.unlocked).toContain(21);
+    expect(p.difficulty.easy.unlocked).not.toContain(22);
+    expect(p.difficulty.extreme.unlocked).not.toContain(21);
   });
 });

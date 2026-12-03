@@ -76,7 +76,8 @@ export class StageDirector {
 
   /** 1.0.5 쉬움 15~19단계 완화(MID_EASE): 어려움이면 1 */
   private midEase(k: 'normalDmg' | 'eliteHp' | 'bossHp' | 'eliteDmg' | 'bossDmg'): number {
-    return this.hard ? 1 : (MID_EASE[k][this.stage.id] ?? 1);
+    // 1~20 완화(15·18단계)는 쉬움만. 21~30 보스 체력·적 피해 보정(1.0.7)은 단계 자체 보정이라 세 난이도 공통
+    return this.hard && this.stage.id <= 20 ? 1 : (MID_EASE[k][this.stage.id] ?? 1);
   }
 
   /** 이 판의 적 피해 배율(스테이지 × 난이도) — 장애물 기믹도 같은 배율 */

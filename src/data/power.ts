@@ -31,7 +31,7 @@ const DIFF_MULT: Record<Difficulty, number> = { easy: 1, hard: 1.5, extreme: 2.2
  * 매우 어려움 = 어려움 × 1.05(표에 이미 곱해 둠).
  */
 export function recommendedCp(stageId: number, d: Difficulty): number {
-  const s = Math.max(1, Math.min(d === 'easy' ? RECOMMENDED_EASY.length : 20, stageId));
+  const s = Math.max(1, Math.min(RECOMMENDED_EASY.length, stageId));
   const m = d === 'hard' ? hardStage(s).recommendedPowerMultiplier * REC_UP.mult
     : d === 'extreme' ? veryHardStage(s).recommendedPowerMultiplier
     : DIFF_MULT[d] * (s >= REC_UP.easyFrom ? REC_UP.mult : 1);
