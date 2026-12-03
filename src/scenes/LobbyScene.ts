@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { STAGES } from '../data/stages';
 import { DRAGONS, ELEMENT_LABEL, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
-import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_RELEASED, DIFFICULTY_UNLOCK_AT, STAGE_COUNT, type Difficulty } from '../data/economy';
+import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_RELEASED, DIFFICULTY_UNLOCK_AT, maxStage, type Difficulty } from '../data/economy';
 import { cpVerdict, recommendedCp } from '../data/power';
 import { stageRule } from '../data/veryHardStages';
 import { attendanceActive, attendedToday, pendingDifficultyUnlock, CHEST_TIERS, claimableMissions, claimableStageBoxes, eventActive, eventState, progressPct, Progress, spinsAvailable, stageChestState, stageReach } from '../systems/Progress';
@@ -166,7 +166,7 @@ export class LobbyScene extends Phaser.Scene {
     // ── 날개 배너: 단계 이름 · 난이도 · 진행도
     const s0 = STAGES.find((st) => st.id === this.stageId);
     wingBanner(this, 360, 222, 430, `${this.stageId}단계 · ${s0 ? s0.name : '준비 중'}`, {
-      sub: `${DIFFICULTY_LABEL[curDiff]} · 왕국 정복 ${p.difficulty[curDiff].cleared.length}/${STAGE_COUNT} (${progressPct(p, curDiff)}%)`,
+      sub: `${DIFFICULTY_LABEL[curDiff]} · 왕국 정복 ${p.difficulty[curDiff].cleared.length}/${maxStage(curDiff)} (${progressPct(p, curDiff)}%)`,
       // 어려움이면 배너 문장을 어려움 배지로(badge-hard, 요청서 6 ⑤)
       emblem: curDiff === 'hard' && this.textures.exists('badge-hard') ? 'badge-hard' : curDiff === 'extreme' && this.textures.exists('badge-extreme') ? 'badge-extreme' : 'ic-banner', // 매우 어려움 배지(2026-11-27 Higgsfield)
     });
@@ -273,7 +273,7 @@ export class LobbyScene extends Phaser.Scene {
       const hit = this.add.zone(344 + dir * 306, 994, 84, 94); // 그림 가운데(왼쪽 38 · 오른쪽 650)
       hit.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         const nx = this.stageId + dir;
-        if (nx < 1 || nx > STAGE_COUNT) return;
+        if (nx < 1 || nx > maxStage(curDiff)) return;
         this.stageId = nx;
         this.scene.restart();
       });
@@ -301,7 +301,7 @@ export class LobbyScene extends Phaser.Scene {
     void cleared;
     void bestTxt;
     prev.setAlpha(this.stageId > 1 ? 1 : 0.3);
-    next.setAlpha(this.stageId < STAGE_COUNT ? 1 : 0.3);
+    next.setAlpha(this.stageId < maxStage(curDiff) ? 1 : 0.3);
 
     // ── 전투 시작(행동력 5, 부족하면 안내)
     const canGo = !!s && isOpen;

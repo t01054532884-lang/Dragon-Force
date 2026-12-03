@@ -301,6 +301,14 @@ export class StageDirector {
         this.h.banner(`${boss.def.name} — 보스 2페이즈!`, '#ff8a65'); // 문구(제작자 2026-11-25): "변신!"은 촌스러움 → "보스 2페이즈!"
         this.h.emit('boss:phase-change', { phase: 2, at: elapsed });
       }
+      // 3페이즈(30단계 최종보스, 1.0.7)
+      if (boss.phase === 2 && boss.def.phase3At && boss.def.patterns3 && boss.hp <= boss.maxHp * boss.def.phase3At) {
+        boss.phase = 3;
+        boss.resetPattern(1200);
+        boss.enterPhase3();
+        this.h.banner(`${boss.def.name} — 최종 페이즈!`, '#ea80fc');
+        this.h.emit('boss:phase-change', { phase: 3, at: elapsed });
+      }
       // 제한시간 30초 전 격노
       if (!this.enraged && elapsed >= this.enrageAtMs) {
         this.bosses.filter((b) => b.active).forEach((b) => {

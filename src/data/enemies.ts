@@ -1,5 +1,6 @@
 import { M } from './stats';
 import { SEASON1_ENEMIES } from './season1';
+import { SEASON2_ENEMIES } from './season2';
 
 // 적 데이터. 체력은 공격력 10 스케일.
 // 1단계 잿빛 숲 5종(4단계 기획서)은 고유 행동 그대로, 2~20단계(7단계 기획서)는 공통 AI 5종 + 보스 패턴 모듈을 데이터로 조합.
@@ -30,7 +31,14 @@ export type PatternSpec =
   | { t: 'lineRadial'; count: number; width: number; length: number; damage: number } // 보스 둘레 n방향 직선
   | { t: 'spiral'; waves: number; count: number; speed: number; damage: number; turn: number } // 사방 탄을 조금씩 돌려 여러 번(회전 탄막)
   | { t: 'march'; count: number; r: number; gap: number; damage: number; slowPlayer?: boolean } // 보스에서 드래곤 쪽으로 차례로 터지는 원
-  | { t: 'ringWaves'; count: number; step: number; width: number; damage: number }; // 안쪽부터 차례로 퍼지는 고리 여러 개
+  | { t: 'ringWaves'; count: number; step: number; width: number; damage: number } // 안쪽부터 차례로 퍼지는 고리 여러 개
+  // ── 21~30단계 새 패턴(1.0.7, src/data/season2.ts) ──
+  | { t: 'pull'; at: 'self' | 'near'; count: number; ms: number; speed: number; r: number; damage: number } // 끌어당김(보스 쪽·소용돌이) + 가운데 원
+  | { t: 'pendulum'; swings: number; half: number; r: number; damage: number } // 진자: 앞 반원을 좌우로 번갈아 쓸기
+  | { t: 'boomerang'; count: number; spread: number; speed: number; range: number; damage: number } // 나갔다 같은 길로 돌아오는 투척
+  | { t: 'brand'; ms: number; r: number; damage: number } // 낙인: 표식 뒤 그 자리 폭발
+  | { t: 'burrow'; strikes: number; r: number; damage: number } // 모래 잠행: 땅속(피해 감소) → 발밑 솟구침
+  | { t: 'safeCircle'; safe: number; outer: number; ms: number; damage: number }; // 안전 원 밖 전체 피해
 
 /** 도형 그림 종류(src/enemyArt.ts) */
 export type ArtShape = 'beast' | 'boar' | 'humanoid' | 'knight' | 'mage' | 'archer' | 'slime' | 'spirit' | 'flyer' | 'insect' | 'golem' | 'plant' | 'imp' | 'dragon';
@@ -55,6 +63,9 @@ export interface EnemyDef {
   patterns2?: PatternSpec[]; // HP 50% 이하 강화 패턴
   patternGap?: number; // 패턴 사이 대기(ms)
   phaseAt?: number; // 강화 시작 HP 비율(기본 0.5)
+  /** 3페이즈(30단계 최종보스): 이 HP 비율 아래에서 patterns3 */
+  phase3At?: number;
+  patterns3?: PatternSpec[];
   lifeMs?: number; // 분신: 시간이 지나면 보상 없이 사라짐
   noReward?: boolean; // 소환수·분신: 경험치·처치 보상 없음
 }
@@ -84,7 +95,7 @@ function retune(def: EnemyDef): EnemyDef {
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = Object.fromEntries(
-  Object.entries({ ...STAGE1, ...SEASON1_ENEMIES }).map(([k, d]) => [k, retune(d)]),
+  Object.entries({ ...STAGE1, ...SEASON1_ENEMIES, ...SEASON2_ENEMIES }).map(([k, d]) => [k, retune(d)]),
 );
 
 // 군중제어 저항 (기획서 4장): 엘리트는 둔화 효과 60% 감소, 밀치기 거리 30%만. 보스는 밀리지 않음.

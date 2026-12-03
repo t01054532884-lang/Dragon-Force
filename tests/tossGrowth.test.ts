@@ -46,13 +46,13 @@ beforeEach(() => {
 });
 
 describe('리더보드 점수', () => {
-  it('(난이도×20 + 단계)×1000 + 남은 초', () => {
+  it('(난이도×30 + 단계)×1000 + 남은 초', () => {
     expect(leaderboardScore('easy', 10, 210_500)).toBe(10_210);
-    expect(leaderboardScore('hard', 3, 0)).toBe(23_000);
-    expect(leaderboardScore('extreme', 20, 5_000)).toBe(60_005);
+    expect(leaderboardScore('hard', 3, 0)).toBe(33_000);
+    expect(leaderboardScore('extreme', 20, 5_000)).toBe(80_005);
   });
   it('어려운 난이도·높은 단계가 언제나 먼저, 남은 시간은 0~999초로', () => {
-    expect(leaderboardScore('hard', 1, 0)).toBeGreaterThan(leaderboardScore('easy', 20, 600_000));
+    expect(leaderboardScore('hard', 1, 0)).toBeGreaterThan(leaderboardScore('easy', 30, 600_000));
     expect(leaderboardScore('easy', 5, -100)).toBe(5_000);
     expect(leaderboardScore('easy', 5, 5_000_000)).toBe(5_999);
   });

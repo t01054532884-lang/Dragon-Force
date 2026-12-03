@@ -63,6 +63,9 @@ const P = {
   snow: (): PatternSpec => ({ t: 'slowZone', r: 3.2 * M, ms: 4000, slow: 0.4 }),
 };
 
+/** 21~30단계(season2.ts)가 같은 프리셋을 쓴다 */
+export const S1 = { chase, fast, charge, ranged, tank, summoner, minion, elite, heavyElite, boss, P };
+
 // 색
 const GREEN = 0x5f8f3e, DARKGREEN = 0x3c5a2a, LEAF = 0x9ccc65, BROWN = 0x6b4423, BARK = 0x5d4a35, RED = 0xc0392b, ORANGE = 0xff8a3d, LAVA = 0xff5722, IRON = 0x8d8d95, DARK = 0x2e2a36;
 const ICE = 0x9cd3f0, SNOW = 0xe8f4ff, FROST = 0x6fb4e8, CRYSTAL = 0xb3e5fc, PURPLE = 0x7e57c2, GHOST = 0x9fa8da, CURSE = 0x6a1b9a, BONE = 0xd7ccc8, GOLD = 0xffc94d, STAR = 0xfff3c4, ARCANE = 0xb388ff, AMBER = 0xffb300;
@@ -223,8 +226,13 @@ export const CHAPTERS = [
   { id: 3, name: '영원의 설원', floor: 0x56677a, line: 0xb3e5fc, wall: 0x2c3a4a, stone: 0x7a90a6, color: '#71bfff' },
   { id: 4, name: '저주받은 왕국', floor: 0x2b2433, line: 0x9c27b0, wall: 0x18121f, stone: 0x3d2f4a, color: '#b995ff' },
   { id: 5, name: '고대 용의 성역', floor: 0x4a4130, line: 0xffc94d, wall: 0x2a2418, stone: 0x6b5b3a, color: '#f2c167' },
+  // 21~30 천공 균열 지대(기획서 v0.3): 6 폭풍 해협 21~24 · 7 신기루 사막 25~28 · 8 균열의 핵 29~30
+  { id: 6, name: '폭풍 해협', floor: 0x1f3a4a, line: 0x4dd0e1, wall: 0x122430, stone: 0x2f5566, color: '#4dd0e1' },
+  { id: 7, name: '신기루 사막', floor: 0x5a4a2e, line: 0xffca28, wall: 0x33291a, stone: 0x7a6440, color: '#ffca28' },
+  { id: 8, name: '균열의 핵', floor: 0x261a3d, line: 0xea80fc, wall: 0x140d22, stone: 0x3a2a5a, color: '#ea80fc' },
 ];
-export const chapterOf = (stageId: number) => CHAPTERS[Math.min(CHAPTERS.length - 1, Math.floor((stageId - 1) / 4))];
+export const chapterOf = (stageId: number) =>
+  CHAPTERS[stageId <= 20 ? Math.min(4, Math.floor((stageId - 1) / 4)) : stageId <= 24 ? 5 : stageId <= 28 ? 6 : 7];
 
 /** 2~20단계 구성: [단계, 이름, 일반 3종, 엘리트 1·2, 보스] — 일반 몬스터 비중은 첫째 55% · 둘째 28% · 셋째 17%(셋째는 1분부터) */
 type Row = [number, string, [string, string, string], [string, string], string];

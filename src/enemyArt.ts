@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SEASON1_ENEMIES, CHAPTERS } from './data/season1';
+import { SEASON2_ENEMIES } from './data/season2';
 import type { ArtShape } from './data/enemies';
 
 // 7단계 2~20단계 적 그림(그림 파일 없이 도형). 위에서 본 모습, 오른쪽(+x)이 앞.
@@ -120,7 +121,7 @@ const DRAW: Record<ArtShape, (g: G, s: number, body: number, acc: number) => voi
 
 export function makeEnemyTextures(scene: Phaser.Scene): void {
   const g = scene.add.graphics();
-  for (const [id, d] of Object.entries(SEASON1_ENEMIES)) {
+  for (const [id, d] of Object.entries({ ...SEASON1_ENEMIES, ...SEASON2_ENEMIES })) {
     const a = d.art!;
     g.clear();
     // 엘리트·보스는 발밑에 등급 고리(멀리서도 구분)

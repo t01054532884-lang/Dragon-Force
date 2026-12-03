@@ -60,7 +60,10 @@ export const DIFFICULTY_MULT: Record<Difficulty, { hp: number; damage: number }>
   hard: { hp: 1.5, damage: 1.25 }, // (쓰지 않음) 어려움은 단계별 표 src/data/hardStages.ts가 대신한다(2026-11-21)
   extreme: { hp: 2.2, damage: 1.5 }, // (쓰지 않음) 매우 어려움은 단계별 표 src/data/veryHardStages.ts(2026-11-26)
 };
-export const STAGE_COUNT = 20; // 진행도 분모는 20 고정(미구현 단계도 분모에 포함)
+export const STAGE_COUNT = 20; // 진행도 분모는 20 고정(미구현 단계도 분모에 포함). 21~30은 따로 센다(기획서 21~30 v0.3 4-5)
+/** 21~30단계(1.0.7, 제작자 12/3): 쉬움만 30단계까지. 어려움·매우 어려움 21~30은 아직 숨김(잠긴 칸도 보이지 않음) */
+export const MAX_STAGE = 30;
+export const maxStage = (d: Difficulty): number => (d === 'easy' ? MAX_STAGE : STAGE_COUNT);
 
 export type RewardBundle = { gold?: number; rubies?: number; fragments?: { dragonId: DragonId; count: number } };
 /**

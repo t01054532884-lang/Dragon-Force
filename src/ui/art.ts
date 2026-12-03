@@ -40,7 +40,7 @@ export const SKILL_ICONS = [
  * - enemy: 단계 → 그 단계에서 처음 나오는 적 id 목록. 그림 `public/art/enemy/art-e-<id>.webp`(옆모습, 머리 오른쪽).
  * 셋 다 크기가 커서 처음에 한꺼번에 읽지 않고 그 화면·그 단계에서만 읽는다(아이폰 메모리).
  */
-export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], floor: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] /* 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
+export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 30 }, (_, i) => i + 1), floor: Array.from({ length: 30 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 1~20 바닥 색 바꿈. 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
   // 2~20단계 몬스터 전부(2026-11-25, Higgsfield GPT Image 2.6 · 기준 그림 art-graymane, 원본 art-src/enemies/hf/):
   // 보스 19(512px) · 엘리트 38(384px) · 일반·소환물 63(256px). 각 단계: [보스, 엘리트 2, 일반 3, 소환물] — 게임 데이터(생성표·소환)에서 뽑은 목록
   2: ['thornhorn_treant', 'thorn_boar', 'vine_hunter', 'thorn_bug', 'vine_sprite', 'forest_archer', 'vine_sprout'],
@@ -62,6 +62,17 @@ export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<
   18: ['lumiel', 'star_executioner', 'dimension_warden', 'star_spirit', 'space_stalker', 'mana_archer'],
   19: ['serkan', 'dragon_apostle', 'ancient_captain', 'dragon_soul', 'ancient_merc', 'mana_guard'],
   20: ['eirgon', 'seal_warden', 'sanctum_executioner', 'ancient_spirit', 'mana_golem', 'seal_guard'],
+  // 21~30(1.0.7, 제작자 12/3 "기존 몬스터 그림 색 바꿔 재사용 가능"): 1~20 그림을 단계 색으로 바꾼 것(scratchpad art_s2 — 원본 id는 docs/STAGES_21_30.md)
+  21: ['bardor', 'rock_claw', 'mist_witch', 'drift_jelly', 'salt_crab', 'harpoon_pirate'],
+  22: ['nelrak', 'current_knight', 'vortex_priestess', 'volt_eel', 'spray_spirit', 'barnacle_golem'],
+  23: ['marencia', 'coral_turtle', 'pearl_siren', 'coral_lump', 'lantern_angler', 'spine_puffer', 'coral_hatchling'],
+  24: ['lumenhart', 'lighthouse_guard', 'stormbird_queen', 'storm_gull', 'rod_soldier', 'spark_sprite'],
+  25: ['sairka', 'glass_golem', 'sand_assassin', 'sand_lurker', 'glass_beetle', 'sand_slinger'],
+  26: ['miraz', 'illusion_dancer', 'market_captain', 'mirage_fox', 'porter_golem', 'carpet_shaman', 'sand_wisp', 'miraz_clone'],
+  27: ['solaken', 'sundial_executioner', 'sun_eagle', 'scorched_hound', 'obelisk_sentry', 'sun_priest'],
+  28: ['hashad', 'sarcophagus_guard', 'sandstorm_caster', 'sand_spirit', 'tomb_statue', 'scarab_priest', 'scarab'],
+  29: ['urban', 'cloud_whale', 'rift_knight', 'sky_ray', 'drift_rock', 'rift_watcher'],
+  30: ['somnir', 'dream_warden', 'rift_apostle', 'rift_spawn', 'dream_moth', 'rift_trooper'],
 } };
 /**
  * 단계 테마 장애물 그림(2026-11-25, src/data/obstacleThemes.ts): 단계 → 받은 모양. `public/art/arena/obstacle-<pillar|rock>-s<단계>.webp`.
