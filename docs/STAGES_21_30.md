@@ -42,3 +42,23 @@
 | 28 | hashad ← dravan · sarcophagus_guard ← seal_warden · sandstorm_caster ← dimension_warden · sand_spirit ← rotten_spirit · tomb_statue ← curse_golem · scarab_priest ← curse_priest · scarab ← thorn_bug |
 | 29 | urban ← mana_giant · cloud_whale ← tundra_beast · rift_knight ← wraith_knight · sky_ray ← black_crow · drift_rock ← ice_golem · rift_watcher ← mana_spirit |
 | 30 | somnir ← eirgon · dream_warden ← palace_executioner · rift_apostle ← dark_witch_king · rift_spawn ← lava_slime · dream_moth ← crystal_bat · rift_trooper ← black_knight |
+
+## 봇 측정(블루 영웅 · 권장 전투력 · 쉬움 · 무작위 카드, 불사 봇 — 시간 안에 보스 처치 = 클리어)
+통과 기준: 30판 중 18~28판(60~93%). 너무 쉬운 쪽도 실패(제작자: 강화 없이 쉽게 깨면 안 됨).
+
+| 단계 | v1 기본 공식 | 최종(판) | 메테오·번개 없이 깬 판 | 보스 처치 중앙값 |
+|---|---|---|---|---|
+| 20(기준) | 26/30 | — | — | 197초 |
+| 21 | 28/30 | 21/30 | 6 | 243초 |
+| 22 | — | 14/20 | 8 | 287초 |
+| 23 | — | 17/20 | 5 | 271초 |
+| 24 | — | 17/20 | 7 | 240초 |
+| 25 | 30/30 | 26/30 | 13 | 260초 |
+| 26 | — | 22/25 | 10 | 250초 |
+| 27 | — | 13/20 | 6 | 296초 |
+| 28 | — | 17/20 | 10 | 282초 |
+| 29 | — | 17/20 | 8 | 254초 |
+| 30 | 27/30 | 21/25 | 8 | 295초 |
+
+- 조정은 `stages.ts` MID_EASE(21~30 보스 체력 ×1.2~1.95, 적 피해 ×1.45~2.0). 한 방 35%·1초 50% 상한 그대로 — 즉사 없음.
+- 21·25는 피해 배율을 측정 뒤 올림(클리어율은 보스 체력으로 정해져 영향 없음, 쓰러질 뻔한 횟수만 20단계 쪽으로).
