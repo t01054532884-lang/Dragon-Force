@@ -50,6 +50,8 @@ export interface HardStageDef {
   recommendedPowerMultiplier: number;
   arenaSizeMultiplier: number;
   enemyHpMultiplier: number;
+  /** 경험치 획득 배율(21~30, 1.0.7): 메테오·번개 없이도 깰 수 있게 적 대신 성장 쪽을 올림 */
+  xpMult?: number;
   enemyDamageMultiplier: number;
   startingSkillChoices: number;
   /** [엘리트 1 수, 엘리트 2 수] */
@@ -133,6 +135,8 @@ export const HARD_PACE = { waveKills: 1.3, bossHp: 1.25, eliteHp: 1.15 };
 export const S2_HARD_BOSS: Record<number, number> = { 21: 1.8, 22: 2.6, 23: 2.4, 24: 2.6, 25: 1.5, 26: 2.9, 27: 3.0, 28: 2.4, 29: 2.5, 30: 3.0 }; // 12/4 측정(15회): 21 40%·25 33% → 낮춤, 26·27 100% → 올림
 export const S2_HARD_ELITE = 1.8;
 export const S2_HARD_DMG = 1.4;
+/** 21~30 어려움·매우 어려움 경험치 배율(12/4 제작자 "고정 빌드 말고 조합으로, 부족하면 보강·경험치로") */
+export const S2_HARD_XP = 1.2;
 
 export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg, elites, bosses, bossHp, mech, text], i) => ({
   stageId: i + 1,
@@ -149,7 +153,7 @@ export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg
   specialMechanic: mech,
   mechanicText: text,
   clearReward: { rubies: RUBY + (MILESTONE[i + 1] ?? 0), milestone: !!MILESTONE[i + 1] },
-  ...(i >= 20 ? { enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1], eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE } } : {}),
+  ...(i >= 20 ? { xpMult: S2_HARD_XP, enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1], eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE } } : {}),
 }));
 
 /**

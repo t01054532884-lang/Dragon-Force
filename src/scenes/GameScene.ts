@@ -2154,7 +2154,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const big = gem.getData('tier') === 'large';
-    this.xp += (gem.getData('value') as number) * this.stats.xpMult;
+    this.xp += (gem.getData('value') as number) * this.stats.xpMult * (this.hard?.xpMult ?? 1);
     gem.destroy();
     this.fx.pickup(this.player.x, this.player.y);
     playSfx(this, big ? 'sfx-gem-big' : 'sfx-gem');
