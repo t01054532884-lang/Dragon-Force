@@ -137,6 +137,9 @@ export const S2_HARD_ELITE = 1.8;
 export const S2_HARD_DMG = 1.4;
 /** 21~30 어려움·매우 어려움 경험치 배율(12/4 제작자 "고정 빌드 말고 조합으로, 부족하면 보강·경험치로") */
 export const S2_HARD_XP = 1.2;
+/** 단계별 예외(12/4 봇: 메테오·번개 없이 25단계 2/6·30단계 1/6 — 25 버로우 보스·30 3페이즈 최종보스는 성장이 더 필요) */
+export const S2_HARD_XP_STAGE: Record<number, number> = { 25: 1.5, 30: 1.5 };
+export const s2Xp = (stageId: number) => S2_HARD_XP_STAGE[stageId] ?? S2_HARD_XP;
 
 export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg, elites, bosses, bossHp, mech, text], i) => ({
   stageId: i + 1,
@@ -153,7 +156,7 @@ export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg
   specialMechanic: mech,
   mechanicText: text,
   clearReward: { rubies: RUBY + (MILESTONE[i + 1] ?? 0), milestone: !!MILESTONE[i + 1] },
-  ...(i >= 20 ? { xpMult: S2_HARD_XP, enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1], eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE } } : {}),
+  ...(i >= 20 ? { xpMult: s2Xp(i + 1), enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1], eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE } } : {}),
 }));
 
 /**

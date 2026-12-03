@@ -1,7 +1,7 @@
 // 매우 어려움 1~20단계(2026-11-26, 다음 업데이트). 어려움(`hardStages.ts`)과 같은 틀(HardStageDef)을 그대로 쓰고 한 단계 위로 잡는다.
 // 몬스터·테마·웨이브는 쉬움 1~20단계 그대로, 새 기믹 코드는 없음 — 어려움에서 이미 만든 기믹을 단계마다 겹쳐 쓴다.
 // **수치는 모두 AI 1차안(임시)** — 제작자 확인 전. 표·이유는 docs/VERY_HARD.md.
-import { hardStage, HARD_PACE, REC_UP, S2_HARD_BOSS, S2_HARD_DMG, S2_HARD_ELITE, S2_HARD_XP, type HardMechanics, type HardStageDef } from './hardStages';
+import { hardStage, HARD_PACE, REC_UP, S2_HARD_BOSS, S2_HARD_DMG, S2_HARD_ELITE, s2Xp, type HardMechanics, type HardStageDef } from './hardStages';
 import { M } from './stats';
 
 /**
@@ -95,7 +95,7 @@ export const VERY_HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp
     recommendedPowerMultiplier: Math.round(h.recommendedPowerMultiplier * REC_UP.mult * VERY_HARD_OVER_HARD * 1000) / 1000,
     arenaSizeMultiplier: arena,
     enemyHpMultiplier: hp,
-    ...(id > 20 ? { xpMult: S2_HARD_XP } : {}),
+    ...(id > 20 ? { xpMult: s2Xp(id) } : {}),
     enemyDamageMultiplier: id > 20 ? +(dmg * S2_HARD_DMG).toFixed(3) : dmg, // 21~30 보정(어려움과 같음)
     startingSkillChoices: 2, // 어려움 3장 → 2장
     eliteSpawnCount: [2, 2],
