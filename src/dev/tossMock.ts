@@ -55,5 +55,29 @@ export const Review = { request: unsupported(async () => {}) };
 export const getTossShareLink = async () => 'https://toss.im/mock';
 export const share = async () => {};
 export const grantPromotionRewardForGame = async () => null;
-export const loadFullScreenAd = Object.assign(() => () => {}, { isSupported: () => false });
-export const showFullScreenAd = Object.assign(() => () => {}, { isSupported: () => false });
+// 광고 시험(2026-12-03): 주소 ?ad=off(기본, 미지원) | ok(불러옴·보상) | loadfail(불러오기 실패) | showfail(보여 주기 실패) | throw(호출 자체가 예외)
+const AD = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('ad') ?? 'off') : 'off';
+export const adLog: string[] = [];
+(window as Any).__adLog = adLog;
+type AdArgs = { options: { adGroupId: string }; onEvent: (e: { type: string }) => void; onError: (e: unknown) => void };
+export const loadFullScreenAd = Object.assign(
+  (a: AdArgs) => {
+    adLog.push(`load ${a.options.adGroupId}`);
+    if (AD === 'throw') throw new Error('mock: load throws');
+    setTimeout(() => (AD === 'loadfail' ? a.onError(new Error('mock: no fill')) : a.onEvent({ type: 'loaded' })), 300);
+    return () => {};
+  },
+  { isSupported: () => AD !== 'off' },
+);
+export const showFullScreenAd = Object.assign(
+  (a: AdArgs) => {
+    adLog.push(`show ${a.options.adGroupId}`);
+    setTimeout(() => {
+      if (AD === 'showfail') return a.onEvent({ type: 'failedToShow' });
+      a.onEvent({ type: 'userEarnedReward' });
+      a.onEvent({ type: 'dismissed' });
+    }, 500);
+    return () => {};
+  },
+  { isSupported: () => AD !== 'off' },
+);
