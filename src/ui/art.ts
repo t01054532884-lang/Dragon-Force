@@ -40,7 +40,7 @@ export const SKILL_ICONS = [
  * - enemy: 단계 → 그 단계에서 처음 나오는 적 id 목록. 그림 `public/art/enemy/art-e-<id>.webp`(옆모습, 머리 오른쪽).
  * 셋 다 크기가 커서 처음에 한꺼번에 읽지 않고 그 화면·그 단계에서만 읽는다(아이폰 메모리).
  */
-export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 30 }, (_, i) => i + 1), floor: Array.from({ length: 30 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 1~20 바닥 색 바꿈. 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
+export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 30 }, (_, i) => i + 1), floor: Array.from({ length: 30 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 코드로 새로 그린 512 무늬(1~20과 겹치지 않게, 제작자 12/3). 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
   // 2~20단계 몬스터 전부(2026-11-25, Higgsfield GPT Image 2.6 · 기준 그림 art-graymane, 원본 art-src/enemies/hf/):
   // 보스 19(512px) · 엘리트 38(384px) · 일반·소환물 63(256px). 각 단계: [보스, 엘리트 2, 일반 3, 소환물] — 게임 데이터(생성표·소환)에서 뽑은 목록
   2: ['thornhorn_treant', 'thorn_boar', 'vine_hunter', 'thorn_bug', 'vine_sprite', 'forest_archer', 'vine_sprout'],

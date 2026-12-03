@@ -2954,7 +2954,7 @@ export class GameScene extends Phaser.Scene {
     top.forEach(([k, v], i) => {
       const y = 514 + i * 40;
       const pct = v / total;
-      const name = k === 'basic' ? this.dragon.basic.name : k === 'signature' ? this.signature.def.name : sourceName(k);
+      const name = k === 'basic' ? this.dragon.basic.name : k === 'signature' ? this.signature.def.name : sourceName(k) || (k.startsWith('basic') ? this.dragon.basic.name : '전투 스킬');
       gbar.fillStyle(0x0b0d17, 0.8).fillRoundedRect(250, y - 9, 330, 18, 9);
       gbar.fillStyle(i === 0 ? COLOR.ember : 0x8a63ff, 1).fillRoundedRect(250, y - 9, Math.max(10, 330 * pct), 18, 9);
       T(60, y, name, 19, COLOR.text, 0);
@@ -3085,7 +3085,12 @@ function sourceName(tag: string): string {
     'basic-split': '분열', 'basic-shard': '파편', 'basic-spin': '회전 칼날', 'basic-wave': '파도', 'basic-freeze': '빙결 폭발',
     'basic-poison-burst': '독 폭발',
   };
-  return map[tag] ?? tag;
+  if (map[tag]) return map[tag];
+  // 전투 스킬(1.0.5 새 스킬 10종 포함)·진화 갈래(venom-pool·chain-line·meteor-shard 등)는 카드 이름으로
+  // (예전엔 표에 없는 스킬이 영어 id 그대로 나왔음 — 'reverse' 등, 제작자 제보 12/3)
+  const id = UPGRADES.some((u) => u.id === tag) ? tag : tag.split('-')[0];
+  const evo = EVOLUTIONS.find((e) => e.id === tag);
+  return evo?.name ?? UPGRADES.find((u) => u.id === id)?.name ?? '';
 }
 
 /** 경험치 보석 3등급 + 골드 그림(도형). 소량 파랑 · 중량 보라 · 대량 금빛(약한 빛 테두리를 그림에 넣어 개체를 늘리지 않음) */

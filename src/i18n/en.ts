@@ -2423,5 +2423,6 @@ export const EN: Record<string, string> = {
  "신기루 사막": "Mirage Desert",
  "균열의 핵": "Rift Core",
  "{0} — 최종 페이즈!": "{0} — Final Phase!",
- "  ·  천공 균열 지대 완료!": "  ·  Sky Rift Complete!"
+ "  ·  천공 균열 지대 완료!": "  ·  Sky Rift Complete!",
+ "전투 스킬": "Combat Skill"
 };
