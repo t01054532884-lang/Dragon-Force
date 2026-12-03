@@ -227,7 +227,7 @@ export class MissionScene extends Phaser.Scene {
   private drawAchievements(p: PlayerProgress): void {
     const prog = achievementProgress(p);
     const cats: { title: string; ids: string[] }[] = [
-      { title: '전투', ids: ['first-run', 'first-elite', 'kills-1000', 'kills-10000'] },
+      { title: '전투', ids: ['first-run', 'first-elite', 'kills-1000', 'kills-10000', 'rift-easy'] },
       { title: '수집', ids: ['collector-3'] },
     ];
     const doneN = prog.filter((a) => a.done).length;
@@ -409,7 +409,7 @@ export class MissionScene extends Phaser.Scene {
 
 type Tab = 'progress' | 'daily' | 'missions' | 'achievements' | 'attendance';
 /** 업적별 메달 등급(2026-11-26 AI 1차안: 첫 판 동 · 첫 엘리트·수집 은 · 1,000마리 금 · 10,000마리 다이아) */
-const ACH_MEDAL: Record<string, 'bronze' | 'silver' | 'gold' | 'diamond'> = { 'first-run': 'bronze', 'first-elite': 'silver', 'collector-3': 'silver', 'kills-1000': 'gold', 'kills-10000': 'diamond' };
+const ACH_MEDAL: Record<string, 'bronze' | 'silver' | 'gold' | 'diamond'> = { 'first-run': 'bronze', 'first-elite': 'silver', 'collector-3': 'silver', 'kills-1000': 'gold', 'kills-10000': 'diamond', 'rift-easy': 'diamond' };
 type Only = 'mission' | 'progress' | 'achievements' | 'attendance';
 const ONLY_TITLE: Record<Only, string> = { mission: '미션', progress: '진행도', achievements: '업적', attendance: '출석' };
 

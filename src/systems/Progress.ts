@@ -725,6 +725,9 @@ export function settleRun(
   return { progress: a.progress, paid: true, rewards: [...rewards, ...a.rewards] };
 }
 
+/** 쉬움 21~30단계 중 깬 수(1.0.7 업적) */
+const riftCleared = (p: PlayerProgress) => p.difficulty.easy.cleared.filter((s) => s > STAGE_COUNT).length;
+
 /** 업적 조건 확인 → 아직 안 받은 업적 지급(루비). 이미 받은 업적(예전 소환권 지급분)은 다시 주지 않는다. */
 export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress; rewards: Reward[] } {
   const owned = DRAGON_ORDER.filter((id) => p.dragons[id].unlocked).length;
@@ -734,6 +737,7 @@ export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress
     'kills-1000': p.lifetime.normalKills >= 1000,
     'kills-10000': p.lifetime.normalKills >= 10000,
     'collector-3': owned >= 3,
+    'rift-easy': riftCleared(p) >= 10,
   };
   const got = ACHIEVEMENTS.filter((a) => done[a.id] && !p.claimed.includes(a.id)).map((a) => ({ id: a.id, text: a.text, rubies: a.rubies }));
   if (got.length === 0) return { progress: p, rewards: [] };
@@ -1223,6 +1227,7 @@ export function achievementProgress(p: PlayerProgress): { id: string; cur: numbe
     'kills-1000': [p.lifetime.normalKills, 1000],
     'kills-10000': [p.lifetime.normalKills, 10000],
     'collector-3': [owned, 3],
+    'rift-easy': [riftCleared(p), 10],
   };
   return ACHIEVEMENTS.map((a) => {
     const [cur, goal] = val[a.id] ?? [0, 1];

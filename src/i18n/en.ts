@@ -2450,5 +2450,6 @@ export const EN: Record<string, string> = {
  "꿈의 끝": "Dream's End",
  "보스 2마리: 근거리·원거리 · 한 마리 처치 시 +10%": "2 Bosses: Melee & Ranged · +10% when one falls",
  "보스 HP 70%·40%에서 범위 공격(안전지대 있음)": "Boss area attacks at 70% & 40% HP (safe zone included)",
- "3페이즈 최종보스 · 엘리트 지연 2차 공격": "3-phase final boss · Elites strike twice with a delay"
+ "3페이즈 최종보스 · 엘리트 지연 2차 공격": "3-phase final boss · Elites strike twice with a delay",
+ "천공 균열 지대 정복(쉬움 21~30단계)": "Conquer the Sky Rift (Easy Stages 21–30)"
 };
