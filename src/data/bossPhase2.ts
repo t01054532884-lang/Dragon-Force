@@ -24,6 +24,17 @@ const waves = (count: number, damage = 20, step = 2.6 * M, width = 1.4 * M): Pat
 const rain = (count: number, damage = 18, slowPlayer = false): PatternSpec => ({ t: 'area', count, at: 'scatter', r: 1.4 * M, damage, delayMs: 1500, slowPlayer });
 
 export const BOSS_P2: Record<string, BossPhase2> = {
+  // 21~30(1.0.7): 2페이즈 전용 공격은 season2.ts의 2페이즈 목록에 직접 — 여기는 오라 색만
+  bardor: { aura: 0x4dd0e1, name: '엇갈린 닻(진자 5번)' },
+  nelrak: { aura: 0x40c4ff, name: '대와류(회전 탄막)' },
+  marencia: { aura: 0xff80ab, name: '산란기(새끼 5)' },
+  lumenhart: { aura: 0xffee58, name: '폭풍 회로(8방향 직선)' },
+  sairka: { aura: 0x18ffff, name: '독침 폭우(흩어진 원 7)' },
+  miraz: { aura: 0xffd740, name: '거울의 미궁(분신)' },
+  solaken: { aura: 0xffab00, name: '정오의 심판(안전 원)' },
+  hashad: { aura: 0xffcc80, name: '왕릉의 폭풍(이어지는 원 7)' },
+  urban: { aura: 0x80d8ff, name: '역류하는 하늘(회전 탄막 4)' },
+  somnir: { aura: 0xea80fc, name: '꿈의 붕괴(3페이즈)' },
   graymane_alpha: { aura: 0xd500f9, name: '피의 울부짖음(고리 충격파)' },
   thornhorn_treant: { aura: 0x9ccc65, name: '가시뿌리 폭발(6방향 직선)', move: lines(6) },
   moonshadow_devourer: { aura: 0xb388ff, name: '달그림자 소용돌이(회전 탄막 3번)', move: spiral(3, 8) },
@@ -53,4 +64,6 @@ export const BOSS_P2: Record<string, BossPhase2> = {
 export const BOSS_P2_ART: Record<number, string> = {
   1: 'graymane', 2: 'e-thornhorn_treant', 3: 'e-moonshadow_devourer', 4: 'e-morkan', 5: 'e-verkan', 6: 'e-dravan', 7: 'e-graum', 8: 'e-valterion', 9: 'e-air', 10: 'e-kardion',
   11: 'e-seria', 12: 'e-valkir', 13: 'e-morte', 14: 'e-nox', 15: 'e-bargan', 16: 'e-ardeon', 17: 'e-auren', 18: 'e-lumiel', 19: 'e-serkan', 20: 'e-eirgon',
+  // 21~30(1.0.7): 1~20 그림 색 바꿈(제작자 허락 12/3)
+  21: 'e-bardor', 22: 'e-nelrak', 23: 'e-marencia', 24: 'e-lumenhart', 25: 'e-sairka', 26: 'e-miraz', 27: 'e-solaken', 28: 'e-hashad', 29: 'e-urban', 30: 'e-somnir',
 };

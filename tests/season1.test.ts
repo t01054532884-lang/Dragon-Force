@@ -6,8 +6,8 @@ import { recommendedCp } from '../src/data/power';
 import { DIFFICULTY_RELEASED } from '../src/data/economy';
 
 describe('7단계 시즌 1 데이터', () => {
-  it('1~20단계, 1단계는 기존 구성 그대로(잿빛 숲·늑대·멧돼지·월광송곳니·철갑어미·회색갈기)', () => {
-    expect(STAGES.map((s) => s.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  it('1~30단계(21~30은 1.0.7), 1단계는 기존 구성 그대로(잿빛 숲·늑대·멧돼지·월광송곳니·철갑어미·회색갈기)', () => {
+    expect(STAGES.map((s) => s.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
     const s1 = STAGES[0];
     expect(s1).toMatchObject({ name: '잿빛 숲', bossId: 'graymane_alpha', enemyPool: ['shadow_wolf', 'iron_boar'] });
     expect(s1.eliteSpawns.map((e) => e.eliteId)).toEqual(['moonfang_alpha', 'ironback_matriarch']);

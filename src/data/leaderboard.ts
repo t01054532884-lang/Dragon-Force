@@ -2,7 +2,8 @@ import type { Difficulty } from './economy';
 
 /**
  * 토스 게임센터 리더보드 점수(관리자팀 승인 2026-12-03, docs/TOSS_GROWTH.md).
- * 점수 = (난이도 순번 × 20 + 클리어 단계) × 1000 + 남은 시간(초, 0~999)
+ * 점수 = (난이도 순번 × 30 + 클리어 단계) × 1000 + 남은 시간(초, 0~999)
+ * - 1.0.7: 쉬움이 30단계까지라 난이도 칸을 20 → 30(쉬움 21~30이 어려움 1~10과 겹치지 않게)
  * - 쉬움 0 · 어려움 1 · 매우 어려움 2 → 더 어려운 난이도·더 높은 단계가 먼저, 같은 단계면 빨리 깬 사람이 위
  * - 토스가 최고점을 남기는지 마지막 점수를 남기는지 문서에 없어 → 계정 최고점보다 높을 때만 제출(저장 claimed 'lb:<점수>')
  */
@@ -10,7 +11,7 @@ export const DIFF_INDEX: Record<Difficulty, number> = { easy: 0, hard: 1, extrem
 
 export function leaderboardScore(d: Difficulty, stageId: number, remainingMs: number): number {
   const sec = Math.max(0, Math.min(999, Math.floor(remainingMs / 1000)));
-  return (DIFF_INDEX[d] * 20 + stageId) * 1000 + sec;
+  return (DIFF_INDEX[d] * 30 + stageId) * 1000 + sec;
 }
 
 const LB = 'lb:';

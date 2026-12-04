@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { makeTextures } from '../textures';
-import { ENEMIES, HIT_CAP, type EnemyKind } from '../data/enemies';
+import { ENEMIES, HIT_CAP, HIT_CAP_S2_NORMAL, type EnemyKind } from '../data/enemies';
 import { BASE_STATS, M, xpToNext, type RunStats } from '../data/stats';
 import { BOSS_ESCORT, MID_EASE, REWARD, STAGES, type StageData } from '../data/stages';
 import { BASIC_TAGS, evoBonusOffer, evoMaterialFor, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
@@ -37,7 +37,7 @@ import { loadout } from '../systems/Loadout';
 import { Signature } from '../systems/Signature';
 import { sigTier } from '../data/signature';
 import type { RuneEffects } from '../data/runes';
-import { DIFFICULTY_LABEL, DIFFICULTY_MULT, DIFFICULTY_REWARD, type Difficulty } from '../data/economy';
+import { DIFFICULTY_LABEL, DIFFICULTY_MULT, DIFFICULTY_REWARD, maxStage, type Difficulty } from '../data/economy';
 import { decideDrop, ITEM_RULES, ITEMS, newDropState, type DropState, type ItemId } from '../data/items';
 import { GEM_MERGE, gemTier, mergeGroups } from '../systems/GemMerge';
 import { chapterOf, SEASON1_FINALE } from '../data/season1';
@@ -222,6 +222,9 @@ export class GameScene extends Phaser.Scene {
   private slowZones: { x: number; y: number; r: number; left: number; slow: number; g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image }[] = [];
   private followFx: { obj: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; target: Enemy; left: number }[] = [];
   private playerSlow = { until: 0, ratio: 0 };
+  /** 21~30 끌어당김(닻·소용돌이)과 낙인(1.0.7) */
+  private pulls: { x: number; y: number; left: number; speed: number; g: Phaser.GameObjects.Graphics }[] = [];
+  private marks: { e: Enemy; left: number; r: number; damage: number; ring: Phaser.GameObjects.Arc }[] = [];
   /** 패턴 위치 전용 난수(적 생성 난수와 분리 — 1단계 시드 재현 보존) */
   private patternRng!: Phaser.Math.RandomDataGenerator;
   private currentChoices: Upgrade[] = [];
@@ -364,6 +367,8 @@ export class GameScene extends Phaser.Scene {
     this.enemyShots = [];
     this.slowZones = [];
     this.followFx = [];
+    this.pulls = [];
+    this.marks = [];
     this.playerSlow = { until: 0, ratio: 0 };
     this.patternRng = new Phaser.Math.RandomDataGenerator([`${this.seed}:pattern`]);
     Enemy.rng = () => this.patternRng.frac();
@@ -856,6 +861,7 @@ export class GameScene extends Phaser.Scene {
         g.fillStyle(COLOR.outline, 0.9).fillRoundedRect(x0, by, w, bh, framed ? 4 : 8);
         if (r > 0) g.fillStyle(d.enraged || b.patternSpeed > 1.05 ? 0xff1744 : 0xc62828).fillRoundedRect(x0 + 3, by + 3, Math.max(8, (w - 6) * r), bh - 6, framed ? 3 : 6);
         g.fillStyle(0xffffff).fillRect(x0 + 3 + (w - 6) * (b.def.phaseAt ?? 0.6) - 2, by - 2, 4, bh + 4);
+        if (b.def.phase3At) g.fillStyle(0xea80fc).fillRect(x0 + 3 + (w - 6) * b.def.phase3At - 2, by - 2, 4, bh + 4); // 3페이즈 표시
         if (framed) {
           if (!this.bossFrames[k]) this.bossFrames[k] = this.add.image(fcx, 253, 'ui-boss-bar').setScale(fk).setScrollFactor(0).setDepth(UI_DEPTH + 0.5);
           this.bossFrames[k].setVisible(true).setFlipX(k === 1); // 오른쪽 틀은 뿔 장식이 바깥(오른쪽)으로
@@ -1280,6 +1286,17 @@ export class GameScene extends Phaser.Scene {
     const slow = this.playerSlow.until > this.elapsed ? this.playerSlow.ratio : 0;
     const speed = this.stats.speed * (1 + (this.signature?.moveBoost ?? 0)) * (1 - slow);
     this.player.setVelocity(dir.x * speed, dir.y * speed);
+    // 21~30 끌어당김: 그 점 쪽으로 일정 속도를 더함(거슬러 움직이면 느리게라도 벗어남)
+    for (const p of this.pulls) {
+      const dx = p.x - this.player.x;
+      const dy = p.y - this.player.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 12) {
+        const b = this.player.body as Phaser.Physics.Arcade.Body;
+        b.velocity.x += (dx / d) * p.speed;
+        b.velocity.y += (dy / d) * p.speed;
+      }
+    }
     if (dir.lengthSq() > 0.01) {
       this.player.setRotation(dir.angle() + Math.PI / 2);
       this.facing.copy(dir).normalize();
@@ -1385,6 +1402,24 @@ export class GameScene extends Phaser.Scene {
         return false;
       }
       return true;
+    });
+    this.pulls = this.pulls.filter((p) => {
+      p.left -= delta;
+      if (p.left <= 0) {
+        p.g.destroy();
+        return false;
+      }
+      // 끌리는 줄(점선 대신 가는 선 + 고리) — 프레임마다 다시 그림
+      p.g.clear().lineStyle(4, 0x80deea, 0.55).lineBetween(p.x, p.y, px, py).lineStyle(5, 0x80deea, 0.9).strokeCircle(p.x, p.y, 26 + 6 * Math.sin(p.left / 90));
+      return true;
+    });
+    this.marks = this.marks.filter((m) => {
+      m.left -= delta;
+      m.ring.setPosition(px, py).setScale(0.6 + 0.4 * Math.max(0, m.left) / 3000);
+      if (m.left > 0) return true;
+      m.ring.destroy();
+      if (m.e.active && this.mode === 'play') this.doEnemyAction(m.e, { kind: 'circleHit', x: px, y: py, r: m.r, ms: 1000, damage: m.damage });
+      return false;
     });
     this.slowZones = this.slowZones.filter((z) => {
       z.left -= delta;
@@ -1674,9 +1709,13 @@ export class GameScene extends Phaser.Scene {
     this.enemyShots.forEach((s) => s.img.destroy());
     this.slowZones.forEach((z) => z.g.destroy());
     this.followFx.forEach((f) => f.obj.destroy());
+    this.pulls.forEach((p) => p.g.destroy());
+    this.marks.forEach((m) => m.ring.destroy());
     this.enemyShots = [];
     this.slowZones = [];
     this.followFx = [];
+    this.pulls = [];
+    this.marks = [];
   }
 
   /** 적의 행동을 그림과 판정으로 바꾼다. 위험 공격은 붉은 바닥 예고 → 시간이 지나면 판정. */
@@ -1881,6 +1920,16 @@ export class GameScene extends Phaser.Scene {
       case 'slowZone': {
         const g = this.add.circle(act.x, act.y, act.r, 0xb3e5fc, 0.22).setStrokeStyle(3, 0xe1f5fe, 0.8).setDepth(3);
         this.slowZones.push({ x: act.x, y: act.y, r: act.r, left: act.ms, slow: act.slow, g });
+        break;
+      }
+      case 'pull': {
+        this.pulls.push({ x: act.x, y: act.y, left: act.ms, speed: act.speed, g: this.add.graphics().setDepth(4) });
+        break;
+      }
+      case 'mark': {
+        // 낙인 표식: 드래곤 둘레 보라 고리가 조여 듦 → 끝나면 그 자리 1초 예고 폭발(update)
+        const ring = this.add.circle(this.player.x, this.player.y, act.r).setStrokeStyle(6, 0xea80fc, 0.95).setFillStyle(0xea80fc, 0.12).setDepth(5);
+        this.marks.push({ e, left: act.ms, r: act.r, damage: act.damage, ring });
         break;
       }
       case 'shield': {
@@ -2124,7 +2173,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const big = gem.getData('tier') === 'large';
-    this.xp += (gem.getData('value') as number) * this.stats.xpMult;
+    this.xp += (gem.getData('value') as number) * this.stats.xpMult * (this.hard?.xpMult ?? 1);
     gem.destroy();
     this.fx.pickup(this.player.x, this.player.y);
     playSfx(this, big ? 'sfx-gem-big' : 'sfx-gem');
@@ -2435,7 +2484,7 @@ export class GameScene extends Phaser.Scene {
     }
     // 상한 기준 = 연구소 강화 전 최대 HP(기본 + 전투 중 패시브). 연구소 Lv.0이면 4단계와 똑같다.
     // 맵 기믹(근접 피해·방해 요소)도 한 번에 최대 HP의 20%까지(봇 측정 2026-11-25: 상한이 없어 0.5초 만에 HP가 다 닳는 구간이 있었음)
-    const cap = src ? HIT_CAP[src.rank] * (this.stats.maxHp - this.permHpBonus) : mapKind ? BURST_CAP.mapHit * (this.stats.maxHp - this.permHpBonus) : Infinity;
+    const cap = src ? (src.rank === 'normal' && this.stage.id > 20 ? HIT_CAP_S2_NORMAL : HIT_CAP[src.rank]) * (this.stats.maxHp - this.permHpBonus) : mapKind ? BURST_CAP.mapHit * (this.stats.maxHp - this.permHpBonus) : Infinity;
     // 받는 피해 감소: 드래곤 특성·장비(damageTaken) × 전용 액티브(신성한 가호·대지의 수호) × 고대의 보호막
     const aegis = 1; // 고대의 보호막은 룬(받는 피해 감소)으로 바뀌어 능력치에 이미 들어감
     // 약화된 적(샌드 모래 산탄)은 주는 피해가 줄고, 샌드 특성은 약화된 적에게 받는 피해를 한 번 더 줄인다
@@ -2913,7 +2962,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       const el = d.eliteSlots.map((st, i) => (st === 'killed' ? secTxt(d.record.eliteKillMs[i]) : st === 'absorbed' ? '흡수' : '—')).join(' · ');
       T(360, 360, '전투 기록', 20, COLOR.gold);
-      T(360, 398, `엘리트 ${el} · 보스 ${secTxt(d.record.bossKillMs)}${this.stage.id === 20 && !this.hard ? '  ·  시즌 1 완료!' : ''}`, 18, COLOR.textSub);
+      T(360, 398, `엘리트 ${el} · 보스 ${secTxt(d.record.bossKillMs)}${this.stage.id === 20 && !this.hard ? '  ·  시즌 1 완료!' : this.stage.id === 30 && !this.hard ? '  ·  천공 균열 지대 완료!' : ''}`, 18, COLOR.textSub);
     }
 
     // 3) 피해 비중 상위 3(이름 + 비율)
@@ -2925,7 +2974,7 @@ export class GameScene extends Phaser.Scene {
     top.forEach(([k, v], i) => {
       const y = 514 + i * 40;
       const pct = v / total;
-      const name = k === 'basic' ? this.dragon.basic.name : k === 'signature' ? this.signature.def.name : sourceName(k);
+      const name = k === 'basic' ? this.dragon.basic.name : k === 'signature' ? this.signature.def.name : sourceName(k) || (k.startsWith('basic') ? this.dragon.basic.name : '전투 스킬');
       gbar.fillStyle(0x0b0d17, 0.8).fillRoundedRect(250, y - 9, 330, 18, 9);
       gbar.fillStyle(i === 0 ? COLOR.ember : 0x8a63ff, 1).fillRoundedRect(250, y - 9, Math.max(10, 330 * pct), 18, 9);
       T(60, y, name, 19, COLOR.text, 0);
@@ -2968,7 +3017,8 @@ export class GameScene extends Phaser.Scene {
       add(kitButton(this, 360, gy + gh / 2 + 76, 220, 52, '자랑하기', () => void import('../systems/tossGrowth').then((m) => m.shareInvite(msg)), { kind: 'secondary', size: TYPE.tiny }).root);
     } else T(360, gy + gh / 2 + 60, `시드 ${this.seed}`, 14, COLOR.textDim);
 
-    const next = STAGES.find((s) => s.id === this.stage.id + 1);
+    // 다음 단계는 그 난이도에서 열린 범위까지(쉬움 30, 어려움·매우 어려움 20 — 1.0.7)
+    const next = this.stage.id < maxStage(this.difficulty) ? STAGES.find((s) => s.id === this.stage.id + 1) : undefined;
     type K = 'cta' | 'primary' | 'secondary' | 'growth' | 'magic';
     const button = (x: number, y: number, w: number, label: string, enabled: boolean, onClick: () => void, kind: K = 'cta') => {
       const b = kitButton(this, x, y, w, 84, label, onClick, { kind, size: w > 300 ? TYPE.heading : TYPE.caption });
@@ -2979,7 +3029,7 @@ export class GameScene extends Phaser.Scene {
     const toLobby = () => this.scene.start('lobby');
     if (clear) {
       // 마지막 단계(20)를 깨면 "21단계 해금(준비 중)" 대신 로비로(예전엔 없는 단계를 비활성 버튼으로 보여 줌)
-      const last = this.stage.id === STAGES[STAGES.length - 1].id;
+      const last = this.stage.id >= Math.min(maxStage(this.difficulty), STAGES[STAGES.length - 1].id);
       if (!next && last) button(360, 1065, 600, '모든 단계 클리어! 로비로', true, toLobby);
       else button(360, 1065, 600, next ? `다음 단계 — ${next.name}` : `${this.stage.id + 1}단계 해금 (준비 중)`, !!next, () => this.entryGate.tryEnter(() => enterBattle(this, nextStageData(this.currentRun(), next!.id), { restart: true, free: this.free })));
       button(160, 1180, 196, '재도전', true, () => this.retry(), 'primary');
@@ -3055,7 +3105,12 @@ function sourceName(tag: string): string {
     'basic-split': '분열', 'basic-shard': '파편', 'basic-spin': '회전 칼날', 'basic-wave': '파도', 'basic-freeze': '빙결 폭발',
     'basic-poison-burst': '독 폭발',
   };
-  return map[tag] ?? tag;
+  if (map[tag]) return map[tag];
+  // 전투 스킬(1.0.5 새 스킬 10종 포함)·진화 갈래(venom-pool·chain-line·meteor-shard 등)는 카드 이름으로
+  // (예전엔 표에 없는 스킬이 영어 id 그대로 나왔음 — 'reverse' 등, 제작자 제보 12/3)
+  const id = UPGRADES.some((u) => u.id === tag) ? tag : tag.split('-')[0];
+  const evo = EVOLUTIONS.find((e) => e.id === tag);
+  return evo?.name ?? UPGRADES.find((u) => u.id === id)?.name ?? '';
 }
 
 /** 경험치 보석 3등급 + 골드 그림(도형). 소량 파랑 · 중량 보라 · 대량 금빛(약한 빛 테두리를 그림에 넣어 개체를 늘리지 않음) */

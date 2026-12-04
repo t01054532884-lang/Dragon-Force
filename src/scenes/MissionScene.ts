@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { DRAGON_ORDER, DRAGONS } from '../data/dragons';
 import {
-  ACHIEVEMENTS, DIFFICULTIES, DIFFICULTY_RELEASED, DIFFICULTY_LABEL, STAGE_COUNT, type MissionDef, type RewardBundle,
+  ACHIEVEMENTS, DIFFICULTIES, DIFFICULTY_RELEASED, DIFFICULTY_LABEL, STAGE_COUNT, maxStage, type MissionDef, type RewardBundle,
 } from '../data/economy';
-import { achievementProgress, activeMissions, claimableMissions, claimableStageBoxes, missionClaimed, missionProgress, progressPct, Progress, type PlayerProgress } from '../systems/Progress';
+import { clearedS1, achievementProgress, activeMissions, claimableMissions, claimableStageBoxes, missionClaimed, missionProgress, progressPct, Progress, type PlayerProgress } from '../systems/Progress';
 import { bundleItem, bundleItems, rewardPopup, type RewardItem } from '../ui/celebrate';
 import { ACTIVITY_DAILY, ACTIVITY_DAILY_MAX, ACTIVITY_WEEKLY, ACTIVITY_WEEKLY_MAX, ATTENDANCE_28, activityRewardIcon, activityRewardText, type ActivityReward, type ActivityTier } from '../data/activity';
 import { activityClaimed, activityPoints, attendanceState, claimableActivity } from '../systems/Activity';
@@ -124,7 +124,7 @@ export class MissionScene extends Phaser.Scene {
       const pct = progressPct(p, d);
       this.A(plate(this, 360, y, 664, 236, { r: 22, gold: open, fill: open ? 0x2b2442 : 0x1a1626 }));
       this.A(this.add.text(40, y - 105, `${DIFFICULTY_LABEL[d]}${!released ? ' — 출시 예정' : open ? '' : ' — 잠김'}`, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: open ? '#ffffff' : '#6f7a8c' }));
-      this.A(this.add.text(680, y - 100, `${dp.cleared.length} / ${STAGE_COUNT} · ${pct}%`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
+      this.A(this.add.text(680, y - 100, `${clearedS1(p, d)} / ${STAGE_COUNT} · ${pct}%${maxStage(d) > STAGE_COUNT ? ` · 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT).length}/${maxStage(d) - STAGE_COUNT}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
       this.A(this.add.rectangle(360, y - 50, 640, 18, 0x0d0b12).setStrokeStyle(1, 0x555566));
       if (pct > 0) this.A(this.add.rectangle(40, y - 50, 640 * (pct / 100), 14, 0xffd34d).setOrigin(0, 0.5));
       if (!open) {
@@ -133,7 +133,7 @@ export class MissionScene extends Phaser.Scene {
       }
       // 단계 상자(2026-11-23): 단계마다 1개. 받을 수 있는 개수와 모두 받기(보상은 받기 전 비공개)
       const ready = claimableStageBoxes(p, d).length;
-      this.A(this.add.text(40, y + 6, `받은 상자 ${dp.claimed.length} / ${STAGE_COUNT} · 받을 상자 ${ready}개\n단계를 처음 깰 때마다 상자 1개\n5단계마다 특별 상자`, {
+      this.A(this.add.text(40, y + 6, `받은 상자 ${(dp.chests ?? []).length} / ${maxStage(d) * 3} · 받을 상자 ${ready}개\n단계를 처음 깰 때마다 상자 1개\n5단계마다 특별 상자`, {
         fontFamily: FONT, fontSize: '19px', color: ready ? '#7ee2a8' : '#b9c2da', lineSpacing: 6,
       }));
       const b = this.keep(button(this, 560, y + 62, 220, 76, ready ? `상자 ${ready}개 받기` : '받을 상자가 없어요', () => this.claimBox(d), { kind: 'growth', size: 20 }));
@@ -227,7 +227,7 @@ export class MissionScene extends Phaser.Scene {
   private drawAchievements(p: PlayerProgress): void {
     const prog = achievementProgress(p);
     const cats: { title: string; ids: string[] }[] = [
-      { title: '전투', ids: ['first-run', 'first-elite', 'kills-1000', 'kills-10000'] },
+      { title: '전투', ids: ['first-run', 'first-elite', 'kills-1000', 'kills-10000', 'rift-easy'] },
       { title: '수집', ids: ['collector-3'] },
     ];
     const doneN = prog.filter((a) => a.done).length;
@@ -409,7 +409,7 @@ export class MissionScene extends Phaser.Scene {
 
 type Tab = 'progress' | 'daily' | 'missions' | 'achievements' | 'attendance';
 /** 업적별 메달 등급(2026-11-26 AI 1차안: 첫 판 동 · 첫 엘리트·수집 은 · 1,000마리 금 · 10,000마리 다이아) */
-const ACH_MEDAL: Record<string, 'bronze' | 'silver' | 'gold' | 'diamond'> = { 'first-run': 'bronze', 'first-elite': 'silver', 'collector-3': 'silver', 'kills-1000': 'gold', 'kills-10000': 'diamond' };
+const ACH_MEDAL: Record<string, 'bronze' | 'silver' | 'gold' | 'diamond'> = { 'first-run': 'bronze', 'first-elite': 'silver', 'collector-3': 'silver', 'kills-1000': 'gold', 'kills-10000': 'diamond', 'rift-easy': 'diamond' };
 type Only = 'mission' | 'progress' | 'achievements' | 'attendance';
 const ONLY_TITLE: Record<Only, string> = { mission: '미션', progress: '진행도', achievements: '업적', attendance: '출석' };
 

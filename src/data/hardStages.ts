@@ -50,6 +50,8 @@ export interface HardStageDef {
   recommendedPowerMultiplier: number;
   arenaSizeMultiplier: number;
   enemyHpMultiplier: number;
+  /** 경험치 획득 배율(21~30, 1.0.7): 메테오·번개 없이도 깰 수 있게 적 대신 성장 쪽을 올림 */
+  xpMult?: number;
   enemyDamageMultiplier: number;
   startingSkillChoices: number;
   /** [엘리트 1 수, 엘리트 2 수] */
@@ -82,7 +84,7 @@ const ELITE_EACH = 0.75;
  * 20단계는 장식 시스템 전까지 장식 대신 추가 300(제안) → 20단계 합계 2,300
  */
 const RUBY = 100;
-const MILESTONE: Record<number, number> = { 20: 300 };
+const MILESTONE: Record<number, number> = { 20: 300, 25: 300, 30: 800 }; // 25·30(기획서 v0.3 4-3 제안)
 
 type Row = [title: string, rec: number, arena: number, hp: number, dmg: number, elites: [number, number], bosses: 1 | 2, bossHp: number, mech: HardMechanics, text: string];
 const ROWS: Row[] = [
@@ -106,7 +108,38 @@ const ROWS: Row[] = [
   ['최후의 생존', 1.9, 0.72, 1.28, 1.37, [2, 2], 1, 1, { bossEcho: true, eliteStaggerMs: 1500 }, '보스 일부 공격 연속 2회'],
   ['최종 관문', 1.95, 0.7, 1.3, 1.4, [2, 2], 2, 0.6, { bossRoleSplit: true, bossKillHaste: 0.15, eliteStaggerMs: 1500 }, '보스 2마리 서로 다른 패턴 · 한 마리 처치 시 +15%'],
   ['드래곤의 최종 시련', 2.0, 0.7, 1.3, 1.45, [2, 2], 2, 0.65, { bossRoleSplit: true, finalEnrage: 0.15, finale: true, eliteStaggerMs: 1500 }, '보스 2마리 · 50% 강화 · 한 마리 처치 시 최종 광폭화'],
+  // 21~30 천공 균열 지대(기획팀 21~30 기획서 v0.3 4-2·4-4, 1.0.7 제작자 12/3 "어려움·매우 어려움도"): 권장 = 쉬움 기준값 × 2.0 × 1.2,
+  // 적 체력 +0.01·공격력 +0.005/단계. 기획서의 새 환경 기믹(바람·밀물·모래 침식 등)은 다음 — 지금은 1~20에서 만든 기믹을 겹쳐 씀. 보스 2마리 = 23·26·28
+  ['폭풍의 해안', 2.0, 0.7, 1.31, 1.455, [2, 2], 1, 1, { bossPhaseHaste: 0.1, eliteStaggerMs: 1500 }, '보스 HP 50% 이하 공격 간격 −10%'],
+  ['소용돌이 협공', 2.0, 0.7, 1.32, 1.46, [2, 2], 1, 1, { bossAreaMult: 1.1, eliteStaggerMs: 1500 }, '보스 공격 범위 +10%(예고 시간 그대로)'],
+  ['심해의 쌍왕', 2.0, 0.7, 1.33, 1.465, [2, 2], 2, 0.65, { bossRoleSplit: true, bossKillHaste: 0.1, eliteStaggerMs: 1500 }, '보스 2마리: 근거리·원거리 · 한 마리 처치 시 +10%'],
+  ['번개의 공명', 2.0, 0.7, 1.34, 1.47, [2, 2], 1, 1, { eliteEnrage: { at: 0.5, haste: 0.1 }, eliteStaggerMs: 1500 }, '엘리트 HP 50% 이하 공격 주기 −10%(붉은 오라)'],
+  ['유리 관문', 2.0, 0.7, 1.35, 1.475, [2, 2], 1, 1, { bossThresholdAoe: [0.7, 0.4], eliteStaggerMs: 1500 }, '보스 HP 70%·40%에서 범위 공격(안전지대 있음)'],
+  ['신기루 쌍왕', 2.0, 0.7, 1.36, 1.48, [2, 2], 2, 0.65, { bossKillHaste: 0.1, eliteStaggerMs: 1500 }, '보스 2마리 · 한 마리 처치 시 남은 보스 공격속도 +10%'],
+  ['정오의 가속', 2.0, 0.7, 1.37, 1.485, [2, 2], 1, 1, { bossEnrage: { at: 0.4, haste: 0.15 }, eliteStaggerMs: 1500 }, '보스 HP 40% 이하 광폭화(공격속도 +15%)'],
+  ['왕릉의 쌍둥이', 2.0, 0.7, 1.38, 1.49, [2, 2], 2, 0.6, { bossRoleSplit: true, bossKillHaste: 0.15, eliteStaggerMs: 1500 }, '보스 2마리 서로 다른 패턴 · 한 마리 처치 시 +15%'],
+  ['뒤집힌 탄막', 2.0, 0.7, 1.39, 1.495, [2, 2], 1, 1, { fanShots: 2, eliteStaggerMs: 1500 }, '보스 원거리 공격이 부채꼴로(+2발)'],
+  ['꿈의 종언', 2.0, 0.7, 1.4, 1.5, [2, 2], 1, 1, { eliteEcho: true, bossPhaseHaste: 0.15, finale: true, eliteStaggerMs: 1500 }, '3페이즈 최종보스 · 엘리트 지연 2차 공격'],
 ];
+
+/**
+ * 어려움 전투 길이 보정(AI 1차안, 자동 측정 2026-11-21): 시작 스킬 3장 덕분에 쉬움 진행표 그대로면 목표(4~10분)보다 1~3분 빨랐다.
+ * 웨이브 처치 목표 ×1.3, "단독 어려움 보스" 체력 = 쉬움 보스 × 적 체력 배율 × 1.25, 엘리트 × 1.15. 늦은 등장 시각·제한시간은 쉬움과 같다.
+ */
+export const HARD_PACE = { waveKills: 1.3, bossHp: 1.25, eliteHp: 1.15 };
+
+/**
+ * 21~30 어려움·매우 어려움 보정(1.0.7 봇 측정): 표 값만으로는 권장 전투력 영웅이 보스를 약 100초에 잡고 14/14 클리어(너무 쉬움).
+ * 보스 체력(진행 보정 bossHp에 곱함)·엘리트 체력 ×1.8·적 피해 ×1.4. 25단계는 챕터 보스(×1.8)라 낮게, 30단계는 3페이즈라 높게.
+ */
+export const S2_HARD_BOSS: Record<number, number> = { 21: 1.8, 22: 2.6, 23: 2.4, 24: 2.6, 25: 1.5, 26: 2.9, 27: 3.0, 28: 2.4, 29: 2.5, 30: 3.0 }; // 12/4 측정(15회): 21 40%·25 33% → 낮춤, 26·27 100% → 올림
+export const S2_HARD_ELITE = 1.8;
+export const S2_HARD_DMG = 1.4;
+/** 21~30 어려움·매우 어려움 경험치 배율(12/4 제작자 "고정 빌드 말고 조합으로, 부족하면 보강·경험치로") */
+export const S2_HARD_XP = 1.2;
+/** 단계별 예외(12/4 봇: 메테오·번개 없이 25단계 2/6·30단계 1/6 — 25 버로우 보스·30 3페이즈 최종보스는 성장이 더 필요) */
+export const S2_HARD_XP_STAGE: Record<number, number> = { 25: 1.5, 30: 1.5 };
+export const s2Xp = (stageId: number) => S2_HARD_XP_STAGE[stageId] ?? S2_HARD_XP;
 
 export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg, elites, bosses, bossHp, mech, text], i) => ({
   stageId: i + 1,
@@ -123,6 +156,7 @@ export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg
   specialMechanic: mech,
   mechanicText: text,
   clearReward: { rubies: RUBY + (MILESTONE[i + 1] ?? 0), milestone: !!MILESTONE[i + 1] },
+  ...(i >= 20 ? { xpMult: s2Xp(i + 1), enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1], eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE } } : {}),
 }));
 
 /**
@@ -131,13 +165,8 @@ export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg
  */
 export const REC_UP = { mult: 1.2, easyFrom: 6 };
 
-export const hardStage = (stageId: number): HardStageDef => HARD_STAGES[Math.max(1, Math.min(20, stageId)) - 1];
+export const hardStage = (stageId: number): HardStageDef => HARD_STAGES[Math.max(1, Math.min(HARD_STAGES.length, stageId)) - 1];
 
-/**
- * 어려움 전투 길이 보정(AI 1차안, 자동 측정 2026-11-21): 시작 스킬 3장 덕분에 쉬움 진행표 그대로면 목표(4~10분)보다 1~3분 빨랐다.
- * 웨이브 처치 목표 ×1.3, "단독 어려움 보스" 체력 = 쉬움 보스 × 적 체력 배율 × 1.25, 엘리트 × 1.15. 늦은 등장 시각·제한시간은 쉬움과 같다.
- */
-export const HARD_PACE = { waveKills: 1.3, bossHp: 1.25, eliteHp: 1.15 };
 
 /** 어려움 반복 클리어 골드 배율(원문 "일반 대비 약 1.5배") — 최초 클리어 보상은 따로 */
 export const HARD_GOLD_MULT = 1.5; // = DIFFICULTY_REWARD.hard.gold(economy.ts)

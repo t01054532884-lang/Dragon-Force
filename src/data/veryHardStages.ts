@@ -1,7 +1,7 @@
 // 매우 어려움 1~20단계(2026-11-26, 다음 업데이트). 어려움(`hardStages.ts`)과 같은 틀(HardStageDef)을 그대로 쓰고 한 단계 위로 잡는다.
 // 몬스터·테마·웨이브는 쉬움 1~20단계 그대로, 새 기믹 코드는 없음 — 어려움에서 이미 만든 기믹을 단계마다 겹쳐 쓴다.
 // **수치는 모두 AI 1차안(임시)** — 제작자 확인 전. 표·이유는 docs/VERY_HARD.md.
-import { hardStage, HARD_PACE, REC_UP, type HardMechanics, type HardStageDef } from './hardStages';
+import { hardStage, HARD_PACE, REC_UP, S2_HARD_BOSS, S2_HARD_DMG, S2_HARD_ELITE, s2Xp, type HardMechanics, type HardStageDef } from './hardStages';
 import { M } from './stats';
 
 /**
@@ -26,12 +26,12 @@ const STAGGER = 1200;
  * (문서 7절의 줄인 안 합계 5,700 기준 — 5·10·15단계 +300을 빼면 4,800)
  */
 const RUBY = 200;
-const MILESTONE: Record<number, number> = { 5: 300, 10: 300, 15: 300, 20: 800 };
+const MILESTONE: Record<number, number> = { 5: 300, 10: 300, 15: 300, 20: 800, 25: 300, 30: 800 };
 /**
  * 보스 2마리 단계(어려움 5·10·14·17·19·20 + 8·12). 15단계(광폭화)·18단계(보스 연속 2회 공격)는 2마리로 두면
  * 체력 ×30 봇도 2~3번 쓰러지거나 시간 초과가 나서(자동 측정 2026-11-26) 어려움처럼 1마리.
  */
-const TWO_BOSSES = new Set([5, 8, 10, 12, 14, 17, 19, 20]);
+const TWO_BOSSES = new Set([5, 8, 10, 12, 14, 17, 19, 20, 22, 23, 24, 26, 28]); // 21~30: 기획서 v0.3 4-4(25·30은 1마리)
 
 /** 구간마다 어려움 같은 단계 기믹 위에 하나씩 더 얹는다(앞 구간 것도 유지) */
 function extraMechanics(stage: number): HardMechanics {
@@ -71,6 +71,17 @@ const ROWS: Row[] = [
   ['절망의 생존', 2.06, 0.75, 1.4, 1.67],
   ['마지막 관문', 2.07, 0.75, 1.4, 1.68],
   ['용의 종말', 2.08, 0.75, 1.4, 1.69],
+  // 21~30(기획서 v0.3 4-2): 매우 어려움 추가 체력 +0.005·공격력 +0.005/단계. 균열 침식·균열 잔재는 다음
+  ['균열의 해안', 2.52, 0.75, 1.405, 1.695],
+  ['와류 지옥', 2.52, 0.75, 1.41, 1.7],
+  ['심연의 쌍왕', 2.52, 0.75, 1.415, 1.705],
+  ['폭풍 회로', 2.52, 0.75, 1.42, 1.71],
+  ['유리 지옥', 2.52, 0.75, 1.425, 1.715],
+  ['거울 지옥', 2.52, 0.75, 1.43, 1.72],
+  ['정오의 지옥', 2.52, 0.75, 1.435, 1.725],
+  ['모래 무덤', 2.52, 0.75, 1.44, 1.73],
+  ['추락하는 하늘', 2.52, 0.75, 1.445, 1.735],
+  ['꿈의 끝', 2.52, 0.75, 1.45, 1.74],
 ];
 
 export const VERY_HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg], i) => {
@@ -84,7 +95,8 @@ export const VERY_HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp
     recommendedPowerMultiplier: Math.round(h.recommendedPowerMultiplier * REC_UP.mult * VERY_HARD_OVER_HARD * 1000) / 1000,
     arenaSizeMultiplier: arena,
     enemyHpMultiplier: hp,
-    enemyDamageMultiplier: dmg,
+    ...(id > 20 ? { xpMult: s2Xp(id) } : {}),
+    enemyDamageMultiplier: id > 20 ? +(dmg * S2_HARD_DMG).toFixed(3) : dmg, // 21~30 보정(어려움과 같음)
     startingSkillChoices: 2, // 어려움 3장 → 2장
     eliteSpawnCount: [2, 2],
     bossSpawnCount: two ? 2 : 1,
@@ -96,20 +108,22 @@ export const VERY_HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp
       ...h.specialMechanic,
       eliteStaggerMs: STAGGER,
       ...(two ? { bossKillHaste: h.specialMechanic.bossKillHaste ?? 0.1 } : { bossKillHaste: undefined, bossRoleSplit: undefined, finalEnrage: undefined }),
-      ...(id === 20 ? { finale: true } : {}),
+      ...(id === 20 || id === 30 ? { finale: true } : {}),
       // 매우 어려움 전용 규칙: 처치 시 작은 폭발(1~10단계 10%, 11~20단계 15%, 반지름 0.9m)
       deathBurst: { chance: id >= DEATH_BURST.lateFrom ? DEATH_BURST.chanceLate : DEATH_BURST.chanceEarly, r: DEATH_BURST.r, ms: DEATH_BURST.ms, dmgMult: DEATH_BURST.dmgMult },
     },
     // 15단계: 챕터 보스(체력 ×1.8)가 1마리라 보스전이 4~5분·시간 초과까지 나와(봇 측정 2026-11-26) 체력 75%
     ...(id === 15 ? { soloBossHpMultiplier: 0.75 } : {}),
+    // 25단계: 챕터 보스 1마리(기획서 "보스 1마리 ×0.75")
+    ...(id === 25 ? { soloBossHpMultiplier: 0.75 } : {}),
     mechanicText: `${h.mechanicText} ${EXTRA_TEXT(id)}`,
     clearReward: { rubies: RUBY + (MILESTONE[id] ?? 0), milestone: !!MILESTONE[id] },
-    pace: VERY_HARD_PACE,
+    pace: id > 20 ? { waveKills: VERY_HARD_PACE.waveKills, bossHp: VERY_HARD_PACE.bossHp * S2_HARD_BOSS[id], eliteHp: VERY_HARD_PACE.eliteHp * S2_HARD_ELITE } : VERY_HARD_PACE,
     label: '매우 어려움',
   };
 });
 
-export const veryHardStage = (stageId: number): HardStageDef => VERY_HARD_STAGES[Math.max(1, Math.min(20, stageId)) - 1];
+export const veryHardStage = (stageId: number): HardStageDef => VERY_HARD_STAGES[Math.max(1, Math.min(VERY_HARD_STAGES.length, stageId)) - 1];
 
 /** 난이도별 단계 규칙: 쉬움은 null(기존 그대로), 어려움·매우 어려움은 표 한 줄 */
 export function stageRule(difficulty: string, stageId: number): HardStageDef | null {

@@ -35,6 +35,8 @@ import {
   stageBoxReward,
   RARITIES,
   STAGE_COUNT,
+  MAX_STAGE,
+  maxStage,
   DIFFICULTY_LABEL,
   UNIVERSAL,
   type BoxId,
@@ -300,26 +302,32 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
   for (const k of DIFFICULTIES) {
     const o = rawDiff[k] ?? {};
     difficulty[k] = {
-      unlocked: ints(o.unlocked, 1, STAGE_COUNT),
-      cleared: ints(o.cleared, 1, STAGE_COUNT),
+      unlocked: ints(o.unlocked, 1, MAX_STAGE),
+      cleared: ints(o.cleared, 1, MAX_STAGE),
       claimed: [],
       // 단계 상자 25·50·100%(2026-11-23 밤). 그전 "단계마다 상자 1개"로 받은 단계(claimed 1~20)는 세 칸 모두 받은 것으로 옮긴다.
       // 예전 진행도 상자 값(25·50·100)은 1~20 범위 밖이라 버린다.
       chests: [...new Set([
-        ...(Array.isArray(o.chests) ? o.chests : []).filter((n) => Number.isInteger(n) && n % 10 >= 1 && n % 10 <= 3 && Math.floor(n / 10) >= 1 && Math.floor(n / 10) <= STAGE_COUNT),
+        ...(Array.isArray(o.chests) ? o.chests : []).filter((n) => Number.isInteger(n) && n % 10 >= 1 && n % 10 <= 3 && Math.floor(n / 10) >= 1 && Math.floor(n / 10) <= MAX_STAGE),
         ...(Array.isArray(o.claimed) ? o.claimed : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= STAGE_COUNT).flatMap((n) => [n * 10 + 1, n * 10 + 2, n * 10 + 3]),
       ])].sort((a, b) => a - b),
       reach: Object.fromEntries(
         Object.entries((o.reach ?? {}) as Record<string, unknown>)
-          .filter(([st, v]) => Number(st) >= 1 && Number(st) <= STAGE_COUNT && Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 3)
+          .filter(([st, v]) => Number(st) >= 1 && Number(st) <= MAX_STAGE && Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 3)
           .map(([st, v]) => [String(Number(st)), v as number]),
       ),
       best: Object.fromEntries(
         Object.entries((o.best ?? {}) as Record<string, unknown>)
-          .filter(([s, v]) => Number(s) >= 1 && Number(s) <= STAGE_COUNT && typeof v === 'number' && v > 0 && v < 3_600_000)
+          .filter(([s, v]) => Number(s) >= 1 && Number(s) <= MAX_STAGE && typeof v === 'number' && v > 0 && v < 3_600_000)
           .map(([s, v]) => [String(Number(s)), Math.round(v as number)]),
       ),
     };
+  }
+  // 깬 단계의 다음 단계는 열려 있어야 함(1.0.7: 1.0.6까지 20단계를 깬 저장은 21이 안 열려 있음)
+  for (const k of DIFFICULTIES) {
+    const dp = difficulty[k];
+    const add = dp.cleared.map((s) => s + 1).filter((s) => s <= maxStage(k) && !dp.unlocked.includes(s));
+    if (add.length) difficulty[k] = { ...dp, unlocked: [...dp.unlocked, ...add].sort((a, b) => a - b) };
   }
   // 쉬움은 항상 1단계부터. 4·5단계 저장의 해금 목록도 합친다.
   const legacyUnlocked = ints(raw.unlockedStages, 1, STAGE_COUNT);
@@ -646,7 +654,7 @@ export function settleRun(
     rewardedRunIds: [...p.rewardedRunIds, runId].slice(-MAX_RUN_IDS),
   };
   const rewards: Reward[] = [];
-  if (unlockStage && unlockStage <= STAGE_COUNT) {
+  if (unlockStage && unlockStage <= maxStage(diff)) {
     const dp = next.difficulty[diff];
     next = setDiff(next, diff, { ...dp, unlocked: [...new Set([...dp.unlocked, unlockStage])].sort((a, b) => a - b) });
   }
@@ -665,7 +673,7 @@ export function settleRun(
       const cur = next.difficulty[diff];
       const got = run.cleared ? 3 : Math.min(2, Math.max(0, Math.floor(run.eliteKills)));
       const key = String(run.stageId);
-      if (run.stageId >= 1 && run.stageId <= STAGE_COUNT && got > (cur.reach?.[key] ?? 0)) next = setDiff(next, diff, { ...cur, reach: { ...(cur.reach ?? {}), [key]: got } });
+      if (run.stageId >= 1 && run.stageId <= maxStage(diff) && got > (cur.reach?.[key] ?? 0)) next = setDiff(next, diff, { ...cur, reach: { ...(cur.reach ?? {}), [key]: got } });
     }
     if (run.cleared) {
       const cur = next.difficulty[diff];
@@ -717,6 +725,9 @@ export function settleRun(
   return { progress: a.progress, paid: true, rewards: [...rewards, ...a.rewards] };
 }
 
+/** 쉬움 21~30단계 중 깬 수(1.0.7 업적) */
+const riftCleared = (p: PlayerProgress) => p.difficulty.easy.cleared.filter((s) => s > STAGE_COUNT).length;
+
 /** 업적 조건 확인 → 아직 안 받은 업적 지급(루비). 이미 받은 업적(예전 소환권 지급분)은 다시 주지 않는다. */
 export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress; rewards: Reward[] } {
   const owned = DRAGON_ORDER.filter((id) => p.dragons[id].unlocked).length;
@@ -726,6 +737,7 @@ export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress
     'kills-1000': p.lifetime.normalKills >= 1000,
     'kills-10000': p.lifetime.normalKills >= 10000,
     'collector-3': owned >= 3,
+    'rift-easy': riftCleared(p) >= 10,
   };
   const got = ACHIEVEMENTS.filter((a) => done[a.id] && !p.claimed.includes(a.id)).map((a) => ({ id: a.id, text: a.text, rubies: a.rubies }));
   if (got.length === 0) return { progress: p, rewards: [] };
@@ -736,7 +748,9 @@ export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress
 }
 
 // ───────────────────────── 난이도 진행도 상자(25·50·100%) ─────────────────────────
-export const progressPct = (p: PlayerProgress, d: Difficulty) => Math.floor((p.difficulty[d].cleared.length / STAGE_COUNT) * 100);
+/** 1~20단계 진행도(분모 20 그대로 — 기존 달성·진행도 상자 유지, 기획서 21~30 v0.3 4-5) */
+export const clearedS1 = (p: PlayerProgress, d: Difficulty) => p.difficulty[d].cleared.filter((s) => s <= STAGE_COUNT).length;
+export const progressPct = (p: PlayerProgress, d: Difficulty) => Math.floor((clearedS1(p, d) / STAGE_COUNT) * 100);
 
 export type ChestTier = 1 | 2 | 3;
 export const CHEST_TIERS: ChestTier[] = [1, 2, 3];
@@ -753,7 +767,7 @@ export function stageChestState(p: PlayerProgress, d: Difficulty, stage: number,
 /** 받을 수 있는 단계 상자(도달했지만 아직 안 받은 칸, 낮은 단계·낮은 칸부터) */
 export const claimableStageBoxes = (p: PlayerProgress, d: Difficulty): StageChest[] => {
   const out: StageChest[] = [];
-  for (let s = 1; s <= STAGE_COUNT; s++) for (const t of CHEST_TIERS) if (stageChestState(p, d, s, t) === 'ready') out.push({ stage: s, tier: t });
+  for (let s = 1; s <= maxStage(d); s++) for (const t of CHEST_TIERS) if (stageChestState(p, d, s, t) === 'ready') out.push({ stage: s, tier: t });
   return out;
 };
 
@@ -1213,6 +1227,7 @@ export function achievementProgress(p: PlayerProgress): { id: string; cur: numbe
     'kills-1000': [p.lifetime.normalKills, 1000],
     'kills-10000': [p.lifetime.normalKills, 10000],
     'collector-3': [owned, 3],
+    'rift-easy': [riftCleared(p), 10],
   };
   return ACHIEVEMENTS.map((a) => {
     const [cur, goal] = val[a.id] ?? [0, 1];

@@ -76,7 +76,8 @@ export class StageDirector {
 
   /** 1.0.5 쉬움 15~19단계 완화(MID_EASE): 어려움이면 1 */
   private midEase(k: 'normalDmg' | 'eliteHp' | 'bossHp' | 'eliteDmg' | 'bossDmg'): number {
-    return this.hard ? 1 : (MID_EASE[k][this.stage.id] ?? 1);
+    // 1~20 완화(15·18단계)는 쉬움만. 21~30 보스 체력·적 피해 보정(1.0.7)은 단계 자체 보정이라 세 난이도 공통
+    return this.hard && this.stage.id <= 20 ? 1 : (MID_EASE[k][this.stage.id] ?? 1);
   }
 
   /** 이 판의 적 피해 배율(스테이지 × 난이도) — 장애물 기믹도 같은 배율 */
@@ -300,6 +301,14 @@ export class StageDirector {
         boss.enterPhase2(); // 2페이즈 그림·오라·번쩍임(2026-11-25)
         this.h.banner(`${boss.def.name} — 보스 2페이즈!`, '#ff8a65'); // 문구(제작자 2026-11-25): "변신!"은 촌스러움 → "보스 2페이즈!"
         this.h.emit('boss:phase-change', { phase: 2, at: elapsed });
+      }
+      // 3페이즈(30단계 최종보스, 1.0.7)
+      if (boss.phase === 2 && boss.def.phase3At && boss.def.patterns3 && boss.hp <= boss.maxHp * boss.def.phase3At) {
+        boss.phase = 3;
+        boss.resetPattern(1200);
+        boss.enterPhase3();
+        this.h.banner(`${boss.def.name} — 최종 페이즈!`, '#ea80fc');
+        this.h.emit('boss:phase-change', { phase: 3, at: elapsed });
       }
       // 제한시간 30초 전 격노
       if (!this.enraged && elapsed >= this.enrageAtMs) {

@@ -20,7 +20,10 @@ export type EnemyAction =
   | { kind: 'lineHit'; x: number; y: number; angle: number; length: number; width: number; ms: number; damage: number } // 직선 범위 예고 → 판정
   | { kind: 'ringHit'; x: number; y: number; inner: number; outer: number; ms: number; damage: number; band?: boolean } // 고리(안쪽 안전) 예고 → 판정. band = 2페이즈 연속 고리(그 띠만 위험)
   | { kind: 'slowZone'; x: number; y: number; r: number; ms: number; slow: number }
-  | { kind: 'shield'; ms: number; front: boolean };
+  | { kind: 'shield'; ms: number; front: boolean }
+  // ── 21~30(1.0.7) ──
+  | { kind: 'pull'; x: number; y: number; ms: number; speed: number } // 그 점으로 드래곤을 끌어당김(초당 px)
+  | { kind: 'mark'; ms: number; r: number; damage: number }; // 낙인: 드래곤을 따라다니다 끝나면 그 자리 1초 예고 폭발
 
 /**
  * 패턴의 한 동작. 적은 동작 대기열(queue)을 앞에서부터 하나씩 실행한다.
@@ -214,6 +217,21 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     const c = Phaser.Display.Color.IntegerToColor(color);
     sc.cameras.main.flash(220, c.red, c.green, c.blue);
     sc.cameras.main.shake(260, 0.01);
+  }
+
+  /** 3페이즈(30단계 최종보스): 오라가 커지고 더 강한 번쩍임 */
+  enterPhase3(): void {
+    const color = BOSS_P2[this.kind]?.aura ?? 0xff5252;
+    const sc = this.scene;
+    if (this.aura) sc.tweens.add({ targets: this.aura, scaleX: 1.35, scaleY: 1.35, duration: 400, ease: 'Back.Out' });
+    if (this.skin) sc.tweens.add({ targets: this.skin, scaleX: this.skin.scaleX * 1.25, scaleY: this.skin.scaleY * 1.25, duration: 200, yoyo: true, ease: 'Quad.Out' });
+    for (let k = 0; k < 2; k++) {
+      const burst = sc.add.circle(this.x, this.y, this.def.radius, color, 0.55).setDepth(8).setBlendMode(Phaser.BlendModes.ADD);
+      sc.tweens.add({ targets: burst, scale: 5 + k * 2, alpha: 0, duration: 600 + k * 250, delay: k * 150, ease: 'Quad.Out', onComplete: () => burst.destroy() });
+    }
+    const c = Phaser.Display.Color.IntegerToColor(color);
+    sc.cameras.main.flash(320, c.red, c.green, c.blue);
+    sc.cameras.main.shake(380, 0.014);
   }
 
   destroy(fromScene?: boolean): void {
@@ -506,7 +524,7 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
 
   /** 패턴을 차례로 사용(시드 재현). HP 50% 이하면 강화 목록, 25% 이하면 대기시간 15% 단축. 근접 패턴은 가까워질 때까지 기다린다. */
   private runModule(toT: number, dist: number, arena: Arena): EnemyAction[] {
-    const full = this.phase === 2 && this.def.patterns2 ? this.def.patterns2 : this.def.patterns ?? [];
+    const full = this.phase === 3 && this.def.patterns3 ? this.def.patterns3 : this.phase >= 2 && this.def.patterns2 ? this.def.patterns2 : this.def.patterns ?? [];
     // 어려움 보스 역할 분리: 근거리(돌진·부채꼴·충격파·자기 주변) / 원거리(투사체·구체·직선·플레이어 위치). 해당 패턴이 없으면 전체
     const f = this.patternFilter;
     const melee = (s: PatternSpec) => s.t === 'charge' || s.t === 'cone' || s.t === 'shockwave' || s.t === 'ring' || s.t === 'teleport' || s.t === 'shield' || s.t === 'lineRadial' || s.t === 'ringWaves' || (s.t === 'area' && s.at === 'self');
@@ -650,6 +668,88 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
           const d = start + i * spec.gap;
           return { kind: 'circleHit' as const, x: this.x + Math.cos(toT) * d, y: this.y + Math.sin(toT) * d, r: spec.r, ms: T.area + i * 170, damage: spec.damage, slowPlayer: spec.slowPlayer };
         });
+      }
+      // ── 21~30단계 새 패턴(1.0.7, src/data/season2.ts) ──
+      case 'pull': {
+        if (spec.at === 'self') {
+          // 닻 끌어당김: 조준선 1초 → 끌림(보스 쪽) + 보스 주변 내려찍기 예고(끌림을 거슬러 원 밖으로)
+          this.queue.push({
+            kind: 'hold',
+            ms: 1000,
+            onEnd: () => [
+              { kind: 'pull', x: this.x, y: this.y, ms: spec.ms, speed: spec.speed },
+              { kind: 'circleHit', x: this.x, y: this.y, r: spec.r + this.def.radius, ms: spec.ms, damage: spec.damage },
+            ],
+          }, { kind: 'hold', ms: spec.ms });
+          return [this.warnLine(toT, Math.hypot(this.lastTarget.x - this.x, this.lastTarget.y - this.y), 1000, 14)];
+        }
+        // 소용돌이: 드래곤 근처(2.5~4m)에 생겨 그쪽으로 끌림, 가운데 원 피해
+        this.queue.push({ kind: 'hold', ms: 600 });
+        const out: EnemyAction[] = [];
+        for (let i = 0; i < spec.count; i++) {
+          const a = Enemy.rng() * Math.PI * 2;
+          const d = 2.5 * M + Enemy.rng() * 1.5 * M;
+          const p = clampToArena(arena, this.lastTarget.x + Math.cos(a) * d, this.lastTarget.y + Math.sin(a) * d, 40);
+          out.push({ kind: 'pull', x: p.x, y: p.y, ms: spec.ms, speed: spec.speed }, { kind: 'circleHit', x: p.x, y: p.y, r: spec.r, ms: spec.ms, damage: spec.damage });
+        }
+        return out;
+      }
+      case 'pendulum': {
+        // 진자: 처음 조준한 방향 기준 왼쪽 → 오른쪽 → … 반원을 차례로(매번 1초 예고, 앞 판정 뒤 다음 예고)
+        const swing = (k: number) => (): EnemyAction => ({
+          kind: 'coneHit', x: this.x, y: this.y, angle: toT + (k % 2 === 0 ? -0.55 : 0.55), half: spec.half, r: spec.r, ms: 1000, damage: spec.damage,
+        });
+        for (let k = 1; k < spec.swings; k++) this.queue.push({ kind: 'hold', ms: 1000, onEnd: swing(k) });
+        this.queue.push({ kind: 'hold', ms: 1000 });
+        return [swing(0)()];
+      }
+      case 'boomerang': {
+        // 회수 투척: 예고선 → 나감 → (사거리 끝에서) 같은 길로 돌아옴
+        const n = spec.count;
+        const angs = Array.from({ length: n }, (_, i) => (n > 1 ? toT - spec.spread / 2 + (spec.spread * i) / (n - 1) : toT));
+        const ox = this.x;
+        const oy = this.y;
+        const reach = angs.map((a) => Math.max(2 * M, Math.min(spec.range, this.rayToWall(a, arena) - 30)));
+        const back = (spec.range / spec.speed) * 1000;
+        this.queue.push(
+          { kind: 'hold', ms: TELEGRAPH.projectile, onEnd: () => angs.map((angle) => ({ kind: 'shot' as const, x: ox, y: oy, angle, speed: spec.speed, damage: spec.damage, size: 1.4 })) },
+          { kind: 'hold', ms: back, onEnd: () => angs.map((a, i) => ({ kind: 'shot' as const, x: ox + Math.cos(a) * reach[i], y: oy + Math.sin(a) * reach[i], angle: a + Math.PI, speed: spec.speed, damage: spec.damage, size: 1.4 })) },
+          { kind: 'hold', ms: 300 },
+        );
+        return angs.map((a, i) => this.warnLine(a, reach[i], TELEGRAPH.projectile, 14));
+      }
+      case 'brand':
+        this.queue.push({ kind: 'hold', ms: 500 });
+        return [{ kind: 'mark', ms: spec.ms, r: spec.r, damage: spec.damage }];
+      case 'burrow': {
+        // 모래 잠행: 땅속(받는 피해 −60%, 흐릿하게 — 12/4 봇: −85%면 메테오·번개 없는 조합이 25단계 보스를 1~2/8만 잡음) → 0.5초 뒤부터 1초마다 드래곤 발밑 솟구침(0.9초 예고) → 드래곤 옆으로 나옴
+        const total = 500 + spec.strikes * 1000 + 400;
+        this.shieldLeft = total;
+        this.shieldFront = false;
+        this.shieldReduce = 0.6;
+        this.setAlpha(0.25);
+        const strike = (): EnemyAction => ({ kind: 'circleHit', x: this.lastTarget.x, y: this.lastTarget.y, r: spec.r, ms: 900, damage: spec.damage });
+        this.queue.push({ kind: 'hold', ms: 500, onEnd: strike });
+        for (let i = 1; i < spec.strikes; i++) this.queue.push({ kind: 'hold', ms: 1000, onEnd: strike });
+        this.queue.push({
+          kind: 'hold',
+          ms: 1000,
+          onEnd: () => {
+            const a = Enemy.rng() * Math.PI * 2;
+            const p = clampToArena(arena, this.lastTarget.x + Math.cos(a) * 3.5 * M, this.lastTarget.y + Math.sin(a) * 3.5 * M, this.def.radius + 10);
+            this.setPosition(p.x, p.y).setAlpha(1);
+            return null;
+          },
+        }, { kind: 'hold', ms: 400 });
+        return [];
+      }
+      case 'safeCircle': {
+        // 균열 붕괴: 드래곤 가까이(1.5m 안) 안전 원 — 2초 안에 원 안으로
+        const a = Enemy.rng() * Math.PI * 2;
+        const d = Enemy.rng() * 1.5 * M;
+        const p = clampToArena(arena, this.lastTarget.x + Math.cos(a) * d, this.lastTarget.y + Math.sin(a) * d, spec.safe);
+        this.queue.push({ kind: 'hold', ms: 600 });
+        return [{ kind: 'ringHit', x: p.x, y: p.y, inner: spec.safe, outer: spec.outer, ms: spec.ms, damage: spec.damage }];
       }
       case 'ringWaves': {
         // 안쪽부터 차례로 퍼지는 고리: 고리 사이 틈으로 들어가거나 보스에게 붙어서 피함

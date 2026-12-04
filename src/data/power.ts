@@ -21,7 +21,9 @@ export function combatPower(A: number, H: number, V: number, S: number): number 
  * 입장 제한이 아닌 참고 수치. 몬스터 능력치와 연결되지 않는다. 클리어 시간 실측으로 다시 맞춘다.
  * 어려움 ×1.5, 매우 어려움 ×2.2는 아직 확정 아님(해당 난이도 구현 때 다시 설정).
  */
-export const RECOMMENDED_EASY = [900, 960, 1020, 1080, 1150, 1220, 1300, 1380, 1460, 1550, 1640, 1730, 1820, 1920, 2020, 2120, 2220, 2320, 2410, 2500];
+export const RECOMMENDED_EASY = [900, 960, 1020, 1080, 1150, 1220, 1300, 1380, 1460, 1550, 1640, 1730, 1820, 1920, 2020, 2120, 2220, 2320, 2410, 2500,
+  // 21~30(기획서 v0.3 4-1): 2,500에서 +80/단계(× REC_UP 1.2 → 3,096 … 3,960)
+  2580, 2660, 2740, 2820, 2900, 2980, 3060, 3140, 3220, 3300];
 const DIFF_MULT: Record<Difficulty, number> = { easy: 1, hard: 1.5, extreme: 2.2 };
 
 /**
@@ -29,7 +31,7 @@ const DIFF_MULT: Record<Difficulty, number> = { easy: 1, hard: 1.5, extreme: 2.2
  * 매우 어려움 = 어려움 × 1.05(표에 이미 곱해 둠).
  */
 export function recommendedCp(stageId: number, d: Difficulty): number {
-  const s = Math.max(1, Math.min(20, stageId));
+  const s = Math.max(1, Math.min(RECOMMENDED_EASY.length, stageId));
   const m = d === 'hard' ? hardStage(s).recommendedPowerMultiplier * REC_UP.mult
     : d === 'extreme' ? veryHardStage(s).recommendedPowerMultiplier
     : DIFF_MULT[d] * (s >= REC_UP.easyFrom ? REC_UP.mult : 1);
