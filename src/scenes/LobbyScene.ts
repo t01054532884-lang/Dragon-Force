@@ -717,7 +717,7 @@ export class LobbyScene extends Phaser.Scene {
     this.closeSettings();
     openCodeInput({
       title: '추천 코드 입력',
-      placeholder: '예: DRAGON2200',
+      placeholder: '코드를 입력해 주세요',
       submit: async (v) => {
         const r = await redeem(v);
         if (!r.ok) return redeemFailText(r.reason);

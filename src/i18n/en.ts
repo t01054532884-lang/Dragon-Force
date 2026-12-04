@@ -2329,7 +2329,7 @@ export const EN: Record<string, string> = {
  "지금은 코드를 쓸 수 없어요. 잠시 뒤 다시 시도해 주세요": "Codes can't be used right now. Please try again later",
  "코드 입력": "Enter code",
  "추천 코드 입력": "Enter promo code",
- "예: DRAGON2200": "e.g. DRAGON2200",
+ "코드를 입력해 주세요": "Enter your code",
  "{0} {1}개가 선물함에 도착했어요": "{1} {0} arrived in your Mailbox",
  "추천 코드 보상": "Promo code reward",
  "추천 코드 {0}": "Promo code {0}",
