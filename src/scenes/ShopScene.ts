@@ -378,7 +378,7 @@ export class ShopScene extends Phaser.Scene {
       const c = claimAdRuby(Progress.load(), gameNow());
       if (!c.ok) return;
       Progress.save(c.progress);
-      popPurchase(this, `루비 ${AD_RUBY.rubies}`, '광고 보상!');
+      popPurchase(this, `루비 +${AD_RUBY.rubies}`, '광고 보상!', 'ui-ruby');
       this.frame.refresh();
       this.time.delayedCall(PURCHASE_POP_MS, () => this.scene.restart({ dealTab: this.dealTab, scrollY: this.content?.y ?? 0 }));
     });
