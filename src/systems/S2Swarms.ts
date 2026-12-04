@@ -13,19 +13,8 @@ import { BattleFx } from '../fx/BattleFx';
  * 지역별 섞기: 폭풍 해협(21~24) 돌진 떼·급가속 / 신기루 사막(25~28) 포위 고리·분열·급가속 / 균열의 핵(29~30) 넷 모두.
  * 즉사 금지(일반 몹 한 방 35%, GameScene HIT_CAP_S2_NORMAL)는 그대로. 전장 적 170 이상이면 건너뜀(상한 220).
  */
-export type SwarmMode = 'rush' | 'ring' | 'dart' | 'split' | 'mini';
-export const SWARM = {
-  firstMs: 25_000,
-  everyMs: [9_000, 13_000] as [number, number],
-  bossEveryMs: 14_000,
-  maxEnemies: 170,
-  rush: { count: [5, 8] as [number, number], speed: 2.5, maxSpeed: 340, hp: 0.5, warnMs: 600 },
-  ring: { count: [8, 12] as [number, number], radius: 270, warnMs: 500 },
-  dart: { count: [4, 6] as [number, number], restMs: 700, burstMs: 350, speed: 2, hp: 0.7 },
-  split: { count: [5, 7] as [number, number], miniHp: 0.3, miniSpeed: 1.5, miniScale: 0.65 },
-};
-const REGION: Record<number, SwarmMode[]> = { 6: ['rush', 'dart'], 7: ['ring', 'split', 'dart'], 8: ['rush', 'ring', 'split', 'dart'] };
-export const swarmModes = (stageId: number): SwarmMode[] => (stageId <= 20 ? [] : REGION[stageId <= 24 ? 6 : stageId <= 28 ? 7 : 8]);
+import { SWARM, swarmModes, type SwarmMode } from '../data/swarms';
+export { SWARM, swarmModes, type SwarmMode };
 
 interface Tag { mode: SwarmMode; vx?: number; vy?: number; t?: number }
 export interface SwarmHost {
