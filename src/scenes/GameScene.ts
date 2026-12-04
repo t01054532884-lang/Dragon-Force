@@ -2574,7 +2574,8 @@ export class GameScene extends Phaser.Scene {
    */
   private pulseHalo(g: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics): Phaser.GameObjects.GameObject {
     g.setDepth(3.95).setAlpha(0.15);
-    this.tweens.add({ targets: g, alpha: 0.55, duration: 220, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    const tw = this.tweens.add({ targets: g, alpha: 0.55, duration: 220, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    g.once(Phaser.GameObjects.Events.DESTROY, () => tw.remove()); // 무한 반복 트윈이 지운 물체에 남아 쌓이지 않게
     return g;
   }
 
