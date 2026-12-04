@@ -237,7 +237,109 @@ function swords(c: Ctx): void {
   });
 }
 
-// ── 블룸 천화의 만개: 드래곤 자리에서 나선을 그리며 꽃이 차례로 피어남 ──
+// ── 블룸 천화의 만개(1.0.7 재기획, 관리자팀 승인 12/4 — 제작자 "어린애 그림 같다, 하울·신규 5종처럼 화려하게"):
+// 하늘에 드리운 벚꽃 가지가 개화 → 꽃보라. 실바(드래곤에서 뿌리가 자람·잎이 아래로)와 달리 가지는 화면 위에서 드리우고 꽃잎은 가로 바람.
+// "나선 개화"는 적 자리 개화 순서로 남김(드래곤에서 가까운 적부터). 그림: public/art/ult/bloom(Higgsfield, scripts/process_bloom_ult.py)
+export const BLOOM_ULT_ART = ['branch', 'flowerBig', 'flower', 'bud', 'petal', 'petalCurl', 'petalGlow'].map((k) => `ult-bloom-${k}`);
+/** 가지 그림(밑동 = 왼쪽 아래) 위 꽃 자리, 밑동에서 가까운 순(0~1) — process_bloom_ult.py 출력 */
+const BRANCH_SPOTS: [number, number][] = [[0.02, 0.701], [0.197, 0.711], [0.14, 0.501], [0.347, 0.701], [0.297, 0.481], [0.193, 0.376], [0.4, 0.506], [0.27, 0.25], [0.46, 0.381], [0.567, 0.371], [0.673, 0.451], [0.647, 0.26], [0.803, 0.456], [0.757, 0.275], [0.82, 0.145], [0.987, 0.01]];
+const PINK = [0xffc1d9, 0xf48fb1, 0xfff5f8];
+function bloomSakura(c: Ctx): void {
+  const { scene, W, H, fix } = c;
+  if (!scene.textures.exists('ult-bloom-branch')) return bloomSpiral(c);
+  const img = (k: string, x: number, y: number) => fix(scene.add.image(x, y, `ult-bloom-${k}`));
+  const tw = (o: object) => scene.tweens.add(o as Phaser.Types.Tweens.TweenBuilderConfig);
+  // 1) 분홍빛 + 드래곤 자리 큰 빛 벚꽃
+  tint(c, 0xf8bbd0, 0.2, 0, 1300);
+  const big = img('flowerBig', c.cx, c.cy).setScale(0).setAngle(-50);
+  const bigGlow = img('flowerBig', c.cx, c.cy).setScale(0).setBlendMode(ADD).setAlpha(0.3);
+  const bigS = (W * 0.62) / big.width;
+  tw({ targets: [big, bigGlow], scale: bigS, angle: 0, duration: 320, ease: 'Back.Out' });
+  tw({ targets: bigGlow, scale: bigS * 1.5, alpha: 0, delay: 320, duration: 420 });
+  tw({ targets: big, scale: bigS * 1.25, alpha: 0, angle: 25, delay: 560, duration: 520, ease: 'Quad.In', onComplete: () => { big.destroy(); bigGlow.destroy(); } });
+  later(c, 560, () => petalBurst(c, c.cx, c.cy, 10, W * 0.35));
+  // 2) 화면 위 양 모서리에서 가지가 드리움(그림을 위아래로 뒤집어 밑동이 모서리, 가지 끝이 아래로 늘어짐)
+  const branchW = W * 0.98;
+  const branches = [
+    { x: -W * 0.04, y: -H * 0.02, flipX: false, from: -28 },
+    { x: W * 1.04, y: H * 0.1, flipX: true, from: 28 },
+  ].map((b, bi) => {
+    const br = img('branch', b.x, b.y).setOrigin(b.flipX ? 1 : 0, 0).setFlip(b.flipX, true);
+    const s = branchW / br.width;
+    br.setScale(s * 0.85).setAngle(b.from).setAlpha(0);
+    tw({ targets: br, scale: s, angle: 0, alpha: 1, delay: 100 + bi * 90, duration: 420, ease: 'Cubic.Out' });
+    return { br, s, flipX: b.flipX, x: b.x, y: b.y, delay: 100 + bi * 90 };
+  });
+  // 3) 가지 위 꽃: 밑동 → 끝 순서로 봉오리에서 만개
+  const flowers: Phaser.GameObjects.Image[] = [];
+  branches.forEach((b) => {
+    const bw = b.br.width * b.s, bh = b.br.height * b.s;
+    BRANCH_SPOTS.forEach(([u, v], i) => {
+      if (BattleFx.quality < 1 && i % 2) return;
+      const x = b.flipX ? b.x - u * bw : b.x + u * bw;
+      const y = b.y + (1 - v) * bh; // 위아래 뒤집음
+      const sz = R(46, 78);
+      later(c, b.delay + 220 + i * 34, () => {
+        const bud = img('bud', x, y).setScale(0).setAngle(R(-30, 30));
+        tw({ targets: bud, scale: (sz * 0.55) / bud.height, duration: 110, ease: 'Quad.Out', onComplete: () => {
+          bud.destroy();
+          const f = img('flower', x, y).setScale(0).setAngle(R(0, 360));
+          flowers.push(f);
+          tw({ targets: f, scale: sz / f.width, angle: f.angle + 40, duration: 220, ease: 'Back.Out' });
+          const sp = dot(c, x, y, 5, 0xfff5f8);
+          tw({ targets: sp, scale: 3, alpha: 0, duration: 300, onComplete: () => sp.destroy() });
+        } });
+      });
+    });
+  });
+  // 적 자리 개화(나선 순서 = 드래곤에서 가까운 적부터): 피었다가 꽃잎으로 터짐
+  const foes = enemiesOnScreen(c, 14).sort((a, b) => Math.hypot(a.x - c.cx, a.y - c.cy) - Math.hypot(b.x - c.cx, b.y - c.cy));
+  foes.forEach((e, i) => later(c, 340 + i * 38, () => {
+    const f = img('flower', e.x, e.y).setScale(0).setAngle(R(0, 360));
+    const s = R(58, 84) / f.width;
+    tw({ targets: f, scale: s, angle: f.angle + 60, duration: 200, ease: 'Back.Out' });
+    tw({ targets: f, scale: s * 1.4, alpha: 0, delay: 300, duration: 220, onComplete: () => { f.destroy(); petalBurst(c, e.x, e.y, 5, 90); } });
+  }));
+  // 4) 꽃보라: 왼쪽 위 바람 → 오른쪽 아래. 작은 꽃잎이 많고 큰 것은 적게(앞쪽 큰 것은 빛나며 흐릿)
+  const n = N(84);
+  for (let i = 0; i < n; i++) later(c, 700 + Math.random() * 800, () => {
+    const r = Math.random();
+    const big2 = r > 0.9, mid = r > 0.62;
+    const k = big2 ? 'petalGlow' : Math.random() < 0.55 ? 'petal' : 'petalCurl';
+    const size = big2 ? R(64, 92) : mid ? R(32, 46) : R(16, 28);
+    const x0 = R(-90, Math.round(W * 0.6)), y0 = R(-60, Math.round(H * 0.9));
+    const p = img(k, x0, y0).setAngle(R(0, 360));
+    const s = size / p.width;
+    p.setScale(s).setAlpha(big2 ? 0.7 : 0.95);
+    if (big2) p.setBlendMode(ADD);
+    const dur = big2 ? R(900, 1150) : R(1000, 1500);
+    tw({ targets: p, x: x0 + W * (0.75 + Math.random() * 0.5), y: y0 + H * (0.18 + Math.random() * 0.22), angle: p.angle + R(180, 540), duration: dur, ease: 'Sine.InOut' });
+    tw({ targets: p, scaleX: -s, duration: R(160, 320), yoyo: true, repeat: -1, ease: 'Sine.InOut' }); // 팔랑(앞뒤 뒤집힘)
+    tw({ targets: p, alpha: 0, delay: dur - 260, duration: 260, onComplete: () => { scene.tweens.killTweensOf(p); p.destroy(); } });
+  });
+  // 5) 가지 꽃이 한꺼번에 흩어지고 가지·분홍빛이 사라짐
+  later(c, 1350, () => {
+    flowers.forEach((f, i) => {
+      if (!f.active) return;
+      if (i % 2 === 0) petalBurst(c, f.x, f.y, 3, 70);
+      tw({ targets: f, alpha: 0, scale: f.scale * 1.3, duration: 260, onComplete: () => f.destroy() });
+    });
+    branches.forEach((b) => tw({ targets: b.br, alpha: 0, duration: 420, onComplete: () => b.br.destroy() }));
+  });
+}
+/** 꽃잎 그림이 사방으로 흩어짐 */
+function petalBurst(c: Ctx, x: number, y: number, n: number, dist: number): void {
+  const { scene, fix } = c;
+  n = N(n);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, d = dist * (0.5 + Math.random() * 0.7);
+    const p = fix(scene.add.image(x, y, Math.random() < 0.6 ? 'ult-bloom-petal' : 'ult-bloom-petalCurl')).setAngle(R(0, 360));
+    p.setScale(R(14, 24) / p.width).setTint(PINK[i % 3]);
+    scene.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d + 20, angle: p.angle + R(120, 300), alpha: 0, duration: R(420, 620), ease: 'Quad.Out', onComplete: () => p.destroy() });
+  }
+}
+
+// 예전 연출(그림이 없을 때만): 코드 도형 꽃이 나선으로
 function bloomSpiral(c: Ctx): void {
   const { scene, W, H, fix, color } = c;
   const far = Math.hypot(W, H) * 0.6;
@@ -416,7 +518,7 @@ function curtain(c: Ctx): void {
 }
 
 const TABLE: Record<Motion14, (c: Ctx) => void> = {
-  freeze, net, rain, cross, meteor, tornado, swords, bloom: bloomSpiral, pulse, xslash, mirror, timestop, collapse, curtain,
+  freeze, net, rain, cross, meteor, tornado, swords, bloom: bloomSakura, pulse, xslash, mirror, timestop, collapse, curtain,
 };
 export const MOTION14 = Object.keys(TABLE) as Motion14[];
 export function playMotion14(m: Motion14, scene: Phaser.Scene, key: string, color: number, add: boolean, W: number, H: number, fix: Fix, center?: { x: number; y: number }): void {
