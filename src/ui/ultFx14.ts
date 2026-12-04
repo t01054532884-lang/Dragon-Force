@@ -252,15 +252,43 @@ function meteor(c: Ctx): void {
     const trail = hasRock ? glow : fix(scene.add.rectangle(rock.x, rock.y, 90, 420, 0xff7a1a, 0.75).setOrigin(0.5, 0).setAngle(-31 + 180).setBlendMode(ADD));
     scene.tweens.add({ targets: [rock, glow, trail], x: t.x, y: t.y, delay: i * 260, duration: 420, ease: 'Quad.In', onComplete: () => {
       rock.destroy(); glow.destroy(); trail.destroy(); sh.destroy();
-      const fl = dot(c, t.x, t.y, 120, 0xfff1c4, 1);
-      scene.tweens.add({ targets: fl, scale: 2.4, alpha: 0, duration: 300, onComplete: () => fl.destroy() });
       scene.cameras.main.shake(220, 0.016);
+      // 1.0.8 리뷰: 흰 원판·넓은 동심원 고리 대신 — 가장자리가 부드러운 짧은 착탄 섬광 + 흙먼지 폭발 + 바닥 균열 + 바위 파편
+      const fl = fix(scene.add.image(t.x, t.y, 'fx-dot').setTint(0xffe0a0).setBlendMode(ADD).setDisplaySize(160, 160));
+      scene.tweens.add({ targets: fl, displayWidth: 300, displayHeight: 300, alpha: 0, duration: 220, onComplete: () => fl.destroy() });
       const cr = piece(c, t.x, t.y, 520);
       cr.setScale(cr.scale * 0.3);
       scene.tweens.add({ targets: cr, scale: cr.scale * 3.3, alpha: 0, duration: 800, ease: 'Quad.Out', onComplete: () => cr.destroy() });
-      const ring = fix(scene.add.circle(t.x, t.y, 30, 0, 0).setStrokeStyle(16, 0xff8a3d, 1).setBlendMode(ADD));
-      scene.tweens.add({ targets: ring, scale: 10, alpha: 0, duration: 600, onComplete: () => ring.destroy() });
-      burst(c, t.x, t.y, 22, 300, [0x8d6e63, 0xff8a3d, 0xffcc80], 750, 12);
+      if (scene.textures.exists('fx-fault-crack')) {
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + R(-30, 30) / 100;
+          const ck = fix(scene.add.image(t.x, t.y, 'fx-fault-crack').setOrigin(0, 0.5).setRotation(a).setDisplaySize(30, 40));
+          scene.tweens.add({ targets: ck, displayWidth: R(170, 230), duration: 180, ease: 'Quad.Out' });
+          scene.tweens.add({ targets: ck, alpha: 0, delay: 500, duration: 400, onComplete: () => ck.destroy() });
+        }
+      }
+      if (scene.textures.exists('fx-rock-wave')) {
+        const rw = fix(scene.add.image(t.x, t.y, 'fx-rock-wave').setDisplaySize(120, 120).setRotation(R(0, 314) / 100));
+        scene.tweens.add({ targets: rw, displayWidth: 380, displayHeight: 380, alpha: 0, duration: 520, ease: 'Cubic.Out', onComplete: () => rw.destroy() });
+      }
+      // 흙먼지: 갈색·회색 빛 입자가 느리게 퍼지며 가라앉음
+      for (let k = 0; k < N(10); k++) {
+        const a = (k / 10) * Math.PI * 2 + Math.random() * 0.5;
+        const d = R(90, 170);
+        const du = fix(scene.add.image(t.x, t.y, 'fx-dot').setTint(k % 2 ? 0x8d6e63 : 0xbcaaa4).setDisplaySize(70, 70).setAlpha(0.8));
+        scene.tweens.add({ targets: du, x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d * 0.7, displayWidth: 130, displayHeight: 130, alpha: 0, duration: R(600, 850), ease: 'Quad.Out', onComplete: () => du.destroy() });
+      }
+      // 바위 파편: 운석 조각 그림이 튀어 오름
+      if (scene.textures.exists('fx-meteor-rock')) {
+        for (let k = 0; k < N(6); k++) {
+          const a = (k / 6) * Math.PI * 2 + Math.random() * 0.6;
+          const d = R(120, 220);
+          const pc = fix(scene.add.image(t.x, t.y, 'fx-meteor-rock').setDisplaySize(36, 36).setRotation(Math.random() * 6));
+          scene.tweens.add({ targets: pc, x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d - 30, angle: pc.angle + 300, duration: 520, ease: 'Quad.Out' });
+          scene.tweens.add({ targets: pc, alpha: 0, delay: 380, duration: 200, onComplete: () => pc.destroy() });
+        }
+      }
+      burst(c, t.x, t.y, 14, 260, [0x8d6e63, 0xff8a3d, 0xffcc80], 650, 10);
     } });
   });
 }

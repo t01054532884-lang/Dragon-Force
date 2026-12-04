@@ -499,10 +499,18 @@ export class BasicAttack {
   private boltBetween(x0: number, y0: number, x1: number, y1: number): void {
     const sc = this.h.scene;
     const len = Math.hypot(x1 - x0, y1 - y0);
-    const im = sc.add.image((x0 + x1) / 2, (y0 + y1) / 2, 'fx-lightning-arc').setDepth(9).setRotation(Math.atan2(y1 - y0, x1 - x0)).setBlendMode(Phaser.BlendModes.ADD);
-    im.setDisplaySize(len * 1.1, Math.max(24, Math.min(46, len * 0.3))).setFlipY(Math.random() < 0.5);
-    sc.tweens.add({ targets: im, alpha: 0, delay: 70, duration: 150, onComplete: () => im.destroy() });
-    this.h.fx?.burst(x1, y1, PALETTE.yellow, 4, 22, 10);
+    // 1.0.8 리뷰: 적에 묻혀 잘 안 보임 → 두 겹(굵은 노란 빛 + 가는 흰 심), 더 오래, 끝점 섬광·스파크 크게
+    const rot = Math.atan2(y1 - y0, x1 - x0);
+    const h = Math.max(36, Math.min(64, len * 0.4));
+    const flip = Math.random() < 0.5;
+    const glow = sc.add.image((x0 + x1) / 2, (y0 + y1) / 2, 'fx-lightning-arc').setDepth(9).setRotation(rot).setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff176);
+    glow.setDisplaySize(len * 1.12, h * 1.5).setFlipY(flip);
+    const core = sc.add.image((x0 + x1) / 2, (y0 + y1) / 2, 'fx-lightning-arc').setDepth(9.05).setRotation(rot).setBlendMode(Phaser.BlendModes.ADD).setTint(0xffffff);
+    core.setDisplaySize(len * 1.08, h * 0.7).setFlipY(flip);
+    sc.tweens.add({ targets: [glow, core], alpha: 0, delay: 140, duration: 200, onComplete: () => (glow.destroy(), core.destroy()) });
+    const flash = sc.add.image(x1, y1, 'fx-dot').setDepth(9.1).setTint(0xfffde7).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(56, 56);
+    sc.tweens.add({ targets: flash, alpha: 0, scale: flash.scale * 1.6, duration: 200, onComplete: () => flash.destroy() });
+    this.h.fx?.burst(x1, y1, [0xffffff, ...PALETTE.yellow], 8, 38, 16);
   }
 
   /** 번개 연쇄: 가까운 다른 적으로 튄다. 튈 때마다 피해 감소(옐로 특성이 감소율을 줄임) */

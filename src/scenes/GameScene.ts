@@ -372,6 +372,7 @@ export class GameScene extends Phaser.Scene {
     this.mode = 'play';
     this.facing.set(0, -1);
     this.hazards = [];
+    this.banners = [];
     this.crackLive = 0; // 1.0.8: 장면을 다시 쓸 때 예고 균열 수·적 예고 빛·공격 모션 초기화
     this.windGlow = new Map();
     this.lungeLeft = 0;
@@ -1144,11 +1145,30 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** 1.0.8: 지금 떠 있는 가운데 문구(단계 제목·웨이브 돌파·엘리트 등장…) — 겹치지 않게 아래로 쌓는다 */
+  private banners: Phaser.GameObjects.Text[] = [];
+
   private banner(text: string, color: string): void {
+    // 1.0.8 제작자 제보: 같은 자리(y 420)에 문구가 겹쳐 "18웨이브 1돌파!랑"처럼 깨져 보임 → 떠 있는 문구 아래 빈자리에, 최대 3줄
+    this.banners = this.banners.filter((b) => b.active);
+    if (this.banners.length >= 3) {
+      const old = this.banners.shift()!;
+      this.tweens.killTweensOf(old);
+      old.destroy();
+    }
     const t = this.add
       .text(360, 420, text, { fontFamily: 'sans-serif', fontSize: '44px', fontStyle: 'bold', color, stroke: '#000', strokeThickness: 8, align: 'center' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(UI_DEPTH + 5);
-    this.tweens.add({ targets: t, alpha: 0, delay: 1800, duration: 600, onComplete: () => t.destroy() });
+    const last = this.banners[this.banners.length - 1];
+    if (last) t.setY(Math.max(420, last.y + last.displayHeight / 2 + 10 + t.displayHeight / 2));
+    this.banners.push(t);
+    this.tweens.add({
+      targets: t, alpha: 0, delay: 1800, duration: 600,
+      onComplete: () => {
+        t.destroy();
+        this.banners = this.banners.filter((b) => b !== t);
+      },
+    });
   }
 
   /** 등장 위치 경고: 바닥에 깜박이는 원 + 화면 밖이면 가장자리 화살표 */
