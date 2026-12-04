@@ -305,7 +305,8 @@ function swords(c: Ctx): void {
     tint(c, 0xfff3e0, 0.4, 0, 90);
     blades.forEach((sw, i) => {
       const sp = X(c, 'steel', 'sparks', sw.x, sw.y - 30).setBlendMode(ADD).setScale(0).setAngle(R(0, 360));
-      scene.tweens.add({ targets: sp, scale: R(150, 210) / sp.width, alpha: { from: 1, to: 0 }, duration: 420, ease: 'Quad.Out', onComplete: () => sp.destroy() });
+      scene.tweens.add({ targets: sp, scale: R(150, 210) / sp.width, duration: 300, ease: 'Quad.Out' });
+      scene.tweens.add({ targets: sp, alpha: 0, delay: 320, duration: 320, onComplete: () => sp.destroy() }); // 불꽃 파편이 0.3초 더 남음(관리자팀 12/4)
       scene.tweens.add({ targets: sw, y: sw.y - R(40, 90), x: sw.x + R(-50, 50), angle: R(-120, 120), alpha: 0, duration: 380, ease: 'Quad.Out', onComplete: () => sw.destroy() });
       if (i % 2 === 0) burst(c, sw.x, sw.y - 30, 4, 80, [0xffcc80, color, 0xffffff], 420, 5);
     });
@@ -501,7 +502,7 @@ function xslash(c: Ctx): void {
         au.setScale(as * 0.6, as).setAlpha(0.95);
         scene.tweens.add({ targets: au, scaleX: as * 1.2, alpha: 0, duration: 650, ease: 'Quad.Out', onComplete: () => au.destroy() });
       });
-      const line = fix(scene.add.rectangle(W / 2, H / 2, diag * 1.1, 4, 0xffe0e6, 0.9).setRotation(sl.a).setBlendMode(ADD));
+      const line = fix(scene.add.rectangle(W / 2, H / 2, diag * 1.1, 3, 0xffb3c1, 0.25).setRotation(sl.a).setBlendMode(ADD)); // 예전 흰 직선은 아주 옅게(관리자팀 12/4)
       line.setScale(0, 1);
       scene.tweens.add({ targets: line, scaleX: 1, duration: 200, ease: 'Expo.Out' });
       scene.tweens.add({ targets: line, scaleY: 0, alpha: 0, delay: 360, duration: 260, onComplete: () => line.destroy() });
@@ -551,7 +552,7 @@ function mirror(c: Ctx): void {
   const shards: Phaser.GameObjects.Image[] = [];
   corners.forEach((p, i) => {
     const q = corners[(i + 1) % corners.length];
-    polys.push(fix(scene.add.polygon(0, 0, [cx, cy, p[0], p[1], q[0], q[1]], 0xe3f2fd, i % 2 ? 0.1 : 0.05).setOrigin(0, 0).setStrokeStyle(4, 0xffffff, 0.9)));
+    polys.push(fix(scene.add.polygon(0, 0, [cx, cy, p[0], p[1], q[0], q[1]], 0xe3f2fd, i % 2 ? 0.1 : 0.05).setOrigin(0, 0).setStrokeStyle(2, 0xe3f2fd, 0.18))); // 조각 경계선은 아주 옅게(관리자팀 12/4)
     const mx = (cx + p[0] + q[0]) / 3, my = (cy + p[1] + q[1]) / 3;
     for (let k = 0; k < 2; k++) {
       const sh = X(c, 'mirror', 'shard', mx + R(-50, 50), my + R(-50, 50)).setAngle(R(0, 360)).setScale(0);
