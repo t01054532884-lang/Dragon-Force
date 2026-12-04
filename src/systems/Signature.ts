@@ -628,7 +628,7 @@ export class Signature {
   private addZone(z: Omit<Zone, 'acc' | 'img'> & { tex: string }, many = false): Zone {
     if (!many && this.zones.length >= MAX_ZONES) this.dropZone(this.zones[0]);
     const color = z.kind === 'fire' ? 0xff7a1a : z.kind === 'frost' ? 0x9be7ff : 0x8bc34a;
-    const img = this.scene.add.image(z.x, z.y, z.tex).setDepth(DEPTH_GROUND).setAlpha(0).setTint(z.tex === 'fx-ice-crystal' ? 0xffffff : 0xffffff);
+    const img = this.scene.add.image(z.x, z.y, z.tex).setDepth(DEPTH_GROUND).setAlpha(0);
     img.setDisplaySize(z.r * 2, z.r * 2);
     void color;
     if (z.kind === 'sand' && z.tex === 'fx-rock-wave') img.setTint(0xe6c38f); // 모래 늪: 바위 파동 그림을 모래색으로
@@ -792,8 +792,17 @@ export class Signature {
     const cx = x + (Math.cos(ang) * len) / 2;
     const cy = y + (Math.sin(ang) * len) / 2;
     const color = this.def.color;
-    const g = this.scene.add.rectangle(cx, cy, len, half * 2, color, clone ? 0.3 : 0.45).setRotation(ang).setDepth(DEPTH_FLASH);
+    // 1.0.8: 단색 띠는 범위만 아주 옅게(이펙트가 주인공). 크리스탈·바하무트는 예전에 암흑(블랙) 구체가 나가던 버그 → 전용 그림으로
+    const g = this.scene.add.rectangle(cx, cy, len, half * 2, color, clone ? 0.05 : 0.08).setRotation(ang).setDepth(DEPTH_GROUND);
     this.scene.tweens.add({ targets: g, alpha: 0, duration: 450, onComplete: () => g.destroy() });
+    if (this.dragonId === 'crystal') {
+      this.crystalBeamFx(x, y, ang, len, half);
+      return;
+    }
+    if (this.dragonId === 'bahamut') {
+      this.bahamutBeamFx(x, y, ang, len, half);
+      return;
+    }
     if (this.dragonId === 'water') {
       // 해일: 물결 띠가 앞으로 밀려감
       const w = this.scene.add.image(x, y, 'fx-wave').setDepth(DEPTH_FLASH).setRotation(ang).setFlipX(true).setDisplaySize(half * 1.6, half * 1.6).setAlpha(0.9);
@@ -818,6 +827,54 @@ export class Signature {
     const im = this.scene.add.image(x, y, 'fx-rock-wave').setDepth(DEPTH_FLASH).setDisplaySize(80, 80).setAlpha(1);
     this.scene.tweens.add({ targets: im, displayWidth: size, displayHeight: size, alpha: 0.25, duration: 460, ease: 'Quad.Out', onComplete: () => im.destroy() });
     this.scene.cameras.main.shake(200, 0.006);
+  }
+
+  /** 수정의 폭발: 드래곤 앞에서 빔 끝까지 수정 덩어리가 차례로 솟았다가 부서짐(보기만 — 판정은 inBeam 그대로) */
+  private crystalBeamFx(x: number, y: number, ang: number, len: number, half: number): void {
+    const sc = this.scene;
+    const key = SIGART(sc, 'crystal') ?? (sc.textures.exists('fx-ice-crystal') ? 'fx-ice-crystal' : null);
+    const n = Math.max(4, Math.round(len / (half * 1.6)));
+    for (let i = 0; i < n; i++) {
+      const d = ((i + 0.6) / n) * len;
+      const side = (i % 2 ? 1 : -1) * half * 0.25;
+      const px = x + Math.cos(ang) * d - Math.sin(ang) * side;
+      const py = y + Math.sin(ang) * d + Math.cos(ang) * side;
+      this.later(i * 45, () => {
+        if (key) {
+          const im = sc.add.image(px, py, key).setDepth(DEPTH_FLASH).setOrigin(0.5, 0.7).setDisplaySize(half * 1.7, half * 1.7);
+          const s0 = im.scale;
+          im.setScale(s0 * 0.2);
+          sc.tweens.add({ targets: im, scale: s0, duration: 130, ease: 'Back.Out' });
+          sc.tweens.add({ targets: im, alpha: 0, scale: s0 * 1.1, delay: 300, duration: 220, onComplete: () => im.destroy() });
+        }
+        this.h.fx?.burst(px, py, [0xffffff, 0xe1f5fe, 0xffd54f], 5, half * 0.9, 10);
+      });
+    }
+  }
+
+  /** 용왕의 숨결: 금빛 브레스 줄기 3가닥이 빔을 따라 뻗고, 빔 위 3곳에서 금빛 폭발(보기만) */
+  private bahamutBeamFx(x: number, y: number, ang: number, len: number, half: number): void {
+    const sc = this.scene;
+    if (sc.textures.exists('fx-breath')) {
+      for (let i = 0; i < 3; i++) {
+        // 그림은 오른쪽(+x)을 향함: 줄기가 드래곤 앞에서 끝까지 밀려감
+        const j = sc.add.image(x, y, 'fx-breath').setDepth(DEPTH_FLASH).setRotation(ang).setDisplaySize(half * 2.4, half * 2.4).setAlpha(0);
+        sc.tweens.add({ targets: j, x: x + Math.cos(ang) * len, y: y + Math.sin(ang) * len, alpha: { from: 1, to: 0.15 }, delay: i * 70, duration: 380, ease: 'Quad.In', onComplete: () => j.destroy() });
+      }
+    }
+    const boom = SIGART(sc, 'bahamut');
+    for (const k of [0.35, 0.65, 0.92]) {
+      const px = x + Math.cos(ang) * len * k;
+      const py = y + Math.sin(ang) * len * k;
+      this.later(80 + k * 300, () => {
+        if (boom) {
+          const im = sc.add.image(px, py, boom).setDepth(DEPTH_FLASH).setDisplaySize(half * 1.2, half * 1.2).setRotation(Math.random() * 6);
+          sc.tweens.add({ targets: im, displayWidth: half * 2.6, displayHeight: half * 2.6, alpha: 0, duration: 360, ease: 'Quad.Out', onComplete: () => im.destroy() });
+        }
+        this.h.fx?.burst(px, py, [0xffd54f, 0xffb300, 0x4e342e], 6, half, 12);
+      });
+    }
+    sc.cameras.main.shake(140, 0.005);
   }
 
   private boltFx(x: number, y: number, t: Enemy): void {

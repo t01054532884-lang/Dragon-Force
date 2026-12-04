@@ -434,8 +434,52 @@ export class BasicAttack {
       if (s.knock) e.knock(e.x - x || 1, e.y - y, s.knock, 150);
       this.h.hit(e, { source: 'basic', coef: s.coef * (1 + (this.traits.splashBonus ?? 0)), tag: 'basic-splash' });
     }
+    if (this.spec.texture === 'bolt-hammer') {
+      this.forgeImpact(x, y, r);
+      return;
+    }
     const c = this.h.scene.add.circle(x, y, r, this.tint(), 0.25).setStrokeStyle(3, this.tint(), 0.7).setDepth(8);
     this.h.scene.tweens.add({ targets: c, alpha: 0, scale: 1.15, duration: 250, onComplete: () => c.destroy() });
+  }
+
+  /**
+   * 포지 망치 착지 충격파(1.0.8 제작자: "흰 원뿔 범위가 잘 안 보임 → 터지는 이펙트로"). 보기만 — 판정은 splash 그대로 반지름 r.
+   * 바닥 금(fx-fault-crack) 두 줄이 X자로 + 바위 파동 그림(fx-rock-wave, 주황빛)이 r까지 퍼짐 + 불꽃·쇳조각 파편 + 가운데 섬광.
+   */
+  private forgeImpact(x: number, y: number, r: number): void {
+    const sc = this.h.scene;
+    const has = (k: string) => sc.textures.exists(k);
+    const rot = Math.random() * Math.PI;
+    if (has('fx-fault-crack')) {
+      {
+        // 망치가 박힌 자리에 바닥 금 한 줄(X자로 겹치면 표창처럼 보여서 한 줄만)
+        const c = sc.add.image(x, y, 'fx-fault-crack').setDepth(4.5).setRotation(rot).setAlpha(0.9);
+        c.setDisplaySize(r * 1.5, r * 0.42);
+        const sx = c.scaleX;
+        c.setScale(sx * 0.3, c.scaleY);
+        sc.tweens.add({ targets: c, scaleX: sx, duration: 110, ease: 'Quad.Out' });
+        sc.tweens.add({ targets: c, alpha: 0, delay: 260, duration: 320, onComplete: () => c.destroy() });
+      }
+    }
+    if (has('fx-rock-wave')) {
+      // 바위 고리 그림의 고리 중심 ≈ 그림 반지름의 80% → 끝 크기 r × 2.5면 고리가 판정 반지름 r에 옴
+      const w = sc.add.image(x, y, 'fx-rock-wave').setDepth(8).setRotation(rot).setDisplaySize(r * 0.8, r * 0.8);
+      sc.tweens.add({ targets: w, displayWidth: r * 2.5, displayHeight: r * 2.5, duration: 240, ease: 'Cubic.Out' });
+      sc.tweens.add({ targets: w, alpha: 0, delay: 200, duration: 200, onComplete: () => w.destroy() });
+    }
+    const flash = sc.add.image(x, y, 'fx-dot').setDepth(8.4).setTint(0xffe0a0).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(r * 1.1, r * 1.1);
+    sc.tweens.add({ targets: flash, alpha: 0, scale: flash.scale * 1.5, duration: 160, onComplete: () => flash.destroy() });
+    this.h.fx?.burst(x, y, [0xffb347, 0xff7043, 0xfff3c4], 10, r * 0.95, 14); // 불꽃
+    if (has('fx-meteor-rock')) {
+      // 쇳조각·돌조각 4개가 튀어 오르며 떨어짐
+      for (let i = 0; i < 4; i++) {
+        const a = rot + (i / 4) * Math.PI * 2 + Math.random() * 0.6;
+        const d = r * (0.6 + Math.random() * 0.4);
+        const ch = sc.add.image(x, y, 'fx-meteor-rock').setDepth(8.2).setDisplaySize(16, 16).setRotation(Math.random() * 6);
+        sc.tweens.add({ targets: ch, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.8, angle: ch.angle + 240, duration: 340, ease: 'Quad.Out' });
+        sc.tweens.add({ targets: ch, alpha: 0, delay: 220, duration: 160, onComplete: () => ch.destroy() });
+      }
+    }
   }
 
   /** 번개 연쇄: 가까운 다른 적으로 튄다. 튈 때마다 피해 감소(옐로 특성이 감소율을 줄임) */

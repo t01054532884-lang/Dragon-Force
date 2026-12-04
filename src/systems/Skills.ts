@@ -18,7 +18,7 @@ interface Shard {
 }
 
 /** 1.0.5 진화 효과(기존 6종): 잔불 부채 불바닥 · 뇌운 · 유성 파편 */
-interface Field { x: number; y: number; dir: number; half: number; range: number; left: number; tick: number; g: Phaser.GameObjects.Graphics }
+interface Field { x: number; y: number; dir: number; half: number; range: number; left: number; tick: number; g: Phaser.GameObjects.Graphics; fire: Phaser.GameObjects.Image[]; puff: number }
 interface Cloud { x: number; y: number; left: number; next: number; o: Phaser.GameObjects.Ellipse | Phaser.GameObjects.Image }
 interface Frag { o: Phaser.GameObjects.Arc; vx: number; vy: number; left: number }
 
@@ -99,9 +99,28 @@ export class Skills {
           this.h.hit(e, { source: 'active', coef: 0.4 * 0.25, tag: 'breath-ember' });
         }
       }
-      f.g.setAlpha(Math.min(1, f.left / 400));
+      const fade = Math.min(1, f.left / 400);
+      f.g.setAlpha(fade);
+      // 1.0.8: 불바닥 그림이 일렁이고(크기·회전 살짝), 불씨가 위로 피어오름 → 끝 0.4초에 꺼지며 연기
+      const t = this.now / 1000;
+      if (f.left < 1700) f.fire.forEach((im, i) => { // 처음 0.3초는 커지며 나타나는 트윈
+        const k = im.getData('k') as number;
+        im.setScale(k * (1 + 0.07 * Math.sin(t * 9 + i * 1.7))).setRotation(im.getData('r0') + 0.08 * Math.sin(t * 3 + i)).setAlpha(0.7 * fade);
+      });
+      f.puff -= delta;
+      if (f.puff <= 0 && f.left > 300) {
+        f.puff += 90;
+        const a = f.dir + (Math.random() * 2 - 1) * f.half * 0.9;
+        const d = f.range * (0.2 + Math.random() * 0.75);
+        this.h.fx?.ember(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, 14);
+      }
       if (f.left > 0) return true;
       f.g.destroy();
+      for (const im of f.fire) {
+        // 꺼지며 회색 연기 한 줌
+        this.h.fx?.burst(im.x, im.y - 6, [0x6d6d6d, 0x9e9e9e], 3, 26, 14);
+        im.destroy();
+      }
       return false;
     });
     // 뇌운: 2초, 0.5초마다 아래로 낙뢰(80%)
@@ -183,10 +202,30 @@ export class Skills {
     }
     this.breathFx(x, y, dir, half, range);
     if (this.evo('breath')) {
-      // 잔불 부채: 지나간 부채꼴에 2초 불바닥
-      const g = this.h.scene.add.graphics({ x, y }).setDepth(4.6);
-      g.fillStyle(0xff7043, 0.22).slice(0, 0, range, dir - half, dir + half).fillPath();
-      this.fields.push({ x, y, dir, half, range, left: 2000, tick: 250, g });
+      // 잔불 부채: 지나간 부채꼴에 2초 불바닥. 1.0.8 제작자 "부채꼴 잔상만 남음" → 불바닥 그림을 부채꼴 안에 흩어 깔고(범위 부채꼴은 아주 옅게 밑에만)
+      const sc = this.h.scene;
+      const g = sc.add.graphics({ x, y }).setDepth(3.8);
+      g.fillStyle(0xff7043, 0.04).slice(0, 0, range, dir - half, dir + half).fillPath();
+      const fire: Phaser.GameObjects.Image[] = [];
+      if (sc.textures.exists('fx-fire-ground')) {
+        // 부채꼴 안 3줄(가까이·가운데·멀리)에 작은 불길 조각을 고르게 — 큰 덩어리 하나가 아니라 "바닥이 타는" 느낌
+        const spots: [number, number][] = [];
+        for (const [k, n] of [[0.3, 1], [0.55, 2], [0.8, 3]] as const) {
+          for (let j = 0; j < n; j++) spots.push([n === 1 ? 0 : (j / (n - 1)) * 1.6 - 0.8, k]);
+        }
+        spots.forEach(([side, k], i) => {
+          const a = dir + side * half + (Math.random() - 0.5) * 0.12;
+          const d = range * (k + (Math.random() - 0.5) * 0.08);
+          const size = range * 0.36 * (0.85 + Math.random() * 0.3);
+          const im = sc.add.image(x + Math.cos(a) * d, y + Math.sin(a) * d, 'fx-fire-ground').setDepth(4.6 + i * 0.01).setRotation(Math.random() * Math.PI * 2);
+          im.setDisplaySize(size, size);
+          const s0 = im.scale;
+          im.setData('k', s0).setData('r0', im.rotation).setScale(s0 * 0.3).setAlpha(0);
+          sc.tweens.add({ targets: im, scale: s0, alpha: 0.7, duration: 220, delay: 40 + i * 25, ease: 'Back.Out' });
+          fire.push(im);
+        });
+      }
+      this.fields.push({ x, y, dir, half, range, left: 2000, tick: 250, g, fire, puff: 0 });
     }
     return true;
   }
@@ -197,8 +236,8 @@ export class Skills {
    */
   private breathFx(x: number, y: number, dir: number, half: number, range: number): void {
     const sc = this.h.scene;
-    const base = sc.add.graphics({ x, y }).setDepth(7.5);
-    base.fillStyle(0xff6d00, 0.14).slice(0, 0, range, dir - half, dir + half).fillPath();
+    const base = sc.add.graphics({ x, y }).setDepth(3.8);
+    base.fillStyle(0xff6d00, 0.04).slice(0, 0, range, dir - half, dir + half).fillPath();
     sc.tweens.add({ targets: base, alpha: 0, duration: 420, onComplete: () => base.destroy() });
     const colors = [0xffe066, 0xffb347, 0xff7a1a, 0xff4500];
     for (let i = 0; i < 26; i++) {
