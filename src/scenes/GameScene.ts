@@ -292,7 +292,7 @@ export class GameScene extends Phaser.Scene {
 
   init(data: { stageId?: number; seed?: number; dragonId?: DragonId; difficulty?: Difficulty; anyDragon?: boolean; free?: boolean }): void {
     this.forcedDragon = data?.dragonId;
-    this.anyDragon = import.meta.env.DEV && !!data?.anyDragon;
+    this.anyDragon = (import.meta.env.DEV || import.meta.env.VITE_PERF === '1') && !!data?.anyDragon; // 측정 빌드(VITE_PERF)도 — 출시 빌드는 상수 false
     this.free = !!data?.free;
     this.entryGate = createEntryGate();
     this.difficulty = data?.difficulty ?? Progress.load().selectedDifficulty;
