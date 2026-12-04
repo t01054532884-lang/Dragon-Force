@@ -50,7 +50,7 @@ import { type HardStageDef } from '../data/hardStages';
 import { DEATH_BURST, stageRule } from '../data/veryHardStages';
 import { fullH, offY } from '../ui/layout';
 import { playUltCutscene, playUltSweep, preloadUlt } from '../ui/UltCutscene';
-import { warmBloomUltArt } from '../ui/ultFx14';
+import { warmUltArt } from '../ui/ultFx14';
 /** 필살기 영상이 걷힌 뒤 피해·전장 연출까지 텀(ms) */
 const ULT_FX_GAP_MS = 350;
 import { getLang } from '../i18n';
@@ -384,7 +384,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists('dragon-red')) makeTextures(this);
     if (!this.textures.exists('gem-large')) makeGemTextures(this);
     releaseLobbyArt(this, this.dragon.id); // 전투에서 안 쓰는 로비 그림을 GPU에서 내림(돌아가면 로비가 다시 읽음)
-    if (this.dragon.id === 'bloom') warmBloomUltArt(this); // 블룸 필살기 그림 미리 올림(1.0.7)
+    warmUltArt(this, this.dragon.id); // 필살기 그림 미리 올림(1.0.7 블룸·6종 — 첫 사용 튐 방지)
 
     this.drawArena();
     this.mapHazardsOff = false;

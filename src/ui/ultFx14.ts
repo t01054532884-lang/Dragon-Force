@@ -96,7 +96,44 @@ function freeze(c: Ctx): void {
 }
 
 // ── 옐로 천둥 그물: 점마다 낙뢰 → 점끼리 번개 줄 → 그물 전체가 번쩍 ──
+// 1.0.7: 낙뢰는 번개 줄기 그림, 꽂힌 점엔 전기 구, 마지막 번쩍에 구가 한꺼번에 터짐
 function net(c: Ctx): void {
+  const { scene, W, H, fix, color } = c;
+  if (!has(c, 'yellow')) return netOld(c);
+  const pts = Array.from({ length: 9 }, (_, i) => ({ x: (W * ((i % 3) + 0.5)) / 3 + R(-60, 60), y: H * (0.2 + Math.floor(i / 3) * 0.27) + R(-50, 50) }));
+  pts.sort(() => Math.random() - 0.5);
+  const orbs: Phaser.GameObjects.Image[] = [];
+  pts.forEach((p, i) => later(c, i * 60, () => {
+    const bolt = X(c, 'yellow', 'bolt', p.x + R(-20, 20), p.y).setOrigin(0.5, 1).setBlendMode(ADD);
+    const bs = (p.y + 60) / bolt.height;
+    bolt.setScale(bs * 0.8, bs).setAlpha(1);
+    scene.tweens.add({ targets: bolt, alpha: 0, scaleX: bs * 0.5, delay: 90, duration: 200, onComplete: () => bolt.destroy() });
+    const orb = X(c, 'yellow', 'orb', p.x, p.y).setBlendMode(ADD).setScale(0);
+    orbs.push(orb);
+    scene.tweens.add({ targets: orb, scale: 110 / orb.width, angle: 180, duration: 220, ease: 'Back.Out' });
+    scene.tweens.add({ targets: orb, angle: '+=360', duration: 900, repeat: 1 });
+    burst(c, p.x, p.y, 6, 70, [0xffffff, color], 300, 5);
+    scene.cameras.main.shake(60, 0.004);
+  }));
+  later(c, 9 * 60 + 60, () => {
+    const g = fix(scene.add.graphics().setBlendMode(ADD));
+    pts.forEach((p) => {
+      const near = pts.filter((q) => q !== p).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 2);
+      near.forEach((q) => { g.lineStyle(10, color, 0.55); jag(g, p.x, p.y, q.x, q.y, 7, 16); g.lineStyle(3, 0xffffff, 1); jag(g, p.x, p.y, q.x, q.y, 7, 10); });
+    });
+    tint(c, color, 0.28, 0, 140);
+    scene.cameras.main.shake(220, 0.01);
+    scene.tweens.add({ targets: g, alpha: { from: 1, to: 0 }, duration: 480, delay: 180, onComplete: () => g.destroy() });
+    later(c, 220, () => orbs.forEach((o) => {
+      scene.tweens.killTweensOf(o);
+      scene.tweens.add({ targets: o, scale: o.scale * 2.4, alpha: 0, duration: 320, ease: 'Quad.Out', onComplete: () => o.destroy() });
+      burst(c, o.x, o.y, 8, 110, [0xffffff, color, 0xfff59d], 420, 6);
+    }));
+  });
+}
+
+// (예전 연출 — 그림이 없을 때만)
+function netOld(c: Ctx): void {
   const { scene, W, H, fix, color } = c;
   const pts = Array.from({ length: 9 }, (_, i) => ({ x: (W * ((i % 3) + 0.5)) / 3 + R(-60, 60), y: H * (0.2 + Math.floor(i / 3) * 0.27) + R(-50, 50) }));
   pts.sort(() => Math.random() - 0.5);
@@ -196,7 +233,37 @@ function meteor(c: Ctx): void {
 }
 
 // ── 윈드 대폭풍: 회오리 2개가 화면을 S자로 가로지르며 잎·먼지를 휘감아 올림 ──
+// 1.0.7: 회오리 그림이 휘청이며 지나가고, 둘레로 잎 그림이 빙글빙글 감겨 올라감
 function tornado(c: Ctx): void {
+  const { scene, W, H, color } = c;
+  if (!has(c, 'wind')) return tornadoOld(c);
+  [{ y0: H * 0.36, dir: 1, delay: 0 }, { y0: H * 0.74, dir: -1, delay: 160 }].forEach((t) => {
+    const tw = X(c, 'wind', 'tornado', t.dir > 0 ? -140 : W + 140, t.y0).setOrigin(0.5, 0.92);
+    const s = (H * 0.56) / tw.height;
+    tw.setScale(s).setAlpha(0.95);
+    const glow = X(c, 'wind', 'tornado', tw.x, tw.y).setOrigin(0.5, 0.92).setScale(s * 1.15).setAlpha(0.35).setBlendMode(ADD);
+    const both = [tw, glow];
+    scene.tweens.add({ targets: both, x: t.dir > 0 ? W + 160 : -160, delay: t.delay, duration: 1150, ease: 'Sine.InOut' });
+    scene.tweens.add({ targets: both, y: t.y0 + 130, delay: t.delay, duration: 290, yoyo: true, repeat: 1, ease: 'Sine.InOut' });
+    scene.tweens.add({ targets: tw, scaleX: -s, duration: 140, yoyo: true, repeat: 7, ease: 'Sine.InOut' }); // 도는 느낌
+    scene.tweens.add({ targets: both, angle: { from: -8, to: 8 }, duration: 180, yoyo: true, repeat: 5 });
+    later(c, t.delay + 1300, () => both.forEach((o) => o.destroy()));
+    for (let i = 0; i < N(22); i++) later(c, t.delay + i * 50, () => {
+      const lf = X(c, 'wind', 'leaf', tw.x + R(-70, 70), tw.y - R(0, 40)).setAngle(R(0, 360));
+      const ls = R(30, 52) / lf.width;
+      lf.setScale(ls);
+      const ph = Math.random() * Math.PI * 2;
+      scene.tweens.addCounter({ from: 0, to: 1, duration: 700, onUpdate: (tt) => {
+        const v = tt.getValue() ?? 0;
+        lf.setPosition(tw.x + Math.cos(ph + v * 9) * (60 + v * 50), tw.y - v * tw.displayHeight * 0.9).setAngle(lf.angle + 14).setAlpha(1 - v * v);
+      }, onComplete: () => lf.destroy() });
+    });
+  });
+  tint(c, color, 0.15, 0, 700);
+}
+
+// (예전 연출 — 그림이 없을 때만)
+function tornadoOld(c: Ctx): void {
   const { scene, W, H, fix, color } = c;
   [{ y0: H * 0.3, dir: 1, delay: 0 }, { y0: H * 0.68, dir: -1, delay: 160 }].forEach((t) => {
     const tw = fix(scene.add.container(t.dir > 0 ? -120 : W + 120, t.y0));
@@ -215,7 +282,38 @@ function tornado(c: Ctx): void {
 }
 
 // ── 스틸 천 개의 검: 검이 격자로 차례차례 꽂힘 → 모두 동시에 터짐 ──
+// 1.0.7: 실물 질감 검 그림이 떨어져 꽂히고(불꽃 튐), 마지막에 불꽃 파편 그림으로 한꺼번에 폭발
 function swords(c: Ctx): void {
+  const { scene, W, H, color } = c;
+  if (!has(c, 'steel')) return swordsOld(c);
+  const blades: Phaser.GameObjects.Image[] = [];
+  const cols = 5, rows = 7;
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+    if (BattleFx.quality < 1 && (r + k) % 3 === 2) continue;
+    const x = (W * (k + 0.5)) / cols + R(-20, 20), y = H * 0.14 + r * (H * 0.82 / rows) + R(-15, 15);
+    const sw = X(c, 'steel', 'sword', x, y - 300).setOrigin(0.5, 0.92);
+    const s = R(200, 240) / sw.height;
+    sw.setScale(s).setAlpha(0).setAngle(R(-6, 6));
+    blades.push(sw);
+    scene.tweens.add({ targets: sw, y, alpha: 1, delay: r * 70 + k * 18, duration: 130, ease: 'Quad.In', onComplete: () => {
+      const sp = X(c, 'steel', 'sparks', x, y + 4).setBlendMode(ADD).setScale(0);
+      scene.tweens.add({ targets: sp, scale: 90 / sp.width, alpha: { from: 1, to: 0 }, duration: 240, onComplete: () => sp.destroy() });
+    } });
+  }
+  later(c, rows * 70 + 280, () => {
+    scene.cameras.main.shake(300, 0.014);
+    tint(c, 0xfff3e0, 0.4, 0, 90);
+    blades.forEach((sw, i) => {
+      const sp = X(c, 'steel', 'sparks', sw.x, sw.y - 30).setBlendMode(ADD).setScale(0).setAngle(R(0, 360));
+      scene.tweens.add({ targets: sp, scale: R(150, 210) / sp.width, alpha: { from: 1, to: 0 }, duration: 420, ease: 'Quad.Out', onComplete: () => sp.destroy() });
+      scene.tweens.add({ targets: sw, y: sw.y - R(40, 90), x: sw.x + R(-50, 50), angle: R(-120, 120), alpha: 0, duration: 380, ease: 'Quad.Out', onComplete: () => sw.destroy() });
+      if (i % 2 === 0) burst(c, sw.x, sw.y - 30, 4, 80, [0xffcc80, color, 0xffffff], 420, 5);
+    });
+  });
+}
+
+// (예전 연출 — 그림이 없을 때만)
+function swordsOld(c: Ctx): void {
   const { scene, W, H, fix, color } = c;
   const blades: Phaser.GameObjects.Container[] = [];
   const cols = 5, rows = 7;
@@ -244,11 +342,6 @@ export const BLOOM_ULT_ART = ['branch', 'flowerBig', 'flower', 'bud', 'petal', '
 /** 가지 그림(밑동 = 왼쪽 아래) 위 꽃 자리, 밑동에서 가까운 순(0~1) — process_bloom_ult.py 출력 */
 const BRANCH_SPOTS: [number, number][] = [[0.083, 0.801], [0.01, 0.681], [0.177, 0.721], [0.133, 0.471], [0.34, 0.696], [0.293, 0.476], [0.403, 0.531], [0.277, 0.245], [0.463, 0.371], [0.573, 0.356], [0.673, 0.446], [0.657, 0.245], [0.81, 0.456], [0.763, 0.29], [0.84, 0.17], [0.993, 0.005]];
 const PINK = [0xffc1d9, 0xf48fb1, 0xfff5f8];
-/** 전투 시작에 블룸 그림을 한 번 그려 GPU에 올려 둠 — 필살기 첫 사용 때 한 번 튀던 것(약 120~240ms) 방지 */
-export function warmBloomUltArt(scene: Phaser.Scene): void {
-  const ims = BLOOM_ULT_ART.filter((k) => scene.textures.exists(k)).map((k, i) => scene.add.image(2 + i, 2, k).setScrollFactor(0).setScale(0.01).setAlpha(0.01).setBlendMode(i % 2 ? ADD : Phaser.BlendModes.NORMAL));
-  scene.time.delayedCall(100, () => ims.forEach((im) => im.destroy()));
-}
 function bloomSakura(c: Ctx): void {
   const { scene, W, H, fix } = c;
   if (!scene.textures.exists('ult-bloom-branch')) return bloomSpiral(c);
@@ -385,7 +478,47 @@ function pulse(c: Ctx): void {
 }
 
 // ── 크림슨 핏빛 초승달: X자 베기 → 벤 선을 따라 화면이 잠깐 어긋났다 붙음 ──
+// 1.0.7: 초승달 참격 그림 두 개가 X자로 화면을 가르고, 지나간 자리에 핏빛 잔상 그림이 남아 흩어짐
 function xslash(c: Ctx): void {
+  const { scene, W, H, fix, color } = c;
+  if (!has(c, 'crimson')) return xslashOld(c);
+  const diag = Math.hypot(W, H);
+  [{ a: Math.atan2(H, W), d: 0, flip: false }, { a: Math.atan2(H, -W), d: 200, flip: true }].forEach((sl) => {
+    const dx = Math.cos(sl.a), dy = Math.sin(sl.a);
+    const sx = W / 2 - dx * diag * 0.65, sy = H / 2 - dy * diag * 0.65;
+    const cr = X(c, 'crimson', 'crescent', sx, sy).setBlendMode(ADD).setRotation(sl.a + Math.PI / 2).setFlipY(sl.flip);
+    const cs = (W * 1.35) / cr.width;
+    cr.setScale(cs).setAlpha(0);
+    later(c, sl.d, () => {
+      cr.setAlpha(1);
+      scene.tweens.add({ targets: cr, x: W / 2 + dx * diag * 0.65, y: H / 2 + dy * diag * 0.65, duration: 260, ease: 'Expo.In', onComplete: () => cr.destroy() });
+      scene.cameras.main.shake(170, 0.014);
+      // 지나간 자리 잔상: 벤 선을 따라 핏빛 띠 3장
+      for (let k = 0; k < 3; k++) later(c, 60 + k * 50, () => {
+        const t = (k + 1) / 4;
+        const au = X(c, 'crimson', 'aura', W / 2 + dx * diag * (t - 0.5) * 0.9, H / 2 + dy * diag * (t - 0.5) * 0.9).setRotation(sl.a).setBlendMode(ADD);
+        const as = (diag * 0.45) / au.width;
+        au.setScale(as * 0.6, as).setAlpha(0.95);
+        scene.tweens.add({ targets: au, scaleX: as * 1.2, alpha: 0, duration: 650, ease: 'Quad.Out', onComplete: () => au.destroy() });
+      });
+      const line = fix(scene.add.rectangle(W / 2, H / 2, diag * 1.1, 4, 0xffe0e6, 0.9).setRotation(sl.a).setBlendMode(ADD));
+      line.setScale(0, 1);
+      scene.tweens.add({ targets: line, scaleX: 1, duration: 200, ease: 'Expo.Out' });
+      scene.tweens.add({ targets: line, scaleY: 0, alpha: 0, delay: 360, duration: 260, onComplete: () => line.destroy() });
+    });
+  });
+  // 화면이 갈라진 듯: 두 겹 붉은 막이 벤 선 방향으로 어긋났다 돌아옴
+  later(c, 420, () => {
+    const a = fix(scene.add.rectangle(W / 2, H / 2, W * 1.5, H * 1.5, 0x5a0010, 0.35).setRotation(Math.atan2(H, W)));
+    const b = fix(scene.add.rectangle(W / 2, H / 2, W * 1.5, H * 1.5, 0xff2d55, 0.18).setRotation(Math.atan2(H, -W)).setBlendMode(ADD));
+    scene.tweens.add({ targets: a, x: W / 2 + 26, y: H / 2 - 18, duration: 120, yoyo: true, hold: 120, onComplete: () => a.destroy() });
+    scene.tweens.add({ targets: b, x: W / 2 - 26, y: H / 2 + 18, duration: 120, yoyo: true, hold: 120, onComplete: () => b.destroy() });
+    enemiesOnScreen(c, 12).forEach((e, i) => later(c, i * 25, () => burst(c, e.x, e.y, 5, 60, [color, 0x8b0000, 0xffffff], 380, 6)));
+  });
+}
+
+// (예전 연출 — 그림이 없을 때만)
+function xslashOld(c: Ctx): void {
   const { scene, W, H, fix, color } = c;
   const diag = Math.hypot(W, H) * 1.1;
   [{ a: Math.atan2(H, W), x: 0, y: 0, d: 0 }, { a: Math.atan2(H, -W), x: W, y: 0, d: 200 }].forEach((s) => {
@@ -408,7 +541,52 @@ function xslash(c: Ctx): void {
 }
 
 // ── 미러 거울 세계: 화면이 거울 조각으로 갈라지고 빛줄기가 조각 사이를 튕겨 다니며 무지개 반사 → 조각이 깨짐 ──
+// 1.0.7: 갈라진 면마다 거울 조각 그림이 반짝이며 떠 있고, 무지개 굴절 빛줄기 그림이 튕겨 다님 → 조각이 회전하며 흩어짐
 function mirror(c: Ctx): void {
+  const { scene, W, H, fix } = c;
+  if (!has(c, 'mirror')) return mirrorOld(c);
+  const cx = c.cx, cy = c.cy;
+  const corners = [[0, 0], [W / 2, 0], [W, 0], [W, H / 2], [W, H], [W / 2, H], [0, H], [0, H / 2]];
+  const polys: Phaser.GameObjects.Polygon[] = [];
+  const shards: Phaser.GameObjects.Image[] = [];
+  corners.forEach((p, i) => {
+    const q = corners[(i + 1) % corners.length];
+    polys.push(fix(scene.add.polygon(0, 0, [cx, cy, p[0], p[1], q[0], q[1]], 0xe3f2fd, i % 2 ? 0.1 : 0.05).setOrigin(0, 0).setStrokeStyle(4, 0xffffff, 0.9)));
+    const mx = (cx + p[0] + q[0]) / 3, my = (cy + p[1] + q[1]) / 3;
+    for (let k = 0; k < 2; k++) {
+      const sh = X(c, 'mirror', 'shard', mx + R(-50, 50), my + R(-50, 50)).setAngle(R(0, 360)).setScale(0);
+      shards.push(sh);
+      const ss = R(110, 170) / sh.height;
+      scene.tweens.add({ targets: sh, scale: ss, delay: i * 30, duration: 220, ease: 'Back.Out' });
+      scene.tweens.add({ targets: sh, angle: sh.angle + R(-25, 25), duration: 700, yoyo: true });
+    }
+  });
+  let x = R(0, W), y = 0;
+  for (let k = 0; k < 8; k++) later(c, 120 + k * 75, () => {
+    const nx = R(0, W), ny = k % 2 ? R(0, Math.round(H * 0.3)) : R(Math.round(H * 0.6), H);
+    const len = Math.hypot(nx - x, ny - y);
+    const beam = X(c, 'mirror', 'prism', x, y).setOrigin(0, 0.5).setRotation(Math.atan2(ny - y, nx - x)).setBlendMode(ADD);
+    const bs = len / beam.width, th = 70 / beam.height; // 굵기는 고정(길이만 늘림)
+    beam.setScale(0, th);
+    scene.tweens.add({ targets: beam, scaleX: bs, duration: 90, ease: 'Quad.Out' });
+    scene.tweens.add({ targets: beam, alpha: 0, delay: 200, duration: 300, onComplete: () => beam.destroy() });
+    burst(c, nx, ny, 6, 60, [0xff6b6b, 0xffd93d, 0x6bff95, 0x6bc5ff, 0xc56bff], 350, 5);
+    x = nx; y = ny;
+  });
+  later(c, 800, () => {
+    tint(c, 0xffffff, 0.45, 0, 60);
+    scene.cameras.main.shake(200, 0.008);
+    polys.forEach((pl, i) => scene.tweens.add({ targets: pl, y: R(80, 200), x: (i % 2 ? 1 : -1) * R(20, 60), angle: R(-12, 12), alpha: 0, duration: 520, ease: 'Quad.In', onComplete: () => pl.destroy() }));
+    shards.forEach((sh) => {
+      scene.tweens.killTweensOf(sh);
+      const a = Math.atan2(sh.y - cy, sh.x - cx);
+      scene.tweens.add({ targets: sh, x: sh.x + Math.cos(a) * R(120, 260), y: sh.y + Math.sin(a) * R(120, 260) + 80, angle: sh.angle + R(-360, 360), alpha: 0, duration: 560, ease: 'Quad.Out', onComplete: () => sh.destroy() });
+    });
+  });
+}
+
+// (예전 연출 — 그림이 없을 때만)
+function mirrorOld(c: Ctx): void {
   const { scene, W, H, fix } = c;
   const g = fix(scene.add.graphics());
   const cx = c.cx, cy = c.cy;
@@ -436,7 +614,46 @@ function mirror(c: Ctx): void {
 }
 
 // ── 크로노 시간 정지: 회색으로 멈춤 → 시계 바늘 한 바퀴 → 색이 돌아오며 적 자리에서 차례로 폭발 ──
+// 1.0.7: 화려한 시계 그림 + 둘레 톱니 그림이 맞물려 돌고, 색이 돌아오는 순간 적 자리마다 시간 균열 그림이 갈라지며 폭발
 function timestop(c: Ctx): void {
+  const { scene, W, H, fix, color } = c;
+  if (!has(c, 'chrono')) return timestopOld(c);
+  const grey = fix(scene.add.rectangle(W / 2, H / 2, W, H, 0x8a8f99, 0).setBlendMode(Phaser.BlendModes.MULTIPLY));
+  scene.tweens.add({ targets: grey, fillAlpha: 0.85, duration: 120 });
+  const r = Math.min(W, H) * 0.42;
+  const clock = X(c, 'chrono', 'clock', c.cx, c.cy);
+  const cs = (r * 2) / clock.width;
+  clock.setScale(cs * 0.6).setAlpha(0);
+  const glow = X(c, 'chrono', 'clock', c.cx, c.cy).setBlendMode(ADD).setScale(cs).setAlpha(0);
+  scene.tweens.add({ targets: clock, scale: cs, alpha: 1, duration: 220, ease: 'Back.Out' });
+  scene.tweens.add({ targets: glow, alpha: 0.35, duration: 220, yoyo: true, hold: 300 });
+  const hand = fix(scene.add.rectangle(c.cx, c.cy, 10, r * 0.78, 0xfff8e1).setOrigin(0.5, 1).setBlendMode(ADD));
+  scene.tweens.add({ targets: hand, angle: -360, duration: 650, delay: 150, ease: 'Cubic.InOut' });
+  const gears = [0, 1, 2, 3].map((k) => {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const gr = X(c, 'chrono', 'gear', c.cx + Math.cos(a) * r * 1.05, c.cy + Math.sin(a) * r * 1.05).setScale(0);
+    scene.tweens.add({ targets: gr, scale: (r * (k % 2 ? 0.5 : 0.62)) / gr.width, delay: 80 + k * 40, duration: 200, ease: 'Back.Out' });
+    scene.tweens.add({ targets: gr, angle: k % 2 ? 360 : -360, duration: 900 });
+    return gr;
+  });
+  const spots = enemiesOnScreen(c, 16);
+  while (spots.length < 10) spots.push({ x: R(40, W - 40), y: R(160, H - 60) });
+  later(c, 820, () => {
+    scene.tweens.add({ targets: grey, fillAlpha: 0, duration: 200, onComplete: () => grey.destroy() });
+    scene.tweens.add({ targets: [clock, glow, hand, ...gears], scale: '*=1.4', alpha: 0, duration: 260, onComplete: () => [clock, glow, hand, ...gears].forEach((o) => o.destroy()) });
+    spots.forEach((p, i) => later(c, i * 35, () => {
+      const cr = X(c, 'chrono', 'crack', p.x, p.y).setBlendMode(ADD).setAngle(R(0, 360)).setScale(0);
+      const s = R(120, 170) / cr.width;
+      scene.tweens.add({ targets: cr, scale: s, duration: 120, ease: 'Expo.Out' });
+      scene.tweens.add({ targets: cr, alpha: 0, scale: s * 1.3, delay: 180, duration: 260, onComplete: () => cr.destroy() });
+      burst(c, p.x, p.y, 6, 60, [color, 0xfff3c4], 380, 5);
+    }));
+    scene.cameras.main.shake(300, 0.008);
+  });
+}
+
+// (예전 연출 — 그림이 없을 때만)
+function timestopOld(c: Ctx): void {
   const { scene, W, H, fix, color } = c;
   const grey = fix(scene.add.rectangle(W / 2, H / 2, W, H, 0x8a8f99, 0).setBlendMode(Phaser.BlendModes.MULTIPLY));
   scene.tweens.add({ targets: grey, fillAlpha: 0.85, duration: 120 });
@@ -529,4 +746,19 @@ const TABLE: Record<Motion14, (c: Ctx) => void> = {
 export const MOTION14 = Object.keys(TABLE) as Motion14[];
 export function playMotion14(m: Motion14, scene: Phaser.Scene, key: string, color: number, add: boolean, W: number, H: number, fix: Fix, center?: { x: number; y: number }): void {
   TABLE[m]({ scene, key, color, add, W, H, fix, cx: center?.x ?? W / 2, cy: center?.y ?? H / 2 });
+}
+
+// ── 1.0.7 필살기 6종 그림(Higgsfield 투명 PNG, scripts/process_ult6.py → public/art/ult/fx6) ──
+// 제작자 12/4 "가는 선·단색 도형이라 그린 티" → 각 움직임 축은 그대로, 그림으로 신규 드래곤 수준으로
+export const ULT6_ART: Partial<Record<string, string[]>> = {
+  yellow: ['bolt', 'orb'], wind: ['tornado', 'leaf'], steel: ['sword', 'sparks'],
+  crimson: ['crescent', 'aura'], mirror: ['shard', 'prism'], chrono: ['clock', 'gear', 'crack'],
+};
+export const ultArtKeys = (id: string): string[] => (id === 'bloom' ? BLOOM_ULT_ART : (ULT6_ART[id] ?? []).map((k) => `ultx-${id}-${k}`));
+const X = (c: Ctx, id: string, k: string, x: number, y: number) => c.fix(c.scene.add.image(x, y, `ultx-${id}-${k}`));
+const has = (c: Ctx, id: string) => (ULT6_ART[id] ?? []).every((k) => c.scene.textures.exists(`ultx-${id}-${k}`));
+/** 전투 시작에 그림을 한 번 그려 GPU에 올려 둠 — 필살기 첫 사용 때 튀던 것 방지(블룸·6종) */
+export function warmUltArt(scene: Phaser.Scene, id: string): void {
+  const ims = ultArtKeys(id).filter((k) => scene.textures.exists(k)).map((k, i) => scene.add.image(2 + i, 2, k).setScrollFactor(0).setScale(0.01).setAlpha(0.01).setBlendMode(i % 2 ? ADD : Phaser.BlendModes.NORMAL));
+  scene.time.delayedCall(100, () => ims.forEach((im) => im.destroy()));
 }

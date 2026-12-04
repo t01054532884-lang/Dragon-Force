@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MOTION14, playMotion14, type Motion14, BLOOM_ULT_ART } from './ultFx14';
+import { MOTION14, playMotion14, type Motion14, ultArtKeys } from './ultFx14';
 import type { DragonId } from '../data/dragons';
 import { ULT_RULES } from '../data/signature';
 import { soundOn, voiceLang } from '../systems/Settings';
@@ -484,8 +484,8 @@ export function preloadUlt(scene: Phaser.Scene, id: DragonId): void {
   if (ULT_VIDEO_READY.includes(id) && !scene.cache.video.exists(ultVideoKey(id))) scene.load.video(ultVideoKey(id), `art/ult/ult-${id}.mp4`, true);
   if (ULT_VIDEO_READY.includes(id) && !scene.cache.audio.exists(ultSfxKey(id))) scene.load.audio(ultSfxKey(id), [{ type: 'm4a', url: `art/ult/ult-${id}.mp4` }]);
   if (ULT_FX_READY.includes(id) && !scene.textures.exists(ultFxKey(id))) scene.load.image(ultFxKey(id), `art/ult/ult-fx-${id}.webp`);
-  // 블룸 새 연출(1.0.7): 벚꽃 가지·꽃·꽃잎 7장 — 블룸으로 출격할 때만
-  if (id === 'bloom') for (const k of BLOOM_ULT_ART) if (!scene.textures.exists(k)) scene.load.image(k, `art/ult/bloom/${k}.webp`);
+  // 1.0.7 필살기 그림(블룸 7장·6종 2~3장): 출격한 드래곤 것만 읽고 로비에서 내림(artMemory)
+  for (const k of ultArtKeys(id)) if (!scene.textures.exists(k)) scene.load.image(k, id === 'bloom' ? `art/ult/bloom/${k}.webp` : `art/ult/fx6/${k}.webp`);
   // 설정 언어 것만 읽는다(한국어/English)
   const lang = voiceLang();
   if (ULT_AUDIO_READY.includes(id) && !scene.cache.audio.exists(ultAudioKey(id, lang))) scene.load.audio(ultAudioKey(id, lang), `sfx/ult/ult-${id}-${lang}.mp3`);
