@@ -722,11 +722,11 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
         this.queue.push({ kind: 'hold', ms: 500 });
         return [{ kind: 'mark', ms: spec.ms, r: spec.r, damage: spec.damage }];
       case 'burrow': {
-        // 모래 잠행: 땅속(받는 피해 −85%, 흐릿하게) → 0.5초 뒤부터 1초마다 드래곤 발밑 솟구침(0.9초 예고) → 드래곤 옆으로 나옴
+        // 모래 잠행: 땅속(받는 피해 −60%, 흐릿하게 — 12/4 봇: −85%면 메테오·번개 없는 조합이 25단계 보스를 1~2/8만 잡음) → 0.5초 뒤부터 1초마다 드래곤 발밑 솟구침(0.9초 예고) → 드래곤 옆으로 나옴
         const total = 500 + spec.strikes * 1000 + 400;
         this.shieldLeft = total;
         this.shieldFront = false;
-        this.shieldReduce = 0.85;
+        this.shieldReduce = 0.6;
         this.setAlpha(0.25);
         const strike = (): EnemyAction => ({ kind: 'circleHit', x: this.lastTarget.x, y: this.lastTarget.y, r: spec.r, ms: 900, damage: spec.damage });
         this.queue.push({ kind: 'hold', ms: 500, onEnd: strike });
