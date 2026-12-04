@@ -209,6 +209,11 @@ export class GameScene extends Phaser.Scene {
   /** 드래곤 그림 층: 물리 몸체(this.player)를 따라다니는 탑다운 그림. 반동·피격 색은 여기에만 → 판정·좌표는 그대로 */
   private skin!: Phaser.GameObjects.Image;
   private skinScale = 1;
+  /** 1.0.8 공격 모션(그림 층만): 발사 뒤 앞으로 튀어나감 남은 시간·방향 */
+  private lungeLeft = 0;
+  private fireAng = -Math.PI / 2;
+  /** 적 예고 중 뒤에서 커지는 빛(적마다 하나, 끝나면 숨김·죽으면 지움) */
+  private windGlow = new Map<Enemy, Phaser.GameObjects.Image>();
   /** 스킨(2026-11-23 밤): 망토(드래곤 아래층, 함께 회전) · 발자국(움직인 거리마다 흔적) — 꾸미기 전용, 판정·능력치 없음 */
   private cape: Phaser.GameObjects.Image | null = null;
   private capeGlow: Phaser.GameObjects.Image | null = null;
@@ -466,7 +471,16 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.enemies, this.enemies);
     this.physics.add.overlap(this.player, this.enemies, (_p, en) => {
       const e = en as Enemy;
+      const hp0 = this.hp;
       this.damagePlayer(e.def.contactDamage * (e.dashing ? 1.5 : 1) * e.damageMult, e);
+      // 1.0.8: 부딪혀 피해가 들어간 순간 적이 앞으로 무는 모션 + 맞은 자리 파편(보기만)
+      if (this.hp < hp0 && e.active) {
+        const a = Math.atan2(this.player.y - e.y, this.player.x - e.x);
+        e.kick = { ang: a, dist: 9, left: 140, ms: 140 };
+        const mx = this.player.x - Math.cos(a) * 20;
+        const my = this.player.y - Math.sin(a) * 20;
+        this.fx.burst(mx, my, this.atk.fx, 6, 26, 12);
+      }
     });
     this.physics.add.overlap(this.player, this.gems, (_p, g) => this.collectGem(g as Phaser.Physics.Arcade.Image));
     this.items = this.physics.add.group();
@@ -501,6 +515,7 @@ export class GameScene extends Phaser.Scene {
       },
       fx: this.fx,
       onFire: (angle) => this.onFire(angle),
+      onSkill: () => this.onSkillCast(),
       blocked: (x, y) => outsideArena(this.arena, x, y, 0) || hitsObstacle(this.arena, x, y, 0),
       arena: this.arena,
       outside: (x, y, margin) => outsideArena(this.arena, x, y, margin),
@@ -1245,7 +1260,24 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, rawDelta: number): void {
     if (this.mode === 'play') this.perfWatch();
-    if (this.skin && this.skin !== this.player) this.skin.setPosition(this.player.x, this.player.y).setRotation(this.player.rotation);
+    if (this.skin && this.skin !== this.player) {
+      // 1.0.8 공격 모션: 다음 기본 공격 0.11초 전부터 바라보는 반대쪽으로 살짝 당김 → 쏘는 순간 공격 방향으로 7px 튀어나갔다 돌아옴(그림 층만 — 발사 시점·판정 그대로)
+      let off = 0;
+      let ang = this.fireAng;
+      if (this.mode === 'play') {
+        if (this.lungeLeft > 0) {
+          this.lungeLeft = Math.max(0, this.lungeLeft - rawDelta);
+          off = 7 * Math.sin((this.lungeLeft / 140) * Math.PI);
+        } else if (this.basic) {
+          const r = this.basic.readyIn;
+          if (r > 0 && r <= 110) {
+            off = -4 * (1 - r / 110);
+            ang = Math.atan2(this.facing.y, this.facing.x);
+          }
+        }
+      }
+      this.skin.setPosition(this.player.x + Math.cos(ang) * off, this.player.y + Math.sin(ang) * off).setRotation(this.player.rotation);
+    }
     this.updateSkinFx(_time);
     if (this.tut && this.mode === 'play') {
       // 아이템이 안 나오면 90초에(경고 안내 뒤) 아이템 안내만
@@ -1370,6 +1402,13 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       this.keepInArena(e, e.def.radius);
+      // 1.0.8 공격 모션: 예고 빛, 박치기 몹은 드래곤 바로 앞에서 물기 직전 당김
+      const w = e.windup;
+      if (w >= 0 && BattleFx.quality >= 1) this.windGlowFor(e, w);
+      if (e.rank === 'normal' && !e.def.shot) {
+        const d = Math.hypot(this.player.x - e.x, this.player.y - e.y);
+        e.nearAng = d < e.def.radius + PLAYER_BLOCK_R + 26 ? Math.atan2(this.player.y - e.y, this.player.x - e.x) : null;
+      }
       e.syncSkin();
       if (e.burnCount > 0 && this.elapsed >= this.emberAt) this.fx.ember(e.x, e.y, e.def.radius);
       const burnCoef = e.tickBurn(delta);
@@ -1378,6 +1417,7 @@ export class GameScene extends Phaser.Scene {
       const poisonCoef = e.tickPoison(delta);
       if (poisonCoef > 0) this.hitEnemy(e, { source: 'dot', coef: poisonCoef, tag: 'poison' });
     }
+    if (this.windGlow.size) this.updateWindGlow();
     if (this.elapsed >= this.emberAt) this.emberAt = this.elapsed + FX.emberEveryMs;
     this.updateEnemyShots(delta);
   }
@@ -1869,6 +1909,13 @@ export class GameScene extends Phaser.Scene {
           : this.add.image(act.x, act.y, homing ? 'e-orb' : 'e-shot').setDepth(9).setScale(homing ? 1 : size);
         if (!homing && this.atkShot) img.setDisplaySize(46 * size, (46 * size * img.height) / img.width);
         if (homing) img.setTint(this.atk.warn);
+        // 1.0.8: 쏘는 순간 적이 뒤로 반동 + 발사점 섬광(한 프레임에 여러 발이어도 한 번)
+        if (e.active && e.muzzleAt !== this.elapsed) {
+          e.muzzleAt = this.elapsed;
+          e.kick = { ang: act.angle + Math.PI, dist: 6, left: 120, ms: 120 };
+          const r0 = e.def.radius * 0.9;
+          this.fx.burst(act.x + Math.cos(act.angle) * r0, act.y + Math.sin(act.angle) * r0, this.atk.fx, 5, 22, 14);
+        }
         this.enemyShots.push({
           img, homing, speed: act.speed, vx: Math.cos(act.angle) * act.speed, vy: Math.sin(act.angle) * act.speed,
           life: act.kind === 'orb' ? act.lifeMs : 4000, damage: act.damage, r: homing ? 14 : 8 * (act.kind === 'shot' ? act.size : 1), src: e,
@@ -2065,14 +2112,49 @@ export class GameScene extends Phaser.Scene {
   /** 기본 공격 한 묶음 발사: 발사점 섬광 + 그림 층 반동(좌표·충돌체는 그대로) + 발사음 1번 */
   private onFire(angle: number): void {
     this.signature.onVolley(); // 크로노·보이드·오로라: 기본 공격 N회마다 자동 고유 공격
-    this.fx.muzzle(this.player.x, this.player.y, angle);
+    this.fx.muzzle(this.player.x, this.player.y, angle, 34, PALETTE[this.dragon.id]); // 1.0.8: 섬광 색 = 드래곤 속성(예전엔 모두 주황)
+    this.fireAng = angle;
+    this.lungeLeft = 140;
     const s = this.skin;
     this.tweens.killTweensOf(s);
     s.setScale(this.skinScale);
-    this.tweens.add({ targets: s, scaleX: this.skinScale * 0.92, scaleY: this.skinScale * 1.06, duration: FX.recoilMs / 2, yoyo: true, ease: 'Quad.Out' });
+    this.tweens.add({ targets: s, scaleX: this.skinScale * 0.88, scaleY: this.skinScale * 1.1, duration: FX.recoilMs / 2, yoyo: true, ease: 'Quad.Out' });
     // 드래곤별 발사음 — 가장 잦은 소리라 앞 0.3초만·음량 60%(화염탄과 같은 기준)
     const fs = BASIC_FIRE_SFX[this.dragon.id];
     if (fs) playSfx(this, fs, { pitch: 0.95 + Math.random() * 0.1, vol: 0.6, maxMs: 300 });
+  }
+
+  /** 1.0.8: 액티브 스킬 발동 순간 드래곤 몸이 속성색으로 번쩍 + 둘레 입자(보기만) */
+  private onSkillCast(): void {
+    if (this.mode !== 'play') return;
+    const col = PALETTE[this.dragon.id] ?? PALETTE.red;
+    this.fx.burst(this.player.x, this.player.y, col, 8, 46, 14);
+    const s = this.skin;
+    if (!s || s === this.player) return;
+    // 몸 그림 위에 같은 모양 속성색 실루엣을 겹쳐 번쩍(몸 색·스킨 색은 건드리지 않음)
+    const f = this.add.image(s.x, s.y, s.texture.key, s.frame.name).setRotation(s.rotation).setScale(s.scaleX, s.scaleY).setFlipX(s.flipX).setDepth(s.depth + 0.01)
+      .setTint(col[0]).setTintMode(Phaser.TintModes.FILL).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.7);
+    this.tweens.add({ targets: f, alpha: 0, duration: 160, onUpdate: () => f.setPosition(s.x, s.y), onComplete: () => f.destroy() });
+  }
+
+  /** 1.0.8: 적 예고(hold) 동안 몸 뒤 빛이 커지고 진해짐, 예고가 끝난 적은 숨김 */
+  private updateWindGlow(): void {
+    for (const [e, g] of this.windGlow) {
+      if (!e.active) {
+        g.destroy();
+        this.windGlow.delete(e);
+      } else if (e.windup < 0) g.setVisible(false);
+    }
+  }
+
+  private windGlowFor(e: Enemy, w: number): void {
+    let g = this.windGlow.get(e);
+    if (!g) {
+      g = this.add.image(e.x, e.y, 'fx-dot').setBlendMode(Phaser.BlendModes.ADD).setDepth(e.depth - 0.05);
+      this.windGlow.set(e, g);
+    }
+    const size = e.def.radius * (2.6 + 1.8 * w);
+    g.setTint(this.atk.warn).setVisible(true).setPosition(e.x, e.y).setDisplaySize(size, size).setAlpha(0.35 + 0.5 * w);
   }
 
   private killEnemy(enemy: Enemy, tag = ''): void {
@@ -2493,7 +2575,8 @@ export class GameScene extends Phaser.Scene {
   private telegraphCracks(x: number, y: number, angles: number[], len: number, ms: number, thick = Math.max(18, Math.min(46, len * 0.22))): Phaser.GameObjects.GameObject[] {
     if (!this.textures.exists('fx-fault-crack') || BattleFx.quality < 1) return [];
     return angles.map((a) => {
-      const c = this.add.image(x, y, 'fx-fault-crack').setOrigin(0, 0.5).setRotation(a).setDepth(3.97).setAlpha(0.55).setDisplaySize(len * 0.12, thick);
+      const c = this.add.image(x, y, 'fx-fault-crack').setOrigin(0, 0.5).setRotation(a).setDepth(3.97).setAlpha(0.55).setDisplaySize(len * 0.12, thick)
+        .setTint(this.atk.warn).setTintMode(Phaser.TintModes.FILL); // 맵 예고색으로 채움(용암색 그대로면 얼음 맵 등에서 어색)
       this.tweens.add({ targets: c, displayWidth: len, alpha: 0.9, duration: ms * 0.9, ease: 'Quad.Out' });
       return c;
     });

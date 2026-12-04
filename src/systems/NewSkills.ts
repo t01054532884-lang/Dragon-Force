@@ -136,6 +136,7 @@ export class NewSkills {
         this.cd[id] = Math.max(this.cd[id], -100) + this.cool(interval(l));
         const sk = SKILL_SFX[id];
         if (sk) playSfx(this.h.scene, sk, { vol: id in SKILL10_CAST_VOL ? SKILL10_CAST_VOL[id] : 0.7, maxMs: 700 });
+        this.h.onSkill?.();
       }
     }
 

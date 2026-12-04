@@ -152,11 +152,11 @@ export class BattleFx {
   }
 
   /** 공격 발생: 입(발사점) 섬광 — 드래곤 앞쪽 */
-  muzzle(x: number, y: number, angle: number, reach = 34): void {
+  muzzle(x: number, y: number, angle: number, reach = 34, colors: readonly number[] = FIRE): void {
     const mx = x + Math.cos(angle) * reach;
     const my = y + Math.sin(angle) * reach;
-    this.part(mx, my, 0xfff0b0, 34, 10.5, FX.muzzleMs);
-    this.part(mx, my, 0xff9a3c, 22, 10.5, FX.muzzleMs, Math.cos(angle) * 10, Math.sin(angle) * 10);
+    this.part(mx, my, colors[0], 34, 10.5, FX.muzzleMs);
+    this.part(mx, my, colors[colors.length - 1], 22, 10.5, FX.muzzleMs, Math.cos(angle) * 10, Math.sin(angle) * 10);
   }
 
   /**

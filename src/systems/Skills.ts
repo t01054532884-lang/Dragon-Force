@@ -64,6 +64,7 @@ export class Skills {
       if (this[id](lv, live())) {
         const sk = SKILL_SFX[id];
         if (sk) playSfx(this.h.scene, sk, { vol: 0.8, maxMs: 450 });
+        this.h.onSkill?.();
         this.cd[id] = Math.max(this.cd[id], -100) + SKILL[id].interval(lv) * this.h.stats.cooldownMult;
         // 영혼의 공명(장착형 특수 스킬): 일정 확률로 0.3초 뒤 한 번 더
         if (this.echo > 0 && Math.random() < this.echo) this.pending.push({ left: 300, run: () => this[id](lv, live()) });

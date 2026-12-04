@@ -132,6 +132,11 @@ export class BasicAttack {
     private perm: PermState = ZERO_PERM,
   ) {}
 
+  /** 1.0.8: 다음 기본 공격까지 남은 시간(ms, 0 이하 = 준비됨·대상 기다림). 예비 동작 연출만 읽음 — 타이머는 그대로 */
+  get readyIn(): number {
+    return this.timer;
+  }
+
   private get lv(): number {
     return Math.max(1, Math.min(this.spec.levels.length, this.h.level('basic')));
   }

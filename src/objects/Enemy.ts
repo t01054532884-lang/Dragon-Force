@@ -150,6 +150,7 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     if (scene.textures.exists(artKey)) {
       this.skin = scene.add.image(x, y, artKey).setDepth(this.depth);
       this.skin.setDisplaySize(def.radius * ART_SCALE, def.radius * ART_SCALE);
+      this.skin.setData('bs', this.skin.scaleX);
       this.setVisible(false);
     }
     if (def.lifeMs) this.lifeLeft = def.lifeMs;
@@ -161,6 +162,22 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   skin?: Phaser.GameObjects.Image;
   private faceLeft = false;
 
+  // ── 1.0.8 공격 모션(그림 층만 움직임 — 몸체·충돌·판정·타이밍은 그대로) ──
+  /** 반동(쏜 뒤 뒤로)·물기(앞으로) 한 번: ang 방향으로 dist px 나갔다 돌아옴 */
+  kick?: { ang: number; dist: number; left: number; ms: number };
+  /** 박치기 몹이 드래곤 바로 앞: 물기 직전 살짝 뒤로 당김(드래곤 반대쪽) */
+  nearAng: number | null = null;
+  private poseT = 0;
+  private poseScaled = false;
+  /** 패턴 예고(hold) 진행도 0~1 — 예고 중이 아니면 −1 */
+  get windup(): number {
+    const m = this.queue[0];
+    if (!m || m.kind !== 'hold' || this.moveLeft < 0 || !m.ms || this.ccLeft > 0) return -1;
+    return Math.min(1, Math.max(0, 1 - this.moveLeft / m.ms));
+  }
+  /** 같은 프레임에 여러 발을 쏴도 발사 연출은 한 번 */
+  muzzleAt = -1;
+
   /** 그림 층을 몸체에 맞춤: 위치·좌우(가로 속도 기준, 돌진 방향 포함)·색·투명도 */
   syncSkin(): void {
     const s = this.skin;
@@ -169,7 +186,29 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     if (vx < -8) this.faceLeft = true;
     else if (vx > 8) this.faceLeft = false;
     else if (Math.abs(vx) <= 8 && this.rotation !== 0) this.faceLeft = Math.cos(this.rotation) < 0;
-    s.setPosition(this.x, this.y).setFlipX(this.faceLeft).setAlpha(this.alpha);
+    let dx = 0;
+    let dy = 0;
+    let k = 1;
+    const w = this.windup;
+    if (w >= 0) {
+      // 예고 중: 점점 부풀고(최대 +10%) 떨림
+      k = 1 + 0.1 * w;
+      dx = Math.sin(this.poseT * 0.07) * 2.2 * w;
+    }
+    if (this.kick) {
+      const d = this.kick.dist * Math.sin((1 - this.kick.left / this.kick.ms) * Math.PI);
+      dx += Math.cos(this.kick.ang) * d;
+      dy += Math.sin(this.kick.ang) * d;
+    } else if (this.nearAng !== null) {
+      dx -= Math.cos(this.nearAng) * 3;
+      dy -= Math.sin(this.nearAng) * 3;
+    }
+    s.setPosition(this.x + dx, this.y + dy).setFlipX(this.faceLeft).setAlpha(this.alpha);
+    if (k !== 1 || this.poseScaled) {
+      const bs = s.getData('bs') as number | undefined;
+      if (bs) s.setScale(bs * k);
+      this.poseScaled = k !== 1;
+    }
     s.setTint(this.tintTopLeft);
     this.aura?.setPosition(this.x, this.y + this.def.radius * 0.75);
   }
@@ -189,7 +228,7 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     if (this.def.behavior === 'graymane') this.bossTurn = 3; // 전환 직후 첫 공격 = 2페이즈 전용 공격
     const size = this.def.radius * ART_SCALE;
     if (this.skin) {
-      if (sc.textures.exists(key)) this.skin.setTexture(key).setDisplaySize(size, size);
+      if (sc.textures.exists(key)) this.skin.setTexture(key).setDisplaySize(size, size).setData('bs', this.skin.scaleX);
       // 전환 순간: 크게 부풀었다가 돌아옴
       sc.tweens.add({ targets: this.skin, scaleX: this.skin.scaleX * 1.18, scaleY: this.skin.scaleY * 1.18, duration: 160, yoyo: true, ease: 'Quad.Out' });
     }
@@ -280,6 +319,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
 
   /** 매 프레임 이동·패턴. 행동이 있으면 돌려준다. */
   step(target: Phaser.Math.Vector2, delta: number, arena: Arena): EnemyAction[] {
+    this.poseT += delta;
+    if (this.kick && (this.kick.left -= delta) <= 0) this.kick = undefined;
     const out: EnemyAction[] = [];
     this.lastTarget.set(target.x, target.y);
     if (this.lifeLeft !== Infinity) this.lifeLeft -= delta;
