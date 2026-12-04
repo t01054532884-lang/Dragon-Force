@@ -1817,7 +1817,7 @@ export class GameScene extends Phaser.Scene {
         // 2~20단계: 전장 적이 200 이상이면 소환하지 않음(성능·폭증 방지). 1단계는 기존 그대로
         if (e.def.behavior !== 'graymane' && this.enemies.countActive() >= 200) break;
         // 보스전에는 일반 적 생성이 멈추므로(기존 규칙) 일반 소환형의 졸개 소환도 멈춘다. 보스·엘리트 소환은 그대로
-        if (e.rank === 'normal' && this.director.boss) break;
+        if (e.rank === 'normal' && this.director.boss && this.stage.id <= 20) break; // 21+: 보스전에도 잡몹이 나오므로 졸개 소환도 살림(1.0.7)
         for (let i = 0; i < act.count; i++) {
           const a = (i / act.count) * Math.PI * 2;
           const w = this.spawnEnemy(act.enemy, act.x + Math.cos(a) * 90, act.y + Math.sin(a) * 90, hpMult);

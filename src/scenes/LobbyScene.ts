@@ -166,9 +166,9 @@ export class LobbyScene extends Phaser.Scene {
     // ── 날개 배너: 단계 이름 · 난이도 · 진행도
     const s0 = STAGES.find((st) => st.id === this.stageId);
     wingBanner(this, 360, 222, 430, `${this.stageId}단계 · ${s0 ? s0.name : '준비 중'}`, {
-      // 1~20 진행도(%)는 그대로, 21~30은 따로 센다(예전엔 "24/30 (100%)"처럼 섞여 보였음 — 1.0.7)
-      sub: maxStage(curDiff) > STAGE_COUNT
-        ? `${DIFFICULTY_LABEL[curDiff]} · 왕국 정복 ${progressPct(p, curDiff)}% · 천공 균열 ${p.difficulty[curDiff].cleared.filter((n) => n > STAGE_COUNT).length}/${maxStage(curDiff) - STAGE_COUNT}`
+      // 고른 단계가 1~20이면 왕국 정복 %만, 21~30이면 천공 균열 지대 n/10만(1.0.7 관리자팀 12/4: 21단계 전 이용자가 "천공 균열"을 헷갈림)
+      sub: this.stageId > STAGE_COUNT
+        ? `${DIFFICULTY_LABEL[curDiff]} · 천공 균열 지대 ${p.difficulty[curDiff].cleared.filter((n) => n > STAGE_COUNT).length}/${maxStage(curDiff) - STAGE_COUNT}`
         : `${DIFFICULTY_LABEL[curDiff]} · 왕국 정복 ${clearedS1(p, curDiff)}/${STAGE_COUNT} (${progressPct(p, curDiff)}%)`,
       // 어려움이면 배너 문장을 어려움 배지로(badge-hard, 요청서 6 ⑤)
       emblem: curDiff === 'hard' && this.textures.exists('badge-hard') ? 'badge-hard' : curDiff === 'extreme' && this.textures.exists('badge-extreme') ? 'badge-extreme' : 'ic-banner', // 매우 어려움 배지(2026-11-27 Higgsfield)

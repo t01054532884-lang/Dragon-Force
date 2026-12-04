@@ -87,6 +87,8 @@ export const STAGES: StageData[] = [
 ];
 
 // 시간표 공통값
+/** 21단계부터 보스전에도 일반 적이 계속 나옴(1.0.7 제작자 12/4 "보스만 남아 너무 쉽다") — 평소 생성량의 이 비율. 1~20은 보스전 생성 0 그대로 */
+export const S2_BOSS_SPAWN_RATE = 0.6;
 export const TIMELINE = {
   eliteWarnMs: 5_000, // 엘리트 등장 5초 전 경고
   bossWarnMs: 8_000, // 보스 등장 8초 전 경고 + 일반 적 감소
