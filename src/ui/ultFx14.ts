@@ -215,19 +215,19 @@ function cross(c: Ctx): void {
   const box = fix(scene.add.container(c.cx, c.cy));
   // 1.0.8: 단색 직사각형 대신 가장자리가 부드러운 빛줄기 + 가운데 방사광 그림(fx-unlock-rays)이 함께 돎
   const beams: Phaser.GameObjects.Image[] = [
-    softBeam(c, 26, L, color, 0.9), softBeam(c, 26, L, color, 0.9, 90),
-    softBeam(c, 10, L, 0xffffff, 1), softBeam(c, 10, L, 0xffffff, 1, 90),
+    softBeam(c, 12, L, color, 0.8), softBeam(c, 12, L, color, 0.8, 90), // 예전 직사각형(폭 10)과 비슷하게
+    softBeam(c, 6, L, 0xffffff, 0.95), softBeam(c, 6, L, 0xffffff, 0.95, 90),
   ];
-  for (let k = 0; k < 8; k++) beams.push(softBeam(c, 8, L, 0xfff8d0, 0.5, 22.5 + k * 45));
+  for (let k = 0; k < 8; k++) beams.push(softBeam(c, 8, L, 0xfff8d0, 0.45, 22.5 + k * 45));
   box.add(beams);
   if (scene.textures.exists('fx-unlock-rays')) {
-    const rays = scene.add.image(0, 0, 'fx-unlock-rays').setBlendMode(ADD).setDisplaySize(W * 0.9, W * 0.9).setAlpha(0.9);
+    const rays = scene.add.image(0, 0, 'fx-unlock-rays').setBlendMode(ADD).setDisplaySize(W * 0.7, W * 0.7).setAlpha(0.45);
     box.add(rays);
     scene.tweens.add({ targets: rays, angle: -60, duration: 1300 });
   }
   box.setScale(0.1, 1);
   scene.tweens.add({ targets: box, scaleX: 1, duration: 260, ease: 'Expo.Out' });
-  scene.tweens.add({ targets: [beams[0], beams[1]], scaleX: { from: 1, to: 9 }, duration: 500, ease: 'Cubic.Out' });
+  for (const b of [beams[0], beams[1]]) scene.tweens.add({ targets: b, scaleX: { from: b.scaleX, to: b.scaleX * 9 }, duration: 500, ease: 'Cubic.Out' }); // 그림 빔은 scaleX 1 = 원본 64px라 제 크기 기준으로 ×9
   scene.tweens.add({ targets: box, angle: 45, duration: 1100, ease: 'Sine.InOut' });
   scene.tweens.add({ targets: box, alpha: 0, delay: 900, duration: 450, onComplete: () => box.destroy() });
   const core = dot(c, c.cx, c.cy, 60, 0xffffff, 1);
