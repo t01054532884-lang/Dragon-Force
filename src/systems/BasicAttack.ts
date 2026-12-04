@@ -7,6 +7,7 @@ import type { CombatHost } from './CombatHost';
 import { applyPerm, PERM_RULES, ZERO_PERM, type PermState } from '../data/permGrowth';
 import { playSfx } from './Sfx';
 import { M } from '../data/stats';
+import { PALETTE } from '../fx/BattleFx';
 
 interface Volley {
   hitUids: Set<number>; // 이 묶음이 이미 맞힌 적(두 번째부터 50%, 화상·중독도 1중첩만)
@@ -88,7 +89,7 @@ interface Cloud {
   r: number;
   left: number;
   tick: number;
-  g: Phaser.GameObjects.Arc;
+  g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image;
 }
 
 /**
@@ -417,9 +418,9 @@ export class BasicAttack {
     playSfx(this.h.scene, 'sfx-explode');
     // 21차분 그림: 보이드 중력 폭발·샌드 모래 기둥(없으면 색 원만)
     const art = this.spec.texture === 'bolt-void' ? 'fx-void-burst' : this.spec.texture === 'bolt-sand' ? 'fx-sand-pillar' : null;
-    if (art) this.flashArt(art, x, y, r * 2.3, 380, false);
-    const boom = this.h.scene.add.circle(x, y, r, color, art && this.h.scene.textures.exists(art) ? 0.2 : 0.55).setDepth(8);
-    this.h.scene.tweens.add({ targets: boom, alpha: 0, scale: 1.2, duration: 300, onComplete: () => boom.destroy() });
+    // 1.0.8: 진한 색 원(0.55) 대신 속성 그림(없는 속성은 빛 + 입자)
+    if (art && this.h.scene.textures.exists(art)) this.flashArt(art, x, y, r * 2.3, 380, false);
+    else this.h.fx?.elementBurst(this.spec.texture, x, y, r, color);
   }
 
   /** 적중 지점 주변의 다른 적에게 피해(물보라·바위 파편·충격파) */
@@ -438,8 +439,15 @@ export class BasicAttack {
       this.forgeImpact(x, y, r);
       return;
     }
-    const c = this.h.scene.add.circle(x, y, r, this.tint(), 0.25).setStrokeStyle(3, this.tint(), 0.7).setDepth(8);
-    this.h.scene.tweens.add({ targets: c, alpha: 0, scale: 1.15, duration: 250, onComplete: () => c.destroy() });
+    // 1.0.8: 색 원 대신 물보라(워터)·바위 고리(스톤)·속성 폭발
+    const fx = this.h.fx;
+    if (this.spec.texture === 'bolt-water') {
+      fx?.pop('fx-wave', x, y, r * 0.6, r * 1.8, 260, { depth: 8, alpha: 0.9 });
+      fx?.burst(x, y, PALETTE.water, 8, r * 0.9, 12);
+    } else if (this.spec.texture === 'bolt-rock') {
+      fx?.pop('fx-rock-wave', x, y, r * 0.8, r * 2.5, 260, { depth: 8 });
+      fx?.burst(x, y, PALETTE.stone, 7, r * 0.9, 13);
+    } else fx?.elementBurst(this.spec.texture, x, y, r, this.tint());
   }
 
   /**
@@ -482,6 +490,16 @@ export class BasicAttack {
     }
   }
 
+  /** 번개 그림 한 줄(두 점 사이에 늘여 붙임) + 끝점 불꽃 */
+  private boltBetween(x0: number, y0: number, x1: number, y1: number): void {
+    const sc = this.h.scene;
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const im = sc.add.image((x0 + x1) / 2, (y0 + y1) / 2, 'fx-lightning-arc').setDepth(9).setRotation(Math.atan2(y1 - y0, x1 - x0)).setBlendMode(Phaser.BlendModes.ADD);
+    im.setDisplaySize(len * 1.1, Math.max(24, Math.min(46, len * 0.3))).setFlipY(Math.random() < 0.5);
+    sc.tweens.add({ targets: im, alpha: 0, delay: 70, duration: 150, onComplete: () => im.destroy() });
+    this.h.fx?.burst(x1, y1, PALETTE.yellow, 4, 22, 10);
+  }
+
   /** 번개 연쇄: 가까운 다른 적으로 튄다. 튈 때마다 피해 감소(옐로 특성이 감소율을 줄임) */
   private chain(from: Enemy, L: BasicLevel, enemies: Enemy[]): void {
     const hit = new Set<number>([from.uid]);
@@ -490,12 +508,15 @@ export class BasicAttack {
     let cur = { x: from.x, y: from.y };
     const g = this.h.scene.add.graphics().setDepth(9);
     g.lineStyle(3, 0xfff59d, 0.9);
+    const arc = this.h.scene.textures.exists('fx-lightning-arc');
     const times = L.chain + this.traits.extraChain;
     for (let k = 1; k <= times; k++) {
       const next = this.nearestTo(cur.x, cur.y, range, enemies.filter((e) => e.active), hit);
       if (!next) break;
       hit.add(next.uid);
-      g.lineBetween(cur.x, cur.y, next.x, next.y);
+      // 1.0.8: 노란 직선 대신 번개 그림을 두 적 사이에 늘여 붙임 + 끝점 불꽃(그림이 없으면 예전 선)
+      if (arc) this.boltBetween(cur.x, cur.y, next.x, next.y);
+      else g.lineBetween(cur.x, cur.y, next.x, next.y);
       cur = { x: next.x, y: next.y };
       if (L.shock) next.shock(L.shock.mult, L.shock.ms);
       this.h.hit(next, { source: 'basic', coef: L.coef * Math.pow(1 - falloff, k), levelMod: L.levelMod, tag: 'basic-chain' });
@@ -539,8 +560,9 @@ export class BasicAttack {
           this.h.hit(o, { source: 'basic', coef: L.poisonBurst!.coef, tag: 'basic-poison-burst' });
         }
       });
-      const c = this.h.scene.add.circle(e.x, e.y, r, 0x9c27b0, 0.45).setDepth(8);
-      this.h.scene.tweens.add({ targets: c, alpha: 0, scale: 1.2, duration: 300, onComplete: () => c.destroy() });
+      // 1.0.8: 보라 원 대신 독구름 그림이 터지며 퍼짐 + 거품
+      if (!this.h.fx?.pop('fx-poison-cloud', e.x, e.y, r * 0.6, r * 2.3, 320, { depth: 8 })) this.h.fx?.elementBurst('bolt-poison', e.x, e.y, r, 0x9c27b0);
+      this.h.fx?.burst(e.x, e.y, PALETTE.green, 6, r * 0.8, 12);
     }
   }
 
@@ -559,7 +581,11 @@ export class BasicAttack {
   // ───────── 독구름 ─────────
   private addCloud(x: number, y: number, radius: number, ms: number): void {
     const r = this.area(radius);
-    const g = this.h.scene.add.circle(x, y, r, 0x7cb342, 0.28).setStrokeStyle(3, 0xa35cff, 0.5).setDepth(3);
+    // 1.0.8: 연두 원 대신 독구름 그림(천천히 돌며 숨 쉼, updateClouds). 그림이 없으면 예전 원
+    const sc = this.h.scene;
+    const g = sc.textures.exists('fx-poison-cloud')
+      ? sc.add.image(x, y, 'fx-poison-cloud').setDepth(3).setDisplaySize(r * 2.25, r * 2.25).setRotation(Math.random() * 6)
+      : sc.add.circle(x, y, r, 0x7cb342, 0.28).setStrokeStyle(3, 0xa35cff, 0.5).setDepth(3);
     this.clouds.push({ x, y, r, left: ms, tick: 0, g });
   }
 
@@ -580,7 +606,8 @@ export class BasicAttack {
         c.g.destroy();
         return false;
       }
-      c.g.setAlpha(Math.min(1, c.left / 400));
+      c.g.setAlpha(Math.min(1, c.left / 400) * (c.g instanceof Phaser.GameObjects.Image ? 0.8 : 1));
+      if (c.g instanceof Phaser.GameObjects.Image) c.g.rotation += delta * 0.0004;
       return true;
     });
   }
@@ -626,8 +653,19 @@ export class BasicAttack {
       e.knock(e.x - x || 1, e.y - y, 420, 180);
       this.h.hit(e, { source: 'basic', coef: w.coef, levelMod: L.levelMod, tag: 'basic-wave' });
     }
-    const ring = this.h.scene.add.circle(x, y, 20).setStrokeStyle(10, 0x4fc3f7, 0.8).setDepth(8);
-    this.h.scene.tweens.add({ targets: ring, radius: r, alpha: 0.1, duration: 350, onComplete: () => ring.destroy() });
+    // 1.0.8: 파란 고리 대신 파도 그림 6장이 사방으로 밀려나감 + 물보라
+    const sc = this.h.scene;
+    if (sc.textures.exists('fx-wave')) {
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + Math.random() * 0.3;
+        const wv = sc.add.image(x + Math.cos(a) * 20, y + Math.sin(a) * 20, 'fx-wave').setDepth(8).setRotation(a).setFlipX(true).setDisplaySize(r * 0.55, r * 0.55);
+        sc.tweens.add({ targets: wv, x: x + Math.cos(a) * r * 0.85, y: y + Math.sin(a) * r * 0.85, alpha: { from: 1, to: 0.1 }, duration: 350, ease: 'Quad.Out', onComplete: () => wv.destroy() });
+      }
+    } else {
+      const ring = sc.add.circle(x, y, 20).setStrokeStyle(10, 0x4fc3f7, 0.8).setDepth(8);
+      sc.tweens.add({ targets: ring, radius: r, alpha: 0.1, duration: 350, onComplete: () => ring.destroy() });
+    }
+    this.h.fx?.burst(x, y, PALETTE.water, 10, r * 0.9, 12);
   }
 
   // ───────── 음파 고리(하울) ─────────
@@ -695,10 +733,14 @@ export class BasicAttack {
     const breath = this.spec.texture === 'bolt-breath';
     const artKey = breath ? 'fx-breath' : 'fx-crimson-slash';
     const art = this.h.scene.textures.exists(artKey);
-    g.fillStyle(breath ? 0xffb300 : 0xc2185b, art ? 0.12 : breath ? 0.3 : 0.35).lineStyle(art ? 0 : 5, breath ? 0xfff176 : 0xff5c7a, 0.9);
+    g.fillStyle(breath ? 0xffb300 : 0xc2185b, art ? 0.06 : breath ? 0.3 : 0.35).lineStyle(art ? 0 : 5, breath ? 0xfff176 : 0xff5c7a, 0.9);
     // 바하무트 진화 360° 브레스(1.0.6 제작자: 노란 원만 나가던 것) — 전용 그림 fx-breath-nova가 드래곤에서 바깥으로 터지며 돌고, 8방향 브레스 줄기
     const nova = spin && breath && this.h.scene.textures.exists('fx-breath-nova');
-    if (spin && !nova) g.strokeCircle(x, y, range).fillCircle(x, y, range);
+    // 1.0.8: 회전 베기(크림슨 진화)는 원 대신 초승달 그림 4장이 한 바퀴 돌며 퍼짐(그림이 없으면 예전 원)
+    if (spin && !nova) {
+      if (art && !breath) this.spinSlash(x, y, range, artKey);
+      else g.strokeCircle(x, y, range).fillCircle(x, y, range);
+    }
     if (nova) this.breathNova(x, y, range, art ? artKey : null);
     for (const a of dirs) {
       g.slice(x, y, range, a - m.arc / 2, a + m.arc / 2).fillPath();
@@ -722,6 +764,27 @@ export class BasicAttack {
     }
     this.h.onFire?.(ang);
     return true;
+  }
+
+  /** 크림슨 회전 베기 연출(보기만 — 판정은 fireMelee의 range 원) */
+  private spinSlash(x: number, y: number, range: number, key: string): void {
+    const sc = this.h.scene;
+    for (let k = 0; k < 4; k++) {
+      const a0 = (k / 4) * Math.PI * 2;
+      const st = { t: 0 };
+      const s = sc.add.image(x, y, key).setDepth(8.1).setDisplaySize(range * 0.9, range * 0.9);
+      const s0 = s.scale;
+      sc.tweens.add({
+        targets: st, t: 1, duration: 260, ease: 'Quad.Out',
+        onUpdate: () => {
+          const a = a0 + st.t * Math.PI;
+          const d = range * (0.3 + 0.35 * st.t);
+          s.setPosition(x + Math.cos(a) * d, y + Math.sin(a) * d).setRotation(a + Math.PI / 2).setScale(s0 * (0.8 + 0.4 * st.t)).setAlpha(1 - st.t * 0.9);
+        },
+        onComplete: () => s.destroy(),
+      });
+    }
+    this.h.fx?.burst(x, y, PALETTE.crimson, 10, range * 0.9, 12);
   }
 
   /** 바하무트 360° 브레스 연출(보기만 — 판정은 fireMelee 그대로 range 원) */
@@ -771,13 +834,13 @@ export class BasicAttack {
     const sc = this.h.scene;
     const flash = sc.add.circle(x, y, r * 0.5, 0xfff0f6, 0.85).setDepth(8.5);
     sc.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 220, onComplete: () => flash.destroy() });
-    const fill = sc.add.circle(x, y, r, 0x9ccc65, 0.3).setStrokeStyle(6, 0xf48fb1, 0.95).setDepth(8);
-    sc.tweens.add({ targets: fill, alpha: 0, scale: 1.12, duration: 360, onComplete: () => fill.destroy() });
-    const ring = sc.add.circle(x, y, r * 0.4).setStrokeStyle(5, 0xffffff, 0.8).setDepth(8.2);
-    sc.tweens.add({ targets: ring, radius: r * 1.05, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
+    // 1.0.8: 연두 채운 원·흰 고리 없앰(꽃 폭발 그림이 주인공). 꽃잎은 필살기 꽃잎 그림(출격 블룸이면 읽혀 있음)
+    const petalKey = sc.textures.exists('ult-bloom-petal') ? 'ult-bloom-petal' : null;
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
-      const pet = sc.add.ellipse(x, y, 16, 9, i % 3 === 0 ? 0x9ccc65 : 0xf48fb1, 0.95).setRotation(a).setDepth(8.3);
+      const pet = petalKey
+        ? sc.add.image(x, y, petalKey).setDisplaySize(18, 18).setRotation(a).setDepth(8.3)
+        : sc.add.ellipse(x, y, 16, 9, i % 3 === 0 ? 0x9ccc65 : 0xf48fb1, 0.95).setRotation(a).setDepth(8.3);
       sc.tweens.add({ targets: pet, x: x + Math.cos(a) * r * 1.1, y: y + Math.sin(a) * r * 1.1, angle: pet.angle + 200, alpha: 0, scale: 0.6, duration: 420 + Math.random() * 120, ease: 'Quad.Out', onComplete: () => pet.destroy() });
     }
   }

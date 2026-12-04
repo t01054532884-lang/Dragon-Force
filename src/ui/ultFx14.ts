@@ -44,6 +44,25 @@ function burst(c: Ctx, x: number, y: number, n: number, dist: number, colors: nu
     c.scene.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, scale: 0.4, duration: ms * (0.7 + Math.random() * 0.5), ease: 'Quad.Out', onComplete: () => p.destroy() });
   }
 }
+/** 1.0.8: 가장자리가 부드럽게 사라지는 빛줄기 텍스처(가로 그라데이션) — 단색 직사각형 대신 */
+function softBeam(c: Ctx, w: number, len: number, color: number, alpha: number, angle = 0): Phaser.GameObjects.Image {
+  const tm = c.scene.textures;
+  if (!tm.exists('fx-beam-soft')) {
+    const cv = tm.createCanvas('fx-beam-soft', 64, 4);
+    const ctx = cv!.getContext();
+    const gr = ctx.createLinearGradient(0, 0, 64, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.65, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, 64, 4);
+    cv!.refresh();
+  }
+  // 텍스처 가로 = 빛줄기 폭, 세로 = 길이(세로 빔 기준) → angle로 돌림
+  return c.scene.add.image(0, 0, 'fx-beam-soft').setDisplaySize(w, len).setTint(color).setAlpha(alpha).setAngle(angle).setBlendMode(ADD);
+}
 /** 전장 효과 그림을 조각처럼 하나 */
 function piece(c: Ctx, x: number, y: number, w: number): Phaser.GameObjects.Image {
   const im = c.fix(c.scene.add.image(x, y, c.key));
@@ -172,12 +191,16 @@ function rain(c: Ctx): void {
   }
   for (let i = 0; i < 14; i++) {
     const x = R(40, W - 40), y = R(Math.round(H * 0.25), H - 60);
-    const pd = fix(scene.add.ellipse(x, y, 120, 50, color, 0.55));
+    // 1.0.8: 타원 대신 독 웅덩이 그림(맹독 궤적 그림, 없으면 예전 타원)
+    const pd: Phaser.GameObjects.Ellipse | Phaser.GameObjects.Image = scene.textures.exists('fx-venom-trail')
+      ? fix(scene.add.image(x, y, 'fx-venom-trail')).setDisplaySize(150, 56).setAlpha(0.9)
+      : fix(scene.add.ellipse(x, y, 120, 50, color, 0.55));
+    const sx = pd.scaleX, sy = pd.scaleY, k = R(8, 14) / 10;
     pd.setScale(0);
-    scene.tweens.add({ targets: pd, scale: R(8, 14) / 10, delay: 200 + i * 40, duration: 380, ease: 'Back.Out' });
+    scene.tweens.add({ targets: pd, scaleX: sx * k, scaleY: sy * k, delay: 200 + i * 40, duration: 380, ease: 'Back.Out' });
     later(c, 700 + i * 30, () => {
       for (let b = 0; b < 4; b++) {
-        const bb = fix(scene.add.circle(x + R(-40, 40), y + R(-12, 12), R(6, 12), 0xd4ff8a, 0.9).setStrokeStyle(2, color));
+        const bb = fix(scene.add.image(x + R(-40, 40), y + R(-12, 12), 'fx-dot').setTint(b % 2 ? 0xd4ff8a : color).setBlendMode(ADD).setDisplaySize(R(14, 24), R(14, 24))); // 1.0.8: 거품은 빛 입자
         scene.tweens.add({ targets: bb, y: bb.y - R(30, 70), scale: 1.6, alpha: 0, duration: R(350, 550), onComplete: () => bb.destroy() });
       }
       scene.tweens.add({ targets: pd, alpha: 0, scaleX: pd.scaleX * 1.3, duration: 350, onComplete: () => pd.destroy() });
@@ -190,12 +213,18 @@ function cross(c: Ctx): void {
   const { scene, W, H, fix, color } = c;
   const L = Math.hypot(W, H) * 1.2;
   const box = fix(scene.add.container(c.cx, c.cy));
-  const beams = [
-    scene.add.rectangle(0, 0, 10, L, color, 0.85).setBlendMode(ADD), scene.add.rectangle(0, 0, L, 10, color, 0.85).setBlendMode(ADD),
-    scene.add.rectangle(0, 0, 4, L, 0xffffff, 1).setBlendMode(ADD), scene.add.rectangle(0, 0, L, 4, 0xffffff, 1).setBlendMode(ADD),
+  // 1.0.8: 단색 직사각형 대신 가장자리가 부드러운 빛줄기 + 가운데 방사광 그림(fx-unlock-rays)이 함께 돎
+  const beams: Phaser.GameObjects.Image[] = [
+    softBeam(c, 26, L, color, 0.9), softBeam(c, 26, L, color, 0.9, 90),
+    softBeam(c, 10, L, 0xffffff, 1), softBeam(c, 10, L, 0xffffff, 1, 90),
   ];
-  for (let k = 0; k < 8; k++) beams.push(scene.add.rectangle(0, 0, 3, L, 0xfff8d0, 0.5).setAngle(22.5 + k * 45).setBlendMode(ADD));
+  for (let k = 0; k < 8; k++) beams.push(softBeam(c, 8, L, 0xfff8d0, 0.5, 22.5 + k * 45));
   box.add(beams);
+  if (scene.textures.exists('fx-unlock-rays')) {
+    const rays = scene.add.image(0, 0, 'fx-unlock-rays').setBlendMode(ADD).setDisplaySize(W * 0.9, W * 0.9).setAlpha(0.9);
+    box.add(rays);
+    scene.tweens.add({ targets: rays, angle: -60, duration: 1300 });
+  }
   box.setScale(0.1, 1);
   scene.tweens.add({ targets: box, scaleX: 1, duration: 260, ease: 'Expo.Out' });
   scene.tweens.add({ targets: [beams[0], beams[1]], scaleX: { from: 1, to: 9 }, duration: 500, ease: 'Cubic.Out' });
@@ -214,9 +243,13 @@ function meteor(c: Ctx): void {
     const sh = fix(scene.add.ellipse(t.x, t.y, 200, 80, 0x000000, 0.35));
     sh.setScale(0.3);
     scene.tweens.add({ targets: sh, scale: 1, duration: 300 + i * 220 });
-    const rock = fix(scene.add.circle(t.x + 420, t.y - 700, 78, 0x4e342e, 1).setStrokeStyle(16, 0xff8a3d, 1));
-    const glow = fix(scene.add.circle(rock.x, rock.y, 110, 0xff7a1a, 0.45).setBlendMode(ADD));
-    const trail = fix(scene.add.rectangle(rock.x, rock.y, 90, 420, 0xff7a1a, 0.75).setOrigin(0.5, 0).setAngle(-31 + 180).setBlendMode(ADD));
+    // 1.0.8: 갈색 원·직사각형 꼬리 대신 불타는 운석 그림(꼬리 포함, 오른쪽 위 → 왼쪽 아래로 떨어지게 좌우 뒤집음) + 빛
+    const hasRock = scene.textures.exists('fx-meteor-rock');
+    const rock: Phaser.GameObjects.Image | Phaser.GameObjects.Arc = hasRock
+      ? fix(scene.add.image(t.x + 420, t.y - 700, 'fx-meteor-rock')).setFlipX(true).setDisplaySize(300, 300).setRotation(-0.35)
+      : fix(scene.add.circle(t.x + 420, t.y - 700, 78, 0x4e342e, 1).setStrokeStyle(16, 0xff8a3d, 1));
+    const glow = fix(scene.add.image(rock.x, rock.y, 'fx-dot').setTint(0xff7a1a).setDisplaySize(260, 260).setAlpha(0.7).setBlendMode(ADD));
+    const trail = hasRock ? glow : fix(scene.add.rectangle(rock.x, rock.y, 90, 420, 0xff7a1a, 0.75).setOrigin(0.5, 0).setAngle(-31 + 180).setBlendMode(ADD));
     scene.tweens.add({ targets: [rock, glow, trail], x: t.x, y: t.y, delay: i * 260, duration: 420, ease: 'Quad.In', onComplete: () => {
       rock.destroy(); glow.destroy(); trail.destroy(); sh.destroy();
       const fl = dot(c, t.x, t.y, 120, 0xfff1c4, 1);

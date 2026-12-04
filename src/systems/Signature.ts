@@ -187,7 +187,7 @@ export class Signature {
     if (this.bombs.length) {
       this.bombs = this.bombs.filter((b) => {
         b.left -= delta;
-        b.ring.setAlpha(0.4 + 0.6 * Math.abs(Math.sin(b.left / 150)));
+        b.ring.setAlpha(0.3 + 0.45 * Math.abs(Math.sin(b.left / 150))); // 1.0.8: 예고 고리는 조금 옅게(시계 그림이 주인공)
         if (b.left > 0) return true;
         // 폭발 순간의 DPS로 피해(시계를 던진 뒤 강해졌으면 그만큼)
         const t = this.inCircle(b.x, b.y, b.r);
@@ -603,8 +603,9 @@ export class Signature {
         const hit = this.scene.add.image(x, y - 20, sArt).setDepth(DEPTH_FLASH).setDisplaySize(150, 150).setAlpha(0.95);
         this.scene.tweens.add({ targets: hit, alpha: 0, duration: 380, delay: 80, onComplete: () => hit.destroy() });
       }
-      const ring = this.scene.add.circle(x, y, 1.2 * 50 * this.h.stats.areaMult, 0xc9d0d6, 0.3).setStrokeStyle(3, 0xff8a2a, 0.8).setDepth(DEPTH_FLASH);
-      this.scene.tweens.add({ targets: [img, ring], alpha: 0, duration: 260, onComplete: () => (img.destroy(), ring.destroy()) });
+      // 1.0.8: 회색 원 대신 불꽃·쇳조각 입자
+      this.h.fx?.burst(x, y, [0xffffff, 0xc9d0d6, 0xff8a2a], 8, 1.2 * 50 * this.h.stats.areaMult, 12);
+      this.scene.tweens.add({ targets: img, alpha: 0, duration: 260, onComplete: () => img.destroy() });
     } });
   }
 
@@ -777,10 +778,20 @@ export class Signature {
   }
 
   private burst(x: number, y: number, r: number, color: number, tex: string | null): void {
-    const c = this.scene.add.circle(x, y, 20).setStrokeStyle(12, color, 0.95).setDepth(DEPTH_FLASH);
-    this.scene.tweens.add({ targets: c, radius: r * this.h.stats.areaMult, alpha: 0.1, duration: 360, onComplete: () => c.destroy() });
-    const f = this.scene.add.circle(x, y, r * this.h.stats.areaMult, color, 0.22).setDepth(DEPTH_FLASH);
-    this.scene.tweens.add({ targets: f, alpha: 0, duration: 420, onComplete: () => f.destroy() });
+    // 1.0.8: 채운 원(0.22)은 없앰, 범위 고리는 가늘고 옅게(그림이 주인공). 그림이 없던 옐로·화이트는 번개 줄기·빛 보호막 그림
+    const rr = r * this.h.stats.areaMult;
+    const c = this.scene.add.circle(x, y, 20).setStrokeStyle(5, color, 0.35).setDepth(DEPTH_FLASH);
+    this.scene.tweens.add({ targets: c, radius: rr, alpha: 0, duration: 360, onComplete: () => c.destroy() });
+    this.h.fx?.burst(x, y, [color, 0xffffff], 12, rr * 0.9, 16);
+    if (!tex && this.dragonId === 'yellow' && this.scene.textures.exists('fx-lightning-arc')) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + Math.random() * 0.3;
+        const im = this.scene.add.image(x, y, 'fx-lightning-arc').setOrigin(0, 0.5).setRotation(a).setDepth(DEPTH_FLASH).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(20, 40);
+        this.scene.tweens.add({ targets: im, displayWidth: rr, duration: 140, ease: 'Quad.Out' });
+        this.scene.tweens.add({ targets: im, alpha: 0, delay: 180, duration: 200, onComplete: () => im.destroy() });
+      }
+    }
+    if (!tex && this.dragonId === 'white') tex = 'fx-light-shield';
     if (tex) {
       const im = this.scene.add.image(x, y, tex).setDepth(DEPTH_FLASH).setDisplaySize(r * 2, r * 2).setAlpha(0.8);
       this.scene.tweens.add({ targets: im, alpha: 0, scale: im.scale * 1.15, duration: 450, onComplete: () => im.destroy() });

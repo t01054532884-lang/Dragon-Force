@@ -4,6 +4,7 @@ import { SKILL } from '../data/upgrades';
 import { RED_BASIC } from '../data/basicAttack';
 import type { CombatHost } from './CombatHost';
 import { playSfx, SKILL_SFX } from './Sfx';
+import { PALETTE } from '../fx/BattleFx';
 
 interface Shard {
   img: Phaser.GameObjects.Image;
@@ -20,7 +21,7 @@ interface Shard {
 /** 1.0.5 진화 효과(기존 6종): 잔불 부채 불바닥 · 뇌운 · 유성 파편 */
 interface Field { x: number; y: number; dir: number; half: number; range: number; left: number; tick: number; g: Phaser.GameObjects.Graphics; fire: Phaser.GameObjects.Image[]; puff: number }
 interface Cloud { x: number; y: number; left: number; next: number; o: Phaser.GameObjects.Ellipse | Phaser.GameObjects.Image }
-interface Frag { o: Phaser.GameObjects.Arc; vx: number; vy: number; left: number }
+interface Frag { o: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; vx: number; vy: number; left: number; stop?: () => void }
 
 interface Pending {
   left: number; // 발동까지 남은 ms
@@ -138,9 +139,18 @@ export class Skills {
           }
         }
         if (any) {
-          const bolt = this.h.scene.add.graphics().setDepth(9);
-          bolt.lineStyle(4, 0xfff59d, 1).lineBetween(c.x, c.y - 70, c.x + Phaser.Math.Between(-10, 10), c.y);
-          this.h.scene.tweens.add({ targets: bolt, alpha: 0, duration: 160, onComplete: () => bolt.destroy() });
+          // 1.0.8: 노란 직선 대신 번개 그림(세로) + 착지 불꽃. 그림이 없으면 예전 선
+          const sc = this.h.scene;
+          const bx = c.x + Phaser.Math.Between(-10, 10);
+          if (sc.textures.exists('fx-lightning-arc')) {
+            const im = sc.add.image((c.x + bx) / 2, c.y - 35, 'fx-lightning-arc').setDepth(9).setRotation(Math.PI / 2).setDisplaySize(84, 30).setBlendMode(Phaser.BlendModes.ADD);
+            sc.tweens.add({ targets: im, alpha: 0, delay: 60, duration: 120, onComplete: () => im.destroy() });
+          } else {
+            const bolt = sc.add.graphics().setDepth(9);
+            bolt.lineStyle(4, 0xfff59d, 1).lineBetween(c.x, c.y - 70, bx, c.y);
+            sc.tweens.add({ targets: bolt, alpha: 0, duration: 160, onComplete: () => bolt.destroy() });
+          }
+          this.h.fx?.burst(bx, c.y, PALETTE.yellow, 5, 30, 12);
         }
       }
       if (c.left > 0) return true;
@@ -156,6 +166,7 @@ export class Skills {
       const hit = f.left > 0 && enemies.find((e) => e.active && Phaser.Math.Distance.Between(f.o.x, f.o.y, e.x, e.y) < e.def.radius + 6);
       if (hit) this.h.hit(hit, { source: 'active', coef: 0.6, tag: 'meteor-shard' });
       if (hit || f.left <= 0) {
+        f.stop?.();
         f.o.destroy();
         return false;
       }
@@ -459,8 +470,13 @@ export class Skills {
             // 유성 파편: 사방 6개(각 60%)
             for (let k = 0; k < 6; k++) {
               const a = (k / 6) * Math.PI * 2 + Math.random() * 0.3;
-              const o = this.h.scene.add.circle(mx, my, 6, 0xff8a3d, 1).setDepth(9).setStrokeStyle(2, 0x4e342e, 1);
-              this.frags.push({ o, vx: Math.cos(a) * 460, vy: Math.sin(a) * 460, left: 520 });
+              // 1.0.8: 주황 원 대신 작은 운석 조각 그림(날아가는 방향) + 불꽃 꼬리
+              const sc = this.h.scene;
+              const o = sc.textures.exists('fx-meteor-rock')
+                ? sc.add.image(mx, my, 'fx-meteor-rock').setDepth(9).setDisplaySize(26, 26).setRotation(a + Math.PI * 0.75)
+                : sc.add.circle(mx, my, 6, 0xff8a3d, 1).setDepth(9).setStrokeStyle(2, 0x4e342e, 1);
+              const stop = o instanceof Phaser.GameObjects.Image ? this.h.fx?.trail(o) : undefined;
+              this.frags.push({ o, vx: Math.cos(a) * 460, vy: Math.sin(a) * 460, left: 520, stop });
             }
           }
           this.h.scene.cameras.main.shake(140, 0.006);
@@ -490,8 +506,16 @@ export class Skills {
           e.knock(p.x - e.x, p.y - e.y, SKILL.wind.push(lv) * 0.8, SKILL.wind.pushMs());
           this.h.hit(e, { source: 'active', coef: 1.0, tag: 'wind-eye' });
         }
-        const ring = this.h.scene.add.circle(p.x, p.y, rr).setStrokeStyle(6, 0x80deea, 0.6).setDepth(8);
-        this.h.scene.tweens.add({ targets: ring, radius: r * 0.3, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
+        // 1.0.8: 청록 고리 대신 회오리 그림이 안쪽으로 감기며 줄어듦(끌어당김) + 바람 입자
+        const sc = this.h.scene;
+        if (sc.textures.exists('fx-cyclone')) {
+          const cy = sc.add.image(p.x, p.y, 'fx-cyclone').setDepth(8).setDisplaySize(rr * 2, rr * 2).setAlpha(0.75).setTint(0xc8fff6);
+          sc.tweens.add({ targets: cy, displayWidth: r * 0.5, displayHeight: r * 0.5, rotation: -4, alpha: 0, duration: 340, ease: 'Quad.In', onComplete: () => cy.destroy() });
+        } else {
+          const ring = sc.add.circle(p.x, p.y, rr).setStrokeStyle(6, 0x80deea, 0.6).setDepth(8);
+          sc.tweens.add({ targets: ring, radius: r * 0.3, alpha: 0, duration: 300, onComplete: () => ring.destroy() });
+        }
+        this.h.fx?.burst(p.x, p.y, PALETTE.wind, 8, rr * 0.5, 12);
       } });
     }
     // 회오리 그림(2026-11-22 개선): 바람 칼날 그림 6개가 돌며 바깥으로 퍼짐 + 옅은 고리 두 개
@@ -514,7 +538,7 @@ export class Skills {
       }
     }
     for (const [delay, color] of [[0, 0xbfe9ff], [90, 0x7fd6ff]] as const) {
-      const ring = this.h.scene.add.circle(x, y, r * 0.4).setStrokeStyle(6, color, 0.5).setDepth(8);
+      const ring = this.h.scene.add.circle(x, y, r * 0.4).setStrokeStyle(4, color, sc.textures.exists('fx-wind-blade') ? 0.2 : 0.5).setDepth(8); // 1.0.8: 칼날 그림이 있으면 고리는 옅게
       this.h.scene.tweens.add({
         targets: ring, radius: r, alpha: 0, angle: 180, delay, duration: 320,
         onComplete: () => ring.destroy(),
@@ -542,8 +566,7 @@ export class Skills {
         this.orbEraseCd[i] = (this.orbEraseCd[i] ?? 0) - delta;
         if (this.orbEraseCd[i] <= 0 && this.h.eraseShot?.(o.x, o.y, 18)) {
           this.orbEraseCd[i] = 3000;
-          const f = this.h.scene.add.circle(o.x, o.y, 14, 0xfff3c4, 0.9).setDepth(9.5);
-          this.h.scene.tweens.add({ targets: f, scale: 2, alpha: 0, duration: 200, onComplete: () => f.destroy() });
+          this.h.fx?.burst(o.x, o.y, [0xfff3c4, 0xffffff, 0xffe082], 6, 26, 12); // 1.0.8: 흰 원 대신 반짝 입자
         }
       }
       for (const e of enemies) {

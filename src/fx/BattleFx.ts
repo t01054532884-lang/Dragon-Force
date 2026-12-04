@@ -75,6 +75,12 @@ export const PALETTE: Record<string, readonly number[]> = {
   void: [0xbfe9ff, 0x7c4dff, 0x3a3d45],
   aurora: [0x7cf2c4, 0x7ab8ff, 0xff8de8],
 };
+/** 1.0.8: 기본공격 탄 그림 → 속성 폭발 그림(public/art/fx). 없는 속성은 빛 + 입자 */
+export const ELEMENT_ART: Record<string, string> = {
+  'bolt-fire': 'fx-fire-ground', fireball: 'fx-fire-ground', 'bolt-ice': 'fx-ice-crystal', 'bolt-poison': 'fx-poison-cloud', 'bolt-light': 'fx-light-shield',
+  'bolt-dark': 'fx-shadow-orb', 'bolt-rock': 'fx-rock-wave', 'bolt-sand': 'fx-rock-wave', 'bolt-hammer': 'fx-rock-wave', 'bolt-wind': 'fx-cyclone', 'bolt-arcane': 'fx-arcane-orb',
+  'bolt-water': 'fx-wave', 'bolt-breath': 'fx-fire-ground',
+};
 const DEPTH_UNDER = 3.9; // 위험 예고(4)보다 아래
 const DEPTH_OVER = 6.5; // 적(6) 바로 위, 드래곤(10)·적 탄 아래
 
@@ -179,6 +185,34 @@ export class BattleFx {
     this.ring(x, y, 6, crit ? 26 : 20, colors[0], crit ? 4 : 3, FX.hitMs);
     this.sparks(x, y, crit ? FX.critSparks : FX.hitSparks, crit ? 34 : 26, FX.hitMs, colors, 12);
     if (crit) this.part(x, y, 0xffffff, 40, DEPTH_OVER, 80);
+  }
+
+  /**
+   * 1.0.8 도형 대체 공통: 그림 한 장이 from → to 크기로 커지며 사라짐(그림이 없으면 false — 부른 쪽이 입자만 남김).
+   * 상한(maxParts)을 같이 써서 몹이 많을 때 장식이 넘치지 않게.
+   */
+  pop(key: string, x: number, y: number, from: number, to: number, ms: number, o: { depth?: number; tint?: number; add?: boolean; rot?: number; alpha?: number; spin?: number } = {}): boolean {
+    if (!this.scene.textures.exists(key) || this.parts >= FX.maxParts * BattleFx.quality) return false;
+    this.parts++;
+    const im = this.scene.add.image(x, y, key).setDepth(o.depth ?? DEPTH_OVER).setRotation(o.rot ?? Math.random() * Math.PI * 2).setAlpha(o.alpha ?? 0.95);
+    if (o.tint !== undefined) im.setTint(o.tint);
+    if (o.add) im.setBlendMode(Phaser.BlendModes.ADD);
+    im.setDisplaySize(from, from);
+    this.scene.tweens.add({ targets: im, displayWidth: to, displayHeight: to, rotation: im.rotation + (o.spin ?? 0), duration: ms, ease: 'Cubic.Out' });
+    this.scene.tweens.add({
+      targets: im, alpha: 0, delay: ms * 0.45, duration: ms * 0.55,
+      onComplete: () => {
+        im.destroy();
+        this.parts--;
+      },
+    });
+    return true;
+  }
+
+  /** 속성 폭발: 속성 그림(ELEMENT_ART) + 같은 색 입자. 그림이 없는 속성은 부드러운 빛 + 입자(단색 원 없음) */
+  elementBurst(dragonTex: string, x: number, y: number, r: number, color: number): void {
+    const key = ELEMENT_ART[dragonTex];
+    if (!key || !this.pop(key, x, y, r * 0.7, r * 2.2, 320, { depth: 8, spin: 0.6 })) this.part(x, y, color, r * 1.6, 8, 220);
   }
 
   /** 폭발(Lv.7·최종 고유 공격): 실제 판정 반지름 r까지만 — 크게 부풀리지 않는다 */

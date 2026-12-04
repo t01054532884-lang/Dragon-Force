@@ -103,6 +103,9 @@ interface Hazard {
 /** 전투 드래곤 그림 크기(화면 80~100px — 그림 요청서 3). 충돌 범위(반지름 18)는 그대로 */
 const SKIN_SIZE = 96;
 
+/** 원형 예고 균열 방향 n개(고르게 + 조금 흔들림) */
+const crackDirs = (n: number): number[] => Array.from({ length: n }, (_, k) => (k / n) * Math.PI * 2 + Math.random() * 0.6);
+
 export class GameScene extends Phaser.Scene {
   private player!: Phaser.Types.Physics.Arcade.ImageWithDynamicBody;
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
@@ -1774,13 +1777,18 @@ export class GameScene extends Phaser.Scene {
           : this.add.circle(act.x, act.y, 1, W, 0.25).setDepth(4);
         if (fill instanceof Phaser.GameObjects.Image) this.tweens.add({ targets: fill, displayWidth: act.r * 2, displayHeight: act.r * 2, alpha: 0.5, duration: act.ms });
         else this.tweens.add({ targets: fill, radius: act.r, duration: act.ms });
+        const extra = [
+          this.pulseHalo(this.add.circle(act.x, act.y, act.r + 4).setStrokeStyle(12, W, 1)),
+          ...this.telegraphCracks(act.x, act.y, crackDirs(act.r > 90 ? 5 : 3), act.r * 0.95, act.ms),
+        ];
         const dmg = act.damage * e.damageMult;
         this.hazards.push({
           left: act.ms,
-          objs: [warn, fill],
+          objs: [warn, fill, ...extra],
           run: () => {
             warn.destroy();
             fill.destroy();
+            extra.forEach((o) => o.destroy());
             this.stampFx(act.x, act.y, act.r, 520, 7);
             this.cameras.main.shake(150, 0.008);
             if (Phaser.Math.Distance.Between(act.x, act.y, this.player.x, this.player.y) < act.r + 18) {
@@ -1807,18 +1815,19 @@ export class GameScene extends Phaser.Scene {
         if (act.breath) g.fillStyle(this.atk.fx[0], 0.2).slice(0, 0, act.r, act.angle - act.half, act.angle + act.half).fillPath();
         g.fillStyle(this.atk.warn, 0.18).slice(0, 0, act.r, act.angle - act.half, act.angle + act.half).fillPath();
         g.lineStyle(4, this.atk.warn, 0.95).slice(0, 0, act.r, act.angle - act.half, act.angle + act.half).strokePath();
+        const halo = this.add.graphics({ x: act.x, y: act.y });
+        halo.lineStyle(12, this.atk.warn, 1).slice(0, 0, act.r + 4, act.angle - act.half, act.angle + act.half).strokePath();
+        const extra = [this.pulseHalo(halo), ...this.telegraphCracks(act.x, act.y, [act.angle - act.half * 0.6, act.angle, act.angle + act.half * 0.6], act.r * 0.95, act.ms)];
         const dmg = act.damage * e.damageMult;
         this.hazards.push({
           left: act.ms,
-          objs: [g],
+          objs: [g, ...extra],
           run: () => {
             g.destroy();
-            const slash = this.add.graphics({ x: act.x, y: act.y }).setDepth(8);
-            slash.fillStyle(this.atk.fx[0], 0.5).slice(0, 0, act.r, act.angle - act.half, act.angle + act.half).fillPath();
-            this.tweens.add({ targets: slash, alpha: 0, duration: 250, onComplete: () => slash.destroy() });
-            // 부채꼴 안에 맵 바닥 효과를 두 줄로 찍는다(가운데 → 바깥)
+            extra.forEach((o) => o.destroy());
+            // 1.0.8: 단색 부채꼴(0.5) 없앰 — 맵 바닥 효과를 세 줄로 찍는다(가운데 → 바깥)
             const fan = Math.max(1, Math.round(act.half * 2.2));
-            for (const k of [0.45, 0.8]) {
+            for (const k of [0.25, 0.5, 0.8]) {
               for (let i = 0; i <= fan; i++) {
                 const a = act.angle - act.half + (2 * act.half * i) / fan;
                 this.stampFx(act.x + Math.cos(a) * act.r * k, act.y + Math.sin(a) * act.r * k, act.r * 0.22, 420, 2);
@@ -1871,14 +1880,18 @@ export class GameScene extends Phaser.Scene {
         const cx = act.x + (Math.cos(act.angle) * act.length) / 2;
         const cy = act.y + (Math.sin(act.angle) * act.length) / 2;
         const warn = this.add.rectangle(cx, cy, act.length, act.width, this.atk.warn, 0.16).setStrokeStyle(4, this.atk.warn, 0.95).setRotation(act.angle).setDepth(4);
+        const extra = [
+          this.pulseHalo(this.add.rectangle(cx, cy, act.length + 8, act.width + 8).setStrokeStyle(12, this.atk.warn, 1).setRotation(act.angle)),
+          ...this.telegraphCracks(act.x, act.y, [act.angle], act.length, act.ms, Math.max(18, Math.min(60, act.width * 0.7))),
+        ];
         const dmg = act.damage * e.damageMult;
         this.hazards.push({
           left: act.ms,
-          objs: [warn],
+          objs: [warn, ...extra],
           run: () => {
             warn.destroy();
-            const fx = this.add.rectangle(cx, cy, act.length, act.width, this.atk.fx[0], 0.5).setRotation(act.angle).setDepth(8);
-            this.tweens.add({ targets: fx, alpha: 0, duration: 250, onComplete: () => fx.destroy() });
+            extra.forEach((o) => o.destroy());
+            // 1.0.8: 단색 직사각형(0.5) 없앰 — 아래 맵 바닥 효과가 줄지어 터짐
             // 직선을 따라 맵 바닥 효과가 줄지어 터짐(얼음 가시 줄·불길 줄…)
             const n = Math.min(8, Math.max(2, Math.round(act.length / Math.max(act.width * 1.3, 70))));
             for (let i = 0; i < n; i++) {
@@ -1903,14 +1916,18 @@ export class GameScene extends Phaser.Scene {
         } else g.fillStyle(this.atk.warn, 0.14).fillCircle(0, 0, act.outer);
         g.fillStyle(0x0d0f14, 0.0).lineStyle(4, this.atk.warn, 0.95).strokeCircle(0, 0, act.outer).strokeCircle(0, 0, act.inner);
         const safe = this.add.circle(act.x, act.y, act.inner, 0x69f0ae, act.band ? 0 : 0.15).setDepth(4);
+        const halo = this.add.graphics({ x: act.x, y: act.y });
+        halo.lineStyle(12, this.atk.warn, 1).strokeCircle(0, 0, act.outer + 4);
+        const extra = [this.pulseHalo(halo)];
         const dmg = act.damage * e.damageMult;
         this.hazards.push({
           left: act.ms,
-          objs: [g, safe],
+          objs: [g, safe, ...extra],
           run: () => {
             g.destroy();
             safe.destroy();
-            const wave = this.add.circle(act.x, act.y, act.inner).setStrokeStyle(14, this.atk.fx[0], 0.8).setDepth(8);
+            extra.forEach((o) => o.destroy());
+            const wave = this.add.circle(act.x, act.y, act.inner).setStrokeStyle(8, this.atk.fx[0], 0.45).setDepth(8); // 1.0.8: 고리는 옅게(바닥 효과가 주인공)
             this.tweens.add({ targets: wave, radius: act.outer, alpha: 0.1, duration: 300, onComplete: () => wave.destroy() });
             // 고리를 따라 맵 바닥 효과를 둘러 찍는다
             const mid = (act.inner + act.outer) / 2;
@@ -2462,6 +2479,26 @@ export class GameScene extends Phaser.Scene {
   private atkStamps = 0;
 
   /** 맵 바닥 효과를 한 번 찍고(크게 → 사라짐) 테마 입자를 튀긴다. 동시에 40개 넘으면 그림은 생략(판정과 무관) */
+  /**
+   * 1.0.8 적 공격 예고 보강(제작자: 단색 면만 있으면 밋밋함, 회피 정보는 지금 이상으로 선명하게):
+   * 기존 진한 테두리·옅은 면은 그대로 두고, 바깥에 맥동하는 빛 테두리를 한 겹 더한다(두께 12, 알파 0.15 ↔ 0.55).
+   */
+  private pulseHalo(g: Phaser.GameObjects.Shape | Phaser.GameObjects.Graphics): Phaser.GameObjects.GameObject {
+    g.setDepth(3.95).setAlpha(0.15);
+    this.tweens.add({ targets: g, alpha: 0.55, duration: 220, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    return g;
+  }
+
+  /** 예고 동안 바닥 균열(fx-fault-crack)이 (x, y)에서 angles 방향으로 len까지 번져 나감(ms에 끝까지). 그림이 없으면 빈 배열 */
+  private telegraphCracks(x: number, y: number, angles: number[], len: number, ms: number, thick = Math.max(18, Math.min(46, len * 0.22))): Phaser.GameObjects.GameObject[] {
+    if (!this.textures.exists('fx-fault-crack') || BattleFx.quality < 1) return [];
+    return angles.map((a) => {
+      const c = this.add.image(x, y, 'fx-fault-crack').setOrigin(0, 0.5).setRotation(a).setDepth(3.97).setAlpha(0.55).setDisplaySize(len * 0.12, thick);
+      this.tweens.add({ targets: c, displayWidth: len, alpha: 0.9, duration: ms * 0.9, ease: 'Quad.Out' });
+      return c;
+    });
+  }
+
   private stampFx(x: number, y: number, r: number, ms = 520, sparks = 5): void {
     if (this.atkDecal && this.atkStamps < 40 * BattleFx.quality) {
       this.atkStamps++;

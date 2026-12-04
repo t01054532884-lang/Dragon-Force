@@ -739,8 +739,7 @@ export class NewSkills {
     for (let i = 0; i < n; i++) this.rings.push({ cx: p.x, cy: p.y, r0, t: 0, delay: i * S.gapMs(), hit: new Set(), lv: l, evo });
     // 시작 섬광(드래곤 쪽 작은 금빛 번쩍임 — 우리 편 스킬 표시, 보기만)
     const sc = this.h.scene;
-    const fl = sc.add.circle(p.x, p.y, 22, 0xffe082, 0.9).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
-    sc.tweens.add({ targets: fl, scale: 2.4, alpha: 0, duration: 240, ease: 'Quad.easeOut', onComplete: () => fl.destroy() });
+    this.h.fx?.burst(p.x, p.y, [0xffe082, 0xfff3c4, 0xffb300], 8, 40, 12); // 1.0.8: 금빛 원 대신 금빛 입자
     return true;
   }
 
@@ -787,12 +786,18 @@ export class NewSkills {
     }
     const sc = this.h.scene;
     playSfx(sc, SKILL10_SFX.burst, { vol: 0.6 });
-    const c = sc.add.circle(x, y, rr * 0.4, color, 0.55).setDepth(8.5);
-    sc.tweens.add({ targets: c, radius: rr, alpha: 0, duration: 260, onComplete: () => c.destroy() });
+    // 1.0.8: 색 원 대신 스킬 그림(독구름·암흑 구체·회오리)이 터지며 퍼짐 + 같은 색 입자
+    const key = tag === 'venom-plague' ? 'fx-poison-cloud' : tag === 'chain-burst' ? 'fx-shadow-orb' : tag === 'cyclone' ? 'fx-cyclone' : '';
+    if (!(key && this.h.fx?.pop(key, x, y, rr * 0.5, rr * 2.2, 300, { depth: 8.5, spin: 0.8 }))) {
+      const c = sc.add.circle(x, y, rr * 0.4, color, 0.55).setDepth(8.5);
+      sc.tweens.add({ targets: c, radius: rr, alpha: 0, duration: 260, onComplete: () => c.destroy() });
+    }
+    this.h.fx?.burst(x, y, [color, 0xffffff], 8, rr * 0.9, 12);
   }
 
   // ───────── 그리기(공용 그래픽 한 장) ─────────
   private spin = 0;
+  private shieldImg?: Phaser.GameObjects.Image;
   private draw(delta: number): void {
     const g = this.g.clear();
     this.spin += delta / 1000;
@@ -821,9 +826,17 @@ export class NewSkills {
       g.lineStyle(3, 0xb388ff, 1).lineBetween(p.x, p.y, k.e.x, k.e.y);
     }
     // 보호막
-    if (this.shield > 0) {
-      g.lineStyle(4, 0x9ad0ff, 0.85).strokeCircle(p.x, p.y, 40);
-      g.fillStyle(0x9ad0ff, 0.12).fillCircle(p.x, p.y, 40);
+    // 1.0.8: 파란 원 대신 보호막 그림(하늘색, 숨 쉬듯). 그림이 없으면 예전 원
+    if (this.shield > 0 && this.h.scene.textures.exists('fx-light-shield')) {
+      if (!this.shieldImg) this.shieldImg = this.h.scene.add.image(p.x, p.y, 'fx-light-shield').setDepth(10.5).setTint(0xb3e0ff).setBlendMode(Phaser.BlendModes.ADD);
+      const k = 1 + 0.05 * Math.sin(this.spin * 5);
+      this.shieldImg.setPosition(p.x, p.y).setDisplaySize(96 * k, 96 * k).setAlpha(0.55).setVisible(true);
+    } else {
+      this.shieldImg?.setVisible(false);
+      if (this.shield > 0) {
+        g.lineStyle(4, 0x9ad0ff, 0.85).strokeCircle(p.x, p.y, 40);
+        g.fillStyle(0x9ad0ff, 0.12).fillCircle(p.x, p.y, 40);
+      }
     }
     // 석화 빛줄기
     for (const sw of this.sweeps) {
@@ -882,6 +895,7 @@ export class NewSkills {
     for (const c of this.cycs) c.img?.destroy();
     for (const pl of this.pillars) pl.img?.destroy();
     for (const rg of this.rings) rg.img?.destroy();
+    this.shieldImg?.destroy();
     this.g.destroy();
   }
 }
