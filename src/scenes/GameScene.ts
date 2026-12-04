@@ -372,6 +372,9 @@ export class GameScene extends Phaser.Scene {
     this.mode = 'play';
     this.facing.set(0, -1);
     this.hazards = [];
+    this.crackLive = 0; // 1.0.8: 장면을 다시 쓸 때 예고 균열 수·적 예고 빛·공격 모션 초기화
+    this.windGlow = new Map();
+    this.lungeLeft = 0;
     this.enemyShots = [];
     this.slowZones = [];
     this.followFx = [];
@@ -1298,12 +1301,16 @@ export class GameScene extends Phaser.Scene {
     this.director.update(this.elapsed, delta);
     if (this.mode !== 'play') return; // 시간 초과 실패 등
     this.swarms?.update(this.elapsed);
+    // 1.0.8 버그 수정: run()이 새 예고를 만들면(어려움 16·18 2차 공격 echo) filter 도중 옛 배열에 들어가 사라졌다 —
+    // 예고 도형이 화면에 영영 남고 2차 공격은 판정이 없었음. 끝난 것을 모았다가 filter 뒤에 실행한다
+    const due: typeof this.hazards = [];
     this.hazards = this.hazards.filter((t) => {
       t.left -= delta;
       if (t.left > 0) return true;
-      t.run();
+      due.push(t);
       return false;
     });
+    for (const t of due) t.run();
     this.updateEnemies(delta);
     this.updateObstacleHazards(delta);
     this.signature.update(delta);
@@ -2572,12 +2579,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 예고 동안 바닥 균열(fx-fault-crack)이 (x, y)에서 angles 방향으로 len까지 번져 나감(ms에 끝까지). 그림이 없으면 빈 배열 */
+  private crackLive = 0;
   private telegraphCracks(x: number, y: number, angles: number[], len: number, ms: number, thick = Math.max(18, Math.min(46, len * 0.22))): Phaser.GameObjects.GameObject[] {
-    if (!this.textures.exists('fx-fault-crack') || BattleFx.quality < 1) return [];
+    if (!this.textures.exists('fx-fault-crack') || BattleFx.quality < 1 || this.crackLive >= 24) return []; // 동시 24장까지(보스 원형 연타 때 수백 장 방지)
     return angles.map((a) => {
+      this.crackLive++;
       const c = this.add.image(x, y, 'fx-fault-crack').setOrigin(0, 0.5).setRotation(a).setDepth(3.97).setAlpha(0.55).setDisplaySize(len * 0.12, thick)
         .setTint(this.atk.warn).setTintMode(Phaser.TintModes.FILL); // 맵 예고색으로 채움(용암색 그대로면 얼음 맵 등에서 어색)
       this.tweens.add({ targets: c, displayWidth: len, alpha: 0.9, duration: ms * 0.9, ease: 'Quad.Out' });
+      c.once(Phaser.GameObjects.Events.DESTROY, () => this.crackLive--);
       return c;
     });
   }

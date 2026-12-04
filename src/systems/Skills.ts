@@ -345,6 +345,9 @@ export class Skills {
 
   private updateShards(delta: number, enemies: Enemy[]): void {
     const dt = delta / 1000;
+    // 1.0.8 버그 수정: 갈라진 파편을 filter 도중 this.shards(옛 배열)에 넣으면 새 배열에 안 들어가 영영 멈춘 채 남았다
+    // (빙창 연사 보스전 한 판에 약 780장 쌓임 — 화면에 얼음 조각이 박혀 보이고 메모리·그리기 부담). 따로 모았다가 뒤에 붙인다
+    const born: Shard[] = [];
     this.shards = this.shards.filter((s) => {
       s.life -= delta;
       s.img.x += s.vx * dt;
@@ -362,7 +365,7 @@ export class Skills {
           const a = Math.atan2(s.vy, s.vx);
           for (const off of [-0.5, 0.5]) {
             const img = this.h.scene.add.image(s.img.x, s.img.y, 'ice').setDepth(9).setRotation(a + off).setScale(0.75);
-            this.shards.push({ img, vx: Math.cos(a + off) * 620, vy: Math.sin(a + off) * 620, life: 500, lv: s.lv, pierce: 0, hitSet: new Set([hit.uid]), child: true });
+            born.push({ img, vx: Math.cos(a + off) * 620, vy: Math.sin(a + off) * 620, life: 500, lv: s.lv, pierce: 0, hitSet: new Set([hit.uid]), child: true });
           }
         }
         hit.slow(SKILL.ice.slow(s.lv), SKILL.ice.slowMs());
@@ -379,6 +382,7 @@ export class Skills {
       }
       return true;
     });
+    if (born.length) this.shards.push(...born);
   }
 
   // ───────── ⚡ 번개 숨결: 적 사이를 튀는 연쇄 ─────────
