@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { ENEMIES, HIT_CAP, HIT_CAP_S2_NORMAL, type EnemyKind } from '../data/enemies';
 import { BASE_STATS, M, xpToNext, type RunStats } from '../data/stats';
-import { BOSS_ESCORT, MID_EASE, REWARD, STAGES, type StageData } from '../data/stages';
+import { BOSS_ESCORT, MID_EASE, REWARD, STAGES, type StageData, S2_EXTRA_GEM_CHANCE } from '../data/stages';
 import { BASIC_TAGS, evoBonusOffer, evoMaterialFor, rollOffer, synergyWith, UPGRADES, type Upgrade } from '../data/upgrades';
 import { evoOf, EVOLUTIONS } from '../data/skills10';
 import { Enemy, type EnemyAction } from '../objects/Enemy';
@@ -51,6 +51,7 @@ import { DEATH_BURST, stageRule } from '../data/veryHardStages';
 import { fullH, offY } from '../ui/layout';
 import { playUltCutscene, playUltSweep, preloadUlt } from '../ui/UltCutscene';
 import { warmUltArt } from '../ui/ultFx14';
+import { S2Swarms } from '../systems/S2Swarms';
 /** 필살기 영상이 걷힌 뒤 피해·전장 연출까지 텀(ms) */
 const ULT_FX_GAP_MS = 350;
 import { getLang } from '../i18n';
@@ -122,6 +123,8 @@ export class GameScene extends Phaser.Scene {
   private choiceQueue: ('level' | 'box' | 'start' | 'evoBonus')[] = [];
   /** 어려움 단계 설정(쉬움이면 null) */
   private hard: HardStageDef | null = null;
+  /** 21~30 잡몹 새 움직임 패턴(1.0.7) — 1~20은 비활성 */
+  private swarms: S2Swarms | null = null;
   /** 어려움 8단계: 보스 공격 뒤 남는 위험 지대 */
   private dangerZones: { x: number; y: number; r: number; left: number; dmg: number; src: Enemy; g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image }[] = [];
   /**
@@ -564,6 +567,21 @@ export class GameScene extends Phaser.Scene {
       this.hard,
       BOSS_ESCORT.count[this.difficulty] ?? 0, // 보스 호위 엘리트(2026-11-25): 쉬움 1 · 어려움 2 · 매우 어려움 3
     );
+    // 21~30 잡몹 새 움직임 패턴(1.0.7): 시드 고정 따로(1~20 생성 순서에 영향 없게)
+    const swarmRng = new Phaser.Math.RandomDataGenerator([`${this.seed}-swarm`]);
+    this.swarms = this.stage.id > 20 ? new S2Swarms({
+      scene: this,
+      stageId: this.stage.id,
+      player: () => this.player,
+      enemyCount: () => this.enemies.countActive(),
+      bossActive: () => !!this.director.boss,
+      spawn: (kind, x, y, hpMult) => this.spawnEnemy(kind, x, y, hpMult),
+      hpMult: () => this.director.hpMult,
+      dmgMult: () => this.director.normalDmg,
+      normalKinds: () => (this.stage.spawnTable ?? []).filter((t) => this.elapsed >= t.fromMs).map((t) => t.kind),
+      rng: () => swarmRng.frac(),
+      view: () => this.cameras.main.worldView,
+    }) : null;
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.clampAfterPhysics);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.clampAfterPhysics));
     playMusic(this, 'bgm-battle');
@@ -1244,6 +1262,7 @@ export class GameScene extends Phaser.Scene {
     this.movePlayer();
     this.director.update(this.elapsed, delta);
     if (this.mode !== 'play') return; // 시간 초과 실패 등
+    this.swarms?.update(this.elapsed);
     this.hazards = this.hazards.filter((t) => {
       t.left -= delta;
       if (t.left > 0) return true;
@@ -1343,6 +1362,10 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       for (const act of e.step(target, delta, this.arena)) this.doEnemyAction(e, act);
+      if (this.swarms?.steer(e, delta, e.held)) {
+        e.destroy(); // 화면 밖으로 지나간 돌진 떼: 보상 없이 정리
+        continue;
+      }
       this.keepInArena(e, e.def.radius);
       e.syncSkin();
       if (e.burnCount > 0 && this.elapsed >= this.emberAt) this.fx.ember(e.x, e.y, e.def.radius);
@@ -2037,12 +2060,14 @@ export class GameScene extends Phaser.Scene {
 
   private killEnemy(enemy: Enemy, tag = ''): void {
     this.kills++;
+    this.swarms?.onKill(enemy); // 21~30 분열 몹 → 작은 2마리
+    const mini = !!this.swarms?.isMini(enemy);
     this.basic.onKill(enemy, tag.startsWith('basic'));
     if (this.runes.killHealChance > 0 && Math.random() < this.runes.killHealChance) {
       const amount = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * 0.02); // 신성한 빛 룬
       if (amount > 0) this.hp += amount;
     }
-    if (enemy.rank === 'normal' && !enemy.def.noReward) {
+    if (enemy.rank === 'normal' && !enemy.def.noReward && !mini) {
       this.normalKills++; // 소환수·분신은 처치 수·웨이브 목표에 넣지 않음
       this.director.onNormalKill();
     }
@@ -2070,8 +2095,10 @@ export class GameScene extends Phaser.Scene {
       this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * REWARD.eliteHeal);
       this.popText(this.player.x, this.player.y - 50, `+${Math.round(this.stats.maxHp * REWARD.eliteHeal)} HP`, '#3ddc84');
       playSfx(this, 'sfx-heal');
-    } else if (enemy.rank === 'normal' && !enemy.def.noReward) {
-      this.dropGem(enemy.x, enemy.y, enemy.def.xp);
+    } else if (enemy.rank === 'normal' && !enemy.def.noReward && !mini) {
+      // 21+: 보스전 잡몹·잡몹 패턴 몹은 보석을 일부만(S2_EXTRA_GEM_CHANCE) — 압박은 늘리고 성장은 그대로
+      const extra = this.stage.id > 20 && (!!this.director.boss || !!this.swarms?.tagged(enemy));
+      if (!extra || this.itemRng.frac() < S2_EXTRA_GEM_CHANCE) this.dropGem(enemy.x, enemy.y, enemy.def.xp);
       // 처치마다 한 번, 최대 1종. 오래 안 나오면 천장, 체력이 낮으면 물약 확률 ×2, 물약은 판당 상한
       let drop = decideDrop(this.dropState, this.itemRng.frac(), this.hp / this.stats.maxHp, this.hard ? 1 : (MID_EASE.potion[this.stage.id] ?? 1));
       // 매우 어려움 후보: 한 판 물약 상한을 낮춤(기본 6, 설정 없으면 그대로)

@@ -270,6 +270,10 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     return this.queue[0]?.kind === 'dash';
   }
 
+  /** 밀려남·빙결·기절·속박 중(21~30 잡몹 패턴이 속도를 덮어쓰지 않게) */
+  get held(): boolean {
+    return this.knockLeft > 0 || this.ccLeft > 0 || this.rootLeft > 0;
+  }
   get stunned(): boolean {
     return this.queue[0]?.kind === 'stun';
   }

@@ -74,6 +74,11 @@ export class StageDirector {
     return this.diff.hp;
   }
 
+  /** 일반 적 피해 배율(21~30 잡몹 패턴이 같은 배율을 씀) */
+  get normalDmg(): number {
+    return this.diff.damage * this.midEase('normalDmg');
+  }
+
   /** 1.0.5 쉬움 15~19단계 완화(MID_EASE): 어려움이면 1 */
   private midEase(k: 'normalDmg' | 'eliteHp' | 'bossHp' | 'eliteDmg' | 'bossDmg'): number {
     // 1~20 완화(15·18단계)는 쉬움만. 21~30 보스 체력·적 피해 보정(1.0.7)은 단계 자체 보정이라 세 난이도 공통

@@ -89,6 +89,8 @@ export const STAGES: StageData[] = [
 // 시간표 공통값
 /** 21단계부터 보스전에도 일반 적이 계속 나옴(1.0.7 제작자 12/4 "보스만 남아 너무 쉽다") — 평소 생성량의 이 비율. 1~20은 보스전 생성 0 그대로 */
 export const S2_BOSS_SPAWN_RATE = 0.6;
+/** 21+ 보스전 잡몹·잡몹 패턴(돌진 떼 등)이 경험치 보석을 떨어뜨릴 확률 — 다 주면 보스전에서 레벨이 30~40까지 올라 오히려 쉬워짐(봇 12/4) */
+export const S2_EXTRA_GEM_CHANCE = 0.3;
 export const TIMELINE = {
   eliteWarnMs: 5_000, // 엘리트 등장 5초 전 경고
   bossWarnMs: 8_000, // 보스 등장 8초 전 경고 + 일반 적 감소
