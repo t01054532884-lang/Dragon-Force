@@ -1,7 +1,7 @@
 // 매우 어려움 1~20단계(2026-11-26, 다음 업데이트). 어려움(`hardStages.ts`)과 같은 틀(HardStageDef)을 그대로 쓰고 한 단계 위로 잡는다.
 // 몬스터·테마·웨이브는 쉬움 1~20단계 그대로, 새 기믹 코드는 없음 — 어려움에서 이미 만든 기믹을 단계마다 겹쳐 쓴다.
 // **수치는 모두 AI 1차안(임시)** — 제작자 확인 전. 표·이유는 docs/VERY_HARD.md.
-import { hardStage, HARD_PACE, REC_UP, S2_HARD_BOSS, S2_HARD_DMG, S2_HARD_ELITE, s2Xp, type HardMechanics, type HardStageDef } from './hardStages';
+import { hardStage, HARD_PACE, REC_UP, S2_HARD_BOSS, S2_HARD_DMG, S2_HARD_ELITE, S2_VH_BOSS_CAP, s2Xp, type HardMechanics, type HardStageDef } from './hardStages';
 import { M } from './stats';
 
 /**
@@ -118,7 +118,7 @@ export const VERY_HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp
     ...(id === 25 ? { soloBossHpMultiplier: 0.75 } : {}),
     mechanicText: `${h.mechanicText} ${EXTRA_TEXT(id)}`,
     clearReward: { rubies: RUBY + (MILESTONE[id] ?? 0), milestone: !!MILESTONE[id] },
-    pace: id > 20 ? { waveKills: VERY_HARD_PACE.waveKills, bossHp: VERY_HARD_PACE.bossHp * S2_HARD_BOSS[id], eliteHp: VERY_HARD_PACE.eliteHp * S2_HARD_ELITE } : VERY_HARD_PACE,
+    pace: id > 20 ? { waveKills: VERY_HARD_PACE.waveKills, bossHp: VERY_HARD_PACE.bossHp * Math.min(S2_HARD_BOSS[id], S2_VH_BOSS_CAP), eliteHp: VERY_HARD_PACE.eliteHp * S2_HARD_ELITE } : VERY_HARD_PACE,
     label: '매우 어려움',
   };
 });

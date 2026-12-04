@@ -124,7 +124,7 @@ export class MissionScene extends Phaser.Scene {
       const pct = progressPct(p, d);
       this.A(plate(this, 360, y, 664, 236, { r: 22, gold: open, fill: open ? 0x2b2442 : 0x1a1626 }));
       this.A(this.add.text(40, y - 105, `${DIFFICULTY_LABEL[d]}${!released ? ' — 출시 예정' : open ? '' : ' — 잠김'}`, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: open ? '#ffffff' : '#6f7a8c' }));
-      this.A(this.add.text(680, y - 100, `${clearedS1(p, d)} / ${STAGE_COUNT} · ${pct}%${maxStage(d) > STAGE_COUNT ? ` · 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT).length}/${maxStage(d) - STAGE_COUNT}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
+      this.A(this.add.text(680, y - 100, `${clearedS1(p, d)} / ${STAGE_COUNT} · ${pct}%${maxStage(d) > STAGE_COUNT && clearedS1(p, d) >= STAGE_COUNT ? ` · 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT).length}/${maxStage(d) - STAGE_COUNT}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
       this.A(this.add.rectangle(360, y - 50, 640, 18, 0x0d0b12).setStrokeStyle(1, 0x555566));
       if (pct > 0) this.A(this.add.rectangle(40, y - 50, 640 * (pct / 100), 14, 0xffd34d).setOrigin(0, 0.5));
       if (!open) {

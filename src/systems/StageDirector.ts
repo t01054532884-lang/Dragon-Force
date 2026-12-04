@@ -3,7 +3,7 @@ import { Enemy, type EnemyAction } from '../objects/Enemy';
 import type { EnemyKind } from '../data/enemies';
 import { PATTERN } from '../data/enemies';
 import { M } from '../data/stats';
-import { baseSpawn, BOSS_ESCORT, difficulty, earlyEase, MID_EASE, pace, rankHpMult, TIMELINE, type StageData } from '../data/stages';
+import { baseSpawn, BOSS_ESCORT, difficulty, earlyEase, MID_EASE, pace, rankHpMult, TIMELINE, type StageData, S2_BOSS_SPAWN_RATE } from '../data/stages';
 import { edgePointAt, type ArenaGeom } from '../data/arenas';
 import { HARD_ATTACK_GAP_MS, HARD_PACE, type HardStageDef } from '../data/hardStages';
 
@@ -72,6 +72,11 @@ export class StageDirector {
   /** 이 판의 일반 적 체력 배율(스테이지 × 난이도). 소환수가 같은 배율을 쓴다 */
   get hpMult(): number {
     return this.diff.hp;
+  }
+
+  /** 일반 적 피해 배율(21~30 잡몹 패턴이 같은 배율을 씀) */
+  get normalDmg(): number {
+    return this.diff.damage * this.midEase('normalDmg');
   }
 
   /** 1.0.5 쉬움 15~19단계 완화(MID_EASE): 어려움이면 1 */
@@ -492,9 +497,9 @@ export class StageDirector {
   }
 
   // ───────── 일반 적 생성 ─────────
-  /** 지금 일반 적 생성량 배율: 엘리트 생존 70%, 보스 경고 50%, 보스전 0(자연 생성 중단) */
+  /** 지금 일반 적 생성량 배율: 엘리트 생존 70%, 보스 경고 50%, 보스전 0(자연 생성 중단 — 21단계부터는 S2_BOSS_SPAWN_RATE) */
   spawnRate(): number {
-    if (this.phase === 'BOSS' || this.bosses.length) return 0;
+    if (this.phase === 'BOSS' || this.bosses.length) return this.stage.id > 20 ? S2_BOSS_SPAWN_RATE : 0; // 21+: 보스전에도 잡몹(1.0.7)
     if (this.phase === 'BOSS_WARNING') return TIMELINE.bossWarnSpawnRate;
     if (this.eliteSlots.includes('warning')) return TIMELINE.eliteSpawnRate;
     if (this.elites.some((e) => e.active)) return TIMELINE.eliteSpawnRate;
