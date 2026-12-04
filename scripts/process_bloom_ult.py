@@ -5,7 +5,7 @@ drafts/bloom-ult/<고른 것>.png(Higgsfield 투명 PNG 1024) → 여백 잘라 
 """
 import sys, os, json, math, random
 from PIL import Image
-SRC = 'drafts/bloom-ult'
+SRC = os.environ.get('BLOOM_SRC', 'drafts/bloom-ult/final')
 OUT = 'public/art/ult/bloom'
 PICK = dict(zip(['branch', 'flowerBig', 'flower', 'bud', 'petal', 'petalCurl', 'petalGlow'], (sys.argv[1:] or ['1b', '2b', '3a', '4b', '5b', '6a', '7a'])))
 SIZE = {'branch': 900, 'flowerBig': 384, 'flower': 192, 'bud': 128, 'petal': 96, 'petalCurl': 96, 'petalGlow': 160}

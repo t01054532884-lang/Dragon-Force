@@ -242,7 +242,7 @@ function swords(c: Ctx): void {
 // "나선 개화"는 적 자리 개화 순서로 남김(드래곤에서 가까운 적부터). 그림: public/art/ult/bloom(Higgsfield, scripts/process_bloom_ult.py)
 export const BLOOM_ULT_ART = ['branch', 'flowerBig', 'flower', 'bud', 'petal', 'petalCurl', 'petalGlow'].map((k) => `ult-bloom-${k}`);
 /** 가지 그림(밑동 = 왼쪽 아래) 위 꽃 자리, 밑동에서 가까운 순(0~1) — process_bloom_ult.py 출력 */
-const BRANCH_SPOTS: [number, number][] = [[0.02, 0.701], [0.197, 0.711], [0.14, 0.501], [0.347, 0.701], [0.297, 0.481], [0.193, 0.376], [0.4, 0.506], [0.27, 0.25], [0.46, 0.381], [0.567, 0.371], [0.673, 0.451], [0.647, 0.26], [0.803, 0.456], [0.757, 0.275], [0.82, 0.145], [0.987, 0.01]];
+const BRANCH_SPOTS: [number, number][] = [[0.083, 0.801], [0.01, 0.681], [0.177, 0.721], [0.133, 0.471], [0.34, 0.696], [0.293, 0.476], [0.403, 0.531], [0.277, 0.245], [0.463, 0.371], [0.573, 0.356], [0.673, 0.446], [0.657, 0.245], [0.81, 0.456], [0.763, 0.29], [0.84, 0.17], [0.993, 0.005]];
 const PINK = [0xffc1d9, 0xf48fb1, 0xfff5f8];
 /** 전투 시작에 블룸 그림을 한 번 그려 GPU에 올려 둠 — 필살기 첫 사용 때 한 번 튀던 것(약 120~240ms) 방지 */
 export function warmBloomUltArt(scene: Phaser.Scene): void {
@@ -264,10 +264,11 @@ function bloomSakura(c: Ctx): void {
   tw({ targets: big, scale: bigS * 1.25, alpha: 0, angle: 25, delay: 560, duration: 520, ease: 'Quad.In', onComplete: () => { big.destroy(); bigGlow.destroy(); } });
   later(c, 560, () => petalBurst(c, c.cx, c.cy, 10, W * 0.35));
   // 2) 화면 위 양 모서리에서 가지가 드리움(그림을 위아래로 뒤집어 밑동이 모서리, 가지 끝이 아래로 늘어짐)
-  const branchW = W * 0.98;
+  // 관리자팀 12/4: 가지 꽃이 위쪽 HUD(웨이브 안내·엘리트 막대)를 덮음 → HUD 띠 아래(y 약 125)부터 드리움, 양쪽 대칭으로
+  const branchW = W * 0.78;
   const branches = [
-    { x: -W * 0.04, y: -H * 0.02, flipX: false, from: -28 },
-    { x: W * 1.04, y: H * 0.1, flipX: true, from: 28 },
+    { x: -W * 0.03, y: 125, flipX: false, from: -24 },
+    { x: W * 1.03, y: 165, flipX: true, from: 24 },
   ].map((b, bi) => {
     const br = img('branch', b.x, b.y).setOrigin(b.flipX ? 1 : 0, 0).setFlip(b.flipX, true);
     const s = branchW / br.width;
@@ -301,16 +302,16 @@ function bloomSakura(c: Ctx): void {
   const foes = enemiesOnScreen(c, 14).sort((a, b) => Math.hypot(a.x - c.cx, a.y - c.cy) - Math.hypot(b.x - c.cx, b.y - c.cy));
   foes.forEach((e, i) => later(c, 340 + i * 38, () => {
     const f = img('flower', e.x, e.y).setScale(0).setAngle(R(0, 360));
-    const s = R(58, 84) / f.width;
+    const s = R(88, 126) / f.width; // 맞는 느낌: 1.5배(관리자팀 12/4)
     tw({ targets: f, scale: s, angle: f.angle + 60, duration: 200, ease: 'Back.Out' });
-    tw({ targets: f, scale: s * 1.4, alpha: 0, delay: 300, duration: 220, onComplete: () => { f.destroy(); petalBurst(c, e.x, e.y, 5, 90); } });
+    tw({ targets: f, scale: s * 1.4, alpha: 0, delay: 300, duration: 220, onComplete: () => { f.destroy(); petalBurst(c, e.x, e.y, 7, 135, 1.3); } });
   }));
   // 4) 꽃보라: 왼쪽 위 바람 → 오른쪽 아래. 작은 꽃잎이 많고 큰 것은 적게(앞쪽 큰 것은 빛나며 흐릿)
   const n = N(84);
   for (let i = 0; i < n; i++) later(c, 700 + Math.random() * 800, () => {
     const r = Math.random();
     const big2 = r > 0.9, mid = r > 0.62;
-    const k = big2 ? 'petalGlow' : Math.random() < 0.55 ? 'petal' : 'petalCurl';
+    const k = big2 ? 'petalGlow' : Math.random() < 0.7 ? 'petal' : 'petalCurl'; // 갈라진 꽃잎(5b)이 주력
     const size = big2 ? R(64, 92) : mid ? R(32, 46) : R(16, 28);
     const x0 = R(-90, Math.round(W * 0.6)), y0 = R(-60, Math.round(H * 0.9));
     const p = img(k, x0, y0).setAngle(R(0, 360));
@@ -333,13 +334,13 @@ function bloomSakura(c: Ctx): void {
   });
 }
 /** 꽃잎 그림이 사방으로 흩어짐 */
-function petalBurst(c: Ctx, x: number, y: number, n: number, dist: number): void {
+function petalBurst(c: Ctx, x: number, y: number, n: number, dist: number, size = 1): void {
   const { scene, fix } = c;
   n = N(n);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, d = dist * (0.5 + Math.random() * 0.7);
     const p = fix(scene.add.image(x, y, Math.random() < 0.6 ? 'ult-bloom-petal' : 'ult-bloom-petalCurl')).setAngle(R(0, 360));
-    p.setScale(R(14, 24) / p.width).setTint(PINK[i % 3]);
+    p.setScale((R(14, 24) * size) / p.width).setTint(PINK[i % 3]);
     scene.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d + 20, angle: p.angle + R(120, 300), alpha: 0, duration: R(420, 620), ease: 'Quad.Out', onComplete: () => p.destroy() });
   }
 }
