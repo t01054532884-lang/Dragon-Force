@@ -244,6 +244,11 @@ export const BLOOM_ULT_ART = ['branch', 'flowerBig', 'flower', 'bud', 'petal', '
 /** 가지 그림(밑동 = 왼쪽 아래) 위 꽃 자리, 밑동에서 가까운 순(0~1) — process_bloom_ult.py 출력 */
 const BRANCH_SPOTS: [number, number][] = [[0.02, 0.701], [0.197, 0.711], [0.14, 0.501], [0.347, 0.701], [0.297, 0.481], [0.193, 0.376], [0.4, 0.506], [0.27, 0.25], [0.46, 0.381], [0.567, 0.371], [0.673, 0.451], [0.647, 0.26], [0.803, 0.456], [0.757, 0.275], [0.82, 0.145], [0.987, 0.01]];
 const PINK = [0xffc1d9, 0xf48fb1, 0xfff5f8];
+/** 전투 시작에 블룸 그림을 한 번 그려 GPU에 올려 둠 — 필살기 첫 사용 때 한 번 튀던 것(약 120~240ms) 방지 */
+export function warmBloomUltArt(scene: Phaser.Scene): void {
+  const ims = BLOOM_ULT_ART.filter((k) => scene.textures.exists(k)).map((k, i) => scene.add.image(2 + i, 2, k).setScrollFactor(0).setScale(0.01).setAlpha(0.01).setBlendMode(i % 2 ? ADD : Phaser.BlendModes.NORMAL));
+  scene.time.delayedCall(100, () => ims.forEach((im) => im.destroy()));
+}
 function bloomSakura(c: Ctx): void {
   const { scene, W, H, fix } = c;
   if (!scene.textures.exists('ult-bloom-branch')) return bloomSpiral(c);
