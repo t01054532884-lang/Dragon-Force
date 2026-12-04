@@ -94,3 +94,14 @@
 - 실제 속도(측정 빌드, 데스크톱 Chrome 60Hz, 3단계 10초): 고치기 전 게임 시간/실제 시간 **1.478배** → 고친 뒤 **0.998배**, 둘 다 초당 60번
 - `C:/Users/t0105/dragon-force-ait/dragon-force-release-perf-ads-speedfix.ait` — deploymentId `01a23dfd-7aff-7c79-95ba-dd0b169b6974`, 62,232,902바이트(압축 해제 64.3MB), 광고 ID 두 개 들어감·`VITE_TOSS_AD_TEST` 없음·측정 도구 없음
 - 주의: 4절 전후 숫자는 속도 버그가 있던 상태에서 잰 것(전후 둘 다 같은 조건이라 비교는 유효). 이제 게임이 실제 속도로 흘러 같은 시간에 하는 일이 줄어, 실기기에서는 그보다 가벼워야 함
+
+## 8. 1.0.7 합치기(2026-12-04, main bc93e5f → toss-perf, 관리자팀 요청)
+- 합친 커밋 **2f81ff9**(부모: toss-perf 48d0413 · main bc93e5f). 업로드·검토 요청 안 함(블룸 필살기 연출이 main에 들어오면 한 번 더 합침)
+- 충돌 1곳: `src/main.ts` import — 토스 잡렉 최적화 `installTossPerf`(toss-perf)와 `patchFrameLimit`(main)이 같은 자리 → **둘 다 둠**. 게임 속도 수정은 toss-perf에 이미 같은 내용(18a42d9 = 42a16d1)이라 그대로 합쳐짐
+- 자동 병합: `GameScene.ts`(1.0.7 21~30 변경 + 토스 HUD 글자·필살기 영상 재사용·서버 저장 미루기·가벼운 연출 유지 모두 남음), Progress·economy·Lobby·Mission(1.0.7)
+- 토스 전용 파일(tossPurchases·tossServer·tossGrowth·`iap.ts` 토스 sku·Ads·platform/toss·현금 결제 숨김)은 main 쪽 변경 없음 → 토스 동작 그대로. main이 바꾼 토스 관련은 리더보드 점수 공식 ×20 → ×30(21~30 반영, 관리자팀 12/3 확인)뿐
+- 확인: tsc, 테스트 467개(토스 결제 20종 `tossIap`·광고 `tossAds`·결제 `tossPurchases`·서버 `tossServer`·리더보드 `tossGrowth`·21~30 클리어 흐름 `season2flow` 포함), 토스 빌드(광고 ID 포함, 압축 해제 70.5MB, .ait 68.4MB — 업로드용 아님)
+- 화면 흐름(측정 빌드·토스 SDK 흉내, `scripts/perf/flowcheck.mjs`, 저장소를 새로고침 뒤에도 남게 `?persist=1`):
+  쉬움 20 클리어 → 21 해금, 21 첫 클리어 → 22 해금·단계 상자 3칸 도달(reach 3), 어려움 21 첫 클리어 루비 +100·22 해금, 다시 클리어 +0,
+  어려움 25·매우 어려움 30 전투 10초 정상(적 17·24마리), 새로고침 뒤 저장 그대로, 예외 0
+- 보상 광고(`adcheck.mjs`): 불러오기 실패·SDK 예외 → 바로 결과, 보여 주기 실패 → 안내 뒤 결과 보기, 정상 → 부활 HP 100%·루비 100. 루비 …1a78·부활 …3f41 자리 맞음

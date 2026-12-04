@@ -57,4 +57,4 @@ async function one(mode) {
   ws?.close(); chrome.kill(); await sleep(800);
   return out;
 }
-for (const m of ['loadfail', 'throw', 'showfail', 'ok']) console.log(JSON.stringify(await one(m)));
+for (const m of String(arg('modes', 'loadfail,throw,showfail,ok')).split(',')) console.log(JSON.stringify(await one(m)));

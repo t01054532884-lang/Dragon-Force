@@ -5,7 +5,15 @@
  */
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const mem = new Map<string, string>();
+// 주소에 ?persist=1이면 토스 저장소를 브라우저 localStorage('tossmock:' 접두어)에 둠 → 새로고침 뒤 불러오기 시험. 기본은 메모리(측정마다 새 계정)
+const PERSIST = typeof location !== 'undefined' && new URLSearchParams(location.search).get('persist') === '1';
+const mem: { get(k: string): string | undefined; set(k: string, v: string): void; delete(k: string): void } = PERSIST
+  ? {
+      get: (k) => localStorage.getItem(`tossmock:${k}`) ?? undefined,
+      set: (k, v) => localStorage.setItem(`tossmock:${k}`, v),
+      delete: (k) => localStorage.removeItem(`tossmock:${k}`),
+    }
+  : new Map<string, string>();
 export const stats = { set: 0, setBytes: 0, get: 0, calls: {} as Record<string, number>, setAt: [] as [number, string, number][] };
 (window as Any).__tossMock = stats;
 
