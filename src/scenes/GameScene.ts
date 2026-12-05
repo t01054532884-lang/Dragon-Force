@@ -98,6 +98,8 @@ interface Hazard {
   left: number;
   run: () => void;
   objs: Phaser.GameObjects.GameObject[]; // 예고 그림(클리어 때 함께 지운다)
+  /** 이 예고를 낸 적(1.0.8: 그 적이 죽거나 사라지면 예고·판정을 함께 지운다). 맵 기믹은 없음 */
+  src?: Enemy;
 }
 
 /** 전투 드래곤 그림 크기(화면 80~100px — 그림 요청서 3). 충돌 범위(반지름 18)는 그대로 */
@@ -230,11 +232,13 @@ export class GameScene extends Phaser.Scene {
   private hazards: Hazard[] = [];
   // ── 7단계 공통 패턴 ──
   private enemyShots: EnemyShot[] = [];
-  private slowZones: { x: number; y: number; r: number; left: number; slow: number; g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image }[] = [];
+  private slowZones: { x: number; y: number; r: number; left: number; slow: number; g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; src?: Enemy }[] = [];
   private followFx: { obj: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; target: Enemy; left: number }[] = [];
   private playerSlow = { until: 0, ratio: 0 };
   /** 21~30 끌어당김(닻·소용돌이)과 낙인(1.0.7) */
-  private pulls: { x: number; y: number; left: number; speed: number; g: Phaser.GameObjects.Graphics }[] = [];
+  private pulls: { x: number; y: number; left: number; speed: number; g: Phaser.GameObjects.Graphics; src?: Enemy }[] = [];
+  /** 1.0.8: 예고·장판을 낸 적(사라질 때 정리를 한 번만 걸려고) */
+  private fxOwners = new WeakSet<Enemy>();
   private marks: { e: Enemy; left: number; r: number; damage: number; ring: Phaser.GameObjects.Arc }[] = [];
   /** 패턴 위치 전용 난수(적 생성 난수와 분리 — 1단계 시드 재현 보존) */
   private patternRng!: Phaser.Math.RandomDataGenerator;
@@ -1800,6 +1804,44 @@ export class GameScene extends Phaser.Scene {
 
   /** 적의 행동을 그림과 판정으로 바꾼다. 위험 공격은 붉은 바닥 예고 → 시간이 지나면 판정. */
   private doEnemyAction(e: Enemy, act0: EnemyAction): void {
+    const h0 = this.hazards.length;
+    const z0 = this.slowZones.length;
+    const p0 = this.pulls.length;
+    this.doEnemyActionInner(e, act0);
+    // 1.0.8: 이번에 생긴 예고·장판·끌림에 주인을 적어 두고, 주인이 사라지면 한꺼번에 지운다(엘리트·보스가 죽은 뒤 범위 도형이 남던 문제)
+    let owned = false;
+    for (let i = h0; i < this.hazards.length; i++) if (!this.hazards[i].src) { this.hazards[i].src = e; owned = true; }
+    for (let i = z0; i < this.slowZones.length; i++) { this.slowZones[i].src = e; owned = true; }
+    for (let i = p0; i < this.pulls.length; i++) { this.pulls[i].src = e; owned = true; }
+    if ((owned || act0.kind === 'mark' || act0.kind === 'circleHit') && !this.fxOwners.has(e)) {
+      this.fxOwners.add(e);
+      e.once(Phaser.GameObjects.Events.DESTROY, (_o: unknown, fromScene?: boolean) => { if (!fromScene) this.clearEnemyFx(e); });
+    }
+  }
+
+  /** 1.0.8: 적이 죽거나 사라질 때 그 적이 낸 예고·판정·장판·끌림·낙인·위험 지대를 모두 지운다(그림은 짧게 흐려지며) */
+  private clearEnemyFx(e: Enemy): void {
+    if (!this.sys?.isActive()) return;
+    const fade = (o: Phaser.GameObjects.GameObject) => {
+      if (!o.active) return;
+      const a = o as Phaser.GameObjects.GameObject & { alpha?: number };
+      if (typeof a.alpha === 'number') {
+        this.tweens.killTweensOf(o);
+        this.tweens.add({ targets: o, alpha: 0, duration: 160, onComplete: () => o.destroy() });
+      } else o.destroy();
+    };
+    this.hazards = this.hazards.filter((h) => {
+      if (h.src !== e) return true;
+      h.objs.forEach(fade);
+      return false;
+    });
+    this.slowZones = this.slowZones.filter((z) => (z.src === e ? (fade(z.g), false) : true));
+    this.pulls = this.pulls.filter((p) => (p.src === e ? (p.g.destroy(), false) : true));
+    this.marks = this.marks.filter((m) => (m.e === e ? (fade(m.ring), false) : true));
+    this.dangerZones = this.dangerZones.filter((z) => (z.src === e ? (fade(z.g), false) : true));
+  }
+
+  private doEnemyActionInner(e: Enemy, act0: EnemyAction): void {
     // 어려움 3단계: 보스 공격 범위 배율(예고와 판정이 같은 값을 쓴다, 예고 시간은 그대로)
     const act = e.areaMult !== 1 ? scaleAction(act0, e.areaMult) : act0;
     // 어려움 공격 순서 조정: 엘리트·보스가 예고 중인 시각을 기록(다른 개체는 그동안 큰 공격을 시작하지 않음)
