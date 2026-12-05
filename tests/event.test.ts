@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WINTER_2026 as EV, WINTER_DRAGON } from '../src/data/events';
 import { DRAGONS } from '../src/data/dragons';
 import {
-  claimAttendance,
+  claimAttendance, attendedDaysCount,
   attendanceDays, defaultProgress, eventActive, eventRng, eventState, loadProgress, pickRoulette, SAVE_KEY, saveProgress, settleRun, spinRoulette,
   spinsAvailable, type PlayerProgress, type RunRecord, type Store,
 } from '../src/systems/Progress';
@@ -180,6 +180,26 @@ describe('크리스마스 출석(12/10~12/31 22일, 달력 기준 — 2026-11-25
     expect(c.ok && c.rubies).toBe(200);
     const late = claimAttendance(c.ok ? c.progress : p, KST('2026-12-17T10:00:00')); // 8일차 = 다시 100
     expect(late.ok && late.rubies).toBe(100);
+  });
+  it('1.0.7(12/18 시작)에서 받은 기록이 있어도 이중 수령·누적 꼬임 없음', () => {
+    // 1.0.7 저장: 12/18·12/19에 받음(옛 표 기준) + 시계 오류로 남은 기간 밖 날짜 1개, 같은 날짜 중복 1개
+    const s = mem();
+    const old = defaultProgress();
+    const st = eventState(old);
+    old.events = { ...old.events, [EV.id]: { ...st, attendance: ['2026-12-18', '2026-12-19', '2026-12-19', '2026-11-30'] } };
+    s.setItem(SAVE_KEY, JSON.stringify(old));
+    let p = loadProgress(s);
+    expect(attendedDaysCount(p)).toBe(2); // 기간 안 서로 다른 날만
+    // 이미 받은 12/18은 1.0.8에서도 다시 못 받음
+    expect(claimAttendance(p, KST('2026-12-18T20:00:00'))).toMatchObject({ ok: false, reason: 'claimed' });
+    // 12/20은 달력 기준 11일차 → 11일차 = 7일 표 4번째(250) 한 번
+    const r = claimAttendance(p, KST('2026-12-20T09:00:00'));
+    expect(r.ok && r.day).toBe(11);
+    expect(r.ok && r.rubies).toBe(250);
+    if (!r.ok) throw new Error();
+    p = r.progress;
+    expect(claimAttendance(p, KST('2026-12-20T23:00:00'))).toMatchObject({ ok: false, reason: 'claimed' });
+    expect(attendedDaysCount(p)).toBe(3);
   });
   it('기간 밖에는 받을 수 없음(룰렛 기간인 12/1~12/9에도 출석은 아직)', () => {
     expect(claimAttendance(defaultProgress(), KST('2026-11-30T12:00:00'))).toMatchObject({ ok: false, reason: 'notYet' });
