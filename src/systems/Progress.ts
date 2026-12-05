@@ -1242,7 +1242,7 @@ const evStart = Date.parse(EV.startKst);
 const evEnd = Date.parse(EV.endKst);
 /** 이벤트 기간인가(KST 12/1 00:00 이상, 1/1 00:00 미만) */
 export const eventActive = (now: number) => now >= evStart && now < evEnd;
-/** 크리스마스 출석 기간인가(KST 12/18 00:00 이상, 1/1 00:00 미만 — 룰렛보다 짧음) */
+/** 크리스마스 출석 기간인가(KST 12/10 00:00 이상, 1/1 00:00 미만 — 룰렛보다 짧음) */
 export const attendanceActive = (now: number) => now >= Date.parse(EV.attendanceStartKst) && now < Date.parse(EV.attendanceEndKst);
 
 /** 이벤트 상태(없으면 새로 — 시드는 처음 참여할 때 한 번 정한다) */
@@ -1350,12 +1350,12 @@ export function claimAttendance(p: PlayerProgress, now: number): Result<{ day: n
   const st = eventState(p);
   const today = ymd(kstDate(now));
   if (st.attendance.includes(today)) return fail('claimed');
-  const day = attendanceDay(now); // 달력 기준 n일차(12/18 = 1일차). 빠진 날의 보상은 사라진다
+  const day = attendanceDay(now); // 달력 기준 n일차(12/10 = 1일차). 빠진 날의 보상은 사라진다
   const rubies = attendanceReward(day);
   return { ok: true, day, rubies, progress: setEvent({ ...p, rubies: p.rubies + rubies }, { ...st, attendance: [...st.attendance, today] }) };
 }
 
-/** 출석 기간 일수(12/18~12/31 = 14) */
+/** 출석 기간 일수(12/10~12/31 = 22) */
 export const attendanceDays = () => Math.round((Date.parse(EV.attendanceEndKst) - Date.parse(EV.attendanceStartKst)) / 86_400_000);
 /**
  * 오늘이 출석 몇 일차인가(제작자 2026-11-25: 달력 기준 — 1일차 받고 2일차에 안 들어오면 3일차엔 3일차 보상만, 2일차 보상은 사라짐).
