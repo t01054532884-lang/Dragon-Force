@@ -287,9 +287,40 @@ function adoptUid(id: string, provider: AccountState['provider']): void {
   store.setItem(ACCOUNT_KEY, JSON.stringify(next));
 }
 
-function schedule(): void {
+function schedule(delay = UPLOAD_DELAY_MS): void {
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => void sync(), UPLOAD_DELAY_MS);
+  timer = setTimeout(() => {
+    timer = null;
+    // 앱인토스(2026-12-03 잡렉): 전투 중에는 올리지 않고 미룬다 — 토스 빌드의 올리기는 서버 읽기 + 저장 전체를 Firestore 형식으로
+    // 바꾸는 일(큰 객체 수천 개)을 화면 스레드에서 해서, 결과 화면 8초 안에 다시 출격하면 다음 판 초반에 걸렸다. 전투가 끝나면 바로 올린다.
+    if (TOSS_DEFER && inBattle) {
+      uploadDeferred = true;
+      return;
+    }
+    void sync();
+  }, delay);
+}
+
+const TOSS_DEFER = import.meta.env.VITE_PLATFORM === 'toss';
+let inBattle = false;
+let uploadDeferred = false;
+/**
+ * 전투 시작(GameScene.init — 그림을 읽는 동안)·끝(결과 화면·장면 종료). 토스 빌드에서만 의미가 있다:
+ * 시작할 때 기다리던 올리기가 있으면 읽는 동안 바로 올리고, 전투 중 미룬 올리기는 끝나면 1.5초 뒤 올린다.
+ */
+export function setBattleActive(on: boolean): void {
+  if (!TOSS_DEFER || inBattle === on) return;
+  inBattle = on;
+  if (on && timer) {
+    clearTimeout(timer);
+    timer = null;
+    void sync();
+    return;
+  }
+  if (!on && uploadDeferred) {
+    uploadDeferred = false;
+    schedule(1500);
+  }
 }
 
 /**

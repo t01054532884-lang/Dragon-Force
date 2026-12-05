@@ -27,9 +27,27 @@ function deviceLang(): 'ko' | 'en' {
 
 const DEFAULTS: Settings = { sound: true, music: true, tips: [], lang: 'ko', ndPopHideUntil: 0 };
 
+// 2026-12-03(토스 잡렉): 효과음 하나 낼 때마다(soundOn) 설정 JSON을 다시 읽어 전투 중 쓰레기 객체가 쌓였음 →
+// 저장 문자열이 그대로면 읽어 둔 값을 쓴다(문자열이 바뀌면 다시 읽음 — 결과는 같음)
+let cachedRaw: string | null | undefined;
+let cached: Settings | null = null;
+function current(): Settings {
+  const raw = store.getItem(SETTINGS_KEY);
+  if (!cached || raw !== cachedRaw) {
+    cached = parseSettings(raw);
+    cachedRaw = raw;
+  }
+  return cached;
+}
+
 export function loadSettings(): Settings {
+  const s = current();
+  return { ...s, tips: [...s.tips] };
+}
+
+function parseSettings(raw: string | null): Settings {
   try {
-    const j = JSON.parse(store.getItem(SETTINGS_KEY) ?? '{}');
+    const j = JSON.parse(raw ?? '{}');
     return {
       sound: typeof j.sound === 'boolean' ? j.sound : DEFAULTS.sound,
       // 예전 저장(소리 하나)은 배경 음악도 같은 값으로 이어받는다
@@ -49,18 +67,18 @@ export function saveSettings(s: Settings): void {
 
 /** 첫 플레이 안내: 'battle-move'(이동·자동 공격) · 'first-card'(레벨업 카드) · 'lab'(연구소 강화) */
 export type TipId = 'battle-move' | 'first-card' | 'lab' | 'first-magnet' | `lv-promo-${number}` | `rune-pop-${string}`;
-export const tipSeen = (id: TipId): boolean => loadSettings().tips.includes(id);
+export const tipSeen = (id: TipId): boolean => current().tips.includes(id);
 export function markTip(id: TipId): void {
   const s = loadSettings();
   if (!s.tips.includes(id)) saveSettings({ ...s, tips: [...s.tips, id] });
 }
 
 /** 지금 효과음을 내도 되는지(파일·합성음 모두 playSfx 등에서 직접 확인) */
-export const soundOn = (): boolean => loadSettings().sound;
+export const soundOn = (): boolean => current().sound;
 /** 언어(글자·필살기 외침) */
-export const voiceLang = (): 'ko' | 'en' => loadSettings().lang;
+export const voiceLang = (): 'ko' | 'en' => current().lang;
 /** 배경 음악을 틀어도 되는지(Music.ts가 확인) */
-export const musicOn = (): boolean => loadSettings().music;
+export const musicOn = (): boolean => current().music;
 
 /** 게임 전체 소리에 반영: 둘 다 꺼져 있으면 Phaser 전체 음소거. 하나만 꺼진 경우는 각 모듈이 직접 확인 */
 export function applySound(game: Phaser.Game): void {

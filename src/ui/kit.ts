@@ -7,16 +7,18 @@ import { fullH, offY, safeBottom } from './layout';
 // 형식: 통통한 카툰 UI — 굵은 어두운 외곽선, 흰 글자 + 어두운 테두리, 누르는 버튼은 아래 두께.
 
 /** 글자. outline=true면 흰 글자에 어두운 테두리(카툰 제목·버튼용) */
-export function text(scene: Phaser.Scene, x: number, y: number, s: string, size: number = TYPE.body, color: number = COLOR.text, bold = false, outline = false) {
-  const t = scene.add.text(x, y, s, {
+export function text(scene: Phaser.Scene, x: number, y: number, s: string, size: number = TYPE.body, color: number = COLOR.text, bold = false, outline = false, extra?: Phaser.Types.GameObjects.Text.TextStyle) {
+  // 2026-12-03(토스 잡렉): 테두리(·extra의 줄바꿈 폭·정렬)를 처음 스타일에 넣는다 — 예전엔 만든 뒤 setStroke 등으로
+  // 글자를 다시 그려 GPU에 여러 번 올림(결과는 같음)
+  return scene.add.text(x, y, s, {
     fontFamily: FONT_FAMILY,
     fontSize: `${size}px`,
     fontStyle: bold || outline ? 'bold' : 'normal',
     color: css(color),
     align: 'center',
+    ...(outline ? { stroke: css(COLOR.outline), strokeThickness: Math.max(4, Math.round(size / 6)) } : {}),
+    ...extra,
   });
-  if (outline) t.setStroke(css(COLOR.outline), Math.max(4, Math.round(size / 6)));
-  return t;
 }
 
 /** 둥근 패널: 외곽선 + 바탕 + 위쪽 하이라이트(+ 강조 테두리) */

@@ -1,0 +1,150 @@
+// 실시간 성능 측정 드라이버(개발 2팀, 2026-12-03): Chrome을 DevTools 프로토콜로 열어
+// CPU 4배 느리게 + 모바일 화면(390×844, DPR 3)을 걸고, 측정 빌드(VITE_PERF=1)의 __perf.run을 부른다.
+//   node scripts/perf/run-perf.mjs --url http://localhost:4180/ --out perf-before.json --stages 18,19,20 --minutes 10
+// 옵션: --profile(CPU 프로파일 저장) --alloc(할당 샘플링 저장) --headful(창 띄움)
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const arg = (k, d) => {
+  const i = process.argv.indexOf(`--${k}`);
+  return i < 0 ? d : process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true;
+};
+const URL = arg('url', 'http://localhost:4180/');
+const OUT = arg('out', 'perf.json');
+const STAGES = String(arg('stages', '18,19,20')).split(',').map(Number);
+const DRAGONS = String(arg('dragons', 'red,blue,void')).split(',');
+const MINUTES = Number(arg('minutes', 10));
+const ULT = Number(arg('ult', 40));
+const TOTAL = Number(arg('total', 0));
+const CPU = Number(arg('cpu', 4));
+const PORT = Number(arg('port', 9333));
+const CHROME = arg('chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe');
+
+const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'df-perf-'));
+const flags = [
+  `--remote-debugging-port=${PORT}`,
+  `--user-data-dir=${userDir}`,
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--autoplay-policy=no-user-gesture-required',
+  '--enable-precise-memory-info',
+  '--disable-background-timer-throttling',
+  '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows',
+  '--window-size=430,932',
+  ...(arg('headful') ? [] : ['--headless=new', '--enable-gpu', '--use-angle=d3d11']),
+  'about:blank',
+];
+const chrome = spawn(CHROME, flags, { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let ws;
+let seq = 0;
+const pending = new Map();
+const send = (method, params = {}) =>
+  new Promise((res, rej) => {
+    const id = ++seq;
+    pending.set(id, { res, rej });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+const events = [];
+
+async function main() {
+  let target;
+  for (let i = 0; i < 50 && !target; i++) {
+    await sleep(300);
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      target = list.find((t) => t.type === 'page');
+    } catch {
+      /* 아직 */
+    }
+  }
+  if (!target) throw new Error('chrome target not found');
+  ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+  ws.addEventListener('message', (m) => {
+    const j = JSON.parse(m.data);
+    if (j.id && pending.has(j.id)) {
+      const p = pending.get(j.id);
+      pending.delete(j.id);
+      j.error ? p.rej(new Error(JSON.stringify(j.error))) : p.res(j.result);
+    } else if (j.method === 'Runtime.exceptionThrown') events.push({ ev: 'exception', d: j.params.exceptionDetails?.exception?.description?.slice(0, 3000) });
+    else if (j.method === 'Runtime.consoleAPICalled' && (j.params.type === 'error' || j.params.type === 'warning'))
+      events.push({ ev: j.params.type, d: j.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300) });
+  });
+  await send('Runtime.enable');
+  await send('Performance.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await send('Page.enable');
+  await send('Page.navigate', { url: URL });
+  // 로비까지(로딩은 느리게 하지 않고 재서 따로 기록)
+  const tLoad = Date.now();
+  for (let i = 0; i < 400; i++) {
+    await sleep(250);
+    // 시작 화면은 터치를 기다리므로 게임이 켜지면 로비를 바로 연다
+    const r = await send('Runtime.evaluate', {
+      expression: `(()=>{const g=window.__game;if(!window.__perf||!g)return false;if(g.scene.isActive('lobby'))return true;if(g.scene.isActive('title')){g.scene.stop('title');g.scene.start('lobby');}return false})()`,
+      returnByValue: true,
+    });
+    if (r.result.value) break;
+  }
+  const loadMs = Date.now() - tLoad;
+  const gl = await send('Runtime.evaluate', {
+    expression: `(()=>{const c=document.createElement('canvas').getContext('webgl');const d=c&&c.getExtension('WEBGL_debug_renderer_info');return d?c.getParameter(d.UNMASKED_RENDERER_WEBGL):'?'})()`,
+    returnByValue: true,
+  });
+  console.log('lobby ready', loadMs, 'ms, GPU', gl.result.value);
+  await send('Emulation.setCPUThrottlingRate', { rate: CPU });
+  if (arg('profile')) {
+    await send('Profiler.enable');
+    await send('Profiler.setSamplingInterval', { interval: 500 });
+    await send('Profiler.start');
+  }
+  if (arg('alloc')) await send('HeapProfiler.startSampling', { samplingInterval: 32768 });
+  const metrics = [];
+  const tick = setInterval(async () => {
+    try {
+      const m = await send('Performance.getMetrics');
+      const o = Object.fromEntries(m.metrics.map((x) => [x.name, x.value]));
+      metrics.push({ t: Date.now(), heap: o.JSHeapUsedSizeB ?? o.JSHeapUsedSize, total: o.JSHeapTotalSize, nodes: o.Nodes, listeners: o.JSEventListeners, docs: o.Documents });
+    } catch {
+      /* 무시 */
+    }
+  }, 5000);
+  const r = await send('Runtime.evaluate', {
+    expression: `__perf.run(${JSON.stringify({ stages: STAGES, difficulty: 'extreme', dragons: DRAGONS, minutes: MINUTES, ultEverySec: ULT, totalMinutes: TOTAL })})`,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  clearInterval(tick);
+  const out = { url: URL, cpu: CPU, stages: STAGES, dragons: DRAGONS, minutes: MINUTES, loadMs, gpu: gl.result.value, metrics, events, ...r.result.value };
+  if (arg('profile')) {
+    const { profile } = await send('Profiler.stop');
+    fs.writeFileSync(OUT.replace(/\.json$/, '.cpuprofile'), JSON.stringify(profile));
+  }
+  if (arg('alloc')) {
+    const { profile } = await send('HeapProfiler.stopSampling');
+    fs.writeFileSync(OUT.replace(/\.json$/, '.heapprofile'), JSON.stringify(profile));
+  }
+  fs.writeFileSync(OUT, JSON.stringify(out));
+  console.log('saved', OUT);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    try {
+      ws?.close();
+    } catch {
+      /* 무시 */
+    }
+    chrome.kill();
+    setTimeout(() => { try { fs.rmSync(userDir, { recursive: true, force: true }); } catch { /* Chrome이 아직 잡고 있으면 남김 */ } }, 1500);
+  });

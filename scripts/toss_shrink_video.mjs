@@ -30,11 +30,10 @@ if (!fs.existsSync(DIR)) {
   console.log('[toss-video] dist/art/ult 없음 — 건너뜀');
   process.exit(0);
 }
-const ff = findFfmpeg();
-if (!ff) {
-  console.warn('[toss-video] ffmpeg를 찾지 못해 영상을 압축하지 않았어요(FFMPEG_PATH를 정하면 압축). 묶음이 100MB에 가까울 수 있어요.');
-  process.exit(0);
-}
+// 2026-12-03: 압축본이 캐시에 다 있으면 ffmpeg 없이도 쓴다(ffmpeg는 캐시에 없는 영상이 있을 때만 필요).
+// TOSS_VIDEO_CACHE로 다른 작업 폴더의 캐시를 가리킬 수 있다(같은 원본·같은 설정이면 해시가 같음).
+const EXTRA_CACHE = process.env.TOSS_VIDEO_CACHE;
+let ff;
 fs.mkdirSync(CACHE, { recursive: true });
 let before = 0;
 let after = 0;
@@ -43,7 +42,14 @@ for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.mp4'))) {
   const buf = fs.readFileSync(src);
   const hash = createHash('sha1').update(buf).update(ARGS.join(' ')).digest('hex').slice(0, 16);
   const cached = path.join(CACHE, `${hash}.mp4`);
+  const extra = EXTRA_CACHE ? path.join(EXTRA_CACHE, `${hash}.mp4`) : '';
+  if (!fs.existsSync(cached) && extra && fs.existsSync(extra)) fs.copyFileSync(extra, cached);
   if (!fs.existsSync(cached)) {
+    if (ff === undefined) ff = findFfmpeg();
+    if (!ff) {
+      console.warn('[toss-video] ffmpeg를 찾지 못해 영상을 압축하지 않았어요(FFMPEG_PATH를 정하면 압축). 묶음이 100MB에 가까울 수 있어요.');
+      process.exit(0);
+    }
     const tmp = `${cached}.tmp.mp4`;
     execFileSync(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, ...ARGS, tmp], { stdio: 'inherit' });
     fs.renameSync(tmp, cached);

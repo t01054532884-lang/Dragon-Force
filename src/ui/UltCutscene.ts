@@ -491,6 +491,35 @@ export function preloadUlt(scene: Phaser.Scene, id: DragonId): void {
   if (ULT_AUDIO_READY.includes(id) && !scene.cache.audio.exists(ultAudioKey(id, lang))) scene.load.audio(ultAudioKey(id, lang), `sfx/ult/ult-${id}-${lang}.mp3`);
 }
 
+/** 앱인토스: 장면별로 미리 열어 둔 필살기 영상(prewarmUltVideo) */
+const warmVideo = new WeakMap<Phaser.Scene, Phaser.GameObjects.Video>();
+
+/**
+ * 앱인토스 전용(2026-12-03 잡렉): 전투 장면이 만들어질 때 출격 드래곤의 필살기 영상을 한 번 열어 첫 장면까지 준비해 둔다
+ * (영상 요소·디코더·GPU 텍스처). 숨긴 채 소리 없이 컷신 시작 구간으로 재생 → 첫 장면이 나오면 멈춤. 컷신은 이 객체를 다시 쓴다.
+ * 다른 빌드(iOS·안드로이드·웹)에서는 아무 일도 하지 않는다.
+ */
+export function prewarmUltVideo(scene: Phaser.Scene, id: DragonId): void {
+  if (import.meta.env.VITE_PLATFORM !== 'toss') return;
+  const clip = ULT_VIDEO[id];
+  const key = ultVideoKey(id);
+  if (!clip || !scene.cache.video.exists(key)) return;
+  try {
+    const v = scene.add.video(scene.scale.width / 2, scene.scale.height / 2, key).setScrollFactor(0).setVisible(false);
+    v.setMute(true);
+    v.once('created', () => {
+      if (!v.active) return;
+      v.stop(false);
+      v.setCurrentTime(clip.from);
+    });
+    v.play(false, clip.from, clip.to);
+    warmVideo.set(scene, v);
+    scene.events.once('shutdown', () => warmVideo.delete(scene));
+  } catch (e) {
+    console.warn('ult video prewarm failed', e);
+  }
+}
+
 export interface UltCutsceneOpts {
   dragonId: DragonId;
   name: string;
@@ -546,6 +575,7 @@ export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
   add(scene2);
   scene2.setAlpha(0);
   let video: Phaser.GameObjects.Video | null = null;
+  let reused = false;
   scene.tweens.add({
     targets: scene2,
     alpha: 1,
@@ -560,13 +590,18 @@ export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
             bg.setScale(Math.max(W / bg.width, H / bg.height));
             scene2.add(bg);
           }
-          video = scene.add.video(W / 2, H / 2, videoKey);
+          // 앱인토스: 전투 시작 때 미리 열어 둔 영상(prewarmUltVideo)이 있으면 그것을 다시 씀 — 컷신마다 영상 요소를 새로 만들어
+          // 파일을 다시 읽고 디코더·텍스처를 새로 만들던 튐을 없앰. 다른 빌드는 예전대로 새로 만든다
+          const pre = warmVideo.get(scene);
+          reused = !!pre && pre.active && pre.getVideoKey() === videoKey;
+          video = reused && pre ? pre.setPosition(W / 2, H / 2) : scene.add.video(W / 2, H / 2, videoKey);
           scene2.add(video);
           video.setMute(true).setVisible(false);
           video.play(false, clip.from, clip.to);
           const showWhenReady = () => {
             if (!video || !video.active) return scene.events.off('update', showWhenReady);
-            if (video.getCurrentTime() >= clip.from - 0.05) {
+            // 다시 쓰는 영상은 텍스처에 지난 컷신 마지막 장면이 남아 있으므로 새 장면이 한 번 이상 올라온 뒤(한 장면 ≈ 0.042초) 보인다
+            if (video.getCurrentTime() >= clip.from + (reused ? 0.05 : -0.05)) {
               video.setVisible(true);
               scene.events.off('update', showWhenReady);
             }
@@ -647,6 +682,13 @@ export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
           duration: 480,
           onComplete: () => {
             if (video) video.stop();
+            if (video && reused && video.active && clip) {
+              // 다시 쓸 영상: 컨테이너와 같이 지워지지 않게 빼서 장면에 숨겨 두고, 다음 컷신 시작 장면으로 미리 감아 둠
+              scene2.remove(video);
+              scene.add.existing(video);
+              video.setVisible(false);
+              video.setCurrentTime(clip.from);
+            }
             objs.forEach((g) => g.destroy());
             // 영상 소리는 끝까지(폭발 꼬리) 울리고 스스로 정리
             // 1.0.6(앱인토스 메모리 점검): 'complete'가 안 오는 경우(멈춤·장면 바뀜)에 소리 객체가 판마다 1개씩 남던 것(디코딩된 소리 약 1MB씩) → 멈춤·8초 안전 타이머로도 정리
