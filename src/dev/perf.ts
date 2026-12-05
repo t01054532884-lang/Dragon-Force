@@ -68,6 +68,14 @@ export function installPerf(game: Phaser.Game): void {
   }
   const mark = (ev: string) => marks.push({ t: Math.round(performance.now()), ev });
   const probes: Any[] = [];
+  /** 텍스처 수·GPU 픽셀 메모리 추정(MB, RGBA 4바이트)·소리 개수 — 해제가 되는지 로비마다 기록(2026-12-06) */
+  const memStats = () => {
+    let px = 0;
+    for (const k of Object.keys(game.textures.list)) for (const src of (game.textures.list as Any)[k].source ?? []) px += (src.width ?? 0) * (src.height ?? 0);
+    const snd = (game.sound as Any).sounds ?? [];
+    return { texMB: Math.round((px * 4) / 1048576), sounds: snd.length, soundsPlaying: snd.filter((x: Any) => x.isPlaying).length, audioCache: Object.keys((game.cache.audio as Any).entries?.entries ?? {}).length };
+  };
+  const lobbyMem: Any[] = [];
   /** 지금 전투 장면의 그리기 목록: 종류별 개수, Graphics 명령 수, 글자 수, 트윈·타이머 수 */
   const probe = () => {
     const s = game.scene.getScene('game') as Any;
@@ -92,6 +100,7 @@ export function installPerf(game: Phaser.Game): void {
       timers: s.time._active?.length ?? -1,
       enemies: s.enemies?.countActive?.() ?? -1,
       textures: Object.keys(game.textures.list).length,
+      ...memStats(),
     };
   };
   setInterval(() => {
@@ -157,6 +166,7 @@ export function installPerf(game: Phaser.Game): void {
     // 늦게 끝난 로비가 전투 그림을 내려 바닥 그림이 사라지는 측정 전용 문제가 생겼음(2026-12-03)
     for (let i = 0; i < 1200 && !game.scene.isActive('lobby'); i++) await sleep(100);
     mark('lobby-ready');
+    lobbyMem.push({ t: Math.round(performance.now()), textures: Object.keys(game.textures.list).length, ...memStats() });
     await sleep(4000);
   }
 
@@ -224,7 +234,7 @@ export function installPerf(game: Phaser.Game): void {
       return (window as Any).__perf.result();
     },
     result() {
-      return { frames, frameAt, heap, marks, loaf, probes, tossMock: (window as Any).__tossMock ?? null };
+      return { frames, frameAt, heap, marks, loaf, probes, lobbyMem, tossMock: (window as Any).__tossMock ?? null };
     },
   };
 }

@@ -636,6 +636,34 @@ export class GameScene extends Phaser.Scene {
 
   /** 투기장: 단계마다 원형/정사각형 + 장애물(src/data/arenas.ts). 챕터마다 바닥·벽 색(7단계 5개 챕터 테마). 1단계 잿빛 숲은 기존 그대로 */
   private drawArena(): void {
+    const first = this.children.list.length;
+    this.drawArenaShapes();
+    if (import.meta.env.VITE_PLATFORM !== 'toss') return;
+    // 2026-12-06(토스 안드로이드 렉): 전장 바깥 어둠·가장자리(또는 벽)는 움직이지 않는데 Graphics라 매 프레임 다시 그렸음
+    // (25단계 측정: 명령 3,107개, 전투 CPU의 Graphics 그리기 24% 중 대부분) → 두 Graphics를 합쳐 그림 한 장으로 굳힘(0.35배 해상도, 약 3.8MB)
+    const made = this.children.list.slice(first).filter((o): o is Phaser.GameObjects.Graphics => o instanceof Phaser.GameObjects.Graphics);
+    const [dark, edge] = made;
+    if (!dark || !edge) return;
+    dark.commandBuffer.push(...edge.commandBuffer);
+    edge.destroy();
+    this.bakeStatic(dark, 0, 0, WORLD_SIZE, WORLD_SIZE, this.textures.exists(`floor-s${this.stage.id}`) ? 0.35 : 0.5);
+  }
+
+  /** 토스: 움직이지 않는 Graphics를 그림 한 장으로 굳혀 같은 자리·같은 순서에 둔다(전투가 끝나면 그림도 지움) */
+  private bakeStatic(g: Phaser.GameObjects.Graphics, x0: number, y0: number, w: number, h: number, scale = 1): void {
+    const key = `baked-${++GameScene.bakeSeq}`;
+    const depth = g.depth;
+    g.setScale(scale).setPosition(-x0 * scale, -y0 * scale);
+    g.generateTexture(key, Math.ceil(w * scale), Math.ceil(h * scale));
+    const img = this.add.image(x0, y0, key).setOrigin(0).setDisplaySize(w, h).setDepth(depth);
+    this.children.remove(img);
+    this.children.replace(g, img);
+    g.destroy();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.textures.exists(key) && this.textures.remove(key));
+  }
+  private static bakeSeq = 0;
+
+  private drawArenaShapes(): void {
     const { x, y, r } = this.arena;
     const ch = chapterOf(this.stage.id);
     const square = this.arena.shape === 'square';
@@ -731,6 +759,8 @@ export class GameScene extends Phaser.Scene {
         g.fillStyle(ch.stone, 1).fillCircle(o.x, o.y - o.r * 0.18, o.r * 0.82); // 윗면
         g.fillStyle(0xffffff, 0.12).fillCircle(o.x - o.r * 0.25, o.y - o.r * 0.4, o.r * 0.35);
         g.lineStyle(4, ch.line, 0.55).strokeCircle(o.x, o.y - o.r * 0.18, o.r * 0.55); // 문양
+        const pad = o.r * 1.2 + 18; // 그림자(오른쪽 아래로 10·14 밀림)까지
+        if (import.meta.env.VITE_PLATFORM === 'toss') this.bakeStatic(g, o.x - pad, o.y - pad, pad * 2, pad * 2);
       } else {
         if (this.textures.exists(key)) {
           // 그림은 가로로 긴 바위 한 장 — 세로 바위는 90° 돌려 쓴다
@@ -748,6 +778,7 @@ export class GameScene extends Phaser.Scene {
         g.lineStyle(3, ch.line, 0.45);
         if (w > h) g.lineBetween(l + w * 0.3, t + h * 0.25, l + w * 0.45, t + h * 0.7).lineBetween(l + w * 0.65, t + h * 0.2, l + w * 0.75, t + h * 0.6); // 금
         else g.lineBetween(l + w * 0.25, t + h * 0.3, l + w * 0.7, t + h * 0.45).lineBetween(l + w * 0.2, t + h * 0.65, l + w * 0.6, t + h * 0.75);
+        if (import.meta.env.VITE_PLATFORM === 'toss') this.bakeStatic(g, l - 8, t - 8, w + 26, h + 30);
       }
     }
   }
