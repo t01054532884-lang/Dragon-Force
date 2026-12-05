@@ -250,6 +250,7 @@ export class GameScene extends Phaser.Scene {
   // 화면 고정 UI
   private hud!: Phaser.GameObjects.Graphics;
   private timeText!: Phaser.GameObjects.Text;
+  private hudSlowAt = -1e9; // 토스: 처치·HP·웨이브 글자 마지막 갱신 시각(drawHud)
   private killText!: Phaser.GameObjects.Text;
   private levelText!: Phaser.GameObjects.Text;
   private skillText!: Phaser.GameObjects.Text;
@@ -979,11 +980,14 @@ export class GameScene extends Phaser.Scene {
     // 2026-12-03(토스 잡렉): setColor·setLineSpacing은 값이 같아도 글자를 다시 그려 GPU에 올림(매 프레임 2번) → 바뀔 때만
     const timeColor = d.enraged ? '#ff8a8a' : '#ffffff';
     if (this.timeText.style.color !== timeColor) this.timeText.setColor(timeColor);
-    this.killText.setText(`처치 ${this.kills}`);
+    // 2026-12-06(토스 안드로이드 렉): 처치 수·웨이브 처치·HP 글자는 잡몹이 많으면 매 프레임 바뀌어 글자를 다시 그려 GPU에 올림 → 토스는 0.2초마다만
+    const hudSlow = import.meta.env.VITE_PLATFORM !== 'toss' || this.time.now - this.hudSlowAt >= 200;
+    if (hudSlow) this.hudSlowAt = this.time.now;
+    if (hudSlow) this.killText.setText(`처치 ${this.kills}`);
     this.levelText.setText(`Lv.${this.level}`);
     const sh = this.shieldUntil - this.elapsed;
     this.shieldText.setText(sh > 0 ? `🛡 수호막 ${Math.ceil(sh / 1000)}초` : '');
-    this.hpText.setText(`${Math.max(0, Math.ceil(this.hp))} / ${Math.ceil(this.stats.maxHp)}`);
+    if (hudSlow) this.hpText.setText(`${Math.max(0, Math.ceil(this.hp))} / ${Math.ceil(this.stats.maxHp)}`);
     const icons = (kinds: string[]) =>
       UPGRADES.filter((u) => kinds.includes(u.kind) && (this.upgradeLevels.get(u.id) ?? 0) > 0)
         .map((u) => `${u.icon}${this.upgradeLevels.get(u.id)}`)
@@ -991,7 +995,7 @@ export class GameScene extends Phaser.Scene {
     this.skillText.setText(`${icons(['basic', 'active'])}\n${icons(['passive'])}`);
     // 보유 스킬은 일시정지 화면에서 크게 보여 준다(제작자 요청 2026-11-20: 전투 화면 왼쪽 위 작은 아이콘은 없앰)
     const w = d.waveInfo;
-    this.waveText.setText(
+    if (hudSlow) this.waveText.setText(
       w ? `웨이브 ${w.index + 1}/3 · 처치 ${Math.min(w.kills, w.goal)}/${w.goal}` :
       d.phase === 'BOSS_WARNING' ? '보스 접근 중' :
       d.phase === 'BOSS' ? '' :
