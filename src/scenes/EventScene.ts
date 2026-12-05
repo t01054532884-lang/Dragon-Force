@@ -137,7 +137,7 @@ export class EventScene extends Phaser.Scene {
     if (!active) {
       const msg = now < start ? `${fmtKst(start)}에 시작합니다` : '이벤트가 끝났습니다. 받은 보상은 그대로 남아 있어요.';
       this.A(this.add.text(360, 560, msg, { fontFamily: FONT, fontSize: '30px', color: '#e3f2fd', align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5));
-      this.A(this.add.text(360, 640, '행운 룰렛(출시 ~ 12/31): 전투 5판마다 1회\n크리스마스 출석(12/18~12/31): 매일 루비 100~700', { fontFamily: FONT, fontSize: '22px', color: '#90caf9', align: 'center', lineSpacing: 8 }).setOrigin(0.5, 0));
+      this.A(this.add.text(360, 640, '행운 룰렛(출시 ~ 12/31): 전투 5판마다 1회\n크리스마스 출석(12/10~12/31): 매일 루비 100~500', { fontFamily: FONT, fontSize: '22px', color: '#90caf9', align: 'center', lineSpacing: 8 }).setOrigin(0.5, 0));
       return;
     }
     const keys: ('roulette' | 'attend')[] = ['roulette', 'attend'];
@@ -432,32 +432,33 @@ export class EventScene extends Phaser.Scene {
     const st = eventState(p);
     const n = st.attendance.length;
     const done = attendedToday(p, now);
-    // 출석은 12/18(금)~12/31(목) 2주만(제작자 2026-11-25). 그 전엔 시작일 안내만
+    // 출석은 12/10(목)~12/31(목) 22일(제작자 12/6, 처음엔 12/18부터 2주). 그 전엔 시작일 안내만
     if (!attendanceActive(now)) {
       const aStart = Date.parse(EV.attendanceStartKst);
-      this.A(this.add.text(360, 520, now < aStart ? `크리스마스 출석은\n${fmtKst(aStart).split(' ')[0]}(금)부터 시작해요` : '크리스마스 출석이 끝났어요', { fontFamily: FONT, fontSize: '30px', color: '#e3f2fd', align: 'center', lineSpacing: 10 }).setOrigin(0.5));
-      this.A(this.add.text(360, 640, '12/18(금) ~ 12/31(목) 14일 · 매일 루비 100~700\n매일 접속해서 그날 보상을 받아 주세요\n지난 일차 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '20px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
+      this.A(this.add.text(360, 520, now < aStart ? `크리스마스 출석은\n${fmtKst(aStart).split(' ')[0]}(목)부터 시작해요` : '크리스마스 출석이 끝났어요', { fontFamily: FONT, fontSize: '30px', color: '#e3f2fd', align: 'center', lineSpacing: 10 }).setOrigin(0.5));
+      this.A(this.add.text(360, 640, '12/10(목) ~ 12/31(목) 22일 · 매일 루비 100~500\n매일 접속해서 그날 보상을 받아 주세요\n지난 일차 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '20px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
       return;
     }
-    // 2주 달력(제작자 2026-11-25): 12/18 = 1일차 … 12/31 = 14일차. 그날 들어와야 그날 보상 — 지난 날은 "놓침"(나중에 못 받음)
+    // 달력(제작자 2026-11-25, 12/6 기간 변경): 12/10 = 1일차 … 12/31 = 22일차(4줄). 그날 들어와야 그날 보상 — 지난 날은 "놓침"(나중에 못 받음)
     const todayN = attendanceDay(now);
     const days = attendanceDays();
     this.A(this.add.text(360, 316, `출석 ${n}/${days}일 · 오늘 ${todayN}일차`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5));
     for (let day = 1; day <= days; day++) {
       const i = day - 1;
+      // 22일 = 4줄(7·7·7·1, 12/6 기간 변경). 칸 높이 112, 줄 간격 122
       const x = 66 + (i % 7) * 98;
-      const y = i < 7 ? 440 : 600;
+      const y = 410 + Math.floor(i / 7) * 122;
       const got = st.attendance.includes(attendanceDate(day));
       const today = day === todayN;
       const missed = day < todayN && !got;
-      this.A(this.add.rectangle(x, y, 90, 142, got ? 0x1b5e20 : today ? 0x0d47a1 : missed ? 0x2a2a2a : 0x1f2a3a).setStrokeStyle(today ? 5 : 2, today ? 0xffe082 : 0x37474f).setAlpha(missed ? 0.6 : 1));
-      this.A(this.add.text(x, y - 46, `${day}일차`, { fontFamily: FONT, fontSize: '16px', color: '#ffffff' }).setOrigin(0.5));
-      this.A(this.add.text(x, y - 24, attendanceDate(day).slice(5).replace('-', '/'), { fontFamily: FONT, fontSize: '13px', color: '#90caf9' }).setOrigin(0.5));
+      this.A(this.add.rectangle(x, y, 90, 112, got ? 0x1b5e20 : today ? 0x0d47a1 : missed ? 0x2a2a2a : 0x1f2a3a).setStrokeStyle(today ? 5 : 2, today ? 0xffe082 : 0x37474f).setAlpha(missed ? 0.6 : 1));
+      this.A(this.add.text(x, y - 38, `${day}일차`, { fontFamily: FONT, fontSize: '16px', color: '#ffffff' }).setOrigin(0.5));
+      this.A(this.add.text(x, y - 18, attendanceDate(day).slice(5).replace('-', '/'), { fontFamily: FONT, fontSize: '13px', color: '#90caf9' }).setOrigin(0.5));
       this.rubyRow(x, y + 8, attendanceReward(day), 18, missed ? '#9e9e9e' : '#ffffff');
-      this.A(this.add.text(x, y + 46, got ? '받았어요 ✔' : today ? '오늘' : missed ? '지났어요' : '', { fontFamily: FONT, fontSize: '15px', color: missed ? '#9e9e9e' : '#ffe082' }).setOrigin(0.5));
+      this.A(this.add.text(x, y + 38, got ? '받았어요 ✔' : today ? '오늘' : missed ? '지났어요' : '', { fontFamily: FONT, fontSize: '15px', color: missed ? '#9e9e9e' : '#ffe082' }).setOrigin(0.5));
     }
-    this.A(this.add.text(360, 712, '그날 출석해야 그날 보상을 받아요 · 지난 날 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '17px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
-    const b = this.keep(button(this, 360, 830, 440, 90, done ? '오늘 출석 완료' : `출석하고 ${attendanceReward(todayN)} 받기`, () => {
+    this.A(this.add.text(360, 900, '그날 출석해야 그날 보상을 받아요 · 지난 날 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '17px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
+    const b = this.keep(button(this, 360, 990, 440, 90, done ? '오늘 출석 완료' : `출석하고 ${attendanceReward(todayN)} 받기`, () => {
       const r = Progress.attend(gameNow());
       if (r.ok) this.cameras.main.flash(250, 200, 255, 200);
       this.refresh();

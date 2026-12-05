@@ -24,6 +24,13 @@ describe('비용 곡선 C(n) = ceil(50 × 1.2^(n−1))', () => {
     expect(getUpgradeCost(39)).toBe(Math.ceil(50 * Math.pow(1.2, 19) * Math.pow(1.08, 20)));
     expect(sum(40)).toBe(sum(20) + Array.from({ length: 20 }, (_, i) => getUpgradeCost(20 + i)).reduce((a, b) => a + b, 0));
   });
+  it('1.0.8: 최대 60 — 1~40 비용은 그대로, 41~60은 같은 ×1.08로 이어 감(0→40 88,301G · 40→60 367,986G)', () => {
+    const sum = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => getUpgradeCost(a + i)).reduce((x, y) => x + y, 0);
+    expect(sum(0, 40)).toBe(88_301);
+    expect(getUpgradeCost(40)).toBe(Math.ceil(50 * Math.pow(1.2, 19) * Math.pow(1.08, 21)));
+    expect(getUpgradeCost(59)).toBe(34_703);
+    expect(sum(40, 60)).toBe(367_986);
+  });
 });
 
 describe('구매', () => {
@@ -36,7 +43,9 @@ describe('구매', () => {
     expect(r.ok && r.progress.upgrades.attack).toBe(1);
   });
   it('최대 레벨이면 구매 불가', () => {
-    const p = { ...withGold(1e6), upgrades: { attack: 40, hp: 40, speed: 40, pickup: 40 } }; // v1.2: 최대 40
+    const p = { ...withGold(1e6), upgrades: { attack: 60, hp: 60, speed: 60, pickup: 60 } }; // 1.0.8: 최대 60
+    const at40 = { ...withGold(1e6), upgrades: { attack: 40, hp: 40, speed: 40, pickup: 40 } };
+    expect(purchase(at40, 'attack')).toMatchObject({ ok: true }); // 40에서 더 올라감
     for (const t of ['attack', 'hp', 'speed', 'pickup'] as const) expect(purchase(p, t)).toMatchObject({ ok: false, reason: 'max' });
   });
   it('연속 구매: 최신 상태로 검사하므로 골드가 음수가 되지 않음', () => {
@@ -67,6 +76,16 @@ describe('영구 강화 적용', () => {
     const s = applyPermanent(BASE_STATS, { attack: 0, hp: 0, speed: 40, pickup: 40 });
     expect(s.speed).toBeCloseTo(BASE_STATS.speed * 1.12);
     expect(s.magnet).toBeCloseTo(BASE_STATS.magnet * 1.8);
+  });
+  it('1.0.8 Lv.60 최대: 공격 +100% · HP +140% · 비행 +18% · 흡수 +120%(41~60은 21~40과 같은 증가)', () => {
+    const s = applyPermanent(BASE_STATS, { attack: 60, hp: 60, speed: 60, pickup: 60 });
+    expect(s.attack).toBeCloseTo(BASE_STATS.attack * 2.0);
+    expect(s.maxHp).toBeCloseTo(BASE_STATS.maxHp * 2.4);
+    expect(s.speed).toBeCloseTo(BASE_STATS.speed * 1.18);
+    expect(s.magnet).toBeCloseTo(BASE_STATS.magnet * 2.2);
+    const s40 = applyPermanent(BASE_STATS, { attack: 40, hp: 40, speed: 40, pickup: 40 });
+    expect(s40.attack).toBeCloseTo(BASE_STATS.attack * 1.7); // 기존 구간 효과 그대로
+    expect(s40.maxHp).toBeCloseTo(BASE_STATS.maxHp * 2.0);
   });
 });
 
@@ -159,7 +178,7 @@ describe('저장·복원', () => {
     const s = mem({ [SAVE_KEY]: JSON.stringify({ saveVersion: 1, gold: -500, upgrades: { attack: 99, hp: -3 } }) });
     const p = loadProgress(s);
     expect(p.gold).toBe(0);
-    expect(p.upgrades).toEqual({ attack: 40, hp: 0, speed: 0, pickup: 0 }); // v1.2: 최대 40
+    expect(p.upgrades).toEqual({ attack: 60, hp: 0, speed: 0, pickup: 0 }); // 1.0.8: 최대 60
   });
   it('손상된 데이터: 원본 백업 후 기본값', () => {
     const s = mem({ [SAVE_KEY]: '{깨진 데이터' });

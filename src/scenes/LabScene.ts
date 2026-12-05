@@ -16,7 +16,7 @@ type Tab = 'stats' | 'runes';
 
 /**
  * 드래곤 성장 연구소(5단계 6장 → v1.2 시스템 개편 2026-11-21):
- * - "능력치 강화" 탭: 영구 능력치 4종, 최대 Lv.40(기존 구간 효과·비용 그대로, 뒤를 이어 붙임)
+ * - "능력치 강화" 탭: 영구 능력치 4종, 최대 Lv.60(1.0.8, 기존 구간 효과·비용 그대로, 뒤를 이어 붙임)
  * - "룬" 탭: 옛 장착형 특수 스킬 15종 → 룬. 조각으로 해금, 조각 + 골드로 강화(최대 Lv.10), 해금한 룬은 모든 드래곤에 항상 적용
  */
 export class LabScene extends Phaser.Scene {
@@ -97,7 +97,7 @@ export class LabScene extends Phaser.Scene {
       box.add(text(this, -192, -44, def.name, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
       box.add(text(this, -192, -4, `Lv.${lv} / ${def.maxLevel}`, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
       box.add(text(this, -192, 34, max ? `${def.effect} ${pct(lv)} (최대)` : `${def.effect} ${pct(lv)} → ${pct(lv + 1)}`, 18, COLOR.textSub, true).setOrigin(0, 0.5));
-      // 진행 막대(40레벨)
+      // 진행 막대(최대 레벨 기준)
       const bar = this.add.graphics();
       bar.fillStyle(0x0b0d17, 0.8).fillRoundedRect(-192, 56, 250, 10, 5);
       bar.fillStyle(COLOR.gold, 1).fillRoundedRect(-192, 56, Math.max(6, 250 * (lv / def.maxLevel)), 10, 5);
@@ -181,7 +181,6 @@ export class LabScene extends Phaser.Scene {
     const stat = RUNE_STAT[r.id];
     const effect = !on ? `해금하면: ${runeText(r.id, 1)}` : max ? `${runeText(r.id, st.level)} (최대)` : `${runeText(r.id, st.level)} → ${Math.round(stat.per * (st.level + 1) * 1000) / 10}${stat.unit}`;
     this.A(text(this, 52, y - 36, effect, 19, on ? COLOR.ok : COLOR.textSub, true).setOrigin(0, 0.5).setWordWrapWidth(600).setAlign('left'));
-    this.A(text(this, 52, y + 2, `예전 이름: 특수 스킬 "${r.name}"(${r.text}) — 능력치 증가형으로 바뀜`, 14, COLOR.textDim, true).setOrigin(0, 0.5).setWordWrapWidth(600).setAlign('left'));
     if (!on) {
       const need = RUNE_RULES.unlockFragments;
       this.A(text(this, this.fragIcon(y + 52), y + 52, `룬 조각 ${st.fragments} / ${need}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));

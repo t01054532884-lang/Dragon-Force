@@ -21,16 +21,17 @@ export interface PermanentUpgradeDef {
 }
 
 /**
- * 연구소 4종(5단계 + v1.2 시스템 개편 3장: 최대 레벨 각각 40).
- * 기존 구간(공격·생명 1~20, 비행·흡수 1~10)의 효과·비용은 그대로 두고 그 뒤만 이어 붙였다 → 저장된 레벨의 효과가 바뀌지 않는다.
- * 최대치: 공격 +70% · 생명 +100% · 비행 +12% · 흡수 반경 +80% (1.0.5에서 비행·흡수 낮춤, 예전 +25%·+125%)
+ * 연구소 4종(5단계 + v1.2 시스템 개편 3장: 최대 레벨 각각 40 → 1.0.8 제작자 12/6: 60).
+ * 기존 구간(공격·생명 1~20, 비행·흡수 1~10, 그리고 1~40 전체)의 효과·비용은 그대로 두고 그 뒤만 이어 붙였다 → 저장된 레벨의 효과가 바뀌지 않는다.
+ * 41~60은 21~40과 같은 레벨당 증가·같은 비용 배율(×1.08)을 그대로 이어 감.
+ * 최대치(Lv.60): 공격 +100% · 생명 +140% · 비행 +18% · 흡수 반경 +120% (Lv.40: +70% · +100% · +12% · +80%)
  */
 export const PERMANENT_UPGRADES: Record<UpgradeType, PermanentUpgradeDef> = {
-  attack: { name: '공격력 강화', icon: '⚔️', maxLevel: 40, bonusPerLevel: 0.02, breakAt: 20, bonusAfter: 0.015, effect: '모든 공격 피해' },
-  hp: { name: '생명력 강화', icon: '❤️', maxLevel: 40, bonusPerLevel: 0.03, breakAt: 20, bonusAfter: 0.02, effect: '최대 HP' },
+  attack: { name: '공격력 강화', icon: '⚔️', maxLevel: 60, bonusPerLevel: 0.02, breakAt: 20, bonusAfter: 0.015, effect: '모든 공격 피해' },
+  hp: { name: '생명력 강화', icon: '❤️', maxLevel: 60, bonusPerLevel: 0.03, breakAt: 20, bonusAfter: 0.02, effect: '최대 HP' },
   // 1.0.5(제작자 2026-11-29 확정): 비행 레벨당 +1% → +0.3%, 흡수 +5% → +2%, 1~40레벨 모두 같은 증가(최대 +12% · +80%). 비용·최대 레벨·저장된 레벨은 그대로, 효과만 새 수치
-  speed: { name: '비행속도 강화', icon: '🪽', maxLevel: 40, bonusPerLevel: 0.003, breakAt: 10, bonusAfter: 0.003, effect: '이동속도' },
-  pickup: { name: '경험치 흡수 강화', icon: '💎', maxLevel: 40, bonusPerLevel: 0.02, breakAt: 10, bonusAfter: 0.02, effect: '보석 획득 반경' },
+  speed: { name: '비행속도 강화', icon: '🪽', maxLevel: 60, bonusPerLevel: 0.003, breakAt: 10, bonusAfter: 0.003, effect: '이동속도' },
+  pickup: { name: '경험치 흡수 강화', icon: '💎', maxLevel: 60, bonusPerLevel: 0.02, breakAt: 10, bonusAfter: 0.02, effect: '보석 획득 반경' },
 };
 
 /** 연구소 레벨의 누적 증가율(0.4 = +40%) */
@@ -40,10 +41,10 @@ export function labBonus(type: UpgradeType, level: number): number {
   return Math.min(lv, d.breakAt) * d.bonusPerLevel + Math.max(0, lv - d.breakAt) * d.bonusAfter;
 }
 
-// 비용: Lv.20까지 C(n) = ceil(50 × 1.20^(n−1)) 그대로, 그 뒤는 Lv.20 비용(1,598G)에서 레벨마다 ×1.08(급등 방지 — v1.2)
+// 비용: Lv.20까지 C(n) = ceil(50 × 1.20^(n−1)) 그대로, 그 뒤는 Lv.20 비용(1,598G)에서 레벨마다 ×1.08(급등 방지 — v1.2, 41~60도 같은 배율로 이어 감)
 export const COST = { base: 50, growth: 1.2, lateFrom: 19, lateGrowth: 1.08 };
 
-/** currentLevel에서 한 레벨 올리는 비용. currentLevel=0 → 50G, 9 → 258G, 19 → 1598G, 39 → 7,446G */
+/** currentLevel에서 한 레벨 올리는 비용. currentLevel=0 → 50G, 9 → 258G, 19 → 1598G, 39 → 7,446G, 59 → 34,703G */
 export function getUpgradeCost(currentLevel: number): number {
   if (currentLevel <= COST.lateFrom) return Math.ceil(COST.base * Math.pow(COST.growth, currentLevel));
   return Math.ceil(COST.base * Math.pow(COST.growth, COST.lateFrom) * Math.pow(COST.lateGrowth, currentLevel - COST.lateFrom));

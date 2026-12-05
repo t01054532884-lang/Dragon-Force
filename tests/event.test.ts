@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { WINTER_2026 as EV, WINTER_DRAGON } from '../src/data/events';
 import { DRAGONS } from '../src/data/dragons';
 import {
-  claimAttendance, defaultProgress, eventActive, eventRng, eventState, loadProgress, pickRoulette, SAVE_KEY, saveProgress, settleRun, spinRoulette,
+  claimAttendance,
+  attendanceDays, defaultProgress, eventActive, eventRng, eventState, loadProgress, pickRoulette, SAVE_KEY, saveProgress, settleRun, spinRoulette,
   spinsAvailable, type PlayerProgress, type RunRecord, type Store,
 } from '../src/systems/Progress';
 
@@ -153,45 +154,46 @@ describe('룰렛 누적 보상', () => {
   });
 });
 
-describe('크리스마스 출석(12/18~12/31 2주, 달력 기준 — 2026-11-25)', () => {
-  it('14일 개근 = 2,800 × 2 = 5,600루비, 하루 한 번만', () => {
+describe('크리스마스 출석(12/10~12/31 22일, 달력 기준 — 2026-11-25, 기간·루비 12/6 변경)', () => {
+  it('22일 개근 = 1,850 × 3 + 100 = 5,650루비, 하루 한 번만', () => {
     let p = defaultProgress();
-    for (let d = 18; d <= 31; d++) {
+    for (let d = 10; d <= 31; d++) {
       const now = KST(`2026-12-${d}T09:00:00`);
       const r = claimAttendance(p, now);
       if (!r.ok) throw new Error(`${d}일 ${r.reason}`);
-      expect(r.day).toBe(d - 17);
+      expect(r.day).toBe(d - 9);
       p = r.progress;
       expect(claimAttendance(p, now)).toMatchObject({ ok: false, reason: 'claimed' });
     }
-    expect(p.rubies).toBe(5_600);
-    expect(EV.attendance.reduce((a, b) => a + b, 0)).toBe(2_800);
+    expect(attendanceDays()).toBe(22);
+    expect(p.rubies).toBe(5_650);
+    expect(EV.attendance.reduce((a, b) => a + b, 0)).toBe(1_850);
   });
   it('KST 자정에 갱신, 빠진 날 보상은 사라짐(1일차 받고 2일차 빠지면 3일차엔 3일차 보상)', () => {
     let p = defaultProgress();
-    const a = claimAttendance(p, KST('2026-12-18T23:59:59'));
+    const a = claimAttendance(p, KST('2026-12-10T23:59:59'));
     if (!a.ok) throw new Error();
     expect(a.rubies).toBe(100);
     p = a.progress;
-    const c = claimAttendance(p, KST('2026-12-20T00:00:00')); // 12/19 빠짐
+    const c = claimAttendance(p, KST('2026-12-12T00:00:00')); // 12/11 빠짐
     expect(c.ok && c.day).toBe(3);
-    expect(c.ok && c.rubies).toBe(300);
-    const late = claimAttendance(c.ok ? c.progress : p, KST('2026-12-25T10:00:00')); // 8일차 = 다시 100
+    expect(c.ok && c.rubies).toBe(200);
+    const late = claimAttendance(c.ok ? c.progress : p, KST('2026-12-17T10:00:00')); // 8일차 = 다시 100
     expect(late.ok && late.rubies).toBe(100);
   });
-  it('기간 밖에는 받을 수 없음(룰렛 기간인 12/1~12/17에도 출석은 아직)', () => {
+  it('기간 밖에는 받을 수 없음(룰렛 기간인 12/1~12/9에도 출석은 아직)', () => {
     expect(claimAttendance(defaultProgress(), KST('2026-11-30T12:00:00'))).toMatchObject({ ok: false, reason: 'notYet' });
-    expect(claimAttendance(defaultProgress(), KST('2026-12-17T23:59:59'))).toMatchObject({ ok: false, reason: 'notYet' });
+    expect(claimAttendance(defaultProgress(), KST('2026-12-09T23:59:59'))).toMatchObject({ ok: false, reason: 'notYet' });
     expect(eventActive(KST('2026-12-05T12:00:00'))).toBe(true);
     expect(claimAttendance(defaultProgress(), KST('2027-01-01T00:00:00'))).toMatchObject({ ok: false, reason: 'ended' });
   });
 });
 
-describe('이벤트 경제 목표(14일 출석 + 룰렛 30회)', () => {
-  it('출석 5,600 + 누적 1,400 + 추첨 기대 576 = 7,576루비', () => {
+describe('이벤트 경제 목표(22일 출석 + 룰렛 30회)', () => {
+  it('출석 5,650 + 누적 1,400 + 추첨 기대 576 = 7,626루비', () => {
     const ev = EV.roulette.reduce((a, r) => a + (r.rubies ?? 0) * (r.weight / 100), 0) * 30;
-    const total = 5_600 + EV.milestones.reduce((a, m) => a + m.rubies, 0) + ev;
-    expect(Math.round(total)).toBe(7_576);
+    const total = 5_650 + EV.milestones.reduce((a, m) => a + m.rubies, 0) + ev;
+    expect(Math.round(total)).toBe(7_626);
   });
   it('저장 이어받기: 이벤트 기록이 없는 저장도 그대로 열림', () => {
     const s = mem();
