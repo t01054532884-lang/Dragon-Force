@@ -1365,12 +1365,14 @@ export function attendanceDay(now: number): number {
   const d = Math.floor((now - Date.parse(EV.attendanceStartKst)) / 86_400_000) + 1;
   return Math.max(0, Math.min(attendanceDays() + 1, d));
 }
-/** n일차 보상: 7일 표 반복(1·8일차 100 … 7·14일차 700) */
+/** n일차 보상: 7일 표 반복(1·8·15·22일차 100 … 7·14·21일차 500) */
 export const attendanceReward = (day: number) => EV.attendance[(day - 1) % EV.attendance.length];
 /** n일차 날짜(KST 'YYYY-MM-DD') */
 export const attendanceDate = (day: number) => ymd(kstDate(Date.parse(EV.attendanceStartKst) + (day - 1) * 86_400_000));
 
 export const attendedToday = (p: PlayerProgress, now: number) => eventState(p).attendance.includes(ymd(kstDate(now)));
+/** 기간 안에서 출석한 날 수(같은 날짜는 한 번만 — 1.0.7(12/18 시작)에서 받은 날도 같은 날짜 키라 겹치지 않음) */
+export const attendedDaysCount = (p: PlayerProgress) => new Set(eventState(p).attendance.filter((d) => { const day = Math.floor((Date.parse(`${d}T00:00:00+09:00`) - Date.parse(EV.attendanceStartKst)) / 86_400_000) + 1; return day >= 1 && day <= attendanceDays(); })).size;
 
 // ───────────────────────── 게임에서 쓰는 창구(플랫폼 저장소) ─────────────────────────
 const browserStore = (): Store => platformStore;

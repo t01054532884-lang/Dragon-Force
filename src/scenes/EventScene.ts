@@ -3,7 +3,7 @@ import { makeTextures } from '../textures';
 import { DRAGONS, type DragonId } from '../data/dragons';
 import { WINTER_2026 as EV, WINTER_DRAGON, type RouletteReward } from '../data/events';
 import { ESSENCE, econRarity } from '../data/economy';
-import { attendanceActive, attendanceDate, attendanceDay, attendanceDays, attendanceReward, attendedToday, eventActive, eventState, Progress, spinsAvailable, type SpinResult } from '../systems/Progress';
+import { attendanceActive, attendanceDate, attendanceDay, attendanceDays, attendanceReward, attendedDaysCount, attendedToday, eventActive, eventState, Progress, spinsAvailable, type SpinResult } from '../systems/Progress';
 import { FONT, gameNow } from '../ui/widgets';
 import { preloadArt } from '../ui/art';
 import { button, modal, text, type KitButton } from '../ui/kit';
@@ -430,13 +430,13 @@ export class EventScene extends Phaser.Scene {
 
   private drawAttend(p: ReturnType<typeof Progress.load>, now: number): void {
     const st = eventState(p);
-    const n = st.attendance.length;
+    const n = attendedDaysCount(p); // 기간 안 날짜만 센다(이전 버전·시계 오류로 남은 기간 밖 날짜는 빼기)
     const done = attendedToday(p, now);
-    // 출석은 12/10(목)~12/31(목) 22일(제작자 12/6, 처음엔 12/18부터 2주). 그 전엔 시작일 안내만
+    // 출석은 12/10(목)~12/31(목) 22일(제작자 12/6 확정). 그 전엔 시작일 안내만
     if (!attendanceActive(now)) {
       const aStart = Date.parse(EV.attendanceStartKst);
       this.A(this.add.text(360, 520, now < aStart ? `크리스마스 출석은\n${fmtKst(aStart).split(' ')[0]}(목)부터 시작해요` : '크리스마스 출석이 끝났어요', { fontFamily: FONT, fontSize: '30px', color: '#e3f2fd', align: 'center', lineSpacing: 10 }).setOrigin(0.5));
-      this.A(this.add.text(360, 640, '12/10(목) ~ 12/31(목) 22일 · 매일 루비 100~500\n매일 접속해서 그날 보상을 받아 주세요\n지난 일차 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '20px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
+      this.A(this.add.text(360, 640, '12/10(목) ~ 12/31(목) 22일 · 매일 루비 100~500\n7일 보상 100·150·200·250·300·350·500 반복 · 22일 개근 루비 5,650\n매일 접속해서 그날 보상을 받아 주세요\n지난 일차 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '20px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
       return;
     }
     // 달력(제작자 2026-11-25, 12/6 기간 변경): 12/10 = 1일차 … 12/31 = 22일차(4줄). 그날 들어와야 그날 보상 — 지난 날은 "놓침"(나중에 못 받음)
@@ -457,7 +457,7 @@ export class EventScene extends Phaser.Scene {
       this.rubyRow(x, y + 8, attendanceReward(day), 18, missed ? '#9e9e9e' : '#ffffff');
       this.A(this.add.text(x, y + 38, got ? '받았어요 ✔' : today ? '오늘' : missed ? '지났어요' : '', { fontFamily: FONT, fontSize: '15px', color: missed ? '#9e9e9e' : '#ffe082' }).setOrigin(0.5));
     }
-    this.A(this.add.text(360, 900, '그날 출석해야 그날 보상을 받아요 · 지난 날 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '17px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
+    this.A(this.add.text(360, 900, '22일 개근 루비 5,650 · 그날 출석해야 그날 보상을 받아요\n지난 날 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '17px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
     const b = this.keep(button(this, 360, 990, 440, 90, done ? '오늘 출석 완료' : `출석하고 ${attendanceReward(todayN)} 받기`, () => {
       const r = Progress.attend(gameNow());
       if (r.ok) this.cameras.main.flash(250, 200, 255, 200);
