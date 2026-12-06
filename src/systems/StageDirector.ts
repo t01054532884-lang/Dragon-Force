@@ -5,7 +5,7 @@ import { PATTERN } from '../data/enemies';
 import { M } from '../data/stats';
 import { baseSpawn, BOSS_ESCORT, difficulty, earlyEase, MID_EASE, pace, rankHpMult, TIMELINE, type StageData, S2_BOSS_SPAWN_RATE } from '../data/stages';
 import { edgePointAt, type ArenaGeom } from '../data/arenas';
-import { HARD_ATTACK_GAP_MS, HARD_PACE, S2_BOSS_EASE, type HardStageDef } from '../data/hardStages';
+import { HARD_ATTACK_GAP_MS, HARD_PACE, S2_BOSS_EASE, S2_HARD_NORMAL_DMG, type HardStageDef } from '../data/hardStages';
 
 export type EliteSlotState = 'pending' | 'warning' | 'alive' | 'killed' | 'absorbed';
 export type StagePhase = 'WAVE_1' | 'ELITE_1' | 'WAVE_2' | 'ELITE_2' | 'WAVE_3' | 'BOSS_WARNING' | 'BOSS' | 'CLEAR' | 'FAIL';
@@ -76,7 +76,7 @@ export class StageDirector {
 
   /** 일반 적 피해 배율(21~30 잡몹 패턴이 같은 배율을 씀) */
   get normalDmg(): number {
-    return this.diff.damage * this.midEase('normalDmg');
+    return this.diff.damage * this.midEase('normalDmg') * (this.hard && this.stage.id > 20 ? (S2_HARD_NORMAL_DMG[this.stage.id] ?? 1) : 1);
   }
 
   /** 1.0.5 쉬움 15~19단계 완화(MID_EASE): 어려움이면 1 */
@@ -529,7 +529,7 @@ export class StageDirector {
         const n = this.h.rng.between(pick.pack[0], pick.pack[1]);
         for (let k = 0; k < n; k++) {
           const e = this.h.spawn(pick.kind, p.x + this.h.rng.between(-40, 40), p.y + this.h.rng.between(-40, 40), this.diff.hp);
-          e.damageMult = this.diff.damage * this.midEase('normalDmg');
+          e.damageMult = this.normalDmg;
         }
       }
       return;
@@ -541,7 +541,7 @@ export class StageDirector {
       const pack = kind === 'shadow_wolf' ? this.h.rng.between(2, 3) : 1;
       for (let k = 0; k < pack; k++) {
         const e = this.h.spawn(kind, p.x + this.h.rng.between(-40, 40), p.y + this.h.rng.between(-40, 40), this.diff.hp);
-        e.damageMult = this.diff.damage * this.midEase('normalDmg');
+        e.damageMult = this.normalDmg;
       }
     }
   }

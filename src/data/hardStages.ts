@@ -140,7 +140,17 @@ export const S2_VH_BOSS_CAP = 2.6; // 1.0.9 완화 2.9 → 2.6
  * 21~30 어려움·매우 어려움 보스전 완화 손잡이(1.0.9 관리자팀 승인, 아직 1 = 끔). 15.2배 급증의 주원인은 쉬움 MID_EASE 중복(StageDirector.midEase 수정)이었음 — 값은 수정 뒤 측정으로 정한다.
  * atk = 보스가 맞혔을 때 피해 배율(체력·패턴·예고는 그대로), adds = 보스전 잡몹(자연 생성 S2_BOSS_SPAWN_RATE·패턴 몹 간격) 배율.
  */
-export const S2_BOSS_EASE = { atk: 1, adds: 1, shotEvery: 1 }; // shotEvery = 보스전 중 원거리 일반 몹(작살 해적 등) 발사 간격 배율
+export const S2_BOSS_EASE = { atk: 0.5, adds: 1, shotEvery: 1 }; // shotEvery = 보스전 중 원거리 일반 몹(작살 해적 등) 발사 간격 배율
+/** 21~30 어려움·매우 어려움 일반 몹 피해 단계별 배율(1.0.9 관리자팀 1안: 일반 몹이 큰 출처인 단계만 0.6~0.8). 몸박치기·투사체·잡몹 패턴 모두. 움직임·수는 그대로 */
+export const S2_HARD_NORMAL_DMG: Record<number, number> = { 22: 0.8, 24: 0.6, 25: 0.6, 26: 0.65, 27: 0.6, 28: 0.6, 29: 0.6, 30: 0.7 };
+/**
+ * 21~30 보스 체력 완화(1.0.9 관리자팀 A안·1안, 봇 H=3 단계별 20판): S2_HARD_BOSS(기획팀 표)에 곱한다. 표 자체는 기록용으로 그대로 둠.
+ * 어려움 = S2_HARD_BOSS_EASE, 매우 어려움 = S2_VH_BOSS_EASE(min(S2_HARD_BOSS, S2_VH_BOSS_CAP)에 곱함).
+ */
+export const S2_HARD_BOSS_EASE: Record<number, number> = { 21: 0.64, 22: 0.7, 23: 0.55, 24: 0.6, 25: 0.45, 26: 0.55, 27: 0.45, 28: 0.6, 29: 0.45, 30: 0.6 };
+export const S2_VH_BOSS_EASE: Record<number, number> = { 21: 0.55, 22: 0.6, 23: 0.45, 24: 0.6, 25: 0.45, 26: 0.55, 27: 0.45, 28: 0.42, 29: 0.4, 30: 0.42 };
+/** 21~30 엘리트 체력 단계별 배율(S2_HARD_ELITE에 곱함, 어려움·매우 어려움 공통) — 엘리트가 막는 단계만 */
+export const S2_ELITE_EASE: Record<number, number> = { 24: 0.5, 25: 0.5, 27: 0.5, 28: 0.5, 30: 0.5 };
 export const S2_HARD_DMG = 1.0; // 1.0.9 완화 1.4 → 1.3 → 1.0(관리자팀 1안: 봇 체력 ×30에서도 21+ 한 판 5~24번 쓰러짐 — 막히는 건 받는 피해)
 /** 21~30 어려움·매우 어려움 경험치 배율(12/4 제작자 "고정 빌드 말고 조합으로, 부족하면 보강·경험치로") */
 export const S2_HARD_XP = 1.2;
@@ -163,7 +173,7 @@ export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg
   specialMechanic: mech,
   mechanicText: text,
   clearReward: { rubies: RUBY + (MILESTONE[i + 1] ?? 0), milestone: !!MILESTONE[i + 1] },
-  ...(i >= 20 ? { xpMult: s2Xp(i + 1), enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1], eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE } } : {}),
+  ...(i >= 20 ? { xpMult: s2Xp(i + 1), enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1] * (S2_HARD_BOSS_EASE[i + 1] ?? 1), eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE * (S2_ELITE_EASE[i + 1] ?? 1) } } : {}),
 }));
 
 /**
