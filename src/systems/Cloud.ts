@@ -1,9 +1,8 @@
 import { DEMO, PLATFORM, onStoreWrite, platform, store } from '../platform';
 import { ACCOUNT_KEY, setAccountProvider, wipeLocalData, type AccountProvider, type AccountResult, type AccountState } from './Account';
 import { AppleCancelled, appleCredential } from './appleAuth';
-import { mergeDungeon } from './dungeonState';
 import { CLOUD_KEY, decideSync, ownUploadLanded, paidTxMissing, pickSide, readMeta, saveHash, summarize, type CloudMeta, type SaveSummary } from './cloudSync';
-import { loadProgress, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
+import { loadProgress, mergeSides, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
 
 // 클라우드 저장 1단계(2026-11-21, docs/CLOUD.md): Firebase 익명 로그인(= 게스트 UID) + Firestore users/{uid}에 진행 저장.
 // - 설정 값(VITE_FIREBASE_*)이 없거나 토스·데모 빌드면 꺼짐 → 지금처럼 기기에만 저장.
@@ -405,9 +404,9 @@ async function autoResolve(remote: RemoteDoc, m: CloudMeta | null): Promise<void
   const chosen = side === 'local' ? local : rp;
   const other = side === 'local' ? rp : local;
   queueRedeliver(paidTxMissing(chosen, other));
-  // 던전 기록은 두 저장을 합친다(1.0.9): 같은 날 횟수 큰 쪽·해금 팝업 본 것 합집합 — 고르지 않은 쪽 기기에서 한 판을 다시 하거나 팝업이 또 뜨지 않게
+  // 고르지 않은 쪽의 "다시 받으면 안 되는" 기록은 합친다(1.0.9, Progress.mergeSides): 던전 횟수·해금 팝업, 크리스마스 출석한 날, iOS 출석 보정 지급 여부
   if (side === 'local') {
-    saveProgress(store, { ...local, dungeon: mergeDungeon(local.dungeon, rp.dungeon) });
+    saveProgress(store, mergeSides(local, rp));
     await upload(remote.rev);
   } else applyRemote(remote, local);
 }
@@ -463,7 +462,7 @@ function parseSave(text: string) {
 
 function applyRemote(remote: RemoteDoc, mergeWith?: PlayerProgress): void {
   const r = parseSave(remote.save);
-  const p = mergeWith ? { ...r, dungeon: mergeDungeon(r.dungeon, mergeWith.dungeon) } : r;
+  const p = mergeWith ? mergeSides(r, mergeWith) : r;
   applying = true;
   try {
     store.setItem(BEFORE_KEY, store.getItem(SAVE_KEY) ?? '');

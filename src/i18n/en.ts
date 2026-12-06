@@ -2539,5 +2539,7 @@ export const EN: Record<string, string> = {
  "쉬움 20단계를 깨면 열려요": "Clear Easy Stage 20 to unlock",
  "어려움 20단계를 깨면 열려요": "Clear Hard Stage 20 to unlock",
  "매우 어려움 10단계를 깨면 열려요": "Clear Very Hard Stage 10 to unlock",
- "연습 · 무료 1회": "Practice · 1 free"
+ "연습 · 무료 1회": "Practice · 1 free",
+ "크리스마스 출석 보정": "Christmas Check-in Make-up",
+ "iOS 출시 전 지난 날 보상 ({0}일)": "Rewards for days before the iOS launch ({0} days)"
 };

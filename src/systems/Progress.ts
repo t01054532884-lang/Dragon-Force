@@ -2,7 +2,7 @@ import { markTutorialDone, skipLobbyTutorial } from '../data/tutorial';
 import { stageRule } from '../data/veryHardStages';
 import { newStamina, type StaminaState } from './Stamina';
 import {
-  newMailbox, sanitizeMailbox, sanitizeStamina, grantClearGift, grantRuneMilestoneGift, claimOne, claimAll, spendStamina, syncCampaigns, pruneMailbox,
+  newMailbox, sanitizeMailbox, sanitizeStamina, grantClearGift, grantRuneMilestoneGift, claimOne, claimAll, spendStamina, syncCampaigns, pruneMailbox, addGift,
   type MailboxState,
 } from './Mailbox';
 import { activeCampaigns } from '../data/campaigns';
@@ -50,11 +50,11 @@ import { SPECIAL_IDS, SPECIAL_RULES, type SpecialId } from '../data/specials';
 import { RUNE_BOX, RUNE_RULES, runeUpgradeCost } from '../data/runes';
 import { WINTER_2026, WINTER_DRAGON, type RouletteReward } from '../data/events';
 import { skinDef } from '../data/skins';
-import { store as platformStore } from '../platform';
+import { PLATFORM, store as platformStore } from '../platform';
 import { claimActivity, claimDailyAttendance, randomCardDragon } from './Activity';
 import { accountXp } from './AccountLevel';
 import { ND_PASS, ndOpen } from '../data/ndPass';
-import { emptyDungeon, sanitizeDungeon, type DungeonState } from './dungeonState';
+import { emptyDungeon, mergeDungeon, sanitizeDungeon, type DungeonState } from './dungeonState';
 import { DUNGEON_ACHIEVEMENTS } from '../data/dungeons';
 
 /** 신규 드래곤 패스(1.0.5): 기간 안 첫 정산이면 이 판 전 경험치로 시작, 신규 드래곤으로 싸운 판은 그 판 경험치의 50%를 추가 포인트로 */
@@ -1390,6 +1390,64 @@ export const attendedToday = (p: PlayerProgress, now: number) => eventState(p).a
 /** 기간 안에서 출석한 날 수(같은 날짜는 한 번만 — 1.0.7(12/18 시작)에서 받은 날도 같은 날짜 키라 겹치지 않음) */
 export const attendedDaysCount = (p: PlayerProgress) => new Set(eventState(p).attendance.filter((d) => { const day = Math.floor((Date.parse(`${d}T00:00:00+09:00`) - Date.parse(EV.attendanceStartKst)) / 86_400_000) + 1; return day >= 1 && day <= attendanceDays(); })).size;
 
+// ───────────────────────── iOS 크리스마스 출석 보정(1.0.9, 제작자 12/6 확정 1안) ─────────────────────────
+/** 지급 여부 표시(선물함 granted에 남음 — 선물이 0이어도 남겨 다시 계산하지 않는다) */
+export const XMAS_CATCHUP_ID = `xmas-ios-catchup:${EV.id}`;
+const kstDayStart = (ymdStr: string) => Date.parse(`${ymdStr}T00:00:00+09:00`);
+
+/** 출시일 기준: 적어 둔 iOS 출시일과 처음 연 날(KST) 중 이른 날. 그 전날까지가 보정 대상 */
+export function xmasCatchupRelease(now: number, releaseKst: string | null = EV.iosReleaseKst): number {
+  const today = kstDayStart(ymd(kstDate(now)));
+  const fixed = releaseKst ? Date.parse(releaseKst) : NaN;
+  return Number.isFinite(fixed) ? Math.min(fixed, today) : today;
+}
+
+/** 보정할 날(n일차 목록): 12/10 ~ 출시 전날 중 아직 안 받은 날. 기간(12/31)을 넘지 않음 → 최대 22일·5,650 */
+export function xmasCatchupDays(p: PlayerProgress, releaseMs: number): number[] {
+  const got = new Set(eventState(p).attendance);
+  const out: number[] = [];
+  for (let d = 1; d <= attendanceDays(); d++) {
+    const date = attendanceDate(d);
+    if (kstDayStart(date) < releaseMs && !got.has(date)) out.push(d);
+  }
+  return out;
+}
+
+/**
+ * iOS에서 처음 열 때 한 번: 못 받은 날 루비 합계를 선물함으로(만료 없음). 출석한 날 목록은 건드리지 않는다(실제로 받은 날만 — 클라우드 병합 때 다시 계산할 수 있게).
+ * 이미 지급 표시가 있으면(이 기기든 클라우드 병합이든) 아무것도 하지 않는다.
+ */
+export function grantXmasCatchup(p: PlayerProgress, now: number, releaseKst: string | null = EV.iosReleaseKst): { progress: PlayerProgress; rubies: number; days: number[]; done: boolean } {
+  if (p.mailbox.granted.includes(XMAS_CATCHUP_ID)) return { progress: p, rubies: 0, days: [], done: false };
+  const days = xmasCatchupDays(p, xmasCatchupRelease(now, releaseKst));
+  const rubies = days.reduce((a, d) => a + attendanceReward(d), 0);
+  if (!rubies) return { progress: { ...p, mailbox: { ...p.mailbox, granted: [...p.mailbox.granted, XMAS_CATCHUP_ID] } }, rubies: 0, days: [], done: true };
+  const r = addGift(p, {
+    id: XMAS_CATCHUP_ID, kind: 'rubies', amount: rubies, title: '크리스마스 출석 보정',
+    body: `iOS 출시 전 지난 날 보상 (${days.length}일)`, source: '크리스마스 출석', sender: 'operator', createdAt: now, expiresAt: null,
+  });
+  return { progress: r.progress, rubies, days, done: true };
+}
+
+/**
+ * 클라우드에서 한쪽 저장을 고른 뒤 다른 쪽 기록 중 "다시 받으면 안 되는 것"만 합친다(Cloud.autoResolve).
+ * 던전 기록(mergeDungeon) · 크리스마스 출석한 날(합집합) · iOS 출석 보정 지급 여부(OR).
+ * 다른 쪽 보정 선물이 아직 안 받은 상태면 표시를 옮기지 않는다 → 이 저장에서 합친 출석 기록으로 다음 접속 때 다시 계산(토스에서 받은 날 중복 없음).
+ */
+export function mergeSides(chosen: PlayerProgress, other: PlayerProgress): PlayerProgress {
+  let r: PlayerProgress = { ...chosen, dungeon: mergeDungeon(chosen.dungeon, other.dungeon) };
+  const oe = other.events[EV.id];
+  if (oe?.attendance.length) {
+    const ce = r.events[EV.id] ?? { ...oe, battles: 0, spinsUsed: 0, milestones: [], attendance: [] };
+    r = setEvent(r, { ...ce, attendance: [...new Set([...ce.attendance, ...oe.attendance])] });
+  }
+  if (other.mailbox.granted.includes(XMAS_CATCHUP_ID) && !r.mailbox.granted.includes(XMAS_CATCHUP_ID)) {
+    const unclaimed = other.mailbox.gifts.some((x) => x.id === XMAS_CATCHUP_ID && !x.claimedAt);
+    if (!unclaimed) r = { ...r, mailbox: { ...r.mailbox, granted: [...r.mailbox.granted, XMAS_CATCHUP_ID] } };
+  }
+  return r;
+}
+
 // ───────────────────────── 게임에서 쓰는 창구(플랫폼 저장소) ─────────────────────────
 const browserStore = (): Store => platformStore;
 
@@ -1458,9 +1516,10 @@ export const Progress = {
   syncMail(now: number, dev = false) {
     const p = this.load();
     const b = backfillClearGifts(p, now);
-    const r = syncCampaigns(b.progress, activeCampaigns(dev), now);
+    const x = PLATFORM === 'ios' ? grantXmasCatchup(b.progress, now).progress : b.progress; // iOS 크리스마스 출석 보정(1회)
+    const r = syncCampaigns(x, activeCampaigns(dev), now);
     const box = pruneMailbox(r.progress.mailbox, now);
-    if (b.progress !== p || r.added.length || box !== r.progress.mailbox) this.save({ ...r.progress, mailbox: box });
+    if (x !== p || r.added.length || box !== r.progress.mailbox) this.save({ ...r.progress, mailbox: box });
     return r.added;
   },
   claimGift: (id: string, now: number) => act((p) => claimOne(p, id, now)),
