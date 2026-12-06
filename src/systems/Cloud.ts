@@ -1,8 +1,9 @@
 import { DEMO, PLATFORM, onStoreWrite, platform, store } from '../platform';
 import { ACCOUNT_KEY, setAccountProvider, wipeLocalData, type AccountProvider, type AccountResult, type AccountState } from './Account';
 import { AppleCancelled, appleCredential } from './appleAuth';
+import { mergeDungeon } from './dungeonState';
 import { CLOUD_KEY, decideSync, ownUploadLanded, paidTxMissing, pickSide, readMeta, saveHash, summarize, type CloudMeta, type SaveSummary } from './cloudSync';
-import { loadProgress, saveProgress, SAVE_KEY } from './Progress';
+import { loadProgress, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
 
 // 클라우드 저장 1단계(2026-11-21, docs/CLOUD.md): Firebase 익명 로그인(= 게스트 UID) + Firestore users/{uid}에 진행 저장.
 // - 설정 값(VITE_FIREBASE_*)이 없거나 토스·데모 빌드면 꺼짐 → 지금처럼 기기에만 저장.
@@ -404,8 +405,11 @@ async function autoResolve(remote: RemoteDoc, m: CloudMeta | null): Promise<void
   const chosen = side === 'local' ? local : rp;
   const other = side === 'local' ? rp : local;
   queueRedeliver(paidTxMissing(chosen, other));
-  if (side === 'local') await upload(remote.rev);
-  else applyRemote(remote);
+  // 던전 기록은 두 저장을 합친다(1.0.9): 같은 날 횟수 큰 쪽·해금 팝업 본 것 합집합 — 고르지 않은 쪽 기기에서 한 판을 다시 하거나 팝업이 또 뜨지 않게
+  if (side === 'local') {
+    saveProgress(store, { ...local, dungeon: mergeDungeon(local.dungeon, rp.dungeon) });
+    await upload(remote.rev);
+  } else applyRemote(remote, local);
 }
 
 function backupSide(b: { from: 'server' | 'device'; text: string; rev: number }): void {
@@ -457,8 +461,9 @@ function parseSave(text: string) {
   return loadProgress({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) });
 }
 
-function applyRemote(remote: RemoteDoc): void {
-  const p = parseSave(remote.save);
+function applyRemote(remote: RemoteDoc, mergeWith?: PlayerProgress): void {
+  const r = parseSave(remote.save);
+  const p = mergeWith ? { ...r, dungeon: mergeDungeon(r.dungeon, mergeWith.dungeon) } : r;
   applying = true;
   try {
     store.setItem(BEFORE_KEY, store.getItem(SAVE_KEY) ?? '');

@@ -54,6 +54,8 @@ import { store as platformStore } from '../platform';
 import { claimActivity, claimDailyAttendance, randomCardDragon } from './Activity';
 import { accountXp } from './AccountLevel';
 import { ND_PASS, ndOpen } from '../data/ndPass';
+import { emptyDungeon, sanitizeDungeon, type DungeonState } from './dungeonState';
+import { DUNGEON_ACHIEVEMENTS } from '../data/dungeons';
 
 /** 신규 드래곤 패스(1.0.5): 기간 안 첫 정산이면 이 판 전 경험치로 시작, 신규 드래곤으로 싸운 판은 그 판 경험치의 50%를 추가 포인트로 */
 function ndAfterRun(before: PlayerProgress, after: PlayerProgress, dragonId: DragonId | undefined, now: number): PlayerProgress {
@@ -71,7 +73,7 @@ function ndAfterRun(before: PlayerProgress, after: PlayerProgress, dragonId: Dra
 export const SAVE_KEY = 'dragon-force:progress';
 export const BACKUP_KEY = 'dragon-force:progress:backup';
 export const LEGACY_UNLOCK_KEY = 'dragon-squad:unlockedStage'; // 4단계 해금 저장(그대로 두고 읽기만 함)
-export const SAVE_VERSION = 4; // v1: 5단계 연구소 · v2: 6단계 드래곤 컬렉션 · v3: 6단계 v1.2(카드·정수·조각·루비·장비·특수 스킬·난이도·미션) · v4: 8단계 행동력·선물함
+export const SAVE_VERSION = 5; // v1: 5단계 연구소 · v2: 6단계 드래곤 컬렉션 · v3: 6단계 v1.2(카드·정수·조각·루비·장비·특수 스킬·난이도·미션) · v4: 8단계 행동력·선물함 · v5: 1.0.9 던전
 const MAX_RUN_IDS = 30; // 중복 정산 방지용 최근 전투 기록 개수
 const MAX_TX_IDS = 50; // 중복 요청 방지용 최근 거래 ID
 
@@ -186,6 +188,8 @@ export interface PlayerProgress {
   ndPass: NdPassState;
   /** 스킨(2026-11-23 밤): 가진 스킨 · 장착(계정 공통) · 열쇠 · 이번 주 룰렛 판에서 뽑은 칸 */
   skins: SkinState;
+  /** 던전 3종(1.0.9, 저장 v5): 횟수·장비 단계·최고 기록·연습·해금 팝업·진행 중 판 — src/systems/dungeonState.ts */
+  dungeon: DungeonState;
 }
 
 export interface SkinState {
@@ -243,6 +247,7 @@ export function defaultProgress(now = Date.now()): PlayerProgress {
     rubyPass: { owned: false, claimed: [] },
     ndPass: { id: '', baseXp: 0, bonusXp: 0, claimed: [], pass: false, bahamut: false, pick: null },
     skins: { owned: [], cape: null, trail: null, keys: 0, board: { week: '', picked: [], spins: 0 } },
+    dungeon: emptyDungeon(),
     saveVersion: SAVE_VERSION,
     gold: 0,
     rubies: 0,
@@ -386,6 +391,7 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
     stamina: sanitizeStamina(raw.stamina, nowMs),
     mailbox: sanitizeMailbox(raw.mailbox),
     shopLog: strs(raw.shopLog, 300),
+    dungeon: sanitizeDungeon(raw.dungeon),
     skins: (() => {
       const rk = (raw.skins ?? {}) as Partial<SkinState>;
       const owned = strs(rk.owned, 200).filter((id) => !!skinDef(id));
@@ -508,6 +514,10 @@ function migrate(raw: Record<string, unknown>): Record<string, unknown> {
     // v3 → v4: 행동력 가득(40), 빈 선물함, 계정 생성 시각 0(=기존 유저).
     // 이미 깬 단계의 최초 클리어 행동력(쉬움 5, 1.0.5에서 20 → 5)은 소급 지급(제작자 확정 2026-11-19 v2.0 0.2) — 접속 때 backfillClearGifts가 넣는다
     r = { ...r, saveVersion: 4, createdAt: 0, stamina: undefined, mailbox: { gifts: [], granted: [], history: [], backfilled: false } };
+  }
+  if (Number(r.saveVersion) < 5) {
+    // v4 → v5(1.0.9): 던전 칸 빈 값. 이미 조건을 채운 던전은 첫 로비에서 해금 팝업 하나로 안내(seenUnlock 빈 목록)
+    r = { ...r, saveVersion: 5, dungeon: undefined };
   }
   return r;
 }
@@ -738,8 +748,12 @@ export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress
     'kills-10000': p.lifetime.normalKills >= 10000,
     'collector-3': owned >= 3,
     'rift-easy': riftCleared(p) >= 10,
+    // 1.0.9 던전 업적(기획서 v0.3 8절)
+    'dg-sky-s': p.dungeon?.best.level === 'S',
+    'dg-forge5-s': p.dungeon?.best.equip['5'] === 'S',
+    'dg-rune-5': (p.dungeon?.best.rune ?? 0) >= 5,
   };
-  const got = ACHIEVEMENTS.filter((a) => done[a.id] && !p.claimed.includes(a.id)).map((a) => ({ id: a.id, text: a.text, rubies: a.rubies }));
+  const got = [...ACHIEVEMENTS, ...DUNGEON_ACHIEVEMENTS].filter((a) => done[a.id] && !p.claimed.includes(a.id)).map((a) => ({ id: a.id, text: a.text, rubies: a.rubies }));
   if (got.length === 0) return { progress: p, rewards: [] };
   return {
     rewards: got,
@@ -1178,6 +1192,8 @@ export function claimMission(p: PlayerProgress, missionId: string, now: number, 
   if (missionProgress(p, m, now) < m.goal) return fail('progress');
   const rw = m.reward;
   let next: PlayerProgress = { ...p, gold: p.gold + (rw.gold ?? 0), rubies: p.rubies + (rw.rubies ?? 0) };
+  // 행동력 보상(1.0.9 주간 던전 미션): 들고 있을 수 있는 최대(100)까지
+  if (rw.stamina) next = { ...next, stamina: { ...next.stamina, value: Math.min(STAMINA.hold, next.stamina.value + rw.stamina) } };
   const cardDragon = rw.pickCards ? randomCardDragon(p, rng) : undefined;
   if (rw.pickCards && cardDragon) next = addCards(next, cardDragon, rw.pickCards);
   const fragmentDragon = rw.randomFragments ? randomFragmentDragon(rng) : undefined;

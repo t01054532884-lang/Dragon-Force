@@ -22,7 +22,7 @@ const PERIOD_LABEL = { daily: '일일', weekly: '주간', monthly: '월간', eve
 const bundleText = (b: RewardBundle) =>
   b.gold ? `🪙 ${b.gold.toLocaleString()}G` : b.rubies ? `루비 ${b.rubies.toLocaleString()}` : b.fragments ? `${DRAGONS[b.fragments.dragonId].short} 조각 ${b.fragments.count}` : '';
 const missionReward = (m: MissionDef) =>
-  [m.reward.gold && `🪙 ${m.reward.gold}G`, m.reward.rubies && `루비 ${m.reward.rubies}`, m.reward.pickCards && `랜덤 카드 ${m.reward.pickCards}장`, m.reward.randomFragments && `랜덤 조각 ${m.reward.randomFragments}개`]
+  [m.reward.gold && `🪙 ${m.reward.gold}G`, m.reward.rubies && `루비 ${m.reward.rubies}`, m.reward.pickCards && `랜덤 카드 ${m.reward.pickCards}장`, m.reward.randomFragments && `랜덤 조각 ${m.reward.randomFragments}개`, m.reward.stamina && `⚡ 행동력 ${m.reward.stamina}`]
     .filter(Boolean)
     .join(' + ');
 
@@ -425,6 +425,7 @@ function missionItems(m: MissionDef): RewardItem[] {
   const out: RewardItem[] = [];
   if (m.reward.gold) out.push({ image: 'ui-gold', emoji: '🪙', label: '골드', amount: `+${m.reward.gold.toLocaleString()}` });
   if (m.reward.rubies) out.push({ image: 'ui-ruby', emoji: '💎', label: '루비', amount: `+${m.reward.rubies}`, grade: 'rare' });
+  if (m.reward.stamina) out.push({ emoji: '⚡', label: '행동력', amount: `+${m.reward.stamina}` });
   if (m.period === 'daily') out.push({ emoji: '⭐', label: '활동 점수', amount: '+20' });
   return out;
 }
@@ -433,7 +434,7 @@ function missionItems(m: MissionDef): RewardItem[] {
 function missionIcon(m: MissionDef): { image: string; emoji: string; amount: string } {
   const r = m.reward;
   if (!r.gold && !r.rubies && !r.pickCards && !r.randomFragments) return { image: '', emoji: '⭐', amount: '활동 +20' };
-  const many = [r.gold, r.rubies, r.pickCards, r.randomFragments].filter(Boolean).length > 1 ? '+' : '';
+  const many = [r.gold, r.rubies, r.pickCards, r.randomFragments, r.stamina].filter(Boolean).length > 1 ? '+' : '';
   if (r.rubies) return { image: 'ui-ruby', emoji: '💎', amount: `${r.rubies}${many}` };
   if (r.gold) return { image: 'ui-gold', emoji: '🪙', amount: `${r.gold}${many}` };
   if (r.pickCards) return { image: 'ui-card', emoji: '🃏', amount: `${r.pickCards}장${many}` };

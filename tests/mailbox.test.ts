@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { claimAll, claimOne, grantClearGift, pendingCount, pendingGifts, pruneMailbox, spendStamina, syncCampaigns, addGift, type Campaign, type Gift } from '../src/systems/Mailbox';
-import { backfillClearGifts, defaultProgress, loadProgress, SAVE_KEY, settleRun, type PlayerProgress, type Store } from '../src/systems/Progress';
+import { backfillClearGifts, defaultProgress, loadProgress, SAVE_KEY, SAVE_VERSION, settleRun, type PlayerProgress, type Store } from '../src/systems/Progress';
 import { STAMINA } from '../src/systems/Stamina';
 import { activeCampaigns } from '../src/data/campaigns';
 
@@ -120,7 +120,7 @@ describe('행동력 입장·저장', () => {
   it('v3 저장 → v4: 행동력 40, 빈 선물함, 지난 최초 클리어는 접속 때 소급 1회(v2.0 확정)', () => {
     const v3 = { saveVersion: 3, gold: 50, rubies: 7, difficulty: { easy: { unlocked: [1, 2, 3], cleared: [1, 2], claimed: [] } } };
     const p = loadProgress(mem({ [SAVE_KEY]: JSON.stringify(v3) }));
-    expect(p.saveVersion).toBe(4);
+    expect(p.saveVersion).toBe(SAVE_VERSION);
     expect(p.stamina.value).toBe(40);
     expect(p.mailbox.gifts).toEqual([]);
     expect(p.createdAt).toBe(0);

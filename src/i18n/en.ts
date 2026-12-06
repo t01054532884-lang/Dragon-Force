@@ -2447,5 +2447,21 @@ export const EN: Record<string, string> = {
  "보스 HP 70%·40%에서 범위 공격(안전지대 있음)": "Boss area attacks at 70% & 40% HP (safe zone included)",
  "3페이즈 최종보스 · 엘리트 지연 2차 공격": "3-phase final boss · Elites strike twice with a delay",
  "천공 균열 지대 정복(쉬움 21~30단계)": "Conquer the Sky Rift (Easy Stages 21–30)",
- "{0} · 천공 균열 지대 {1}/{2}": "{0} \u00b7 Sky Rift {1}/{2}"
+ "{0} · 천공 균열 지대 {1}/{2}": "{0} \u00b7 Sky Rift {1}/{2}",
+ "레벨업 던전": "Level-Up Dungeon",
+ "용의 하늘길": "Dragon Skyway",
+ "하루 5번, 출격 드래곤 카드를 받아요": "5 times a day, earn cards for your deployed dragon",
+ "장비 던전": "Gear Dungeon",
+ "대장간 담금질": "Forge Tempering",
+ "하루 3번, 고른 부위의 장비를 받아요": "3 times a day, earn gear for the slot you pick",
+ "룬 던전": "Rune Dungeon",
+ "룬 찾기": "Rune Hunt",
+ "한 주에 한 번, 룬 조각을 받아요": "Once a week, earn rune shards",
+ "던전 10회 입장": "Enter dungeons 10 times",
+ "용의 하늘길 S 등급": "Dragon Skyway S rank",
+ "대장간 담금질 5단계 S 등급": "Forge Tempering Tier 5 S rank",
+ "룬 찾기 5번 모두 맞히기": "Rune Hunt: find it all 5 times",
+ "카드 획득": "Earn cards",
+ "장비 획득": "Earn gear",
+ "룬 조각 획득": "Earn rune shards"
 };
