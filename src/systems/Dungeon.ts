@@ -31,10 +31,9 @@ export const dungeonUnlocked = (p: PlayerProgress, id: DungeonId) => {
   const u = DUNGEONS[id].unlock;
   return p.difficulty[u.difficulty].cleared.includes(u.stage);
 };
-export const unlockText = (id: DungeonId) => {
-  const u = DUNGEONS[id].unlock;
-  return `${u.difficulty === 'easy' ? '쉬움' : u.difficulty === 'hard' ? '어려움' : '매우 어려움'} ${u.stage}단계를 깨면 열려요`;
-};
+/** 잠김 안내(영어 사전에 그대로 들어가게 문장 통째로 — 해금 조건을 바꾸면 같이) */
+const UNLOCK_TEXT: Record<DungeonId, string> = { level: '쉬움 20단계를 깨면 열려요', equip: '어려움 20단계를 깨면 열려요', rune: '매우 어려움 10단계를 깨면 열려요' };
+export const unlockText = (id: DungeonId) => UNLOCK_TEXT[id];
 
 /**
  * 날짜가 바뀌었으면 횟수를 0으로, 장비 던전이 막 열렸으면 연 시각을 적는다. 바뀐 게 없으면 같은 객체.

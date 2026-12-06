@@ -23,6 +23,8 @@ import { playMusic, preloadMusic, refreshMusic } from '../systems/Music';
 import { altar, iconTile, plate, tabs, topBar, torch, wingBanner } from '../ui/kit2';
 import { COLOR, css, TYPE } from '../ui/theme';
 import { giftAlert } from '../ui/giftFx';
+import { Dungeons, dungeonUnlocked, pendingDungeonUnlocks, totalRunsLeft, unlockText } from '../systems/Dungeon';
+import { DUNGEONS, type DungeonId } from '../data/dungeons';
 import { bundleItems, difficultyUnlock, openSmallChest, rewardPopup } from '../ui/celebrate';
 import { openStaminaShop } from '../ui/staminaShop';
 import { account, shortId } from '../systems/Account';
@@ -128,6 +130,8 @@ export class LobbyScene extends Phaser.Scene {
     // 테스터 링크(?dev=1, 웹만): 로비에 올 때마다 루비·골드 20,000 이상 + 만든 단계 전부 열기
     if (devQuery()) Progress.devBoost(STAGES.map((st) => st.id));
     Progress.syncMail(now, dev); // 운영자 캠페인·지난 최초 클리어 소급 → 선물함, 오래된 선물 정리
+    // 던전(1.0.9): 날짜 갱신 + 앱을 끄느라 못 끝낸 판 정리(룬 찾기는 맞힌 만큼, 나머지는 위로 보상)
+    const dgTick = Dungeons.tick(now);
     const p = Progress.load();
     const curDiff: Difficulty = this.devDiff ?? p.selectedDifficulty;
     const dp = p.difficulty[curDiff];
@@ -320,11 +324,15 @@ export class LobbyScene extends Phaser.Scene {
       const g = tossGrowth;
       iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => g.openLeaderboard() });
     }
-    const startBtn: KitButton = button(this, 360, 1088, 420, 80, this.lobbyTut ? '게임 시작' : !s ? '준비 중' : !isOpen ? '잠김' : '전투 시작', go, {
-      kind: 'cta', size: 36, icon: canGo || this.lobbyTut ? 'ic-swords' : undefined, sub: this.lobbyTut ? '쉬움 1단계 · 행동력 0' : canGo ? `${DIFFICULTY_LABEL[curDiff]} · 행동력 ${this.devDiff ? 0 : STAMINA.entryCost}` : undefined,
+    // 1.0.9 던전 칸(기획서 v0.3 2-1): 전투 시작 (275,1088) 350×80 · 던전 (532,1088) 140×80. 로비 튜토리얼 중에는 예전 배치
+    const withDungeon = !this.lobbyTut;
+    const startBtn: KitButton = button(this, withDungeon ? 275 : 360, 1088, withDungeon ? 350 : 420, 80, this.lobbyTut ? '게임 시작' : !s ? '준비 중' : !isOpen ? '잠김' : '전투 시작', go, {
+      kind: 'cta', size: withDungeon ? 34 : 36, icon: canGo || this.lobbyTut ? 'ic-swords' : undefined, sub: this.lobbyTut ? '쉬움 1단계 · 행동력 0' : canGo ? `${DIFFICULTY_LABEL[curDiff]} · 행동력 ${this.devDiff ? 0 : STAMINA.entryCost}` : undefined,
     });
     startBtn.setEnabled(canGo);
     if (canGo) this.tweens.add({ targets: startBtn.root, scale: 1.03, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.InOut' });
+    if (withDungeon) this.dungeonButton(p, now);
+    if (dgTick.resolved) this.time.delayedCall(300, () => this.toast('지난 던전 판의 보상을 받았어요'));
 
     // ── 하단 탭
     navBar(this, navTabsWithAlerts('lobby'), 'lobby', (k) => {
@@ -337,7 +345,7 @@ export class LobbyScene extends Phaser.Scene {
     if (cloud.conflict) this.openCloudChoice();
     else if (this.lobbyTut) this.drawLobbyTutorial(startBtn); // 튜토리얼 중엔 로비 팝업 없음
     else {
-      this.maybeUnlockPopup(() => this.maybeRuneGiftPopup(() => this.maybeLevelPromo(() => this.maybeNdPassPopup(() => this.maybeAttendancePopup()))));
+      this.maybeUnlockPopup(() => this.maybeRuneGiftPopup(() => this.maybeDungeonPopup(() => this.maybeLevelPromo(() => this.maybeNdPassPopup(() => this.maybeAttendancePopup())))));
       const watch = () => {
         if (cloud.conflict && this.scene.isActive()) this.openCloudChoice();
       };
@@ -502,6 +510,52 @@ export class LobbyScene extends Phaser.Scene {
     m.body(button(this, -140, 270, 240, 72, '닫기', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
     m.body(button(this, 140, 270, 240, 72, '선물함 가기', () => { m.close(); this.scene.start('gifts'); }, { kind: 'growth', size: TYPE.caption }).root);
     m.box.once('destroy', then);
+  }
+
+  /** 던전 칸(1.0.9): 성 아이콘 + "던전" + 남은 n회(열린 던전 합). 남은 게 있으면 빨간 점, 하나도 안 열렸으면 잠김 안내 */
+  private dungeonButton(p: ReturnType<typeof Progress.load>, now: number): void {
+    const open = (['level', 'equip', 'rune'] as DungeonId[]).some((id) => dungeonUnlocked(p, id));
+    const left = open ? totalRunsLeft(p, now) : 0;
+    const icon = this.textures.exists('ic-dungeon') ? 'ic-dungeon' : undefined;
+    const b = button(this, 532, 1088, 140, 80, open ? '던전' : '던전 🔒', () => {
+      if (open) this.scene.start('dungeon');
+      else this.toast(unlockText('level'));
+    }, { kind: 'magic', size: 24, icon, sub: open ? `남은 ${left}회` : '쉬움 20단계', alert: open && left > 0 });
+    if (!open) b.root.setAlpha(0.85);
+  }
+
+  /**
+   * 던전 해금 팝업(1.0.9 기획서 v0.3 5절): 열렸는데 아직 안 본 던전이 있으면 로비에서 한 번. 띄우는 순간 저장(닫기 전에 꺼져도 다시 안 뜸).
+   * 여러 개가 한꺼번이면(업데이트 직후) 한 팝업에 목록. 난이도 해금 축하·선물함 알림 다음.
+   */
+  private maybeDungeonPopup(then: () => void): void {
+    if (DEMO) return then();
+    const ids = pendingDungeonUnlocks(Progress.load());
+    if (!ids.length) return then();
+    Dungeons.markSeen(ids);
+    playSfx(this, 'sfx-reward-rare');
+    const one = ids.length === 1;
+    const m = modal(this, 660, one ? 640 : 520 + ids.length * 110, one ? `${DUNGEONS[ids[0]].name}이 열렸어요!` : `던전 ${ids.length}곳이 열렸어요!`, { closeOnBackdrop: true, ribbonColor: 0x7b3fe4, depth: 900 });
+    let leaving = false;
+    const go = (id?: DungeonId) => {
+      leaving = true;
+      m.close();
+      this.scene.start('dungeon', id ? { focus: id } : {});
+    };
+    const top = one ? -150 : -((ids.length - 1) * 110) / 2 - 60;
+    ids.forEach((id, i) => {
+      const y = top + i * 110;
+      const art = `dg-card-${id}`;
+      if (this.textures.exists(art)) m.body(this.add.image(-230, y, art).setDisplaySize(one ? 150 : 96, one ? 150 : 96));
+      else m.body(this.add.text(-230, y, id === 'level' ? '🐉' : id === 'equip' ? '⚒' : '🔮', { fontSize: one ? '96px' : '64px' }).setOrigin(0.5));
+      m.body(text(this, -150, y - (one ? 22 : 18), DUNGEONS[id].name, one ? TYPE.heading : TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
+      m.body(text(this, -150, y + (one ? 26 : 20), DUNGEONS[id].blurb, TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
+    });
+    const by = one ? 200 : top + ids.length * 110 + 60;
+    m.body(text(this, 0, by - 70, '처음 한 번은 행동력 없이 연습할 수 있어요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5));
+    m.body(button(this, -140, by, 240, 72, '나중에', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
+    m.body(button(this, 140, by, 240, 72, '바로 가기', () => go(one ? ids[0] : undefined), { kind: 'magic', size: TYPE.caption }).root);
+    m.box.once('destroy', () => { if (!leaving) then(); });
   }
 
   /** 로비 "패스" → 드래곤 패스 / 루비 패스 고르기(2026-11-26 제작자) */
