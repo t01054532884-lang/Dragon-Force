@@ -1441,6 +1441,9 @@ export function mergeSides(chosen: PlayerProgress, other: PlayerProgress): Playe
     const ce = r.events[EV.id] ?? { ...oe, battles: 0, spinsUsed: 0, milestones: [], attendance: [] };
     r = setEvent(r, { ...ce, attendance: [...new Set([...ce.attendance, ...oe.attendance])] });
   }
+  // 행동력 무료 충전 기록(`stamina-free@날짜#n`)은 두 쪽 합집합 → 많이 쓴 쪽 횟수(1.0.9)
+  const freeSt = other.shopLog.filter((x) => x.startsWith('stamina-free@') && !r.shopLog.includes(x));
+  if (freeSt.length) r = { ...r, shopLog: [...r.shopLog, ...freeSt].slice(-300) };
   if (other.mailbox.granted.includes(XMAS_CATCHUP_ID) && !r.mailbox.granted.includes(XMAS_CATCHUP_ID)) {
     const unclaimed = other.mailbox.gifts.some((x) => x.id === XMAS_CATCHUP_ID && !x.claimedAt);
     if (!unclaimed) r = { ...r, mailbox: { ...r.mailbox, granted: [...r.mailbox.granted, XMAS_CATCHUP_ID] } };
