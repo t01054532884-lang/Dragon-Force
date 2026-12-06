@@ -65,19 +65,19 @@ export class ForgeScene extends MiniGameScene {
     this.waiting = false;
     this.dots = [];
     this.cameras.main.setBackgroundColor(0x2a1a14);
-    if (this.textures.exists('dg-forge-bg')) this.add.image(360, 640, 'dg-forge-bg').setDisplaySize(720, 1600);
+    if (this.textures.exists('dg-forge-bg')) this.add.image(360, 0, 'dg-forge-bg').setOrigin(0.5, 0).setScale(Math.max(1, (this.scale.height + 20) / 1290));
     else {
       const g = this.add.graphics();
       g.fillGradientStyle(0x3b2318, 0x3b2318, 0x120a08, 0x120a08, 1).fillRect(0, -200, 720, 1700);
       g.fillStyle(0xff7a1a, 0.18).fillCircle(360, 420, 260); // 화덕 불빛
     }
     // 모루 + 달군 칼날
-    if (this.textures.exists('dg-anvil')) this.add.image(360, 560, 'dg-anvil').setDisplaySize(420, 300);
+    if (this.textures.exists('dg-anvil')) this.add.image(360, 640, 'dg-anvil').setDisplaySize(400, 351);
     else {
       this.add.rectangle(360, 600, 380, 70, 0x4a4f5c).setStrokeStyle(5, 0x14161c);
       this.add.rectangle(360, 680, 160, 110, 0x3a3e48).setStrokeStyle(5, 0x14161c);
     }
-    this.blade = this.add.rectangle(360, 548, 260, 26, 0xff8a3a).setStrokeStyle(4, 0x2b1208);
+    this.blade = this.add.rectangle(345, 512, 250, 22, 0xff8a3a).setStrokeStyle(4, 0x2b1208);
     const head = this.add.rectangle(0, 0, 120, 60, 0x6b7280).setStrokeStyle(5, 0x14161c);
     const handle = this.add.rectangle(70, 50, 24, 150, 0x8a5a33).setStrokeStyle(4, 0x2b1208).setAngle(-30);
     this.hammer = this.add.container(470, 380, [handle, head]).setAngle(-25);
@@ -163,7 +163,7 @@ export class ForgeScene extends MiniGameScene {
       this.cameras.main.shake(80, s === 2 ? 0.006 : 0.003);
       const n = s === 2 ? 14 : s === 1 ? 7 : 3;
       for (let i = 0; i < n; i++) {
-        const sp = this.add.circle(360 + Phaser.Math.Between(-60, 60), 540, Phaser.Math.Between(3, 7), s === 2 ? 0xfff3a0 : 0xffa24a).setDepth(6);
+        const sp = this.add.circle(360 + Phaser.Math.Between(-60, 60), 505, Phaser.Math.Between(3, 7), s === 2 ? 0xfff3a0 : 0xffa24a).setDepth(6);
         this.tweens.add({ targets: sp, x: sp.x + Phaser.Math.Between(-160, 160), y: sp.y - Phaser.Math.Between(60, 220), alpha: 0, duration: 420, onComplete: () => sp.destroy() });
       }
       const label = text(this, 360, 470, s === 2 ? '완벽!' : s === 1 ? '좋아요' : '빗나감', TYPE.heading, s === 2 ? 0x7cf29a : s === 1 ? 0xffd23a : 0xff8a80, true, true).setOrigin(0.5).setDepth(7);

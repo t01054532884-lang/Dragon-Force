@@ -2538,5 +2538,6 @@ export const EN: Record<string, string> = {
  "⚡ 5": "⚡ 5",
  "쉬움 20단계를 깨면 열려요": "Clear Easy Stage 20 to unlock",
  "어려움 20단계를 깨면 열려요": "Clear Hard Stage 20 to unlock",
- "매우 어려움 10단계를 깨면 열려요": "Clear Very Hard Stage 10 to unlock"
+ "매우 어려움 10단계를 깨면 열려요": "Clear Very Hard Stage 10 to unlock",
+ "연습 · 무료 1회": "Practice · 1 free"
 };

@@ -25,6 +25,7 @@ import { COLOR, css, TYPE } from '../ui/theme';
 import { giftAlert } from '../ui/giftFx';
 import { Dungeons, dungeonUnlocked, pendingDungeonUnlocks, totalRunsLeft, unlockText } from '../systems/Dungeon';
 import { DUNGEONS, type DungeonId } from '../data/dungeons';
+import { DUNGEON_ICONS, preloadDungeonArt } from '../ui/dungeonUi';
 import { bundleItems, difficultyUnlock, openSmallChest, rewardPopup } from '../ui/celebrate';
 import { openStaminaShop } from '../ui/staminaShop';
 import { account, shortId } from '../systems/Account';
@@ -86,6 +87,7 @@ export class LobbyScene extends Phaser.Scene {
     // 기획자 그림 전체(로비가 첫 화면이라 여기서 한 번 읽으면 다른 화면도 같은 그림을 쓴다)
     preloadArt(this);
     preloadMusic(this, ['bgm-lobby']);
+    preloadDungeonArt(this, DUNGEON_ICONS); // 1.0.9 던전 칸·해금 팝업
     preloadSfx(this, [...UI_SFX_FILES, 'sfx-chest-shake', 'sfx-chest-open']); // 진행도 상자 개봉 + 보상·해금·확인 소리(상점·보상·드래곤 화면이 같이 씀)
   }
 

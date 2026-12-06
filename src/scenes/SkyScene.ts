@@ -71,7 +71,7 @@ export class SkyScene extends MiniGameScene {
     this.running = false;
     this.stripes = [];
     this.cameras.main.setBackgroundColor(0x2a4a7a);
-    if (this.textures.exists('dg-sky-bg')) this.bg = this.add.tileSprite(360, 640, 720, 1600, 'dg-sky-bg');
+    if (this.textures.exists('dg-sky-bg')) this.bg = this.add.tileSprite(360, 640, 720, 1600, 'dg-sky-bg').setTileScale(1, 1);
     else {
       this.bg = null;
       // 임시 그림: 하늘 그라데이션 + 구름 줄무늬(그림을 받기 전)

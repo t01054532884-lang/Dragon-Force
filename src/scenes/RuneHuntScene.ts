@@ -10,7 +10,7 @@ import { eventRng } from '../systems/Progress';
 import { Dungeons } from '../systems/Dungeon';
 
 const SLOT_X = [180, 360, 540];
-const CUP_Y = 700;
+const CUP_Y = 875; // 탁자 그림(dg-rune-table)의 탁자 윗면 높이
 
 /** 라운드 r의 섞기(판 씨앗으로 정해짐 — 앱을 다시 켜거나 그 라운드를 다시 보여 줘도 같음): 룬이 처음 들어가는 칸 + 맞바꿀 칸 쌍 */
 export function huntRound(seed: number, round: number): { start: number; swaps: [number, number][] } {
@@ -76,12 +76,12 @@ export class RuneHuntScene extends MiniGameScene {
     this.cups = [];
     this.slotOf = [0, 1, 2];
     this.cameras.main.setBackgroundColor(0x1f1630);
-    if (this.textures.exists('dg-rune-table')) this.add.image(360, 640, 'dg-rune-table').setDisplaySize(720, 1600);
+    if (this.textures.exists('dg-rune-table')) this.add.image(360, 0, 'dg-rune-table').setOrigin(0.5, 0).setScale(Math.max(1, (this.scale.height + 20) / 1290));
     else {
       const g = this.add.graphics();
       g.fillGradientStyle(0x2c1f47, 0x2c1f47, 0x120c1e, 0x120c1e, 1).fillRect(0, -200, 720, 1700);
-      g.fillStyle(0x5a3a22, 1).fillRoundedRect(40, 640, 640, 260, 30); // 탁자
-      g.lineStyle(6, 0x2b1a0e, 1).strokeRoundedRect(40, 640, 640, 260, 30);
+      g.fillStyle(0x5a3a22, 1).fillRoundedRect(40, 780, 640, 260, 30); // 탁자
+      g.lineStyle(6, 0x2b1a0e, 1).strokeRoundedRect(40, 780, 640, 260, 30);
       g.fillStyle(0x7b3fe4, 0.12).fillCircle(360, 560, 300);
     }
     const sp = SPECIALS.find((s) => s.id === this.run.rune);
@@ -93,7 +93,7 @@ export class RuneHuntScene extends MiniGameScene {
     this.rune = this.add.container(SLOT_X[1], CUP_Y + 40, [glow, icon]).setDepth(4).setVisible(false);
     for (let i = 0; i < 3; i++) {
       const parts: Phaser.GameObjects.GameObject[] = [];
-      if (this.textures.exists('dg-cup')) parts.push(this.add.image(0, 0, 'dg-cup').setDisplaySize(170, 170));
+      if (this.textures.exists('dg-cup')) parts.push(this.add.image(0, 0, 'dg-cup').setDisplaySize(180, 139));
       else {
         // 임시 그림: 뒤집힌 금속 그릇
         const g = this.add.graphics();
@@ -109,8 +109,9 @@ export class RuneHuntScene extends MiniGameScene {
       c.on('pointerup', () => this.pick(i));
       this.cups.push(c);
     }
+    this.add.rectangle(360, 215, 720, 170, 0x0b0d17, 0.55); // 글자 뒤 어두운 띠(배경 그림 위에서 읽히게)
     this.hud = text(this, 360, 170, '', TYPE.heading, COLOR.text, true, true).setOrigin(0.5);
-    this.msg = text(this, 360, 1000, '', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setAlign('center');
+    this.msg = text(this, 360, 1110, '', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setAlign('center');
     text(this, 360, 260, `이번 판의 룬: ${this.runeName()}`, TYPE.caption, 0xc9b6ff, true, true).setOrigin(0.5);
     this.drawHud();
   }

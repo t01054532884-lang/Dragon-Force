@@ -14,7 +14,7 @@ import { COLOR, TYPE } from '../ui/theme';
 import { gameNow } from '../ui/widgets';
 import { showStaminaShort } from '../ui/entry';
 import { formatLeft } from '../systems/Stamina';
-import { preloadDungeonArt } from '../ui/dungeonUi';
+import { DUNGEON_ICONS, preloadDungeonArt } from '../ui/dungeonUi';
 
 const SCENE_OF: Record<DungeonId, string> = { level: 'dg-sky', equip: 'dg-forge', rune: 'dg-rune' };
 const EMOJI: Record<DungeonId, string> = { level: '🐉', equip: '⚒', rune: '🔮' };
@@ -47,7 +47,7 @@ export class DungeonScene extends Phaser.Scene {
 
   preload(): void {
     preloadArt(this);
-    preloadDungeonArt(this);
+    preloadDungeonArt(this, DUNGEON_ICONS);
   }
 
   create(): void {
@@ -89,7 +89,7 @@ export class DungeonScene extends Phaser.Scene {
     const art = `dg-card-${id}`;
     if (this.textures.exists(art)) add(this.add.image(130, y, art).setDisplaySize(170, 170)).setAlpha(open ? 1 : 0.45);
     else add(this.add.text(130, y, EMOJI[id], { fontSize: '110px' }).setOrigin(0.5)).setAlpha(open ? 1 : 0.45);
-    if (id === 'level' && this.textures.exists(`portrait-${p.selectedDragonId}`)) add(this.add.image(180, y + 55, `portrait-${p.selectedDragonId}`).setDisplaySize(64, 64));
+    if (id === 'level' && !this.textures.exists(art) && this.textures.exists(`portrait-${p.selectedDragonId}`)) add(this.add.image(180, y + 55, `portrait-${p.selectedDragonId}`).setDisplaySize(64, 64));
     add(text(this, 236, y - 70, def.name, TYPE.heading, open ? COLOR.gold : COLOR.textDim, true, true).setOrigin(0, 0.5));
     add(text(this, 236, y - 30, `「${def.game}」 · ${def.reward}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
     if (!open) {
@@ -110,11 +110,11 @@ export class DungeonScene extends Phaser.Scene {
       add(text(this, 600, y - 92, '새로 열림', 17, COLOR.text, true, true).setOrigin(0.5));
     }
     const practice = canPractice(p, id);
-    const b = button(this, 590, y + 60, 150, 64, practice ? '연습' : '입장', () => this.tryEnter(id, practice), {
-      kind: practice ? 'growth' : 'magic', size: TYPE.caption, sub: practice ? '무료 1회' : undefined,
-    });
+    // 입장(행동력) + 처음 한 번은 위에 작은 '연습 · 무료 1회'(연습을 건너뛰고 바로 들어가도 됨)
+    const b = button(this, 590, y + 60, 150, 64, '입장', () => this.tryEnter(id, false), { kind: 'magic', size: TYPE.caption });
     add(b.root);
-    b.setEnabled(practice || left > 0);
+    b.setEnabled(left > 0);
+    if (practice) add(button(this, 590, y - 18, 150, 50, '연습 · 무료 1회', () => this.tryEnter(id, true), { kind: 'growth', size: 17 }).root);
     if (this.focus === id && id !== 'equip') this.tweens.add({ targets: b.root, scale: 1.08, yoyo: true, repeat: 3, duration: 380 });
   }
 

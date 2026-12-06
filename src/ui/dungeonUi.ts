@@ -14,7 +14,20 @@ import { playSfx, preloadSfx, UI_SFX_FILES } from '../systems/Sfx';
 import { playMusic } from '../systems/Music';
 
 /** 던전 그림(받으면 public/art/dungeon/에 넣고 여기에 적는다 — 없으면 도형 임시 그림) */
-export const DUNGEON_ART: Record<string, string> = {};
+// 2026-12-06 Higgsfield nano_banana_2 1k 초안 9장(13.5크레딧), 원본 art-src/dungeon-1206/ — 배경 제거·크기 줄임
+export const DUNGEON_ART: Record<string, string> = {
+  'ic-dungeon': 'ic-dungeon.webp',
+  'dg-card-level': 'dg-card-level.webp',
+  'dg-card-equip': 'dg-card-equip.webp',
+  'dg-card-rune': 'dg-card-rune.webp',
+  'dg-sky-bg': 'dg-sky-bg.webp',
+  'dg-forge-bg': 'dg-forge-bg.webp',
+  'dg-anvil': 'dg-anvil.webp',
+  'dg-cup': 'dg-cup.webp',
+  'dg-rune-table': 'dg-rune-table.webp',
+};
+/** 로비·던전 목록에서 쓰는 작은 그림 */
+export const DUNGEON_ICONS = ['ic-dungeon', 'dg-card-level', 'dg-card-equip', 'dg-card-rune'];
 /** 미니게임에서 쓰는 기존 효과음(기획서 10절: 섞기 = 카드 넘김, 맞힘 = 보석, 꽝 = 패배) */
 export const MINI_SFX = ['sfx-card-flip', 'sfx-gem', 'sfx-gem-big', 'sfx-defeat', 'sfx-hit', 'sfx-player-hit', 'sfx-ui-tap', 'sfx-victory', 'sfx-reward', 'sfx-upgrade'];
 
