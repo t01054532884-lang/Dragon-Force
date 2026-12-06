@@ -8,6 +8,7 @@ import type Phaser from 'phaser';
 import { evoMaterialFor, OFFER_RULES, UPGRADES } from '../data/upgrades';
 import { SKILL10_BOSS_MULT, SKILL10_CROWD_MULT } from '../data/skills10';
 import { MID_EASE } from '../data/stages';
+import { combatPower } from '../data/power';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -32,6 +33,8 @@ export interface BotOpt {
   focus?: number;
   /** 1.0.5 지정 빌드 봇: 이 액티브들만 얻고 강화(그 밖의 액티브는 안 받음), 짝 패시브는 고름 */
   build?: string[];
+  /** 1.0.9: 이 전투력이 되도록 공격력·체력을 같은 비율로 올림(권장 전투력 영웅 흉내 — CP ∝ (A·H 배율)^1.1) */
+  cp?: number;
 }
 
 export function installBot(game: Phaser.Game): void {
@@ -66,9 +69,18 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
   const step = () => {
     t += 16.667;
     g.headlessStep(t, 16.667);
+    // 화면을 그리지 않으면 카메라 보이는 범위(worldView)가 0×0으로 남아 "화면 안 적"을 노리는 필살기가 아무도 못 맞힘(1.0.9 발견 — 이전 봇 기록은 필살기 피해가 빠진 값)
+    s.cameras.main.preRender();
   };
   if (opt.hazards === false) s.mapHazardsOff = true;
   s.revived = true; // 광고 부활 창(1.0.2)을 건너뛰고 바로 쓰러짐 처리(창에서 멈추지 않게, 2026-11-26)
+  let cpK = 1;
+  if (opt.cp) {
+    cpK = Math.pow(opt.cp / combatPower(s.stats.attack, s.stats.maxHp, s.stats.speed, 0), 1 / 1.1);
+    s.stats.attack *= cpK;
+    s.stats.maxHp *= cpK;
+    s.hp = s.stats.maxHp;
+  }
   if (opt.atk) s.stats.attack *= opt.atk;
   if (opt.hp) {
     s.stats.maxHp *= opt.hp;
@@ -94,9 +106,13 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
   let lastLevel = 1;
   // 1.0.5 전투 스킬 10종 측정(기획서 1·5-3절): 보스 등장 순간 레벨·주력 액티브 레벨·진화 수·기본 공격 레벨
   let atBoss: Any = null;
+  // 1.0.9 기획팀: 보스전 필살기 사용 수 · 필살기로 깎인 보스 체력 %(보스 최대 체력 합 기준) — 목표 3번에 약 70~85%
+  let sigAtBoss = 0;
+  const bossSeen = new Set<Any>();
   const snapBoss = () => {
     const L = s.upgradeLevels as Map<string, number>;
     const acts = UPGRADES.filter((u) => u.kind === 'active').map((u) => L.get(u.id) ?? 0).filter((x) => x > 0).sort((a, b) => b - a);
+    sigAtBoss = s.signature.uses;
     atBoss = { sec: Math.round(s.elapsed / 1000), level: s.level, basic: L.get('basic') ?? 0, actives: acts, evolved: [...(s.upgradeLevels as Map<string, number>).keys()].filter((k) => k.startsWith('evo-')).length,
       levels: Object.fromEntries(UPGRADES.filter((u) => u.kind === 'active' || u.kind === 'basic').map((u) => [u.id, L.get(u.id) ?? 0]).filter(([, v]) => (v as number) > 0)),
       evos: [...L.keys()].filter((k) => k.startsWith('evo-')) };
@@ -143,6 +159,7 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
       if (s.mode === 'result') break;
       if (s.mode === 'play') steer(s, opt);
       if (!atBoss && (s.director.bosses?.length ?? 0) > 0) snapBoss();
+      if (atBoss) for (const b of (s.director.bosses ?? []) as Any[]) bossSeen.add(b);
       if (s.level > lastLevel) {
         for (let l = lastLevel + 1; l <= s.level; l++) lv.push([l, Math.round(s.elapsed / 1000)]);
         lastLevel = s.level;
@@ -154,7 +171,7 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
       g.loop.wake();
       const sec = (x: number | null | undefined) => (x == null ? null : Math.round(x / 1000));
       resolve({
-        stage: opt.stage, dragon: opt.dragon ?? 'red', seed: opt.seed ?? 1, atk: opt.atk ?? 1,
+        stage: opt.stage, dragon: opt.dragon ?? 'red', seed: opt.seed ?? 1, atk: opt.atk ?? 1, cp: opt.cp, cpK: +cpK.toFixed(3),
         clear: d.record.bossKillMs != null, end: d.phase, sec: sec(s.elapsed), level: s.level, hp: Math.round(s.hp),
         kills: s.normalKills, coinGold: s.coinGold, drops: s.itemLog.drop, picks: s.itemLog.pick,
         waveEnd: d.record.waveEndAt.map(sec), eliteAt: d.record.eliteSpawnAt.map(sec), eliteKill: d.record.eliteKillMs.map(sec),
@@ -166,6 +183,8 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
         evoTimes,
         evolvedEnd: [...(s.upgradeLevels as Map<string, number>).keys()].filter((k) => k.startsWith('evo-')).length,
         passives: Object.fromEntries(UPGRADES.filter((u) => u.kind === 'passive').map((u) => [u.id, (s.upgradeLevels as Map<string, number>).get(u.id) ?? 0]).filter(([, v]) => (v as number) > 0)),
+        bossUlt: atBoss ? s.signature.uses - sigAtBoss : 0,
+        bossUltPct: bossSeen.size ? +((100 * ((s.bossDmgLog as Record<string, number>).signature ?? 0)) / [...bossSeen].reduce((a, b) => a + (b.maxHp ?? 0), 0)).toFixed(1) : null,
         sigUses: s.signature.uses, sigDmg: Math.round(s.dmgLog.signature ?? 0), dmg: Math.round(Object.values(s.dmgLog as Record<string, number>).reduce((a, b) => a + b, 0)),
       });
       return;

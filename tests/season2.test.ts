@@ -44,7 +44,7 @@ describe('21~30단계 데이터', () => {
     expect(rankHpMult(st(30), 'boss')).toBe(2.0);
     expect(rankHpMult(st(21), 'boss')).toBe(1.3);
   });
-  it('권장 전투력 쉬움 3,096 … 3,960 · 어려움 = 쉬움 기준 × 2.0 × 1.2 · 매우 어려움 = 어려움 × 1.05, 세 난이도 모두 30단계', () => {
+  it('권장 전투력 쉬움 3,096 … 3,960 · 어려움 21~40 = 6,000 + 60×(단계−20)(1.0.9 완화) · 매우 어려움 = 어려움 × 1.05, 세 난이도 모두 30단계', () => {
     expect(recommendedCp(20, 'easy')).toBe(3000);
     expect(recommendedCp(21, 'easy')).toBe(3096);
     expect(recommendedCp(25, 'easy')).toBe(3480);
@@ -52,8 +52,14 @@ describe('21~30단계 데이터', () => {
     expect(maxStage('easy')).toBe(30);
     expect(maxStage('hard')).toBe(30);
     expect(maxStage('extreme')).toBe(30);
-    expect(recommendedCp(21, 'hard')).toBe(6192);
-    expect(recommendedCp(30, 'hard')).toBe(7920);
+    expect(recommendedCp(21, 'hard')).toBe(6060);
+    expect(recommendedCp(25, 'hard')).toBe(6300);
+    expect(recommendedCp(30, 'hard')).toBe(6600);
+    expect(recommendedCp(40, 'hard')).toBe(7200);
+    expect(recommendedCp(21, 'extreme')).toBe(6363);
+    expect(recommendedCp(30, 'extreme')).toBe(6930);
+    expect(recommendedCp(40, 'extreme')).toBe(7560);
+    expect(recommendedCp(20, 'hard')).toBe(6000); // 1~20은 그대로
     for (let s = 21; s <= 30; s++) expect(recommendedCp(s, 'extreme')).toBeGreaterThan(recommendedCp(s, 'hard'));
   });
   it('30단계 최종보스 3페이즈(66% → 33%)', () => {
@@ -79,5 +85,16 @@ describe('21~30단계 데이터', () => {
     expect(p.difficulty.hard.unlocked).toContain(21);
     expect(p.difficulty.easy.unlocked).not.toContain(22);
     expect(p.difficulty.extreme.unlocked).not.toContain(21);
+  });
+});
+
+describe('필살기 보스 피해(1.0.9 제작자: 3번이면 보스 체력 약 30%)', () => {
+  it('보스에게 한 번 최소 최대 체력 10%, 상한 35%는 그대로', async () => {
+    const { ULT_RULES, ultBossPct, ultCap } = await import('../src/data/signature');
+    expect(ULT_RULES.bossPct).toBe(0.1);
+    expect(ultBossPct(21)).toBe(0.1);
+    expect(ultBossPct(ULT_RULES.bossPctFrom)).toBe(0.1);
+    expect(ultCap('boss', 1000)).toBe(350);
+    expect(ultCap('elite', 1000)).toBe(1000);
   });
 });

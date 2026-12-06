@@ -113,9 +113,17 @@ export const ULT_RULES = {
   bossCapPct: 0.35,
   eliteCapPct: 1,
   cutsceneMs: 3000,
+  /**
+   * 1.0.9 제작자 결정("필살기 3번이면 보스 체력 약 30%"): 보스에게는 한 번에 최소 보스 최대 체력의 10%(위 피해가 더 크면 그대로, 상한 35%).
+   * 엘리트·일반 몹·충전 속도는 그대로. 보스 2마리 단계는 보스마다. bossPctFrom = 적용 시작 단계(1 = 모든 단계·난이도).
+   */
+  bossPct: 0.1,
+  bossPctFrom: 1,
 };
 export const ultCooldown = (id: DragonId): number => (DRAGONS[id].rarity === 'legendary' ? ULT_RULES.legendaryCooldownMs : ULT_RULES.cooldownMs);
 export const ultMult = (id: DragonId): number => ULT_RULES.mult[DRAGONS[id].rarity] ?? 10;
+/** 이 단계에서 필살기가 보스에게 보장하는 최소 피해 비율(1.0.9) */
+export const ultBossPct = (stageId: number): number => (stageId >= ULT_RULES.bossPctFrom ? ULT_RULES.bossPct : 0);
 /** 필살기가 엘리트·보스에게 한 번에 넣는 피해 상한 */
 export const ultCap = (rank: 'normal' | 'elite' | 'boss', maxHp: number): number =>
   rank === 'boss' ? maxHp * ULT_RULES.bossCapPct : rank === 'elite' ? maxHp * ULT_RULES.eliteCapPct : Infinity;

@@ -35,7 +35,7 @@ import { WINTER_2026 } from '../data/events';
 import { gameNow } from '../ui/widgets';
 import { loadout } from '../systems/Loadout';
 import { Signature } from '../systems/Signature';
-import { sigTier } from '../data/signature';
+import { sigTier, ultBossPct } from '../data/signature';
 import type { RuneEffects } from '../data/runes';
 import { DIFFICULTY_LABEL, DIFFICULTY_MULT, DIFFICULTY_REWARD, maxStage, type Difficulty } from '../data/economy';
 import { decideDrop, ITEM_RULES, ITEMS, newDropState, type DropState, type ItemId } from '../data/items';
@@ -554,6 +554,7 @@ export class GameScene extends Phaser.Scene {
     if (this.runes.echo > 0) this.skills.echo = this.runes.echo;
     // 전용 스킬 성장 단계: 드래곤 영구 레벨 10·20·30(2026-11-21)
     this.signature = new Signature(host, this.dragon.id, built.signatureCdMult, () => this.basic.singleTargetDps(), (pct) => host.heal?.(pct), sigTier(built.own.level));
+    this.signature.ultBossPct = ultBossPct(this.stage.id); // 1.0.9 필살기 보스 1회 약 10%
 
     this.createHud();
     this.createJoystick();

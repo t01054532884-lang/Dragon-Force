@@ -66,6 +66,8 @@ export class Signature {
   private holes: { x: number; y: number; r: number; left: number; acc: number; perTick: number; g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; core: Phaser.GameObjects.Arc }[] = [];
   private bombs: { x: number; y: number; r: number; left: number; each: number; img: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Arc }[] = [];
   uses = 0;
+  /** 1.0.9: 필살기 보스 최소 피해(보스 최대 체력 비율). GameScene이 단계에 맞춰 넣는다(ultBossPct) */
+  ultBossPct = 0;
   /** 이번 사용에서 엘리트·보스에게 넣은 피해(한 번 사용 상한용) */
   private dealt = new Map<Enemy, number>();
   /** 전투 장면이 읽는 지속 효과 */
@@ -468,7 +470,7 @@ export class Signature {
         else this.h.hit(e, { source: 'active', coef: 0, flat: e.hp * 3 + 1, tag: 'signature' });
         continue;
       }
-      const amount = Math.min(D, ultCap(e.rank, e.maxHp));
+      const amount = Math.min(e.rank === 'boss' ? Math.max(D, e.maxHp * this.ultBossPct) : D, ultCap(e.rank, e.maxHp));
       if (amount > 0) this.h.hit(e, { source: 'active', coef: 0, flat: amount, tag: 'signature' });
     }
   }

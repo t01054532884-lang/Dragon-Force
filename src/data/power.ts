@@ -29,8 +29,20 @@ const DIFF_MULT: Record<Difficulty, number> = { easy: 1, hard: 1.5, extreme: 2.2
 /**
  * 어려움은 단계별 배율 ×1.50~×2.00(어려움 기획서 4장, 2026-11-21) × 1.2, 쉬움 6~20단계 × 1.2(2026-11-27 REC_UP),
  * 매우 어려움 = 어려움 × 1.05(표에 이미 곱해 둠).
+ * 어려움·매우 어려움 21~40은 아래 HARD_S2_REC 직선(1.0.9).
  */
+/**
+ * 어려움·매우 어려움 21~40 권장(1.0.9 제작자 "21 권장 6,200은 너무 높다" → 기획팀 21-40 완화안): 6,000 + 60×(단계−20), 매우 어려움 ×1.05.
+ * HARD_S2_REC_ADJ: 봇 측정으로 목표가 안 나오는 단계만 +40까지 올림(적을 더 깎기 전에).
+ */
+export const HARD_S2_REC = { base: 6000, perStage: 60, vhMult: 1.05, from: 21, to: 40 };
+export const HARD_S2_REC_ADJ: Record<number, number> = {};
 export function recommendedCp(stageId: number, d: Difficulty): number {
+  if (d !== 'easy' && stageId >= HARD_S2_REC.from) {
+    const st = Math.min(HARD_S2_REC.to, stageId);
+    const hard = HARD_S2_REC.base + HARD_S2_REC.perStage * (st - 20) + (HARD_S2_REC_ADJ[st] ?? 0);
+    return Math.round(d === 'extreme' ? hard * HARD_S2_REC.vhMult : hard);
+  }
   const s = Math.max(1, Math.min(RECOMMENDED_EASY.length, stageId));
   const m = d === 'hard' ? hardStage(s).recommendedPowerMultiplier * REC_UP.mult
     : d === 'extreme' ? veryHardStage(s).recommendedPowerMultiplier
