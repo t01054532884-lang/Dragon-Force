@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HARD_PACE, hardStage, S2_BOSS_EASE, S2_ELITE_EASE, S2_HARD_BOSS, S2_HARD_BOSS_EASE, S2_HARD_ELITE, S2_HARD_NORMAL_DMG, S2_VH_BOSS_CAP, S2_VH_BOSS_EASE,
+  HARD_PACE, hardStage, S2_BOSS_EASE, S2_ELITE_EASE, S2_HARD_BOSS, S2_HARD_BOSS_EASE, S2_HARD_ELITE, S2_HARD_ELITE_DMG, S2_HARD_NORMAL_DMG, S2_VH_BOSS_CAP, S2_VH_BOSS_EASE,
 } from '../src/data/hardStages';
 import { veryHardStage, VERY_HARD_PACE } from '../src/data/veryHardStages';
 
@@ -39,8 +39,16 @@ describe('21~30 완화 값', () => {
     expect(S2_HARD_NORMAL_DMG[23]).toBeUndefined();
   });
 
+  it('엘리트 피해 ×0.7은 어려움 27·28만(매우 어려움·다른 단계는 없음)', () => {
+    expect(S2_HARD_ELITE_DMG).toEqual({ 27: 0.7, 28: 0.7 });
+    for (let id = 21; id <= 30; id++) {
+      expect(hardStage(id).pace!.eliteDmg).toBe(S2_HARD_ELITE_DMG[id]);
+      expect(veryHardStage(id).pace!.eliteDmg).toBeUndefined();
+    }
+  });
+
   it('1~20단계는 그대로(21+ 전용 표가 없음)', () => {
-    for (const k of Object.keys({ ...S2_HARD_BOSS_EASE, ...S2_VH_BOSS_EASE, ...S2_ELITE_EASE, ...S2_HARD_NORMAL_DMG })) expect(+k).toBeGreaterThan(20);
+    for (const k of Object.keys({ ...S2_HARD_BOSS_EASE, ...S2_VH_BOSS_EASE, ...S2_ELITE_EASE, ...S2_HARD_NORMAL_DMG, ...S2_HARD_ELITE_DMG })) expect(+k).toBeGreaterThan(20);
     expect(hardStage(20).pace).toBeUndefined();
   });
 });

@@ -67,7 +67,7 @@ export interface HardStageDef {
   /** 최초 클리어 보상(기본 클리어 보상과 따로) — 수량은 AI 1차안, 경제 확인 후 확정 */
   clearReward: { rubies: number; milestone?: boolean };
   /** 전투 길이 보정(없으면 HARD_PACE) — 매우 어려움은 VERY_HARD_PACE(2026-11-26) */
-  pace?: { waveKills: number; bossHp: number; eliteHp: number };
+  pace?: { waveKills: number; bossHp: number; eliteHp: number; eliteDmg?: number };
   /** 일반 적 생성 속도 배율(없으면 1) — 매우 어려움 후보(2026-11-27, 기본 꺼짐) */
   spawnMult?: number;
   /** 한 판 회복 물약 최대 개수(없으면 기본 6) — 매우 어려움 후보(2026-11-27, 기본 꺼짐) */
@@ -151,6 +151,8 @@ export const S2_HARD_BOSS_EASE: Record<number, number> = { 21: 0.64, 22: 0.7, 23
 export const S2_VH_BOSS_EASE: Record<number, number> = { 21: 0.55, 22: 0.6, 23: 0.45, 24: 0.6, 25: 0.45, 26: 0.55, 27: 0.45, 28: 0.42, 29: 0.4, 30: 0.42 };
 /** 21~30 엘리트 체력 단계별 배율(S2_HARD_ELITE에 곱함, 어려움·매우 어려움 공통) — 엘리트가 막는 단계만 */
 export const S2_ELITE_EASE: Record<number, number> = { 24: 0.5, 25: 0.5, 27: 0.5, 28: 0.5, 30: 0.5 };
+/** 21~30 어려움 전용 엘리트 피해 배율(1.0.9 관리자팀: 27·28만 ×0.7까지, 목표 25~35%) — 매우 어려움은 그대로. 슬롯 엘리트·보스 호위 엘리트 모두 */
+export const S2_HARD_ELITE_DMG: Record<number, number> = { 27: 0.7, 28: 0.7 };
 export const S2_HARD_DMG = 1.0; // 1.0.9 완화 1.4 → 1.3 → 1.0(관리자팀 1안: 봇 체력 ×30에서도 21+ 한 판 5~24번 쓰러짐 — 막히는 건 받는 피해)
 /** 21~30 어려움·매우 어려움 경험치 배율(12/4 제작자 "고정 빌드 말고 조합으로, 부족하면 보강·경험치로") */
 export const S2_HARD_XP = 1.2;
@@ -173,7 +175,7 @@ export const HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg
   specialMechanic: mech,
   mechanicText: text,
   clearReward: { rubies: RUBY + (MILESTONE[i + 1] ?? 0), milestone: !!MILESTONE[i + 1] },
-  ...(i >= 20 ? { xpMult: s2Xp(i + 1), enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1] * (S2_HARD_BOSS_EASE[i + 1] ?? 1), eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE * (S2_ELITE_EASE[i + 1] ?? 1) } } : {}),
+  ...(i >= 20 ? { xpMult: s2Xp(i + 1), enemyDamageMultiplier: +(dmg * S2_HARD_DMG).toFixed(3), pace: { waveKills: HARD_PACE.waveKills, bossHp: HARD_PACE.bossHp * S2_HARD_BOSS[i + 1] * (S2_HARD_BOSS_EASE[i + 1] ?? 1), eliteHp: HARD_PACE.eliteHp * S2_HARD_ELITE * (S2_ELITE_EASE[i + 1] ?? 1), ...(S2_HARD_ELITE_DMG[i + 1] ? { eliteDmg: S2_HARD_ELITE_DMG[i + 1] } : {}) } } : {}),
 }));
 
 /**

@@ -79,6 +79,11 @@ export class StageDirector {
     return this.diff.damage * this.midEase('normalDmg') * (this.hard && this.stage.id > 20 ? (S2_HARD_NORMAL_DMG[this.stage.id] ?? 1) : 1);
   }
 
+  /** 엘리트 피해 배율(1.0.9 어려움 27·28 pace.eliteDmg — 매우 어려움 pace엔 없음) */
+  get eliteDmg(): number {
+    return this.diff.damage * this.midEase('eliteDmg') * (this.hard?.pace?.eliteDmg ?? 1);
+  }
+
   /** 1.0.5 쉬움 15~19단계 완화(MID_EASE): 어려움이면 1 */
   private midEase(k: 'normalDmg' | 'eliteHp' | 'bossHp' | 'eliteDmg' | 'bossDmg'): number {
     // 쉬움 전용. 1.0.9: 21~30 보정(1.0.7 쉬움 측정값 — 피해 ×1.45~2.0·보스 체력 ×1.05~2.25)이 어려움·매우 어려움 21+ 자체 표(S2_HARD_BOSS 등) 위에 한 번 더 곱해지던 중복 제거(1.0.7 3b49f9d부터)
@@ -227,7 +232,7 @@ export class StageDirector {
         const group = pts.map((p, k) => {
           const en = this.h.spawn(e.eliteId, p.x, p.y, hpMult);
           en.eliteSlot = i + 1;
-          en.damageMult = this.diff.damage * this.midEase('eliteDmg');
+          en.damageMult = this.eliteDmg;
           en.spawnedAtMs = elapsed;
           if (mech.eliteChase) en.speedMult *= 1 + mech.eliteChase;
           if (mech.eliteEcho) en.echo = true;
@@ -389,7 +394,7 @@ export class StageDirector {
       const y = b0.y + oy * a.r * 0.3;
       const hp = this.diff.hp * rankHpMult(s, slot === 0 ? 'elite1' : 'elite2') * pace(s.id).eliteHp * (this.hard ? (this.hard.pace ?? HARD_PACE).eliteHp : 1) * BOSS_ESCORT.hpMult * this.midEase('eliteHp');
       const en = this.h.spawn(s.eliteSpawns[slot].eliteId, x, y, hp);
-      en.damageMult = this.diff.damage * this.midEase('eliteDmg');
+      en.damageMult = this.eliteDmg;
       en.spawnedAtMs = elapsed;
       en.resetPattern(2200 + k * 900);
       return en;
