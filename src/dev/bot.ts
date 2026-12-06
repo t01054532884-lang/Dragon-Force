@@ -183,6 +183,8 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
         evoTimes,
         evolvedEnd: [...(s.upgradeLevels as Map<string, number>).keys()].filter((k) => k.startsWith('evo-')).length,
         passives: Object.fromEntries(UPGRADES.filter((u) => u.kind === 'passive').map((u) => [u.id, (s.upgradeLevels as Map<string, number>).get(u.id) ?? 0]).filter(([, v]) => (v as number) > 0)),
+        // 1.0.9: 보스를 잡을 때까지 받은 피해 합(최대 HP 배수) — 불사로 한 번 돌려 "체력 ×H면 안 쓰러지고 깼을까"를 H마다 계산(20단계 기준 보정용)
+        hurtToKill: d.record.bossKillMs != null ? +((s.hitLog as { at: number; dmg: number }[]).filter((h) => h.at <= d.record.bossKillMs).reduce((a, h) => a + h.dmg, 0) / s.stats.maxHp).toFixed(2) : null,
         bossUlt: atBoss ? s.signature.uses - sigAtBoss : 0,
         bossUltPct: bossSeen.size ? +((100 * ((s.bossDmgLog as Record<string, number>).signature ?? 0)) / [...bossSeen].reduce((a, b) => a + (b.maxHp ?? 0), 0)).toFixed(1) : null,
         sigUses: s.signature.uses, sigDmg: Math.round(s.dmgLog.signature ?? 0), dmg: Math.round(Object.values(s.dmgLog as Record<string, number>).reduce((a, b) => a + b, 0)),

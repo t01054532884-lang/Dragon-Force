@@ -23,6 +23,8 @@ export interface SwarmHost {
   player(): { x: number; y: number };
   enemyCount(): number;
   bossActive(): boolean;
+  /** 보스전 패턴 몹 빈도 배율(1.0.9 S2_BOSS_EASE.adds, 어려움·매우 어려움만) */
+  bossAdds?(): number;
   spawn(kind: EnemyKind, x: number, y: number, hpMult: number): Enemy;
   hpMult(): number;
   dmgMult(): number;
@@ -50,7 +52,7 @@ export class S2Swarms {
     if (!this.modes.length || elapsed < this.next) return;
     const boss = this.h.bossActive();
     const [a, b] = SWARM.everyMs;
-    this.next = elapsed + (boss ? SWARM.bossEveryMs : a + this.h.rng() * (b - a));
+    this.next = elapsed + (boss ? SWARM.bossEveryMs / Math.max(0.05, this.h.bossAdds?.() ?? 1) : a + this.h.rng() * (b - a));
     if (this.h.enemyCount() >= SWARM.maxEnemies || !this.h.normalKinds().length) return;
     const m = this.modes[this.turn++ % this.modes.length];
     this.count[m] = (this.count[m] ?? 0) + 1;

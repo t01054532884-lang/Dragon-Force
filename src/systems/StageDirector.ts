@@ -5,7 +5,7 @@ import { PATTERN } from '../data/enemies';
 import { M } from '../data/stats';
 import { baseSpawn, BOSS_ESCORT, difficulty, earlyEase, MID_EASE, pace, rankHpMult, TIMELINE, type StageData, S2_BOSS_SPAWN_RATE } from '../data/stages';
 import { edgePointAt, type ArenaGeom } from '../data/arenas';
-import { HARD_ATTACK_GAP_MS, HARD_PACE, type HardStageDef } from '../data/hardStages';
+import { HARD_ATTACK_GAP_MS, HARD_PACE, S2_BOSS_EASE, type HardStageDef } from '../data/hardStages';
 
 export type EliteSlotState = 'pending' | 'warning' | 'alive' | 'killed' | 'absorbed';
 export type StagePhase = 'WAVE_1' | 'ELITE_1' | 'WAVE_2' | 'ELITE_2' | 'WAVE_3' | 'BOSS_WARNING' | 'BOSS' | 'CLEAR' | 'FAIL';
@@ -81,8 +81,8 @@ export class StageDirector {
 
   /** 1.0.5 쉬움 15~19단계 완화(MID_EASE): 어려움이면 1 */
   private midEase(k: 'normalDmg' | 'eliteHp' | 'bossHp' | 'eliteDmg' | 'bossDmg'): number {
-    // 1~20 완화(15·18단계)는 쉬움만. 21~30 보스 체력·적 피해 보정(1.0.7)은 단계 자체 보정이라 세 난이도 공통
-    return this.hard && this.stage.id <= 20 ? 1 : (MID_EASE[k][this.stage.id] ?? 1);
+    // 쉬움 전용. 1.0.9: 21~30 보정(1.0.7 쉬움 측정값 — 피해 ×1.45~2.0·보스 체력 ×1.05~2.25)이 어려움·매우 어려움 21+ 자체 표(S2_HARD_BOSS 등) 위에 한 번 더 곱해지던 중복 제거(1.0.7 3b49f9d부터)
+    return this.hard ? 1 : (MID_EASE[k][this.stage.id] ?? 1);
   }
 
   /** 이 판의 적 피해 배율(스테이지 × 난이도) — 장애물 기믹도 같은 배율 */
@@ -142,6 +142,7 @@ export class StageDirector {
     this.diff = { ...base, hp: base.hp * mult.hp * ease, damage: base.damage * mult.damage * ease };
     // 같은 그룹 두 마리가 연달아 큰 공격을 시작하지 않게(어려움만, 쉬움은 기존 그대로)
     Enemy.attackGate = hard ? (e) => this.allowAttack(e) : null;
+    Enemy.rangedEveryMult = 1;
     h.emit('stage:start', { stage: stage.id, hard: !!hard });
   }
 
@@ -161,6 +162,7 @@ export class StageDirector {
     this.updateWaves(elapsed);
     this.updateElites(elapsed);
     this.updateBoss(elapsed);
+    Enemy.rangedEveryMult = this.hard && this.stage.id > 20 && this.bosses.some((b) => b.active) ? S2_BOSS_EASE.shotEvery : 1; // 1.0.9 보스전 원거리 잡몹 발사 간격
     if (this.hard) this.updateMechanics(delta);
     this.updateSpawns(elapsed, delta);
   }
@@ -353,7 +355,7 @@ export class StageDirector {
     const mech = this.hard?.specialMechanic ?? {};
     this.bosses = this.bossSpawnPoints.map((p, k) => {
       const boss = this.h.spawn(s.bossId, p.x, p.y, this.diff.hp * rankHpMult(s, 'boss') * pace(s.id).bossHp * hpBuff * each * this.midEase('bossHp'));
-      boss.damageMult = this.diff.damage * dmgBuff * this.midEase('bossDmg');
+      boss.damageMult = this.diff.damage * dmgBuff * this.midEase('bossDmg') * (this.hard && s.id > 20 ? S2_BOSS_EASE.atk : 1); // 1.0.9 21+ 보스 공격만 완화
       boss.spawnedAtMs = elapsed;
       if (mech.bossAreaMult) boss.areaMult = mech.bossAreaMult;
       if (mech.fanShots) boss.projBonus = mech.fanShots;
@@ -499,7 +501,7 @@ export class StageDirector {
   // ───────── 일반 적 생성 ─────────
   /** 지금 일반 적 생성량 배율: 엘리트 생존 70%, 보스 경고 50%, 보스전 0(자연 생성 중단 — 21단계부터는 S2_BOSS_SPAWN_RATE) */
   spawnRate(): number {
-    if (this.phase === 'BOSS' || this.bosses.length) return this.stage.id > 20 ? S2_BOSS_SPAWN_RATE : 0; // 21+: 보스전에도 잡몹(1.0.7)
+    if (this.phase === 'BOSS' || this.bosses.length) return this.stage.id > 20 ? S2_BOSS_SPAWN_RATE * (this.hard ? S2_BOSS_EASE.adds : 1) : 0; // 21+: 보스전에도 잡몹(1.0.7)
     if (this.phase === 'BOSS_WARNING') return TIMELINE.bossWarnSpawnRate;
     if (this.eliteSlots.includes('warning')) return TIMELINE.eliteSpawnRate;
     if (this.elites.some((e) => e.active)) return TIMELINE.eliteSpawnRate;

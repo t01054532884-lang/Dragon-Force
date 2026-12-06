@@ -46,7 +46,7 @@ import { AURA_EVERY_MS, AURA_PAD, HAZARD_FROM_STAGE, HAZARD_RANGE, HAZARD_WARN_M
 import { enterBattle } from '../ui/entry';
 import { createEntryGate, nextStageData, retryData, type BattleRun } from '../systems/battleEntry';
 import { attackTheme, BURST_CAP } from '../data/attackThemes';
-import { type HardStageDef } from '../data/hardStages';
+import { S2_BOSS_EASE, type HardStageDef } from '../data/hardStages';
 import { DEATH_BURST, stageRule } from '../data/veryHardStages';
 import { fullH, offY } from '../ui/layout';
 import { playUltCutscene, playUltSweep, preloadUlt, prewarmUltVideo } from '../ui/UltCutscene';
@@ -608,6 +608,7 @@ export class GameScene extends Phaser.Scene {
       player: () => this.player,
       enemyCount: () => this.enemies.countActive(),
       bossActive: () => !!this.director.boss,
+      bossAdds: () => (this.hard ? S2_BOSS_EASE.adds : 1),
       spawn: (kind, x, y, hpMult) => this.spawnEnemy(kind, x, y, hpMult),
       hpMult: () => this.director.hpMult,
       dmgMult: () => this.director.normalDmg,

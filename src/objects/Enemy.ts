@@ -86,6 +86,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   }
   /** 같은 그룹 공격 순서 조정(장면이 정함). false면 이번엔 기다림 */
   static attackGate: ((e: Enemy) => boolean) | null = null;
+  /** 원거리 일반 몹 발사 간격 배율(1.0.9 어려움·매우 어려움 21+ 보스전만, StageDirector가 매 프레임 설정) */
+  static rangedEveryMult = 1;
   phase = 1; // 보스 페이즈(60%에서 2)
   /** 엘리트 1·2 구분(UI 슬롯·흡수 효과) */
   eliteSlot = 0;
@@ -482,7 +484,7 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
           this.patternCd = 400;
           return [];
         }
-        this.patternCd = s.every;
+        this.patternCd = s.every * (this.rank === 'normal' ? Enemy.rangedEveryMult : 1);
         return this.fire(toT, s.count, s.spread, s.speed, s.damage, 1, false, 1);
       }
       case 'summoner': {
