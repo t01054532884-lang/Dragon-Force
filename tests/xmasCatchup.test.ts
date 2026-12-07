@@ -4,6 +4,7 @@ import {
   XMAS_CATCHUP_ID, xmasCatchupDays, xmasCatchupRelease, type PlayerProgress, type Store,
 } from '../src/systems/Progress';
 import { claimOne, pendingGifts } from '../src/systems/Mailbox';
+import { WINTER_2026 } from '../src/data/events';
 
 // iOS 크리스마스 출석 보정(1.0.9, 제작자 12/6 확정 1안): 12/10 ~ 출시 전날 못 받은 날 루비 합계를 선물함으로 1회
 const KST = (s: string) => Date.parse(`${s}+09:00`);
@@ -83,6 +84,14 @@ describe('iOS 크리스마스 출석 보정', () => {
     const p = attend(defaultProgress(at('2026-12-01')), '2026-12-10', '2026-12-11');
     expect(xmasCatchupDays(p, KST('2026-12-12T00:00:00'))).toEqual([]);
     expect(gift(grantXmasCatchup(p, at('2026-12-12'), null).progress)).toBeUndefined();
+  });
+});
+
+describe('1.0.9 출시일 상수(12/10 수동 출시)', () => {
+  it('KST 12/10 자정 — 12/10 당일은 보정에 들어가지 않음(iOS에서 직접 받음)', () => {
+    expect(Date.parse(WINTER_2026.iosReleaseKst!)).toBe(KST('2026-12-10T00:00:00'));
+    const r = grantXmasCatchup(defaultProgress(at('2026-12-01')), at('2026-12-15'));
+    expect(r.rubies).toBe(0);
   });
 });
 
