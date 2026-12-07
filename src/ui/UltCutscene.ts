@@ -494,6 +494,13 @@ export function preloadUlt(scene: Phaser.Scene, id: DragonId): void {
 /** 앱인토스: 장면별로 미리 열어 둔 필살기 영상(prewarmUltVideo) */
 const warmVideo = new WeakMap<Phaser.Scene, Phaser.GameObjects.Video>();
 
+/** Video 객체가 만드는(만들) 텍스처 키 — Phaser 4 Video._key(UUID). destroy 뒤에는 v.texture가 비어 있을 수 있어 만들 때 잡아 둔다 */
+const videoTexKey = (v: Phaser.GameObjects.Video): string | null => ((v as unknown as { _key?: string })._key ?? null);
+/** 1.0.9 메모리 누수 수정: 영상 텍스처(720×1280 약 3.7MB)가 컷신마다 TextureManager에 남던 것(1.0.3 필살기 영상부터) */
+function dropVideoTex(scene: Phaser.Scene, key: string | null): void {
+  if (key && key !== '__MISSING' && key !== '__DEFAULT' && scene.textures.exists(key)) scene.textures.remove(key);
+}
+
 /**
  * 앱인토스 전용(2026-12-03 잡렉): 전투 장면이 만들어질 때 출격 드래곤의 필살기 영상을 한 번 열어 첫 장면까지 준비해 둔다
  * (영상 요소·디코더·GPU 텍스처). 숨긴 채 소리 없이 컷신 시작 구간으로 재생 → 첫 장면이 나오면 멈춤. 컷신은 이 객체를 다시 쓴다.
@@ -514,7 +521,12 @@ export function prewarmUltVideo(scene: Phaser.Scene, id: DragonId): void {
     });
     v.play(false, clip.from, clip.to);
     warmVideo.set(scene, v);
-    scene.events.once('shutdown', () => warmVideo.delete(scene));
+    // 1.0.9 메모리: Phaser Video는 영상마다 UUID 키 텍스처를 따로 만들고 destroy 때 지우지 않음 → 장면이 끝나면 그 키를 직접 지움(키는 미리 잡아 둠)
+    const tk = videoTexKey(v);
+    scene.events.once('shutdown', () => {
+      warmVideo.delete(scene);
+      dropVideoTex(scene, tk);
+    });
   } catch (e) {
     console.warn('ult video prewarm failed', e);
   }
@@ -576,6 +588,7 @@ export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
   scene2.setAlpha(0);
   let video: Phaser.GameObjects.Video | null = null;
   let reused = false;
+  let videoTex: string | null = null; // 새로 만든(다시 쓰지 않는) 영상의 텍스처 키 — 컷신이 끝나거나 장면이 끝나면 지움
   scene.tweens.add({
     targets: scene2,
     alpha: 1,
@@ -596,6 +609,11 @@ export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
           reused = !!pre && pre.active && pre.getVideoKey() === videoKey;
           video = reused && pre ? pre.setPosition(W / 2, H / 2) : scene.add.video(W / 2, H / 2, videoKey);
           scene2.add(video);
+          if (!reused) {
+            const tk = videoTexKey(video);
+            videoTex = tk;
+            scene.events.once('shutdown', () => dropVideoTex(scene, tk)); // 컷신 도중 장면이 끝나도
+          }
           video.setMute(true).setVisible(false);
           video.play(false, clip.from, clip.to);
           const showWhenReady = () => {
@@ -690,6 +708,7 @@ export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
               video.setCurrentTime(clip.from);
             }
             objs.forEach((g) => g.destroy());
+            if (videoTex) dropVideoTex(scene, videoTex); // 다시 쓰는 영상(reused)은 빼고 — 다음 컷신이 그 텍스처를 씀
             // 영상 소리는 끝까지(폭발 꼬리) 울리고 스스로 정리
             // 1.0.6(앱인토스 메모리 점검): 'complete'가 안 오는 경우(멈춤·장면 바뀜)에 소리 객체가 판마다 1개씩 남던 것(디코딩된 소리 약 1MB씩) → 멈춤·8초 안전 타이머로도 정리
             const s = sfx;
