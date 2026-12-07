@@ -736,7 +736,9 @@ export function settleRun(
 }
 
 /** 쉬움 21~30단계 중 깬 수(1.0.7 업적) */
-const riftCleared = (p: PlayerProgress) => p.difficulty.easy.cleared.filter((s) => s > STAGE_COUNT).length;
+const riftCleared = (p: PlayerProgress) => p.difficulty.easy.cleared.filter((s) => s > STAGE_COUNT && s <= 30).length;
+/** 쉬움 31~35(태엽 성채) 클리어 수 */
+const clockCleared = (p: PlayerProgress) => p.difficulty.easy.cleared.filter((s) => s >= 31 && s <= 35).length;
 
 /** 업적 조건 확인 → 아직 안 받은 업적 지급(루비). 이미 받은 업적(예전 소환권 지급분)은 다시 주지 않는다. */
 export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress; rewards: Reward[] } {
@@ -748,6 +750,7 @@ export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress
     'kills-10000': p.lifetime.normalKills >= 10000,
     'collector-3': owned >= 3,
     'rift-easy': riftCleared(p) >= 10,
+    'clock-easy': clockCleared(p) >= 5,
     // 1.0.9 던전 업적(기획서 v0.3 8절)
     'dg-sky-s': p.dungeon?.best.level === 'S',
     'dg-forge5-s': p.dungeon?.best.equip['5'] === 'S',
@@ -1244,6 +1247,7 @@ export function achievementProgress(p: PlayerProgress): { id: string; cur: numbe
     'kills-10000': [p.lifetime.normalKills, 10000],
     'collector-3': [owned, 3],
     'rift-easy': [riftCleared(p), 10],
+    'clock-easy': [clockCleared(p), 5],
   };
   return ACHIEVEMENTS.map((a) => {
     const [cur, goal] = val[a.id] ?? [0, 1];

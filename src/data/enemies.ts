@@ -56,7 +56,7 @@ export interface EnemyDef {
   // ── 7단계 공통 AI·패턴 설정(없으면 1단계 고유 행동) ──
   art?: { shape: ArtShape; body: number; accent: number; size: number };
   keep?: number; // 원거리·소환형이 유지하는 거리(px)
-  shot?: { every: number; speed: number; damage: number; count: number; spread: number }; // 원거리형 기본 사격
+  shot?: { every: number; speed: number; damage: number; count: number; spread: number; lob?: boolean }; // 원거리형 기본 사격(lob = 곡사: 드래곤 자리에 원 예고 뒤 폭발, 31~35)
   guard?: number; // 방어형: 정면(±60°)에서 받는 피해 감소
   summon?: { kind: string; count: number; every: number; max: number }; // 소환형
   patterns?: PatternSpec[]; // 엘리트·보스: 차례로 돌아가며 사용(시드 재현)

@@ -15,7 +15,7 @@ const clear = (p: PlayerProgress, d: 'easy' | 'hard' | 'extreme', stage: number,
 
 describe('매우 어려움 1~20단계 데이터(2026-11-26, 임시)', () => {
   it('권장 전투력: 쉬움 1~5 그대로 · 쉬움 6~20·어려움 ×1.2 · 매우 어려움 = 어려움 × 1.05(2026-11-27), 순서 쉬움 < 어려움 < 매우 어려움', () => {
-    expect(VERY_HARD_STAGES).toHaveLength(30); // 21~30(1.0.7)은 tests/season2.test.ts
+    expect(VERY_HARD_STAGES).toHaveLength(35); // 21~30(1.0.7)은 tests/season2.test.ts
     expect(recommendedCp(1, 'extreme')).toBe(1701);
     expect(recommendedCp(20, 'extreme')).toBe(6300);
     expect(recommendedCp(20, 'hard')).toBe(6000);
@@ -68,11 +68,11 @@ describe('매우 어려움 1~20단계 데이터(2026-11-26, 임시)', () => {
       expect(v.startingSkillChoices).toBe(2);
       expect(ENEMIES[STAGES[v.stageId - 1].bossId]).toBeDefined(); // 새 몬스터 없음
     }
-    expect(VERY_HARD_STAGES.filter((v) => v.bossSpawnCount === 2).map((v) => v.stageId)).toEqual([5, 8, 10, 12, 14, 17, 19, 20, 22, 23, 24, 26, 28]);
+    expect(VERY_HARD_STAGES.filter((v) => v.bossSpawnCount === 2).map((v) => v.stageId)).toEqual([5, 8, 10, 12, 14, 17, 19, 20, 22, 23, 24, 26, 28, 32, 33, 34]);
     expect(veryHardStage(20).specialMechanic.finale).toBe(true);
     // 15단계: 챕터 보스 1마리 체력 75%(봇 측정에서 보스전 4~5분·시간 초과, 2026-11-26), 다른 단계는 기본 1
     expect([veryHardStage(15).bossSpawnCount, veryHardStage(15).soloBossHpMultiplier]).toEqual([1, 0.75]);
-    expect(VERY_HARD_STAGES.filter((v) => v.soloBossHpMultiplier !== undefined).map((v) => v.stageId)).toEqual([15, 25]); // 25단계(1.0.7): 기획서 "보스 1마리 ×0.75"
+    expect(VERY_HARD_STAGES.filter((v) => v.soloBossHpMultiplier !== undefined).map((v) => v.stageId)).toEqual([15, 25, 35]); // 35(1.0.9) · 25단계(1.0.7): 기획서 "보스 1마리 ×0.75"
     expect(HARD_STAGES.every((h) => h.soloBossHpMultiplier === undefined)).toBe(true);
     expect(HARD_STAGES[0].specialMechanic.bossPhaseHaste).toBe(0.1); // 어려움 표는 바뀌지 않음
   });

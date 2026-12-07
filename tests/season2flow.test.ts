@@ -23,10 +23,11 @@ const play = (p: PlayerProgress, diff: Difficulty) => {
 };
 
 describe('21~30 클리어 흐름(세 난이도)', () => {
-  it.each(['hard', 'extreme'] as Difficulty[])('%s: 21→30 차례로 열림, 31은 없음, 최초 클리어 루비(25·30 특별), 상자 30칸', (diff) => {
+  it.each(['hard', 'extreme'] as Difficulty[])('%s: 21→30 차례로 열림, 30을 깨면 31이 열림(1.0.9), 최초 클리어 루비(25·30 특별), 상자 30칸', (diff) => {
     const { p, firstRubies } = play(base(), diff);
     expect(p.difficulty[diff].cleared).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
-    expect(p.difficulty[diff].unlocked).not.toContain(31);
+    expect(p.difficulty[diff].unlocked).toContain(31);
+    expect(p.difficulty[diff].unlocked).not.toContain(32);
     for (let s = 21; s <= 30; s++) expect(firstRubies[s - 21]).toBeGreaterThanOrEqual(stageRule(diff, s)!.clearReward.rubies);
     expect(stageRule(diff, 25)!.clearReward.milestone).toBeTruthy();
     expect(stageRule(diff, 30)!.clearReward.milestone).toBeTruthy();

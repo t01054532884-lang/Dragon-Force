@@ -230,9 +230,11 @@ export const CHAPTERS = [
   { id: 6, name: '폭풍 해협', floor: 0x1f3a4a, line: 0x4dd0e1, wall: 0x122430, stone: 0x2f5566, color: '#4dd0e1' },
   { id: 7, name: '신기루 사막', floor: 0x5a4a2e, line: 0xffca28, wall: 0x33291a, stone: 0x7a6440, color: '#ffca28' },
   { id: 8, name: '균열의 핵', floor: 0x261a3d, line: 0xea80fc, wall: 0x140d22, stone: 0x3a2a5a, color: '#ea80fc' },
+  // 31~35 태엽 성채(1.0.9, 31-35 기획서 1절): 바닥 짙은 청동 · 선 구리 · 강조 청록 증기
+  { id: 9, name: '태엽 성채', floor: 0x3b3026, line: 0xd08a3c, wall: 0x221b14, stone: 0x5a4a38, color: '#4dd0c4' },
 ];
 export const chapterOf = (stageId: number) =>
-  CHAPTERS[stageId <= 20 ? Math.min(4, Math.floor((stageId - 1) / 4)) : stageId <= 24 ? 5 : stageId <= 28 ? 6 : 7];
+  CHAPTERS[stageId <= 20 ? Math.min(4, Math.floor((stageId - 1) / 4)) : stageId <= 24 ? 5 : stageId <= 28 ? 6 : stageId <= 30 ? 7 : 8]; // 31~35 = 챕터 9(4단계 묶음 예외)
 
 /** 2~20단계 구성: [단계, 이름, 일반 3종, 엘리트 1·2, 보스] — 일반 몬스터 비중은 첫째 55% · 둘째 28% · 셋째 17%(셋째는 1분부터) */
 type Row = [number, string, [string, string, string], [string, string], string];

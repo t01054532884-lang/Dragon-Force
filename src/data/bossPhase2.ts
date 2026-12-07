@@ -35,6 +35,12 @@ export const BOSS_P2: Record<string, BossPhase2> = {
   hashad: { aura: 0xffcc80, name: '왕릉의 폭풍(이어지는 원 7)' },
   urban: { aura: 0x80d8ff, name: '역류하는 하늘(회전 탄막 4)' },
   somnir: { aura: 0xea80fc, name: '꿈의 붕괴(3페이즈)' },
+  // 31~35(1.0.9): 2페이즈 전용 공격은 season2.ts 2페이즈 목록 맨 앞 — 여기는 오라 색만(2페이즈 그림 없음)
+  cogran: { aura: 0xd08a3c, name: '톱니 팔방참(8방향 직선)' },
+  boilak: { aura: 0xff7043, name: '증기 분출(회전 탄막 3번)' },
+  arma: { aura: 0xb0bec5, name: '포격 행진(이어지는 폭격 6곳)' },
+  tempolic: { aura: 0x4dd0c4, name: '종소리(연속 고리 3번)' },
+  brassbell: { aura: 0xffd54f, name: '증기 팔방포(8방향 직선)' },
   graymane_alpha: { aura: 0xd500f9, name: '피의 울부짖음(고리 충격파)' },
   thornhorn_treant: { aura: 0x9ccc65, name: '가시뿌리 폭발(6방향 직선)', move: lines(6) },
   moonshadow_devourer: { aura: 0xb388ff, name: '달그림자 소용돌이(회전 탄막 3번)', move: spiral(3, 8) },

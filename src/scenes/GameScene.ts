@@ -1951,7 +1951,7 @@ export class GameScene extends Phaser.Scene {
             fill.destroy();
             extra.forEach((o) => o.destroy());
             this.stampFx(act.x, act.y, act.r, 520, 7);
-            this.cameras.main.shake(150, 0.008);
+            if (!act.lob) this.cameras.main.shake(150, 0.008); // 31~35 곡사 포탄은 자주 떨어져 흔들지 않음
             if (Phaser.Math.Distance.Between(act.x, act.y, this.player.x, this.player.y) < act.r + 18) {
               this.damagePlayer(dmg, e, true);
               if (act.slowPlayer) this.slowPlayerFor(1500, 0.35);
@@ -3221,7 +3221,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       const el = d.eliteSlots.map((st, i) => (st === 'killed' ? secTxt(d.record.eliteKillMs[i]) : st === 'absorbed' ? '흡수' : '—')).join(' · ');
       T(360, 360, '전투 기록', 20, COLOR.gold);
-      T(360, 398, `엘리트 ${el} · 보스 ${secTxt(d.record.bossKillMs)}${this.stage.id === 20 && !this.hard ? '  ·  시즌 1 완료!' : this.stage.id === 30 && !this.hard ? '  ·  천공 균열 지대 완료!' : ''}`, 18, COLOR.textSub);
+      T(360, 398, `엘리트 ${el} · 보스 ${secTxt(d.record.bossKillMs)}${this.stage.id === 20 && !this.hard ? '  ·  시즌 1 완료!' : this.stage.id === 30 && !this.hard ? '  ·  천공 균열 지대 완료!' : this.stage.id === 35 && !this.hard ? '  ·  태엽 성채 완료!' : ''}`, 18, COLOR.textSub);
     }
 
     // 3) 피해 비중 상위 3(이름 + 비율)

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { STAGES } from '../data/stages';
 import { DRAGONS, ELEMENT_LABEL, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
-import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_RELEASED, DIFFICULTY_UNLOCK_AT, maxStage, STAGE_COUNT, type Difficulty } from '../data/economy';
+import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_RELEASED, DIFFICULTY_UNLOCK_AT, maxStage, regionOf, STAGE_COUNT, type Difficulty } from '../data/economy';
 import { cpVerdict, recommendedCp } from '../data/power';
 import { stageRule } from '../data/veryHardStages';
 import { attendanceActive, attendedToday, pendingDifficultyUnlock, CHEST_TIERS, claimableMissions, claimableStageBoxes, eventActive, eventState, clearedS1, progressPct, Progress, spinsAvailable, stageChestState, stageReach } from '../systems/Progress';
@@ -174,7 +174,13 @@ export class LobbyScene extends Phaser.Scene {
     wingBanner(this, 360, 222, 430, `${this.stageId}단계 · ${s0 ? s0.name : '준비 중'}`, {
       // 고른 단계가 1~20이면 왕국 정복 %만, 21~30이면 천공 균열 지대 n/10만(1.0.7 관리자팀 12/4: 21단계 전 이용자가 "천공 균열"을 헷갈림)
       sub: this.stageId > STAGE_COUNT
-        ? `${DIFFICULTY_LABEL[curDiff]} · 천공 균열 지대 ${p.difficulty[curDiff].cleared.filter((n) => n > STAGE_COUNT).length}/${maxStage(curDiff) - STAGE_COUNT}`
+        ? (() => {
+          // 21~30 천공 균열 지대 n/10 · 31~35 태엽 성채 n/5(1.0.9) — 영어 번역이 문장 틀로 찾게 지역 이름은 글자 그대로
+          const r = regionOf(this.stageId);
+          const n = p.difficulty[curDiff].cleared.filter((s) => s >= r.from && s <= r.to).length;
+          const m = Math.min(maxStage(curDiff), r.to) - r.from + 1;
+          return r.from > 30 ? `${DIFFICULTY_LABEL[curDiff]} · 태엽 성채 ${n}/${m}` : `${DIFFICULTY_LABEL[curDiff]} · 천공 균열 지대 ${n}/${m}`;
+        })()
         : `${DIFFICULTY_LABEL[curDiff]} · 왕국 정복 ${clearedS1(p, curDiff)}/${STAGE_COUNT} (${progressPct(p, curDiff)}%)`,
       // 어려움이면 배너 문장을 어려움 배지로(badge-hard, 요청서 6 ⑤)
       emblem: curDiff === 'hard' && this.textures.exists('badge-hard') ? 'badge-hard' : curDiff === 'extreme' && this.textures.exists('badge-extreme') ? 'badge-extreme' : 'ic-banner', // 매우 어려움 배지(2026-11-27 Higgsfield)

@@ -40,7 +40,10 @@ export const SKILL_ICONS = [
  * - enemy: 단계 → 그 단계에서 처음 나오는 적 id 목록. 그림 `public/art/enemy/art-e-<id>.webp`(옆모습, 머리 오른쪽).
  * 셋 다 크기가 커서 처음에 한꺼번에 읽지 않고 그 화면·그 단계에서만 읽는다(아이폰 메모리).
  */
-export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 30 }, (_, i) => i + 1), floor: Array.from({ length: 30 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 코드로 새로 그린 512 무늬(1~20과 겹치지 않게, 제작자 12/3). 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
+/** 31~35 그림 오기 전(1.0.9): 로비 배경·바닥을 이 단계 것으로 빌려 씀. 제작자 GPT 그림이 오면 public/art/stage에 넣고 그 줄을 지움. 몬스터는 그림이 없으면 도형(enemyArt.ts) */
+export const STAGE_ART_ALIAS: Record<number, number> = { 31: 7, 32: 5, 33: 8, 34: 24, 35: 19 };
+const artStage = (n: number) => STAGE_ART_ALIAS[n] ?? n;
+export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 35 }, (_, i) => i + 1), floor: Array.from({ length: 35 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 코드로 새로 그린 512 무늬(1~20과 겹치지 않게, 제작자 12/3). 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
   // 2~20단계 몬스터 전부(2026-11-25, Higgsfield GPT Image 2.6 · 기준 그림 art-graymane, 원본 art-src/enemies/hf/):
   // 보스 19(512px) · 엘리트 38(384px) · 일반·소환물 63(256px). 각 단계: [보스, 엘리트 2, 일반 3, 소환물] — 게임 데이터(생성표·소환)에서 뽑은 목록
   2: ['thornhorn_treant', 'thorn_boar', 'vine_hunter', 'thorn_bug', 'vine_sprite', 'forest_archer', 'vine_sprout'],
@@ -90,8 +93,8 @@ const obstacleArtKey = (k: 'pillar' | 'rock' | 'zone', s: number | string) => (k
 
 export const ART_FILES: Record<string, string> = {
   'lobby-bg': 'lobby-bg.jpg',
-  ...Object.fromEntries(STAGE_ART_READY.lobby.map((n) => [`lobby-bg-${n}`, `stage/lobby-bg-${n}.jpg`])),
-  ...Object.fromEntries(STAGE_ART_READY.floor.map((n) => [`floor-s${n}`, `stage/floor-s${n}.webp`])),
+  ...Object.fromEntries(STAGE_ART_READY.lobby.map((n) => [`lobby-bg-${n}`, `stage/lobby-bg-${artStage(n)}.jpg`])),
+  ...Object.fromEntries(STAGE_ART_READY.floor.map((n) => [`floor-s${n}`, `stage/floor-s${artStage(n)}.webp`])),
   ...Object.fromEntries(Object.values(STAGE_ART_READY.enemy).flat().map((id) => [`art-e-${id}`, `enemy/art-e-${id}.webp`])),
   ...Object.fromEntries(Object.values(BOSS_P2_ART).map((t) => [`art-${t}-p2`, `enemy/art-${t}-p2.webp`])),
   // 맵 테마 공격 효과(B안 2026-11-25, src/data/attackThemes.ts): 바닥 효과 20장·탄 6종

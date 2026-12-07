@@ -61,8 +61,14 @@ export const DIFFICULTY_MULT: Record<Difficulty, { hp: number; damage: number }>
   extreme: { hp: 2.2, damage: 1.5 }, // (쓰지 않음) 매우 어려움은 단계별 표 src/data/veryHardStages.ts(2026-11-26)
 };
 export const STAGE_COUNT = 20; // 진행도 분모는 20 고정(미구현 단계도 분모에 포함). 21~30은 따로 센다(기획서 21~30 v0.3 4-5)
-/** 21~30단계(1.0.7, 제작자 12/3): 쉬움·어려움·매우 어려움 모두 30단계까지(처음엔 쉬움만 → 같은 날 세 난이도로 확정) */
-export const MAX_STAGE = 30;
+/** 21~35단계(21~30 1.0.7 · 31~35 1.0.9): 쉬움·어려움·매우 어려움 모두 30단계까지(처음엔 쉬움만 → 같은 날 세 난이도로 확정) */
+export const MAX_STAGE = 35; // 1.0.9: 31~35 태엽 성채(연구소 60레벨에 맞춤, 제작자 12/7)
+/** 21단계부터의 지역(진행도는 1~20과 따로 셈) */
+export const REGIONS = [
+  { name: '천공 균열 지대', from: 21, to: 30 },
+  { name: '태엽 성채', from: 31, to: 35 },
+] as const;
+export const regionOf = (stageId: number) => REGIONS.find((r) => stageId >= r.from && stageId <= r.to) ?? REGIONS[0];
 export const maxStage = (_d: Difficulty): number => MAX_STAGE;
 
 export type RewardBundle = { gold?: number; rubies?: number; fragments?: { dragonId: DragonId; count: number } };
@@ -155,6 +161,8 @@ export const ACHIEVEMENTS = [
   { id: 'collector-3', text: '드래곤 3종 보유', rubies: 300 },
   // 1.0.7 천공 균열 지대(기획서 v0.3 4-5 "21~30 업적은 새로"): 쉬움 21~30단계를 모두 클리어. 루비는 AI 1차안
   { id: 'rift-easy', text: '천공 균열 지대 정복(쉬움 21~30단계)', rubies: 500 },
+  // 1.0.9 태엽 성채(31-35 기획서 4절): 쉬움 31~35 모두 클리어
+  { id: 'clock-easy', text: '태엽 성채 정복(쉬움 31~35단계)', rubies: 300 },
 ];
 
 // ───────── 주기 보상 (원문 5장 예시 + AI 1차안 수량, 초기화는 제작자 임시: KST 자정·월요일·매월 1일) ─────────

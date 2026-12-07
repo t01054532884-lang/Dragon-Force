@@ -78,7 +78,7 @@ export const STAGES: StageData[] = [
     bossId: boss,
     milestoneBoss: id % 5 === 0,
     seasonId: id <= 20 ? 's1' : 's2',
-    chapterId: id <= 20 ? Math.floor((id - 1) / 4) + 1 : id <= 24 ? 6 : id <= 28 ? 7 : 8,
+    chapterId: id <= 20 ? Math.floor((id - 1) / 4) + 1 : id <= 24 ? 6 : id <= 28 ? 7 : id <= 30 ? 8 : 9, // 31~35 = 챕터 9 태엽 성채
     spawnTable: normals.map((kind, i) => {
       const flyer = ['flyer', 'insect'].includes(ENEMIES[kind]?.art?.shape ?? '') && ENEMIES[kind].behavior === 'chase';
       return { kind, weight: [55, 28, 17][i], fromMs: i === 2 ? 60_000 : 0, pack: flyer ? [2, 3] : [1, 1] };
@@ -141,7 +141,7 @@ export function difficulty(S: number) {
   // 생성량은 20단계 상한 2.0에서 +0.05/단계(기획서 +0.1 — 동시 적 수·프레임을 보고 늘림)
   if (S > 20) {
     const k = S - 20;
-    return { hp: Math.pow(1.07, 19) * Math.pow(1.05, k), damage: Math.pow(1.075, 19) * Math.pow(1.03, k), spawnRate: 2.0 + 0.05 * k };
+    return { hp: Math.pow(1.07, 19) * Math.pow(1.05, k), damage: Math.pow(1.075, 19) * Math.pow(1.03, k), spawnRate: 2.0 + 0.05 * Math.min(10, k) }; // 생성량은 30단계 값에서 멈춤(31~35 기획서 3-2, 동시 적 상한 170)
   }
   return {
     hp: Math.pow(1.07, S - 1), // 7단계 기획서(제작자 결정 2026-11-18): ×1.12 → ×1.07. 1단계는 ×1 그대로. 피해·생성량 공식은 유지
@@ -163,7 +163,7 @@ export const earlyEase = (S: number): number => EARLY_EASE[S] ?? 1;
  * 쉬움만, 어려움·매우 어려움·20단계는 그대로.
  */
 /** 21~30 적 피해 배율(일반·엘리트·보스 같음) */
-const S2_DMG: Record<number, number> = { 21: 1.5, 22: 1.5, 23: 1.5, 24: 1.5, 25: 1.45, 26: 1.5, 27: 1.5, 28: 1.5, 29: 1.6, 30: 2.0 };
+const S2_DMG: Record<number, number> = { 21: 1.5, 22: 1.5, 23: 1.5, 24: 1.5, 25: 1.45, 26: 1.5, 27: 1.5, 28: 1.5, 29: 1.6, 30: 2.0, 31: 1.6, 32: 1.6, 33: 1.6, 34: 1.6, 35: 1.6 }; // 31~35 임시(봇으로 맞춤)
 export const MID_EASE: { normalDmg: Record<number, number>; eliteHp: Record<number, number>; bossHp: Record<number, number>; potion: Record<number, number>; eliteDmg: Record<number, number>; bossDmg: Record<number, number> } = {
   // 1.0.5 확정(관리자팀·제작자 11/30, 측정 docs/SKILLS10.md 10절): 영웅 + 권장 CP 무작위 봇
   // 15단계: 시간 기준 클리어가 18/30 경계(60판 60%) → 일반 몹 피해 ×0.9 + 엘리트·보스 체력 ×0.95
@@ -176,7 +176,7 @@ export const MID_EASE: { normalDmg: Record<number, number>; eliteHp: Record<numb
   bossDmg: { 18: 1.15, ...S2_DMG },
   potion: {},
   eliteHp: { 15: 0.95, 18: 1.4, 25: 1.1 },
-  bossHp: { 15: 0.95, 18: 1.4, 21: 1.6, 22: 2.25, 23: 1.5, 24: 1.3, 25: 1.8, 26: 1.65, 27: 1.12, 28: 1.05, 29: 1.85, 30: 1.35 }, // 21~30 12/4 오후: 보스전 잡몹·패턴 뒤 쉬움 40~50%로
+  bossHp: { 15: 0.95, 18: 1.4, 21: 1.6, 22: 2.25, 23: 1.5, 24: 1.3, 25: 1.8, 26: 1.65, 27: 1.12, 28: 1.05, 29: 1.85, 30: 1.35, 31: 1.35, 32: 1.35, 33: 1.35, 34: 1.35, 35: 1.8 }, // 31~34 = 30단계 · 35 = 25단계(챕터 보스, 31~35 기획서 3-2) · 21~30 12/4 오후: 보스전 잡몹·패턴 뒤 쉬움 40~50%로
 };
 
 /** 개체별 체력 배율: 엘리트 2는 ×1.15, 일반 보스 ×1.30, 최종보스 ×1.70~2.00 */

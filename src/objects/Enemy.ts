@@ -11,7 +11,7 @@ export const TELEGRAPH = { projectile: 800, charge: 1000, area: 1200, shockwave:
 /** 적이 이번 프레임에 하겠다는 행동. 그리기·피해 판정은 장면이 한다(적은 화면·플레이어를 모른다). */
 export type EnemyAction =
   | { kind: 'lineWarn'; x: number; y: number; angle: number; length: number; ms: number; width: number; curve?: number }
-  | { kind: 'circleHit'; x: number; y: number; r: number; ms: number; damage: number; slowPlayer?: boolean } // 원형 예고 → 판정
+  | { kind: 'circleHit'; x: number; y: number; r: number; ms: number; damage: number; slowPlayer?: boolean; lob?: boolean } // 원형 예고 → 판정(lob = 일반 몹 곡사 포탄: 화면 흔들림 없음)
   | { kind: 'coneHit'; x: number; y: number; angle: number; half: number; r: number; ms: number; damage: number; slowPlayer?: boolean; breath?: boolean } // 부채꼴 예고 → 판정
   | { kind: 'summon'; enemy: EnemyKind; count: number; x: number; y: number }
   // ── 7단계 공통 패턴 ──
@@ -88,6 +88,10 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   static attackGate: ((e: Enemy) => boolean) | null = null;
   /** 원거리 일반 몹 발사 간격 배율(1.0.9 어려움·매우 어려움 21+ 보스전만, StageDirector가 매 프레임 설정) */
   static rangedEveryMult = 1;
+  /** 곡사 포탄(31~35 일반 몹, 기획서 v1.0 2-1): 드래곤 자리에 1.0초 원 예고(반지름 1.1m) → 폭발. 동시 예고 원 max개까지(넘으면 그 발사는 건너뜀) */
+  static readonly LOB = { ms: 1000, r: 1.1 * M, max: 6 };
+  /** 지금 떠 있는 곡사 예고가 끝나는 시각(scene.time.now 기준) */
+  static lobEnds: number[] = [];
   phase = 1; // 보스 페이즈(60%에서 2)
   /** 엘리트 1·2 구분(UI 슬롯·흡수 효과) */
   eliteSlot = 0;
@@ -485,6 +489,14 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
           return [];
         }
         this.patternCd = s.every * (this.rank === 'normal' ? Enemy.rangedEveryMult : 1);
+        if (s.lob) {
+          const now = this.scene.time.now;
+          Enemy.lobEnds = Enemy.lobEnds.filter((e) => e > now);
+          if (Enemy.lobEnds.length >= Enemy.LOB.max) return [];
+          Enemy.lobEnds.push(now + Enemy.LOB.ms);
+          this.queue.push({ kind: 'hold', ms: 300 });
+          return [{ kind: 'circleHit', x: t.x, y: t.y, r: Enemy.LOB.r, ms: Enemy.LOB.ms, damage: s.damage, lob: true }];
+        }
         return this.fire(toT, s.count, s.spread, s.speed, s.damage, 1, false, 1);
       }
       case 'summoner': {

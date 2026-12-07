@@ -36,6 +36,7 @@ const pillars = (count = 4, damage = 20): PatternSpec => ({ t: 'area', count, at
 
 // 색
 const SEA = 0x1e88e5, FOAM = 0xe0f7fa, KELP = 0x2e7d32, CORAL = 0xff7f6e, PEARL = 0xfff3e0, STORM = 0x5c6bc0, BOLT = 0xffee58;
+const BRASS = 0xc9a24a, COPPER = 0xd08a3c, BRONZE = 0x6d5a3a, STEAM = 0x4dd0c4, IRON = 0x78756f;
 const SAND = 0xd7b56d, GLASS = 0x80deea, DUNE = 0xa1887f, SUN = 0xffca28, TOMB = 0x6d4c41, RIFT = 0x7c4dff, DREAM = 0xea80fc, VOID = 0x1a1033;
 
 /** 21~30단계 적(아이디 → 정의). 텍스처 = e-<아이디> */
@@ -118,12 +119,44 @@ export const SEASON2_ENEMIES: Record<string, EnemyDef> = {
     [N.well(2), N.brand(), pylon(6)],
     [P.shield(false, 3000, 0.5), P.tp, P.area(1, 'self', 2.6 * M, 24), tide, P.area(3, 'scatter', 1.6 * M, 20), P.sum('rift_spawn', 4)],
     { hp: 2600, phaseAt: 0.66, phase3At: 0.33, patterns3: [N.safe(24), orbit(3, 10, 13), pillars(5), sunburst(3, 22)] }),
+
+  // ═════════ 31~35 「태엽 성채」(1.0.9, 기획팀 31-35단계 기획서 v1.0 — 수치 임시, 봇으로 맞춤) ═════════
+  // 일반 몹(공통 AI 프리셋). 곡사(lob) = 드래곤 자리에 1초 원 예고 뒤 폭발(Enemy.ts LOB)
+  cog_rat: fast('태엽 쥐', ['beast', BRASS, STEAM]),
+  gear_roller: charge('톱니 굴렁쇠', ['golem', COPPER, BRASS]),
+  brass_guard: tank('놋쇠 경비병', ['knight', BRASS, COPPER], { guard: 0.4 }),
+  steam_bot: chase('증기 꼬마 로봇', ['golem', IRON, STEAM]),
+  furnace_golem: tank('용광로 골렘', ['golem', BRONZE, 0xff7043]),
+  mortar_gunner: ranged('곡사 포병', ['humanoid', BRONZE, COPPER], { shot: { every: 3600, speed: 0, damage: 9, count: 1, spread: 0, lob: true } }),
+  windup_soldier: charge('태엽 병정', ['knight', COPPER, STEAM]),
+  windup_minion: minion('태엽 병정', ['knight', COPPER, STEAM], { hp: 12, speed: 120, contactDamage: 8, radius: 15 }), // 33 보스·지휘관 소환물(보상 없음, 그림은 windup_soldier)
+  drill_mole: fast('드릴 두더지', ['beast', 0x8d6e63, IRON]),
+  crossbow_doll: ranged('석궁 자동인형', ['archer', BRASS, IRON], { shot: { every: 3200, speed: 300, damage: 7, count: 1, spread: 0 } }),
+  clock_bat: fast('시계 박쥐', ['flyer', BRONZE, BRASS]),
+  pendulum_knight: tank('추 기사', ['knight', IRON, BRASS]),
+  clock_mage: ranged('시계 술사', ['mage', STEAM, BRASS], { shot: { every: 3600, speed: 0, damage: 9, count: 1, spread: 0, lob: true } }),
+  // 엘리트
+  steam_hammer: heavyElite('증기 망치병', ['golem', IRON, STEAM], [P.dash(2), P.shock()]),
+  gear_thrower: elite('톱니 투척수', ['humanoid', COPPER, BRASS], [N.boomerang(3), P.fan(3, 0.3, 15)], { keep: 6 * M }),
+  boiler_giant: heavyElite('보일러 거인', ['golem', BRONZE, 0xff7043], [P.area(3, 'scatter'), tide]),
+  steam_mage: elite('증기 술사', ['mage', STEAM, 0xe0f7fa], [geyser(5), N.well(1)], { keep: 6 * M }),
+  armory_chief: elite('병기고 지휘관', ['knight', IRON, COPPER], [P.sum('windup_minion', 3), P.line(1)]),
+  twin_blade_doll: elite('쌍검 자동인형', ['humanoid', BRASS, STEAM], [P.dash(3), P.claw()], { speed: 105 }),
+  second_hand: elite('초침 검사', ['knight', 0xcfd8dc, BRASS], [N.pendulum(3, 20), P.dash(2)]),
+  bell_ringer: heavyElite('종지기', ['golem', BRASS, 0xfff3e0], [sunburst(2), P.shock()]),
+  // 보스(2페이즈 목록 맨 앞 = 전환 직후 전용 공격)
+  cogran: boss('톱니 기사 코그란', ['knight', COPPER, BRASS], [N.pendulum(3), N.boomerang(3), P.line(2, 1.1 * M, 11 * M, 22, { cross: true })], [pylon(8), N.pendulum(5, 22), N.boomerang(4)]),
+  boilak: boss('용광로 심장 보일락', ['golem', BRONZE, 0xff7043], [geyser(6), P.radial(10), tide], [orbit(3, 12), geyser(8), tide, P.shock()]),
+  arma: boss('병기 감독관 아르마', ['knight', IRON, 0xb0bec5], [P.sum('windup_minion', 3), N.pull(), P.line(3, 1, 11 * M, 20, { sequential: true })], [geyser(6, 20), N.pull(24), pillars(5), P.sum('windup_minion', 4)]),
+  tempolic: boss('시계탑 파수꾼 템포릭', ['mage', STEAM, BRASS], [N.pendulum(4), sunburst(3), P.tp], [sunburst(3, 22), N.safe(22, 4.2 * M), N.pendulum(5, 22), sunburst(4)]),
+  brassbell: boss('태엽 거룡 브라스벨', ['dragon', BRASS, 0xffd54f], [N.brand(), pylon(6), orbit(3, 10), P.breath()], [pylon(8, 22), N.safe(22, 4.2 * M), N.burrow(3, 22), pylon(8), sunburst(4)]),
 };
 for (const [id, d] of Object.entries(SEASON2_ENEMIES)) {
   d.texture = `e-${id}`;
   // 21~30 일반 몬스터 경험치 +1(기획서 v0.3 4장 조정 수단 3 — 판 안 성장)
   if (d.rank === 'normal' && !d.noReward) d.xp += 1;
 }
+SEASON2_ENEMIES.windup_minion.texture = 'e-windup_soldier'; // 소환물은 일반 몹 그림 그대로
 
 /** 21~30단계 구성: [단계, 이름, 일반 3종, 엘리트 1·2, 보스] */
 type Row = [number, string, [string, string, string], [string, string], string];
@@ -138,9 +171,16 @@ export const SEASON2_STAGE_ROWS: Row[] = [
   [28, '모래폭풍 왕릉', ['sand_spirit', 'tomb_statue', 'scarab_priest'], ['sarcophagus_guard', 'sandstorm_caster'], 'hashad'],
   [29, '뒤집힌 하늘', ['sky_ray', 'drift_rock', 'rift_watcher'], ['cloud_whale', 'rift_knight'], 'urban'],
   [30, '균열의 심장', ['rift_spawn', 'dream_moth', 'rift_trooper'], ['dream_warden', 'rift_apostle'], 'somnir'],
+  // 31~35 「태엽 성채」(기획서 v1.0 2절). 35는 같은 챕터 몹·엘리트 재사용
+  [31, '녹슨 톱니 광장', ['cog_rat', 'gear_roller', 'brass_guard'], ['steam_hammer', 'gear_thrower'], 'cogran'],
+  [32, '증기 용광로', ['steam_bot', 'furnace_golem', 'mortar_gunner'], ['boiler_giant', 'steam_mage'], 'boilak'],
+  [33, '태엽 병기고', ['windup_soldier', 'drill_mole', 'crossbow_doll'], ['armory_chief', 'twin_blade_doll'], 'arma'],
+  [34, '시계탑 회랑', ['clock_bat', 'pendulum_knight', 'clock_mage'], ['second_hand', 'bell_ringer'], 'tempolic'],
+  [35, '성채의 심장', ['brass_guard', 'gear_roller', 'mortar_gunner'], ['boiler_giant', 'second_hand'], 'brassbell'],
 ];
-// 엘리트 체력: 2~20단계와 같은 틀(엘리트 1 = 520, 엘리트 2 = 850)
-for (const [, , , [e1, e2]] of SEASON2_STAGE_ROWS) {
+// 엘리트 체력: 2~20단계와 같은 틀(엘리트 1 = 520, 엘리트 2 = 850). 35는 재사용이라 원래 단계 값 그대로
+for (const [id, , , [e1, e2]] of SEASON2_STAGE_ROWS) {
+  if (id === 35) continue;
   SEASON2_ENEMIES[e1].hp = 520;
   SEASON2_ENEMIES[e2].hp = 850;
 }
@@ -149,7 +189,10 @@ for (const [, , , [e1, e2]] of SEASON2_STAGE_ROWS) {
 export const SEASON2_WAVES: Record<number, [number, number, number]> = {
   21: [50, 70, 85], 22: [50, 75, 95], 23: [55, 80, 100], 24: [60, 85, 110], 25: [65, 95, 115],
   26: [70, 100, 125], 27: [75, 105, 130], 28: [80, 115, 140], 29: [85, 120, 145], 30: [90, 125, 155],
+  31: [95, 130, 160], 32: [100, 135, 165], 33: [105, 140, 170], 34: [110, 145, 175], 35: [115, 150, 180],
 };
 
 /** 솜니르 처치 메시지 */
 export const SEASON2_FINALE = '균열이 닫혔다. 꿈을 삼킨 용이 잠들자 하늘이 제자리로 돌아온다.';
+/** 브라스벨 처치 메시지(35단계, 36~40으로 이어짐) */
+export const SEASON3_FINALE = '성채의 심장이 멈췄다. 그러나 톱니 사이로 더 깊은 곳의 문이 보인다.';
