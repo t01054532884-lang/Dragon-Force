@@ -127,6 +127,9 @@ export abstract class MiniGameScene extends Phaser.Scene {
     this.onPaused();
     const m = modal(this, 560, 460, '일시정지', { closeOnBackdrop: false, ribbonColor: COLOR.violet, depth: 3000 });
     this.pauseUi = m;
+    // 1.0.9: 미니게임 onPaused가 tweens.pauseAll()을 불러 팝업 등장 트윈(alpha 0 → 1)도 멈춤 → 일시정지 창이 안 보였음. 바로 다 보이게
+    this.tweens.killTweensOf(m.box);
+    m.box.setScale(1).setAlpha(1);
     m.body(text(this, 0, -80, this.practice ? '연습 판이에요' : '포기하면 이번 판은 실패로 끝나요\n(행동력·횟수는 돌아오지 않아요)', TYPE.tiny, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(6));
     m.body(button(this, -120, 80, 200, 72, '포기', () => this.giveUp(), { kind: 'danger', size: TYPE.caption }).root);
     m.body(button(this, 120, 80, 200, 72, '계속', () => this.resume(), { kind: 'cta', size: TYPE.caption }).root);
