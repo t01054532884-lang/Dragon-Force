@@ -63,6 +63,26 @@ export const EQUIP_RULES = {
 };
 
 /**
+ * 안 쓰는 장비 골드 판매(1.0.9, 기획팀 장비판매 가격표 — 제작자 지시 "연구소 60레벨 대응", 수치 임시).
+ * 판매가 = 등급 기본가 + 강화에 쓴 골드 × 50%(내림). 기본가는 합성 비율(×3)과 같아 팔아도 합성해도 골드 손해 없음.
+ * confirmAt: 이 등급 이상이거나 이 레벨 이상이면 확인 창을 한 번 더 띄움.
+ */
+export const EQUIP_SELL = {
+  base: { common: 100, rare: 300, epic: 900, legendary: 2700 } as Record<Rarity, number>,
+  upgradeRefund: 0.5,
+  confirmRarity: ['epic', 'legendary'] as Rarity[],
+  confirmLevel: 5,
+};
+/** 강화에 쓴 골드 합(Lv.1 → level) */
+export const upgradeSpent = (level: number): number => {
+  let s = 0;
+  for (let l = 1; l < level; l++) s += EQUIP_RULES.upgradeCost(l);
+  return s;
+};
+export const sellPrice = (it: { rarity: Rarity; level: number }): number => EQUIP_SELL.base[it.rarity] + Math.floor(EQUIP_SELL.upgradeRefund * upgradeSpent(it.level));
+export const sellNeedsConfirm = (it: { rarity: Rarity; level: number }): boolean => EQUIP_SELL.confirmRarity.includes(it.rarity) || it.level >= EQUIP_SELL.confirmLevel;
+
+/**
  * 소수점 규칙 하나로 통일(원문 요구): 모든 장비 수치(%)는 소수 둘째 자리 반올림. 화면·전투·전투력 모두 이 값을 쓴다.
  * v1.3에서 % 보너스로 바뀌며 둘째 자리로 바꿈(희귀 7% × 1.45 = 10.15%가 10.1로 잘리지 않게).
  */

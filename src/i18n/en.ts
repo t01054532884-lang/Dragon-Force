@@ -2593,5 +2593,17 @@ export const EN: Record<string, string> = {
  "멈춘 심장": "The Stopped Heart",
  "  ·  태엽 성채 완료!": "  ·  Clockwork Citadel Complete!",
  "{0} · 태엽 성채 {1}/{2}": "{0} · Clockwork Citadel {1}/{2}",
- " · 태엽 성채 {0}/{1}": " · Clockwork Citadel {0}/{1}"
+ " · 태엽 성채 {0}/{1}": " · Clockwork Citadel {0}/{1}",
+ "일반·희귀 팔기": "Sell Common·Rare",
+ "판매 {0}G": "Sell {0}G",
+ "판매 불가": "Can't sell",
+ "잠금·장착 중엔 합성·판매 불가": "Locked/equipped: no fusing or selling",
+ "장비 판매": "Sell Gear",
+ "정말 팔까요?": "Really sell this?",
+ "판매가 {0}G": "Price {0}G",
+ "같은 장비 3개를 합성하면 {0}가 돼요": "Fuse 3 of the same gear to get {0}",
+ "팔기": "Sell",
+ "장비 한꺼번에 팔기": "Sell Gear in Bulk",
+ "잠금·장착 중인 장비는 빼고 팔아요(되돌릴 수 없어요)": "Locked and equipped gear is skipped (can't be undone)",
+ "잠금·장착 중인 장비는 합성·판매할 수 없어요": "Locked or equipped gear can't be fused or sold"
 };

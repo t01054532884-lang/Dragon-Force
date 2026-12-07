@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { RARITIES } from '../data/economy';
-import { EQUIP_BASE, EQUIP_BONUS, EQUIP_RULES, equipAuraRarity, equipBonus, equipDef, equipValue, NEXT_RARITY, SLOT_LABEL, SLOTS, type Slot } from '../data/equipment';
-import { fuseCandidates, isEquipped, Progress, type EquipmentItem, type PlayerProgress } from '../systems/Progress';
+import { EQUIP_BASE, EQUIP_BONUS, EQUIP_RULES, equipAuraRarity, equipBonus, equipDef, equipValue, NEXT_RARITY, sellNeedsConfirm, sellPrice, SLOT_LABEL, SLOTS, type Slot } from '../data/equipment';
+import { bulkSellList, canSell, fuseCandidates, isEquipped, Progress, type EquipmentItem, type PlayerProgress } from '../systems/Progress';
+import type { Rarity } from '../data/economy';
 import { loadout } from '../systems/Loadout';
 import { ART_FILES, equipIcon, preloadArt } from '../ui/art';
-import { badge, button, slot as slotBox, text, type KitButton } from '../ui/kit';
+import { badge, button, modal, slot as slotBox, text, type KitButton } from '../ui/kit';
 import { altar, plate, tabs } from '../ui/kit2';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
@@ -210,7 +211,9 @@ export class EquipScene extends Phaser.Scene {
     }, { kind: 'secondary', size: 15 }));
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
     this.page = Math.min(this.page, pages - 1);
-    A(text(this, 30, 680, `${SLOT_LABEL[this.slot]} ${list.length}개 · ▲ 강화 가능`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
+    A(text(this, 30, 680, `${SLOT_LABEL[this.slot]} ${list.length}개`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
+    // 1.0.9 장비 판매: 일반·희귀 한꺼번에(잠금·장착 제외, 모든 부위)
+    this.B(button(this, 318, 680, 150, 42, '일반·희귀 팔기', () => this.openBulkSell(), { kind: 'secondary', size: 15 }));
     if (pages > 1) {
       const prev = this.B(button(this, 576, 680, 56, 42, '◀', () => (this.page--, this.refresh()), { kind: 'secondary', size: TYPE.tiny }));
       const next = this.B(button(this, 660, 680, 56, 42, '▶', () => (this.page++, this.refresh()), { kind: 'secondary', size: TYPE.tiny }));
@@ -263,7 +266,61 @@ export class EquipScene extends Phaser.Scene {
       kind: 'magic', size: TYPE.caption, sub: nextR ? `→ ${RARITY_LABEL[nextR]}` : undefined,
     }));
     bF.setEnabled(!!nextR && !it.locked && !eq && mats >= EQUIP_RULES.fuseCount);
-    if (nextR && (it.locked || eq)) pl.add(text(this, 306, -58, '잠금·장착 중엔 합성 재료 제외', 14, COLOR.textDim, true).setOrigin(1, 0.5));
+    // 1.0.9 장비 판매(되돌리기 없음): 장착·잠금은 못 팜, 영웅 이상·Lv.5 이상은 확인 창
+    const price = sellPrice(it);
+    const sellable = canSell(p, it);
+    const bS = this.B(button(this, 610, 970, 164, 44, sellable ? `판매 ${price.toLocaleString()}G` : '판매 불가', () => this.trySell(it, price, !!nextR && mats >= EQUIP_RULES.fuseCount), { kind: 'secondary', size: 15 }));
+    bS.setEnabled(sellable);
+    if (nextR && (it.locked || eq)) pl.add(text(this, 306, -24, '잠금·장착 중엔 합성·판매 불가', 14, COLOR.textDim, true).setOrigin(1, 0.5));
+  }
+
+  /** 한 개 판매: 영웅 이상·Lv.5 이상이면 한 번 더 묻고, 합성할 수 있는 묶음이면 합성을 먼저 권함 */
+  private trySell(it: EquipmentItem, price: number, fusable: boolean): void {
+    const sell = () => {
+      const r = Progress.sellEquip(it.uid);
+      if (r.ok) {
+        popWord(this, `+${price.toLocaleString()}G`);
+        this.selected = null;
+      }
+      this.act(r);
+    };
+    if (!sellNeedsConfirm(it) && !fusable) return sell();
+    const m = modal(this, 600, 400, '장비 판매', { closeOnBackdrop: true });
+    m.body(text(this, 0, -60, `정말 팔까요?
+판매가 ${price.toLocaleString()}G`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setAlign('center'));
+    const nextR = NEXT_RARITY[it.rarity];
+    if (fusable && nextR) m.body(text(this, 0, 20, `같은 장비 3개를 합성하면 ${RARITY_LABEL[nextR]}가 돼요`, 16, COLOR.gold, true).setOrigin(0.5));
+    m.body(button(this, -120, 110, 200, 64, '취소', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
+    m.body(button(this, 120, 110, 200, 64, '팔기', () => (m.close(), sell()), { kind: 'primary', size: TYPE.caption }).root);
+  }
+
+  /** 일반·희귀 모두 팔기(등급 고르기 · 개수·합계 확인) */
+  private openBulkSell(pick: Rarity[] = ['common', 'rare']): void {
+    const p = Progress.load();
+    const list = bulkSellList(p, pick);
+    const total = list.reduce((a, i) => a + sellPrice(i), 0);
+    const m = modal(this, 620, 480, '장비 한꺼번에 팔기', { closeOnBackdrop: true });
+    m.body(text(this, 0, -130, '잠금·장착 중인 장비는 빼고 팔아요(되돌릴 수 없어요)', 16, COLOR.textSub, true).setOrigin(0.5));
+    (['common', 'rare'] as Rarity[]).forEach((r, i) => {
+      const on = pick.includes(r);
+      m.body(button(this, -110 + i * 220, -60, 190, 60, `${on ? '☑' : '☐'} ${RARITY_LABEL[r]}`, () => {
+        m.close();
+        this.openBulkSell(on ? pick.filter((x) => x !== r) : [...pick, r]);
+      }, { kind: on ? 'growth' : 'secondary', size: TYPE.caption }).root);
+    });
+    m.body(text(this, 0, 30, `${list.length}개 · ${total.toLocaleString()}G`, TYPE.title, COLOR.gold, true, true).setOrigin(0.5));
+    m.body(button(this, -120, 150, 200, 64, '취소', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
+    const ok = button(this, 120, 150, 200, 64, '팔기', () => {
+      m.close();
+      const r = Progress.sellEquipBulk(pick);
+      if (r.ok) {
+        popWord(this, `+${r.gold.toLocaleString()}G`);
+        this.selected = null;
+      }
+      this.act(r);
+    }, { kind: 'primary', size: TYPE.caption });
+    ok.setEnabled(list.length > 0);
+    m.body(ok.root);
   }
 
   // ───────── 스킨 ─────────
@@ -350,7 +407,7 @@ export class EquipScene extends Phaser.Scene {
     if (!r.ok) {
       const m: Record<string, string> = {
         gold: `골드가 부족해요(${r.cost?.toLocaleString()}G)`, max: '이미 최대예요', count: '같은 장비·같은 등급 재료가 모자라요(잠금·장착 제외)',
-        locked: '잠금·장착 중인 장비는 합성할 수 없어요', fragments: '조각이 부족해요',
+        locked: '잠금·장착 중인 장비는 합성·판매할 수 없어요', fragments: '조각이 부족해요',
       };
       toast(this, m[r.reason ?? ''] ?? '할 수 없어요', COLOR.danger);
     } else {
