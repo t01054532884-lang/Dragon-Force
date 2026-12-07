@@ -33,8 +33,8 @@ describe('1.0.6 진행도 상자', () => {
   it('칸별 골드·루비(100% 칸 루비는 그대로), 쉬움 ≤ 어려움 ≤ 매우 어려움', () => {
     const t = (d: 'easy' | 'hard' | 'extreme') => [1, 2, 3].map((k) => stageBoxReward(d, 1, k as 1 | 2 | 3)).map((r) => [r.gold, r.rubies]);
     expect(t('easy')).toEqual([[200, 20], [300, 30], [500, 100]]);
-    expect(t('hard')).toEqual([[300, 30], [450, 45], [750, 150]]);
-    expect(t('extreme')).toEqual([[500, 60], [750, 90], [1250, 300]]);
+    expect(t('hard')).toEqual([[360, 30], [540, 45], [900, 150]]);
+    expect(t('extreme')).toEqual([[600, 60], [900, 90], [1500, 300]]);
     for (const k of [0, 1, 2]) expect(STAGE_CHEST.easy.gold[k] <= STAGE_CHEST.hard.gold[k] && STAGE_CHEST.hard.gold[k] <= STAGE_CHEST.extreme.gold[k]).toBe(true);
   });
   it('이미 받은 칸은 소급 지급 없음(받은 기록 그대로, 다시 받을 수 없음)', () => {
