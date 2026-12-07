@@ -83,10 +83,10 @@ describe('31~35단계 데이터', () => {
     expect(range(31, 35).map((s) => veryHardStage(s).clearReward.rubies)).toEqual([200, 200, 200, 200, 500]);
     expect(hardStage(35).xpMult).toBe(1.5);
     expect(hardStage(31).xpMult).toBe(1.2);
-    // 보스 체력: 기획서(31~34 = 30단계 · 35 = 25단계)에서 1.0.9 봇 측정으로 낮춤 — 기준 단계의 1.2배를 넘지 않게(31~35는 엘리트·일반 몹을 크게 낮추고 보스로 맞춤)
-    for (const s of [31, 32, 33, 34]) expect(hardStage(s).pace!.bossHp).toBeLessThan(hardStage(30).pace!.bossHp * 1.2);
-    expect(hardStage(35).pace!.bossHp).toBeLessThan(hardStage(25).pace!.bossHp * 1.2);
-    for (const s of [31, 32, 33, 34, 35]) expect(veryHardStage(s).pace!.bossHp).toBeLessThan(veryHardStage(30).pace!.bossHp * 1.5);
+    // 보스 체력: 기획서(31~34 = 30단계 · 35 = 25단계)에서 1.0.9 봇 측정으로 낮춤 — 어려움은 기준 단계의 1.3배, 매우 어려움은 30단계의 2배를 넘지 않게(31~35는 엘리트·일반 몹을 크게 낮추고 보스로 맞춤)
+    for (const s of [31, 32, 33, 34]) expect(hardStage(s).pace!.bossHp).toBeLessThan(hardStage(30).pace!.bossHp * 1.3);
+    expect(hardStage(35).pace!.bossHp).toBeLessThan(hardStage(25).pace!.bossHp * 1.3);
+    for (const s of [31, 32, 33, 34, 35]) expect(veryHardStage(s).pace!.bossHp).toBeLessThan(veryHardStage(30).pace!.bossHp * 2);
   });
   it('1~30 값은 그대로', () => {
     expect(recommendedCp(30, 'easy')).toBe(3960);

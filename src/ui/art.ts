@@ -40,8 +40,8 @@ export const SKILL_ICONS = [
  * - enemy: 단계 → 그 단계에서 처음 나오는 적 id 목록. 그림 `public/art/enemy/art-e-<id>.webp`(옆모습, 머리 오른쪽).
  * 셋 다 크기가 커서 처음에 한꺼번에 읽지 않고 그 화면·그 단계에서만 읽는다(아이폰 메모리).
  */
-/** 31~35 그림 오기 전(1.0.9): 로비 배경·바닥을 이 단계 것으로 빌려 씀. 제작자 GPT 그림이 오면 public/art/stage에 넣고 그 줄을 지움. 몬스터는 그림이 없으면 도형(enemyArt.ts) */
-export const STAGE_ART_ALIAS: Record<number, number> = { 31: 7, 32: 5, 33: 8, 34: 24, 35: 19 };
+/** 31~35(1.0.9): 제작자 GPT 그림은 챕터 로비·바닥 1장씩(lobby-bg-31·floor-s31) → 32~35는 31 것을 씀 */
+export const STAGE_ART_ALIAS: Record<number, number> = { 32: 31, 33: 31, 34: 31, 35: 31 };
 const artStage = (n: number) => STAGE_ART_ALIAS[n] ?? n;
 export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 35 }, (_, i) => i + 1), floor: Array.from({ length: 35 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 코드로 새로 그린 512 무늬(1~20과 겹치지 않게, 제작자 12/3). 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
   // 2~20단계 몬스터 전부(2026-11-25, Higgsfield GPT Image 2.6 · 기준 그림 art-graymane, 원본 art-src/enemies/hf/):
@@ -76,6 +76,12 @@ export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<
   28: ['hashad', 'sarcophagus_guard', 'sandstorm_caster', 'sand_spirit', 'tomb_statue', 'scarab_priest', 'scarab'],
   29: ['urban', 'cloud_whale', 'rift_knight', 'sky_ray', 'drift_rock', 'rift_watcher'],
   30: ['somnir', 'dream_warden', 'rift_apostle', 'rift_spawn', 'dream_moth', 'rift_trooper'],
+  // 31~35 「태엽 성채」(1.0.9, 제작자 GPT 27장 art-src/gpt-31-35 → scripts/process_art_s31.py). 35는 같은 챕터 몹 재사용, 33 소환물은 태엽 병정 그림
+  31: ['cogran', 'steam_hammer', 'gear_thrower', 'cog_rat', 'gear_roller', 'brass_guard'],
+  32: ['boilak', 'boiler_giant', 'steam_mage', 'steam_bot', 'furnace_golem', 'mortar_gunner'],
+  33: ['arma', 'armory_chief', 'twin_blade_doll', 'windup_soldier', 'drill_mole', 'crossbow_doll'],
+  34: ['tempolic', 'second_hand', 'bell_ringer', 'clock_bat', 'pendulum_knight', 'clock_mage'],
+  35: ['brassbell', 'boiler_giant', 'second_hand', 'brass_guard', 'gear_roller', 'mortar_gunner'],
 } };
 /**
  * 단계 테마 장애물 그림(2026-11-25, src/data/obstacleThemes.ts): 단계 → 받은 모양. `public/art/arena/obstacle-<pillar|rock>-s<단계>.webp`.
