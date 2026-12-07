@@ -87,11 +87,29 @@ describe('iOS 크리스마스 출석 보정', () => {
   });
 });
 
-describe('1.0.9 출시일 상수(12/10 수동 출시)', () => {
-  it('KST 12/10 자정 — 12/10 당일은 보정에 들어가지 않음(iOS에서 직접 받음)', () => {
-    expect(Date.parse(WINTER_2026.iosReleaseKst!)).toBe(KST('2026-12-10T00:00:00'));
-    const r = grantXmasCatchup(defaultProgress(at('2026-12-01')), at('2026-12-15'));
-    expect(r.rubies).toBe(0);
+describe('1.0.9 보정 범위: 12/10 ~ min(처음 연 날 전날, 12/13) — 관리자팀 12/7', () => {
+  const fresh = () => defaultProgress(at('2026-12-01'));
+  it('상한 상수는 12/14 00:00 KST(제외 경계)', () => {
+    expect(Date.parse(WINTER_2026.catchupEndCapKst!)).toBe(KST('2026-12-14T00:00:00'));
+  });
+  it('12/10에 처음 열면 0', () => {
+    expect(grantXmasCatchup(fresh(), at('2026-12-10')).rubies).toBe(0);
+  });
+  it('12/12에 처음 열면 12/10·11 → 250', () => {
+    const r = grantXmasCatchup(fresh(), at('2026-12-12'));
+    expect(r.days).toEqual([1, 2]);
+    expect(r.rubies).toBe(250);
+  });
+  it('12/20에 처음 열어도 12/10~13 4일치 → 700(상한)', () => {
+    const r = grantXmasCatchup(fresh(), at('2026-12-20'));
+    expect(r.days).toEqual([1, 2, 3, 4]);
+    expect(r.rubies).toBe(700);
+  });
+  it('이미 받은 날(토스 등)은 빼고', () => {
+    const p = attend(fresh(), '2026-12-11', '2026-12-13');
+    const r = grantXmasCatchup(p, at('2026-12-20'));
+    expect(r.days).toEqual([1, 3]);
+    expect(r.rubies).toBe(100 + 200);
   });
 });
 

@@ -1395,10 +1395,10 @@ export const attendedDaysCount = (p: PlayerProgress) => new Set(eventState(p).at
 export const XMAS_CATCHUP_ID = `xmas-ios-catchup:${EV.id}`;
 const kstDayStart = (ymdStr: string) => Date.parse(`${ymdStr}T00:00:00+09:00`);
 
-/** 출시일 기준: 적어 둔 iOS 출시일과 처음 연 날(KST) 중 이른 날. 그 전날까지가 보정 대상 */
-export function xmasCatchupRelease(now: number, releaseKst: string | null = EV.iosReleaseKst): number {
+/** 보정 끝(제외 경계): 처음 연 날(KST 자정)과 상한(catchupEndCapKst) 중 이른 쪽. 그 전날까지가 보정 대상 */
+export function xmasCatchupRelease(now: number, capKst: string | null = EV.catchupEndCapKst): number {
   const today = kstDayStart(ymd(kstDate(now)));
-  const fixed = releaseKst ? Date.parse(releaseKst) : NaN;
+  const fixed = capKst ? Date.parse(capKst) : NaN;
   return Number.isFinite(fixed) ? Math.min(fixed, today) : today;
 }
 
@@ -1417,9 +1417,9 @@ export function xmasCatchupDays(p: PlayerProgress, releaseMs: number): number[] 
  * iOS에서 처음 열 때 한 번: 못 받은 날 루비 합계를 선물함으로(만료 없음). 출석한 날 목록은 건드리지 않는다(실제로 받은 날만 — 클라우드 병합 때 다시 계산할 수 있게).
  * 이미 지급 표시가 있으면(이 기기든 클라우드 병합이든) 아무것도 하지 않는다.
  */
-export function grantXmasCatchup(p: PlayerProgress, now: number, releaseKst: string | null = EV.iosReleaseKst): { progress: PlayerProgress; rubies: number; days: number[]; done: boolean } {
+export function grantXmasCatchup(p: PlayerProgress, now: number, capKst: string | null = EV.catchupEndCapKst): { progress: PlayerProgress; rubies: number; days: number[]; done: boolean } {
   if (p.mailbox.granted.includes(XMAS_CATCHUP_ID)) return { progress: p, rubies: 0, days: [], done: false };
-  const days = xmasCatchupDays(p, xmasCatchupRelease(now, releaseKst));
+  const days = xmasCatchupDays(p, xmasCatchupRelease(now, capKst));
   const rubies = days.reduce((a, d) => a + attendanceReward(d), 0);
   if (!rubies) return { progress: { ...p, mailbox: { ...p.mailbox, granted: [...p.mailbox.granted, XMAS_CATCHUP_ID] } }, rubies: 0, days: [], done: true };
   const r = addGift(p, {
