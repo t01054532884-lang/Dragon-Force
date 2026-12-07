@@ -45,7 +45,7 @@ import {
   type Rarity,
   type RewardBundle,
 } from '../data/economy';
-import { EQUIP_RULES, EQUIPS, equipDef, NEXT_RARITY, SLOTS, type Slot } from '../data/equipment';
+import { EQUIP_RULES, EQUIPS, equipDef, NEXT_RARITY, sellPrice, SLOTS, type Slot } from '../data/equipment';
 import { SPECIAL_IDS, SPECIAL_RULES, type SpecialId } from '../data/specials';
 import { RUNE_BOX, RUNE_RULES, runeUpgradeCost } from '../data/runes';
 import { WINTER_2026, WINTER_DRAGON, type RouletteReward } from '../data/events';
@@ -1070,6 +1070,30 @@ export function upgradeItem(p: PlayerProgress, uid: string): Result {
   };
 }
 
+/** 판매할 수 있는지: 장착 중·잠금 장비는 못 팜(1.0.9 장비 판매) */
+export const canSell = (p: PlayerProgress, it: EquipmentItem): boolean => !it.locked && !isEquipped(p, it.uid);
+
+/** 장비 판매: 골드 지급 + 장비 삭제(되돌리기 없음). 일일 미션 "강화"에는 안 셈 */
+export function sellEquip(p: PlayerProgress, uid: string): Result<{ gold: number }> {
+  const it = findItem(p, uid);
+  if (!it) return fail('missing');
+  if (!canSell(p, it)) return fail('locked');
+  const gold = sellPrice(it);
+  return { ok: true, gold, progress: { ...p, gold: p.gold + gold, equipment: { ...p.equipment, items: p.equipment.items.filter((i) => i.uid !== uid) } } };
+}
+
+/** 한꺼번에 팔 장비(고른 등급, 잠금·장착 제외) */
+export const bulkSellList = (p: PlayerProgress, rarities: readonly Rarity[]): EquipmentItem[] => p.equipment.items.filter((i) => rarities.includes(i.rarity) && canSell(p, i));
+
+/** 한꺼번에 팔기: "일반·희귀 모두 팔기"(등급 고르기). 한 번의 상태 갱신 */
+export function sellEquipBulk(p: PlayerProgress, rarities: readonly Rarity[]): Result<{ gold: number; count: number }> {
+  const list = bulkSellList(p, rarities);
+  if (!list.length) return fail('count');
+  const gold = list.reduce((a, i) => a + sellPrice(i), 0);
+  const ids = new Set(list.map((i) => i.uid));
+  return { ok: true, gold, count: list.length, progress: { ...p, gold: p.gold + gold, equipment: { ...p.equipment, items: p.equipment.items.filter((i) => !ids.has(i.uid)) } } };
+}
+
 /** 합성 재료 후보: 같은 장비 ID·같은 등급, 잠금·장착 중인 장비는 제외 */
 export function fuseCandidates(p: PlayerProgress, uid: string): EquipmentItem[] {
   const it = findItem(p, uid);
@@ -1575,6 +1599,8 @@ export const Progress = {
   lock: (uid: string) => act((p) => toggleLock(p, uid)),
   upgradeItem: (uid: string) => act(grow((p) => upgradeItem(p, uid))),
   fuse: (uid: string) => act((p) => fuseItem(p, uid)),
+  sellEquip: (uid: string) => act((p) => sellEquip(p, uid)),
+  sellEquipBulk: (rarities: Rarity[]) => act((p) => sellEquipBulk(p, rarities)),
   unlockSpecial: (id: SpecialId) => act(grow((p) => unlockSpecial(p, id))),
   upgradeRune: (id: SpecialId) => act(grow((p) => upgradeRune(p, id))),
   buyGold: (offerId: string, txId?: string) => act((p) => withTx(p, txId, () => buyGold(p, offerId))),

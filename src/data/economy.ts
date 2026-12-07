@@ -40,9 +40,10 @@ export type Difficulty = 'easy' | 'hard' | 'extreme';
  */
 export const DIFFICULTY_REWARD: Record<Difficulty, { gold: number; clearRubies: number; cards: { first: number; repeat: number }; stamina: number }> = {
   easy: { gold: 1, clearRubies: 100, cards: { first: 2, repeat: 1 }, stamina: 5 }, // 최초 클리어 행동력: 1.0.5에서 쉬움 20·어려움 30·매우 어려움 50 → 모두 5(제작자 2026-11-29). 이미 받은·선물함에 있는 선물은 그대로
-  hard: { gold: 1.5, clearRubies: 150, cards: { first: 3, repeat: 2 }, stamina: 5 },
-  extreme: { gold: 2.5, clearRubies: 300, cards: { first: 5, repeat: 3 }, stamina: 5 }, // 2026-11-27 제작자: 매우 어려움 보상 늘림(docs/VERY_HARD.md 7절). 최초 클리어 행동력은 1.0.5에서 세 난이도 모두 5(제작자 2026-11-29)
+  hard: { gold: 1.8, clearRubies: 150, cards: { first: 3, repeat: 2 }, stamina: 5 },
+  extreme: { gold: 3.0, clearRubies: 300, cards: { first: 5, repeat: 3 }, stamina: 5 }, // 2026-11-27 제작자: 매우 어려움 보상 늘림(docs/VERY_HARD.md 7절). 최초 클리어 행동력은 1.0.5에서 세 난이도 모두 5(제작자 2026-11-29)
 };
+// 1.0.9(제작자, 연구소 60레벨 대응): 어려움·매우 어려움 클리어 골드 +20%(1.5 → 1.8, 2.5 → 3.0) — 단계 상자 골드도 같은 배율, 쉬움 그대로
 export const DIFFICULTIES: Difficulty[] = ['easy', 'hard', 'extreme'];
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: '쉬움', hard: '어려움', extreme: '매우 어려움' };
 /** 첫 출시: 쉬움만 입장(제작자 결정 2026-11-18). 어려움·매우 어려움은 데이터·진행도 저장은 유지하고 "출시 예정"으로만 표시 */
@@ -79,19 +80,19 @@ export type RewardBundle = { gold?: number; rubies?: number; fragments?: { drago
  */
 /**
  * 진행도 상자 칸별 값(1.0.6 제작자 확정 2026-12-02: 골드 5G·10G 수준이라 너무 적음 → 늘림, 25·50% 칸 루비도 늘림, 100% 칸 루비는 그대로).
- * gold = 25·50·100% 칸, rubies = 25·50% 칸(100% 칸은 DIFFICULTY_REWARD.clearRubies). 골드 배율 1 : 1.5 : 2.5(전투 골드 배율과 같음).
+ * gold = 25·50·100% 칸, rubies = 25·50% 칸(100% 칸은 DIFFICULTY_REWARD.clearRubies). 골드 배율 1 : 1.8 : 3.0(전투 골드 배율과 같음, 1.0.9 +20%).
  * 이미 받은 칸은 소급하지 않음(받은 기록 chests는 그대로 — 새로 여는 칸부터 이 값).
  */
 export const STAGE_CHEST: Record<Difficulty, { gold: [number, number, number]; rubies: [number, number] }> = {
   easy: { gold: [200, 300, 500], rubies: [20, 30] }, // 1.0.5: 15·15·20G, 5·5루비
-  hard: { gold: [300, 450, 750], rubies: [30, 45] }, // 1.0.5: 30·30·40G, 10·10루비
-  extreme: { gold: [500, 750, 1250], rubies: [60, 90] }, // 1.0.5: 120·120·160G, 33·33루비
+  hard: { gold: [360, 540, 900], rubies: [30, 45] }, // 1.0.9 ×1.2(300·450·750) · 1.0.5: 30·30·40G, 10·10루비
+  extreme: { gold: [600, 900, 1500], rubies: [60, 90] }, // 1.0.9 ×1.2(500·750·1250) · 1.0.5: 120·120·160G, 33·33루비
 };
 /** 한 단계 세 칸 합계(골드·25·50% 칸 루비)와 5단계마다 100% 칸 레드 조각 */
 export const STAGE_BOX: Record<Difficulty, { gold: number; rubies: number; fragments: number }> = {
   easy: { gold: 1000, rubies: 50, fragments: 5 },
-  hard: { gold: 1500, rubies: 75, fragments: 10 },
-  extreme: { gold: 2500, rubies: 150, fragments: 40 }, // 조각 2026-11-27 늘림
+  hard: { gold: 1800, rubies: 75, fragments: 10 }, // 1.0.9 ×1.2
+  extreme: { gold: 3000, rubies: 150, fragments: 40 }, // 1.0.9 골드 ×1.2 · 조각 2026-11-27 늘림
 };
 export const STAGE_BOX_FRAGMENT_EVERY = 5;
 /** 100% 칸(단계 클리어) 루비는 난이도와 상관없이 100개(제작자 결정 2026-11-24: 초반 루비가 너무 적다는 테스터 피드백 → 쉬움 20 + 어려움 20 = 4,000개). 25·50% 칸은 그대로 */

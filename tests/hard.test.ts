@@ -45,10 +45,10 @@ describe('어려움 1~20단계 데이터(기획서 v1.0)', () => {
 });
 
 describe('어려움 보상·기록', () => {
-  it('반복 클리어 골드 ×1.5(쉬움은 그대로)', () => {
+  it('반복 클리어 골드 ×1.8(1.0.9 +20%, 쉬움은 그대로)', () => {
     const base = { stageId: 1, durationMs: 420_000, outcome: 'clear' as const, elapsedMs: 200_000, normalKills: 300, eliteKills: 2, bossKilled: true, treasureGold: 0 };
     expect(computeRunGold(base).total).toBe(380);
-    expect(computeRunGold({ ...base, goldMult: HARD_GOLD_MULT }).total).toBe(570);
+    expect(computeRunGold({ ...base, goldMult: HARD_GOLD_MULT }).total).toBe(684);
   });
   it('최초 클리어 루비는 한 번만(5단계 특별 보상 포함), 최고 기록은 더 빠를 때만 갱신', () => {
     let p = defaultProgress();

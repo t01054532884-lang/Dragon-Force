@@ -177,7 +177,7 @@ describe('6-4 난이도·진행도', () => {
     expect(r.reward).toEqual({ gold: 20000, rubies: 3000, fragments: { dragonId: 'red', count: 20 } });
     expect([r.progress.rubies - before.r, r.progress.gold - before.g]).toEqual([3000, 20000]);
     expect(claimableStageBoxes(r.progress, 'easy')).toEqual([]);
-    expect(STAGE_BOX.hard).toEqual({ gold: 1500, rubies: 75, fragments: 10 });
+    expect(STAGE_BOX.hard).toEqual({ gold: 1800, rubies: 75, fragments: 10 });
   });
   it('예전 기록 이어받기: 진행도 상자(25·50·100)는 버리고, 단계 상자 1개로 받은 단계는 세 칸 모두 열림', () => {
     const raw = JSON.parse(JSON.stringify(defaultProgress()));
