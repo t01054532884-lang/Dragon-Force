@@ -89,7 +89,7 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   /** 원거리 일반 몹 발사 간격 배율(1.0.9 어려움·매우 어려움 21+ 보스전만, StageDirector가 매 프레임 설정) */
   static rangedEveryMult = 1;
   /** 곡사 포탄(31~35 일반 몹, 기획서 v1.0 2-1): 드래곤 자리에 1.0초 원 예고(반지름 1.1m) → 폭발. 동시 예고 원 max개까지(넘으면 그 발사는 건너뜀) */
-  static readonly LOB = { ms: 1000, r: 1.1 * M, max: 6 };
+  static readonly LOB = { ms: 1000, r: 1.1 * M, max: 1 }; // 화면에 한 번에 1개(기획서 6 → 봇: 곡사 포병 한 종이 한 판 최대 체력 18~21배라 낮춤, 1.0.9)
   /** 지금 떠 있는 곡사 예고가 끝나는 시각(scene.time.now 기준) */
   static lobEnds: number[] = [];
   phase = 1; // 보스 페이즈(60%에서 2)

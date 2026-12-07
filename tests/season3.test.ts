@@ -47,15 +47,15 @@ describe('31~35단계 데이터', () => {
     expect(new Set(SEASON2_STAGE_ROWS.filter((r) => r[0] > 30).map((r) => r[4])).size).toBe(5);
     expect(ENEMIES.windup_minion.noReward).toBe(true);
   });
-  it('곡사 포탄: 32·34·35 셋째 칸만, 1단계 기준 피해 9 · 3.6초', () => {
+  it('곡사 포탄: 32·34·35 셋째 칸만, 1단계 기준 피해 5 · 5초(봇 측정)', () => {
     const lob = Object.entries(ENEMIES).filter(([, d]) => d.shot?.lob).map(([k]) => k).sort();
     expect(lob).toEqual(['clock_mage', 'mortar_gunner']);
-    expect(ENEMIES.mortar_gunner.shot).toMatchObject({ every: 3600, damage: 9 });
+    expect(ENEMIES.mortar_gunner.shot).toMatchObject({ every: 5000, damage: 5 }); // 기획서 3.6초·9 → 1.0.9 봇으로 5초·5
     expect(ENEMIES.crossbow_doll.shot!.damage).toBeLessThanOrEqual(ENEMIES.crossbow_doll.contactDamage + 1);
   });
-  it('적 강도: 체력 ×1.05·공격력 ×1.03/단계, 생성량은 30단계 값에서 멈춤', () => {
-    expect(difficulty(31).hp / difficulty(30).hp).toBeCloseTo(1.05, 5);
-    expect(difficulty(35).damage / difficulty(34).damage).toBeCloseTo(1.03, 5);
+  it('적 강도: 30단계 값에서 체력·공격력 +1%/단계(봇 측정), 생성량은 30단계 값에서 멈춤', () => {
+    expect(difficulty(31).hp / difficulty(30).hp).toBeCloseTo(1.01, 5);
+    expect(difficulty(35).damage / difficulty(34).damage).toBeCloseTo(1.01, 5);
     expect(difficulty(35).spawnRate).toBe(difficulty(30).spawnRate);
   });
   it('권장 전투력: 쉬움 4,056 … 4,440 · 어려움 6,660 … 6,900 · 매우 어려움 6,993 … 7,245, 순서 쉬움 < 어려움 < 매우 어려움', () => {
@@ -83,9 +83,10 @@ describe('31~35단계 데이터', () => {
     expect(range(31, 35).map((s) => veryHardStage(s).clearReward.rubies)).toEqual([200, 200, 200, 200, 500]);
     expect(hardStage(35).xpMult).toBe(1.5);
     expect(hardStage(31).xpMult).toBe(1.2);
-    // 보스 체력: 31~34 = 30단계 · 35 = 25단계
-    for (const s of [31, 32, 33, 34]) expect(hardStage(s).pace!.bossHp).toBeCloseTo(hardStage(30).pace!.bossHp, 6);
-    expect(hardStage(35).pace!.bossHp).toBeCloseTo(hardStage(25).pace!.bossHp, 6);
+    // 보스 체력: 기획서(31~34 = 30단계 · 35 = 25단계)에서 1.0.9 봇 측정으로 낮춤 — 기준 단계의 1.2배를 넘지 않게(31~35는 엘리트·일반 몹을 크게 낮추고 보스로 맞춤)
+    for (const s of [31, 32, 33, 34]) expect(hardStage(s).pace!.bossHp).toBeLessThan(hardStage(30).pace!.bossHp * 1.2);
+    expect(hardStage(35).pace!.bossHp).toBeLessThan(hardStage(25).pace!.bossHp * 1.2);
+    for (const s of [31, 32, 33, 34, 35]) expect(veryHardStage(s).pace!.bossHp).toBeLessThan(veryHardStage(30).pace!.bossHp * 1.5);
   });
   it('1~30 값은 그대로', () => {
     expect(recommendedCp(30, 'easy')).toBe(3960);

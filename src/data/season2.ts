@@ -122,19 +122,19 @@ export const SEASON2_ENEMIES: Record<string, EnemyDef> = {
 
   // ═════════ 31~35 「태엽 성채」(1.0.9, 기획팀 31-35단계 기획서 v1.0 — 수치 임시, 봇으로 맞춤) ═════════
   // 일반 몹(공통 AI 프리셋). 곡사(lob) = 드래곤 자리에 1초 원 예고 뒤 폭발(Enemy.ts LOB)
-  cog_rat: fast('태엽 쥐', ['beast', BRASS, STEAM]),
-  gear_roller: charge('톱니 굴렁쇠', ['golem', COPPER, BRASS]),
-  brass_guard: tank('놋쇠 경비병', ['knight', BRASS, COPPER], { guard: 0.4 }),
-  steam_bot: chase('증기 꼬마 로봇', ['golem', IRON, STEAM]),
-  furnace_golem: tank('용광로 골렘', ['golem', BRONZE, 0xff7043]),
-  mortar_gunner: ranged('곡사 포병', ['humanoid', BRONZE, COPPER], { shot: { every: 3600, speed: 0, damage: 9, count: 1, spread: 0, lob: true } }),
-  windup_soldier: charge('태엽 병정', ['knight', COPPER, STEAM]),
+  cog_rat: fast('태엽 쥐', ['beast', BRASS, STEAM], { contactDamage: 5 }), // 6 → 5(봇 4배 기준)
+  gear_roller: charge('톱니 굴렁쇠', ['golem', COPPER, BRASS], { contactDamage: 4 }), // 접촉 12 → 4(1.0.9 봇: 일반 몹 한 종이 한 판 최대 체력 4배 넘지 않게)
+  brass_guard: tank('놋쇠 경비병', ['knight', BRASS, COPPER], { guard: 0.4, contactDamage: 4 }), // 접촉 12 → 4(봇 4배 기준 — 쉬움 35에서 한 판 13배)
+  steam_bot: chase('증기 꼬마 로봇', ['golem', IRON, STEAM], { contactDamage: 6 }), // 8 → 6(봇 4배 기준)
+  furnace_golem: tank('용광로 골렘', ['golem', BRONZE, 0xff7043], { contactDamage: 5 }), // 12 → 5(봇: 쉬움 32에서 한 판 9배)
+  mortar_gunner: ranged('곡사 포병', ['humanoid', BRONZE, COPPER], { shot: { every: 5000, speed: 0, damage: 5, count: 1, spread: 0, lob: true } }), // 기획서 3.6초·9 → 봇: 한 판 최대 체력 18~21배라 5초·5 + 화면에 한 번에 1개(Enemy.LOB)
+  windup_soldier: charge('태엽 병정', ['knight', COPPER, STEAM], { contactDamage: 4 }), // 12 → 4(봇: 쉬움 33에서 한 판 16배)
   windup_minion: minion('태엽 병정', ['knight', COPPER, STEAM], { hp: 12, speed: 120, contactDamage: 8, radius: 15 }), // 33 보스·지휘관 소환물(보상 없음, 그림은 windup_soldier)
   drill_mole: fast('드릴 두더지', ['beast', 0x8d6e63, IRON]),
-  crossbow_doll: ranged('석궁 자동인형', ['archer', BRASS, IRON], { shot: { every: 3200, speed: 300, damage: 7, count: 1, spread: 0 } }),
+  crossbow_doll: ranged('석궁 자동인형', ['archer', BRASS, IRON], { shot: { every: 3200, speed: 300, damage: 5, count: 1, spread: 0 } }), // 7 → 5(봇 4배 기준)
   clock_bat: fast('시계 박쥐', ['flyer', BRONZE, BRASS]),
-  pendulum_knight: tank('추 기사', ['knight', IRON, BRASS]),
-  clock_mage: ranged('시계 술사', ['mage', STEAM, BRASS], { shot: { every: 3600, speed: 0, damage: 9, count: 1, spread: 0, lob: true } }),
+  pendulum_knight: tank('추 기사', ['knight', IRON, BRASS], { contactDamage: 8 }), // 12 → 8(봇 4배 기준)
+  clock_mage: ranged('시계 술사', ['mage', STEAM, BRASS], { shot: { every: 5000, speed: 0, damage: 5, count: 1, spread: 0, lob: true } }),
   // 엘리트
   steam_hammer: heavyElite('증기 망치병', ['golem', IRON, STEAM], [P.dash(2), P.shock()]),
   gear_thrower: elite('톱니 투척수', ['humanoid', COPPER, BRASS], [N.boomerang(3), P.fan(3, 0.3, 15)], { keep: 6 * M }),
