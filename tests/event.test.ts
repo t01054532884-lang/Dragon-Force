@@ -243,3 +243,29 @@ describe('이벤트 경제 목표(22일 출석 + 룰렛 30회)', () => {
     expect(loadProgress(s).events).toEqual({});
   });
 });
+
+// 1.1.0 화면 개편: 행운 룰렛 → 드래곤 알 부화 연출(2팀). 그림만 바뀌고 확률·순서·누적 보상·추첨 결과는 그대로여야 함
+describe('알 부화 연출로 바꿔도 룰렛 규칙은 그대로', () => {
+  it('칸 표(순서·가중치·보상)와 누적 보상 구간이 1.0.x와 같음', () => {
+    expect(EV.roulette.map((r) => [r.id, r.weight, r.rubies ?? r.fragments ?? (r.dragonEssence ? 'essence' : null)])).toEqual([
+      ['r10', 22, 10], ['frag1', 5, 5], ['r20', 22, 20], ['frag2', 5, 5], ['r30', 17, 30],
+      ['frag3', 5, 5], ['r40', 10, 40], ['frag4', 5, 5], ['r50', 7, 50], ['essence', 2, 'essence'],
+    ]);
+    expect(EV.milestones).toEqual([
+      { spins: 5, rubies: 100 }, { spins: 10, rubies: 200 }, { spins: 20, rubies: 400 }, { spins: 30, rubies: 700, essence: 'epic' },
+    ]);
+  });
+  it('같은 시드면 30회 결과가 그대로(연출이 추첨 난수를 더 쓰거나 순서를 바꾸면 깨짐)', () => {
+    let p = battles(defaultProgress(), 150);
+    p = { ...p, events: { ...p.events, [EV.id]: { ...eventState(p), seed: 12345 } } };
+    const ids: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      const r = spinRoulette(p, DEC5);
+      if (!r.ok) throw new Error(r.reason);
+      p = r.progress;
+      ids.push(r.reward.id);
+    }
+    expect(ids).toEqual(SEQ_12345);
+  });
+});
+const SEQ_12345 = ["r30", "frag3", "frag2", "frag2", "r20", "essence", "r20", "frag1", "r20", "r30", "frag3", "r20", "r10", "r10", "r10", "r50", "r40", "r20", "r40", "r30", "r40", "r20", "r20", "r30", "essence", "r20", "frag4", "frag3", "frag1", "r30"];
