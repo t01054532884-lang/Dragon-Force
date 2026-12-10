@@ -126,7 +126,8 @@ export function screenFrame(scene: Phaser.Scene, opts: { title: string; nav: str
     b.setScale(380 / b.width);
   } else {
     // 1.1.0: 그림 리본(나무·돌 간판)을 고르면 그것으로, 그림이 없으면 예전 색 리본
-    const art = opts.titleArt ? matRibbon(scene, 360, 172, 330, opts.title, opts.titleArt) : null;
+    // 기획팀 12/10: 모든 화면 제목을 나무 간판으로(따로 고르지 않으면 wood)
+    const art = matRibbon(scene, 360, 172, 330, opts.title, opts.titleArt ?? 'wood');
     (art ?? ribbon(scene, 360, 182, 340, opts.title, opts.ribbonColor ?? 0xe0a032, 70)).setDepth(40);
   }
   navBar(scene, navTabsWithAlerts(opts.nav), opts.nav, (k) => {

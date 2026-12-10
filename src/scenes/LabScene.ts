@@ -5,7 +5,7 @@ import { STAGES } from '../data/stages';
 import { enterBattle } from '../ui/entry';
 import { soundOn } from '../systems/Settings';
 import { preloadArt } from '../ui/art';
-import { button, text, type KitButton } from '../ui/kit';
+import { button, progressBar, text, type KitButton } from '../ui/kit';
 import { plate, tabs } from '../ui/kit2';
 import { matPlate } from '../ui/material';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
@@ -99,10 +99,7 @@ export class LabScene extends Phaser.Scene {
       box.add(text(this, -192, -4, `Lv.${lv} / ${def.maxLevel}`, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
       box.add(text(this, -192, 34, max ? `${def.effect} ${pct(lv)} (최대)` : `${def.effect} ${pct(lv)} → ${pct(lv + 1)}`, 18, COLOR.textSub, true).setOrigin(0, 0.5));
       // 진행 막대(최대 레벨 기준)
-      const bar = this.add.graphics();
-      bar.fillStyle(0x0b0d17, 0.8).fillRoundedRect(-192, 56, 250, 10, 5);
-      bar.fillStyle(COLOR.gold, 1).fillRoundedRect(-192, 56, Math.max(6, 250 * (lv / def.maxLevel)), 10, 5);
-      box.add(bar);
+      box.add(progressBar(this, -192 + 125, 56, 250, 14, lv / def.maxLevel, COLOR.gold).root); // 1.1.0 그림 막대
       if (max) {
         const b = this.B(button(this, 580, y, 170, 108, 'MAX', () => {}, { kind: 'secondary', size: TYPE.body }));
         b.setEnabled(false);

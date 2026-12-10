@@ -252,6 +252,8 @@ export const ART_FILES: Record<string, string> = {
   // 1.1.0 도형 → 그림(Higgsfield 본 생성, scripts/process_art_110b.py): 아이템·보석·동전·탄 8·적 탄 2를 b110-<키>로 읽고
   // battleArt.ts가 같은 키의 도형 자리에 원래 크기로 다시 그림(그림이 없으면 도형 그대로)
   ...Object.fromEntries(SHAPE_ART_KEYS.map((k) => [`b110-${k}`, `b110/${k}.webp`])),
+  // 1.1.0 공통 UI 부품(기획팀 재질 요청): 나무 탭·진행 막대 틀·채움·닫기·알림 점
+  ...Object.fromEntries(['ui-tab', 'ui-bar-frame', 'ui-bar-fill', 'ui-close', 'ui-alert-dot'].map((k) => [k, `b110/${k}.webp`])),
   // 룰렛판 그림(행운 룰렛 rl-·스킨 룰렛 sk-)·담금질 게이지(dg-): 그 화면에서만 읽음(LAZY_ART)
   ...Object.fromEntries(['rl-wheel-rim', 'rl-slice-ice', 'rl-slice-snow', 'rl-pointer', 'rl-hub', 'sk-board-frame', 'sk-cell', 'sk-cell-main', 'sk-banner', 'dg-gauge-frame', 'dg-needle'].map((k) => [k, `b110/${k}.webp`])),
   // 신규 5종 전투 이펙트(2026-11-28): 포탄·포탑·쌍포·잎·식물·망치·수정 창 + 바하무트 브레스(fx-breath, BasicAttack이 직접 씀)

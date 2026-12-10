@@ -95,7 +95,9 @@ export function button(
   } else {
     fit(lbl, w - 20);
   }
-  const metal = opts.kind === 'metal' ? metalFrame(scene, w, h) : null;
+  // 1.1.0(기획팀 12/10): 청록·남색·보라 알약 대신 — 주요 행동(primary·growth·magic·metal)은 금속, 보조(secondary)는 나무. cta·danger는 그대로
+  const k = opts.kind ?? 'primary';
+  const metal = k === 'metal' || k === 'primary' || k === 'growth' || k === 'magic' ? metalFrame(scene, w, h) : k === 'secondary' ? woodFrame(scene, w, h) : null;
   const items: Phaser.GameObjects.GameObject[] = metal ? [metal, content] : [base, face, content];
   if (opts.alert) items.push(alertDot(scene, w / 2 - 6, -h / 2 + 2));
   const root = scene.add.container(x, y, items).setSize(w, h + depth);
@@ -183,6 +185,15 @@ function metalFrame(scene: Phaser.Scene, w: number, h: number): Phaser.GameObjec
   return scene.add.container(0, 0, parts);
 }
 
+/** 나무 탭 판(ui-tab 384×132, 9칸 늘이기): 보조 버튼·탭 바탕. 그림이 없으면 null */
+export function woodFrame(scene: Phaser.Scene, w: number, h: number, bright = true): Phaser.GameObjects.Container | null {
+  if (!scene.textures.exists('ui-tab')) return null;
+  const k = Math.min(0.6, (h + 6) / 132);
+  const ns = scene.add.nineslice(0, 0, 'ui-tab', undefined, (w + 6) / k, (h + 6) / k, 56, 56, 40, 40).setScale(k);
+  if (!bright) ns.setTint(0x8a7a6a);
+  return scene.add.container(0, 0, [ns]);
+}
+
 /** 새 소식 표시: 빨간 둥근 사각형 안의 "!" */
 export function alertDot(scene: Phaser.Scene, x: number, y: number, size = 34) {
   const g = scene.add.graphics();
@@ -253,6 +264,7 @@ export function currencyBar(scene: Phaser.Scene, y: number, items: { icon: strin
 
 /** 진행 막대: 0~1, 라벨은 막대 위 가운데. icon이 있으면 왼쪽 끝에 붙는다(조각 수 표시 등) */
 export function progressBar(scene: Phaser.Scene, x: number, y: number, w: number, h: number, ratio: number, color: number = COLOR.ember, label?: string, icon?: string) {
+  if (scene.textures.exists('ui-bar-frame') && scene.textures.exists('ui-bar-fill')) return artBar(scene, x, y, w, h, ratio, label, icon);
   const g = scene.add.graphics();
   const draw = (r: number) => {
     const v = Phaser.Math.Clamp(r, 0, 1);
@@ -263,6 +275,29 @@ export function progressBar(scene: Phaser.Scene, x: number, y: number, w: number
   };
   draw(ratio);
   const items: Phaser.GameObjects.GameObject[] = [g];
+  const t = label ? text(scene, icon ? 12 : 0, 0, label, Math.min(TYPE.caption, h * 0.8), COLOR.text, true, true).setOrigin(0.5) : null;
+  if (t) items.push(t);
+  if (icon && scene.textures.exists(icon)) items.push(scene.add.image(-w / 2 + 4, 0, icon).setDisplaySize(h * 1.7, h * 1.7));
+  const root = scene.add.container(x, y, items);
+  return { root, set: (r: number, l?: string) => (draw(r), l !== undefined && t?.setText(l)) };
+}
+
+/**
+ * 1.1.0 그림 진행 막대(기획팀 재질 요청): 나무 틀(ui-bar-frame) 안에 금색 채움(ui-bar-fill, 양 끝은 늘리지 않음).
+ * 틀 안쪽 구멍(그림 512×151에서 x 26~486, 높이 약 90)이 막대 높이 h가 되게 맞춘다.
+ */
+export function artBar(scene: Phaser.Scene, x: number, y: number, w: number, h: number, ratio: number, label?: string, icon?: string) {
+  const k = h / 88;
+  const frame = scene.add.nineslice(0, 0, 'ui-bar-frame', undefined, w / k + 52, 151, 70, 70, 44, 44).setScale(k);
+  const kf = (h - 2) / 112;
+  const fill = scene.add.nineslice(-w / 2 + 1, 0, 'ui-bar-fill', undefined, 112, 112, 56, 56, 0, 0).setOrigin(0, 0.5).setScale(kf);
+  const items: Phaser.GameObjects.GameObject[] = [fill, frame];
+  const draw = (r: number) => {
+    const v = Phaser.Math.Clamp(r, 0, 1);
+    fill.setVisible(v > 0);
+    fill.setSize(Math.max(112, ((w - 2) * v) / kf), 112);
+  };
+  draw(ratio);
   const t = label ? text(scene, icon ? 12 : 0, 0, label, Math.min(TYPE.caption, h * 0.8), COLOR.text, true, true).setOrigin(0.5) : null;
   if (t) items.push(t);
   if (icon && scene.textures.exists(icon)) items.push(scene.add.image(-w / 2 + 4, 0, icon).setDisplaySize(h * 1.7, h * 1.7));

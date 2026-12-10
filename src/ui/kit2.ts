@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COLOR, tint, TYPE } from './theme';
-import { alertDot, badge, button, text } from './kit';
+import { alertDot, badge, button, text, woodFrame } from './kit';
 
 // 시안 형식 부품(2026-11-18 기획자 UI 시안 6장 반영): 짙은 보라 판, 아이콘 타일, 날개 금테 배너,
 // 프로필·재화 머리줄, 드래곤 캐러셀, 원형 바로가기, 돌 제단, 횃불.
@@ -233,11 +233,17 @@ export function tabs(scene: Phaser.Scene, y: number, labels: string[], selected:
   labels.forEach((l, i) => {
     const x = 30 + w / 2 + i * (w + 12);
     const on = i === selected;
-    const g = scene.add.graphics();
-    g.fillStyle(COLOR.outline, 1).fillRoundedRect(x - w / 2 - 3, y - 31, w + 6, 62, 22);
-    g.fillStyle(on ? COLOR.cta : 0x3a3352, 1).fillRoundedRect(x - w / 2, y - 28, w, 56, 20);
-    g.fillStyle(0xffffff, on ? 0.3 : 0.06).fillRoundedRect(x - w / 2 + 6, y - 24, w - 12, 18, 9);
-    root.add(g);
+    // 1.1.0(기획팀 12/10, 2팀): 나무 탭 그림 — 고른 탭은 밝게, 나머지는 어둡게. 그림이 없으면 예전 알약
+    const wood = woodFrame(scene, w, 56, on);
+    if (wood) root.add(wood.setPosition(x, y));
+    else {
+      const g = scene.add.graphics();
+      g.fillStyle(COLOR.outline, 1).fillRoundedRect(x - w / 2 - 3, y - 31, w + 6, 62, 22);
+      g.fillStyle(on ? COLOR.cta : 0x3a3352, 1).fillRoundedRect(x - w / 2, y - 28, w, 56, 20);
+      g.fillStyle(0xffffff, on ? 0.3 : 0.06).fillRoundedRect(x - w / 2 + 6, y - 24, w - 12, 18, 9);
+      root.add(g);
+    }
+    if (wood && on) root.add(scene.add.rectangle(x, y, w + 4, 60).setStrokeStyle(3, 0xffd54f, 1));
     root.add(text(scene, x, y, l, TYPE.caption, on ? COLOR.text : COLOR.textSub, true, on).setOrigin(0.5));
     if (onPick) root.add(scene.add.rectangle(x, y, w, 56, 0xffffff, 0.001).setInteractive({ useHandCursor: true }).on('pointerdown', () => onPick(i)));
   });

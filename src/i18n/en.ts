@@ -901,6 +901,8 @@ export const EN: Record<string, string> = {
  "받는 피해 −5%": "Damage taken −5%",
  "받는 피해 감소": "Damage Taken Reduction",
  "받은 내역": "History",
+ "받은 상자 {0}/{1}\n단계를 처음 깰 때마다 상자 1개\n5단계마다 특별 상자": "Chests {0}/{1}\n1 chest for each first-time stage clear\nSpecial chest every 5 stages",
+ "받은 상자 {0}/{1} 단계를 처음 깰 때마다 상자 1개 5단계마다 특별 상자": "Chests {0}/{1} 1 chest for each first-time stage clear Special chest every 5 stages",
  "받은 상자 {0} / {1} · 받을 상자 {2}개": "Chests {0} / {1} · Ready to claim: {2}",
  "받은 상자 {0} / {1} · 받을 상자 {2}개\n단계를 처음 깰 때마다 상자 1개\n5단계마다 특별 상자": "Chests {0} / {1} · Ready to claim: {2}\n1 chest for each first-time stage clear\nSpecial chest every 5 stages",
  "받은 상자 {0} / {1} · 받을 상자 {2}개 단계를 처음 깰 때마다 상자 1개 5단계마다 특별 상자": "Chests {0} / {1} · Ready to claim: {2} 1 chest for each first-time stage clear Special chest every 5 stages",

@@ -132,17 +132,18 @@ export class MissionScene extends Phaser.Scene {
       const open = released && dp.unlocked.length > 0;
       const pct = progressPct(p, d);
       this.A(matPlate(this, 360, y, 664, 236, 'wood', { gold: open, dim: !open })); // 1.1.0 나무 재질
-      this.A(this.add.text(40, y - 105, `${DIFFICULTY_LABEL[d]}${!released ? ' — 출시 예정' : open ? '' : ' — 잠김'}`, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: open ? '#ffffff' : '#6f7a8c' }));
-      this.A(this.add.text(680, y - 100, `${clearedS1(p, d)} / ${STAGE_COUNT} · ${pct}%${maxStage(d) > STAGE_COUNT && clearedS1(p, d) >= STAGE_COUNT ? ` · 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT && n <= 30).length}/10${dp.cleared.includes(30) ? ` · 태엽 성채 ${dp.cleared.filter((n) => n > 30).length}/${maxStage(d) - 30}` : ''}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
-      this.A(this.add.rectangle(360, y - 50, 640, 18, 0x0d0b12).setStrokeStyle(1, 0x555566));
-      if (pct > 0) this.A(this.add.rectangle(40, y - 50, 640 * (pct / 100), 14, 0xffd34d).setOrigin(0, 0.5));
+      // 1.1.0 문구(기획팀 12/10): '어려움 — 잠김' → '어려움' + 자물쇠 아이콘
+      const title = this.A(this.add.text(40, y - 105, DIFFICULTY_LABEL[d], { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: open ? '#ffffff' : '#6f7a8c' }));
+      if (!open && this.textures.exists('ic-lock')) this.A(this.add.image(40 + title.width + 22, y - 88, 'ic-lock').setDisplaySize(32, 32));
+      this.A(this.add.text(680, y - 100, `${clearedS1(p, d)}/${STAGE_COUNT}${maxStage(d) > STAGE_COUNT && clearedS1(p, d) >= STAGE_COUNT ? `, 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT && n <= 30).length}/10${dp.cleared.includes(30) ? `, 태엽 성채 ${dp.cleared.filter((n) => n > 30).length}/${maxStage(d) - 30}` : ''}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
+      this.A(progressBar(this, 360, y - 50, 636, 18, pct / 100, 0xffd34d).root); // 1.1.0 그림 막대
       if (!open) {
         const prev = d === 'hard' ? '쉬움' : '어려움';
         this.A(this.add.text(360, y - 22, released ? `${prev} ${STAGE_COUNT}단계를 모두 클리어하면 열립니다` : '다음 업데이트에서 열립니다', { fontFamily: FONT, fontSize: '18px', color: '#8a93a6' }).setOrigin(0.5));
       }
       // 단계 상자(2026-11-23): 단계마다 1개. 받을 수 있는 개수와 모두 받기(보상은 받기 전 비공개)
       const ready = claimableStageBoxes(p, d).length;
-      this.A(this.add.text(40, y + 6, `받은 상자 ${(dp.chests ?? []).length} / ${maxStage(d) * 3} · 받을 상자 ${ready}개\n단계를 처음 깰 때마다 상자 1개\n5단계마다 특별 상자`, {
+      this.A(this.add.text(40, y + 6, `받은 상자 ${(dp.chests ?? []).length}/${maxStage(d) * 3}\n단계를 처음 깰 때마다 상자 1개\n5단계마다 특별 상자`, {
         fontFamily: FONT, fontSize: '19px', color: ready ? '#7ee2a8' : '#b9c2da', lineSpacing: 6,
       }));
       const b = this.keep(button(this, 560, y + 62, 220, 76, ready ? `상자 ${ready}개 받기` : '받을 상자가 없어요', () => this.claimBox(d), { kind: 'growth', size: 20 }));
