@@ -61,9 +61,9 @@ describe('해금 팝업(5절)', () => {
 });
 
 describe('횟수·초기화(KST)', () => {
-  it('레벨업 하루 5번, 자정이 지나면 다시 5', () => {
+  it('레벨업 하루 3번(1.0.10, 제작자 5→3), 자정이 지나면 다시 3', () => {
     let p = rich(all());
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       const r = enterDungeon(p, 'level', T0 + i);
       expect(r.ok).toBe(true);
       p = r.progress;
@@ -74,7 +74,7 @@ describe('횟수·초기화(KST)', () => {
     expect(enterDungeon(p, 'level', T0 + 10)).toMatchObject({ ok: false, reason: 'noRuns' });
     const late = KST('2026-12-16T23:59:59');
     expect(runsLeft(p, 'level', late)).toBe(0);
-    expect(runsLeft(p, 'level', KST('2026-12-17T00:00:00'))).toBe(5);
+    expect(runsLeft(p, 'level', KST('2026-12-17T00:00:00'))).toBe(3);
   });
   it('장비 하루 3번', () => {
     let p = rich(all());
@@ -88,8 +88,8 @@ describe('횟수·초기화(KST)', () => {
     expect(runsLeft(p, 'rune', KST('2026-12-21T00:00:00'))).toBe(1);
   });
   it('로비 "남은 n회" = 열린 던전 합', () => {
-    expect(totalRunsLeft(all(), T0)).toBe(5 + 3 + 1);
-    expect(totalRunsLeft(clear(defaultProgress(T0), 'easy', 20), T0)).toBe(5);
+    expect(totalRunsLeft(all(), T0)).toBe(3 + 3 + 1);
+    expect(totalRunsLeft(clear(defaultProgress(T0), 'easy', 20), T0)).toBe(3);
   });
   it('다음 초기화 시각', () => {
     expect(nextDailyReset(KST('2026-12-16T23:00:00'))).toBe(3600_000);
@@ -238,13 +238,13 @@ describe('미션·업적', () => {
     const m = MISSIONS.find((x) => x.id === 'w-dungeon')!;
     let p = rich(all());
     p = enterDungeon(p, 'level', T0, { practice: true }).progress;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       const e = enterDungeon(p, 'level', T0 + i);
       p = finishDungeon(e.progress, (e as { run: { id: string } }).run.id, { grade: 'C' }, T0).progress;
     }
     for (let i = 0; i < 3; i++) p = resolvePending(enterDungeon(p, 'equip', T0 + i, { tier: 1 }).progress, T0).progress;
     p = resolvePending(enterDungeon(p, 'rune', T0).progress, T0).progress;
-    p = resolvePending(enterDungeon(p, 'level', KST('2026-12-17T09:00:00')).progress, T0).progress;
+    for (let i = 0; i < 3; i++) p = resolvePending(enterDungeon(p, 'level', KST('2026-12-17T09:00:00') + i).progress, T0).progress; // 레벨업 하루 3번(1.0.10) → 둘째 날 3번 더
     expect(missionProgress(p, m, T0)).toBe(10);
     const before = { ...p, stamina: { value: 20, regenFrom: T0 } };
     const c = claimMission(before, 'w-dungeon', T0);
@@ -264,7 +264,7 @@ describe('미션·업적', () => {
 describe('저장 v4 → v5·보정·클라우드 합치기', () => {
   it('손상 값 보정', () => {
     const d = sanitizeDungeon({ runs: { level: 99, equip: -3, rune: 'x' }, seenUnlock: ['level', 'boss', 3], best: { equip: { 9: 'S', 2: 'Z', 3: 'A' }, rune: 50 }, pendingRun: { id: 'a', dungeon: 'rune' } });
-    expect(d.runs).toEqual({ level: 5, equip: 0, rune: 0 });
+    expect(d.runs).toEqual({ level: 3, equip: 0, rune: 0 });
     expect(d.seenUnlock).toEqual(['level']);
     expect(d.best.equip).toEqual({ 3: 'A' });
     expect(d.best.rune).toBe(5);
@@ -280,7 +280,7 @@ describe('저장 v4 → v5·보정·클라우드 합치기', () => {
     expect(m.best).toEqual({ level: 'S', equip: { 1: 'A', 2: 'S' }, rune: 2 });
   });
   it('던전 정의 수치(기획서 확정)', () => {
-    expect([DUNGEONS.level.limit, DUNGEONS.equip.limit, DUNGEONS.rune.limit]).toEqual([5, 3, 1]);
+    expect([DUNGEONS.level.limit, DUNGEONS.equip.limit, DUNGEONS.rune.limit]).toEqual([3, 3, 1]);
     expect(Object.values(DUNGEONS).every((d) => d.stamina === 5)).toBe(true);
   });
 });
