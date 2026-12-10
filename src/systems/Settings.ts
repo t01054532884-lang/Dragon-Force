@@ -16,6 +16,8 @@ export interface Settings {
   lang: 'ko' | 'en';
   /** 신규 드래곤 패스 로비 팝업 "3일 동안 보지 않기"를 누른 시각 + 3일(ms, 0 = 없음) — 기기 저장 */
   ndPopHideUntil: number;
+  /** 첫 진입 팝업(출석·패스 권유)을 띄운 날(한국 시간 'YYYY-MM-DD', 1.1.0 하루 하나) — 기기 저장 */
+  dailyPopDay?: string;
 }
 
 /** 저장된 값이 없을 때: 기기 언어가 한국어면 한국어, 아니면 영어(토스 앱은 한국 전용이라 한국어) */
@@ -55,6 +57,7 @@ function parseSettings(raw: string | null): Settings {
       tips: Array.isArray(j.tips) ? j.tips.filter((t: unknown): t is string => typeof t === 'string') : [],
       lang: PLATFORM === 'toss' ? 'ko' : j.lang === 'en' || j.lang === 'ko' ? j.lang : deviceLang(),
       ndPopHideUntil: typeof j.ndPopHideUntil === 'number' && Number.isFinite(j.ndPopHideUntil) ? j.ndPopHideUntil : 0,
+      ...(typeof j.dailyPopDay === 'string' ? { dailyPopDay: j.dailyPopDay } : {}),
     };
   } catch {
     return { ...DEFAULTS, tips: [], lang: deviceLang(), ndPopHideUntil: 0 };

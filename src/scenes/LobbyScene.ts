@@ -15,6 +15,7 @@ import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { releaseBattleArt } from '../ui/artMemory';
 import { button, modal, navBar, text, type KitButton } from '../ui/kit';
 import { applySound, loadSettings, markTip, saveSettings, tipSeen } from '../systems/Settings';
+import { kstDay, runLobbyPopups } from '../data/lobbyPopups';
 import { PACKAGES } from '../data/economy';
 import { RUNE_MILESTONES, runeGiftId, runeMilestoneTickets } from '../systems/Mailbox';
 import { PASS, passValuePct } from '../data/pass';
@@ -357,7 +358,16 @@ export class LobbyScene extends Phaser.Scene {
     if (cloud.conflict) this.openCloudChoice();
     else if (this.lobbyTut) this.drawLobbyTutorial(startBtn); // 튜토리얼 중엔 로비 팝업 없음
     else {
-      this.maybeUnlockPopup(() => this.maybeRuneGiftPopup(() => this.maybeDungeonPopup(() => this.maybeLevelPromo(() => this.maybeNdPassPopup(() => this.maybeAttendancePopup())))));
+      // 1.1.0: 로비 한 번에 팝업 하나, 출석·패스 권유는 하루 하나(src/data/lobbyPopups.ts)
+      const day = kstDay(gameNow());
+      runLobbyPopups([
+        ['unlock', (t) => this.maybeUnlockPopup(t)],
+        ['runeGift', (t) => this.maybeRuneGiftPopup(t)],
+        ['dungeon', (t) => this.maybeDungeonPopup(t)],
+        ['levelPromo', (t) => this.maybeLevelPromo(t)],
+        ['ndPass', (t) => this.maybeNdPassPopup(t)],
+        ['attendance', (t) => this.maybeAttendancePopup(t)],
+      ], { dailyDone: () => loadSettings().dailyPopDay === day, markDaily: () => saveSettings({ ...loadSettings(), dailyPopDay: day }) });
       const watch = () => {
         if (cloud.conflict && this.scene.isActive()) this.openCloudChoice();
       };
@@ -614,12 +624,12 @@ export class LobbyScene extends Phaser.Scene {
    * 접속 출석 팝업(참고 UI 비교 2026-11-22): 오늘 출석을 아직 안 받았으면 로비에 처음 들어올 때 한 번(앱을 켤 때마다).
    * 이번 주 7칸(오늘 강조)만 보여 주고, "받기"는 보상 화면 출석 탭으로 가서 같은 흐름으로 받는다(카드 고르기 날 포함).
    */
-  private maybeAttendancePopup(): void {
+  private maybeAttendancePopup(then: () => void = () => {}): void {
     const now = gameNow();
     const p = Progress.load();
     const st = attendanceState(p, now);
     const day = new Date(now).toDateString();
-    if (st.claimedToday || attendancePopupShown === day || DEMO) return;
+    if (st.claimedToday || attendancePopupShown === day || DEMO) return then();
     attendancePopupShown = day;
     const m = modal(this, 640, 520, `출석 ${st.index + 1}일차`, { closeOnBackdrop: true, ribbonColor: COLOR.ok, depth: 900 });
     const start = Math.floor(st.index / 7) * 7;
