@@ -123,7 +123,8 @@ export class DungeonScene extends Phaser.Scene {
     const b = button(this, 600, y + 74, 170, 76, '입장', () => this.tryEnter(id, false), { kind: 'magic', size: TYPE.heading });
     add(b.root);
     b.setEnabled(left > 0);
-    if (practice) add(button(this, 600, y - 16, 170, 58, '연습 · 무료 1회', () => this.tryEnter(id, true), { kind: 'growth', size: 17 }).root);
+    // 1.1.0: 연습은 나무(secondary) — 입장(magic)·연습(growth)이 둘 다 금속 금색이 되어 색으로 안 갈리던 것(2팀 kit 재질)
+    if (practice) add(button(this, 600, y - 16, 170, 58, '연습 · 무료 1회', () => this.tryEnter(id, true), { kind: 'secondary', size: 17 }).root);
     if (this.focus === id && id !== 'equip') this.tweens.add({ targets: b.root, scale: 1.08, yoyo: true, repeat: 3, duration: 380 });
   }
 
