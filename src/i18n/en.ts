@@ -1170,6 +1170,7 @@ export const EN: Record<string, string> = {
  "· 열쇠 가격은 이번 주 판에서 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원. 새 판이 오면 다시 첫 번째 가격부터.": "· Key price on this week's board: 1st ₩{0}, 2nd ₩{1}, then ₩{2} each. Resets to the 1st price when the board changes.",
  "열쇠 가격이 바뀌었어요. 다시 눌러 주세요": "The Key price changed. Please tap again",
  "이 가격의 열쇠는 준비 중이에요": "This Key price isn't available yet",
+ "잠시 뒤 다시 시도해 주세요": "Please try again in a moment",
  "스킨 룰렛 확률": "Skin Roulette Odds",
  "스킨 룰렛에서 얻을 수 있어요": "Available from the Skin Roulette",
  "스킨 열쇠 {0}": "Skin Key {0}",

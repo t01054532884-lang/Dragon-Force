@@ -1,4 +1,4 @@
-import { skinDef, type SkinKind, type SkinSlot } from '../data/skins';
+import { skinDef, SKIN_ROULETTE, type SkinKind, type SkinSlot } from '../data/skins';
 import {
   boardSlots as sharedBoard,
   drawSlot,
@@ -11,6 +11,7 @@ import {
   type ServerSpin,
 } from '../data/skinRoulette';
 import { grantEssence, withTx, type PlayerProgress, type Result } from './Progress';
+import { skinKeyTier } from '../data/iap';
 
 /**
  * 스킨 룰렛·장착 규칙(순수 함수, 2026-11-23 밤 제작자 요청, 11/24 서버 추첨으로 변경).
@@ -139,6 +140,25 @@ export function grantVerifiedSkinKeys(p: PlayerProgress, transactionId: string, 
 
 /** 이번 주 판에 산 열쇠 수(주가 바뀌었으면 0 → 다시 900원부터) */
 export const skinKeysThisWeek = (p: PlayerProgress, now: number): number => (p.skins.buys?.week === rouletteWeek(now) ? p.skins.buys.n : 0);
+
+/**
+ * 열쇠 결제 직전 단계 확인(1.1.0, 12/11). 서버는 4,900원(skin_key_1)을 언제나 통과시키므로(1.0.9 호환),
+ * 로컬 이번 주 개수가 서버보다 많으면(환불·오래된 저장) 900원 단계 사람이 4,900원을 낼 수 있다.
+ * 그래서 로컬이 4,900원이면 결제 전에 서버 weekBought를 다시 받아 단계를 고른다.
+ * 서버 확인 실패(오프라인·옛 서버라 weekBought 없음)면 4,900원으로 진행하지 않고 'retry'(더 받는 쪽으로 틀리지 않게).
+ * 900·1,900 단계는 서버 단계 검사(tier)가 그대로 막아 주므로 확인 없이 진행.
+ */
+export async function confirmSkinKeyProduct(localProductId: string, fetchWeekBought: () => Promise<number | undefined>): Promise<{ productId: string } | { retry: true }> {
+  if (localProductId !== SKIN_ROULETTE.keyProductId) return { productId: localProductId };
+  let n: number | undefined;
+  try {
+    n = await fetchWeekBought();
+  } catch {
+    return { retry: true };
+  }
+  if (n == null || !Number.isInteger(n) || n < 0) return { retry: true };
+  return { productId: skinKeyTier(n).productId };
+}
 
 /** 스킨 장착(가진 것만)·해제(null) */
 export function equipSkin(p: PlayerProgress, kind: SkinKind, id: string | null): Result {
