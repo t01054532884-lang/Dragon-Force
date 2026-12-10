@@ -216,7 +216,7 @@ export class SkinScene extends Phaser.Scene {
       const buy = this.keep(button(this, 572, 1054, 210, 70, '열쇠 구매', () => this.buyKey(), { kind: 'metal', size: TYPE.caption, sub: `${priceKrw(tier.productId).toLocaleString()}원` }));
       if (this.textures.exists('ui-skinkey')) buy.root.add(this.add.image(-78, 0, 'ui-skinkey').setDisplaySize(46, 46));
     }
-    this.A(this.add.text(360, 1102, PAY_NOTICE, { fontFamily: FONT, fontSize: '13px', color: '#b9a9d9', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
+    this.A(this.add.text(360, 1102, PAY_NOTICE.replace(/\n/g, ' '), { fontFamily: FONT, fontSize: '13px', color: '#b9a9d9', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
   }
 
   /** 칸 하나: 스킨이면 스킨 그림, 재화면 아이콘 + 수량. 받은 칸은 어둡게 + "획득" */

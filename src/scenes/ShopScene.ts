@@ -161,10 +161,10 @@ export class ShopScene extends Phaser.Scene {
       button(this, 360, y + 115, 300, 54, '구매 내역', () => this.showHistory(), { kind: 'secondary', size: TYPE.tiny });
       y += 65;
     }
-    text(this, 360, y + 135, CASH_SHOP ? PAY_NOTICE : '', 15, COLOR.textSub, true)
-      .setOrigin(0.5).setAlign('center').setLineSpacing(6);
-    this.makeScroll(before, y + 200);
-    const minY = Math.min(0, CONTENT.bottom + offY(this) - (y + 200));
+    text(this, 360, y + 92, CASH_SHOP ? PAY_NOTICE : '', 15, COLOR.textSub, true) // 1.1.0: 줄바꿈으로 5줄 → 위에서부터
+      .setOrigin(0.5, 0).setAlign('center').setLineSpacing(6);
+    this.makeScroll(before, y + 235);
+    const minY = Math.min(0, CONTENT.bottom + offY(this) - (y + 235));
     if (this.keepScroll && this.content) this.content.y = Math.max(this.keepScroll, minY);
     const fy = this.focus ? this.sectionY[this.focus] : undefined;
     if (fy !== undefined && this.content) this.content.y = Math.max(minY, Math.min(0, CONTENT.top + 50 - fy));

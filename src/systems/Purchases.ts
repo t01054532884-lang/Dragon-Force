@@ -240,10 +240,10 @@ export async function restoreAll(): Promise<Delivered | null> {
 export const PAY_NOTICE =
   PLATFORM === 'toss'
     ? // 앱인토스(toss-iap): 결제는 토스 인앱결제, 환불은 iOS = Apple 고객센터 · Android = 토스 앱 '환불받기'(문서 guide/monetization/in-app-payment FAQ)
-      "결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'\n" +
-      '미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에\n청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요'
-    : (PLATFORM === 'android' ? '결제·환불은 Google Play 정책을 따라요' : '결제·환불은 App Store 정책을 따라요') + ' · 미성년자는 보호자 동의 후 구매해 주세요\n' +
-      '받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고,\n쓰거나 연 상품은 철회가 제한돼요 · 유료 상품은 결제 서버 확인 뒤 지급돼요';
+      "결제는 토스 인앱결제로 진행돼요\n환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'\n" +
+      '미성년자는 보호자 동의 후 구매해 주세요\n받은 유료 상품을 쓰지 않았다면 7일 안에\n청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요'
+    : (PLATFORM === 'android' ? '결제·환불은 Google Play 정책을 따라요' : '결제·환불은 App Store 정책을 따라요') + '\n미성년자는 보호자 동의 후 구매해 주세요\n' +
+      '받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고,\n쓰거나 연 상품은 철회가 제한돼요\n유료 상품은 결제 서버 확인 뒤 지급돼요';
 
 /** 화면 안내 문구 */
 export function buyFailText(reason: Exclude<BuyResult, { ok: true }>['reason']): string | null {
