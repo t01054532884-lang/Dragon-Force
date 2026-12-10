@@ -27,6 +27,7 @@ import { giftAlert } from '../ui/giftFx';
 import { Dungeons, dungeonUnlocked, pendingDungeonUnlocks, totalRunsLeft, unlockText } from '../systems/Dungeon';
 import { DUNGEONS, type DungeonId } from '../data/dungeons';
 import { DUNGEON_ICONS, preloadDungeonArt } from '../ui/dungeonUi';
+import { matPanel } from '../ui/material';
 import { bundleItems, difficultyUnlock, openSmallChest, rewardPopup } from '../ui/celebrate';
 import { openStaminaShop } from '../ui/staminaShop';
 import { account, shortId } from '../systems/Account';
@@ -551,7 +552,8 @@ export class LobbyScene extends Phaser.Scene {
   private lockedBanner(msg: string): void {
     this.lockedBannerObjs?.forEach((o) => o.destroy());
     const y = 640;
-    const band = this.add.rectangle(360, y, 720, 110, 0x10131f, 0.88).setStrokeStyle(3, COLOR.gold, 0.9).setDepth(999);
+    // 1.1.0: 2팀 공통 재질(돌판 9-slice, src/ui/material.ts) — 그림이 없으면 코드로 만든 돌판
+    const band = matPanel(this, 360, y, 660, 120, 'stone', { shadow: true }).setDepth(999);
     const t = text(this, 360, y, msg, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5).setDepth(1000);
     this.lockedBannerObjs = [band, t];
     band.setScale(1, 0.2);
