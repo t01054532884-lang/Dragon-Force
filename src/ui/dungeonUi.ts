@@ -25,6 +25,10 @@ export const DUNGEON_ART: Record<string, string> = {
   'dg-anvil': 'dg-anvil.webp',
   'dg-cup': 'dg-cup.webp',
   'dg-rune-table': 'dg-rune-table.webp',
+  // 1.1.0 하늘길 바위 3종(2026-12-10 Higgsfield, scripts/process_art_110c.py) — 없으면 회색 다각형
+  'dg-sky-rock-1': 'dg-sky-rock-1.webp',
+  'dg-sky-rock-2': 'dg-sky-rock-2.webp',
+  'dg-sky-rock-3': 'dg-sky-rock-3.webp',
 };
 /** 로비·던전 목록에서 쓰는 작은 그림 */
 export const DUNGEON_ICONS = ['ic-dungeon', 'dg-card-level', 'dg-card-equip', 'dg-card-rune'];

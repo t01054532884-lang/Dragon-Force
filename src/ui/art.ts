@@ -101,6 +101,8 @@ const obstacleArtKey = (k: 'pillar' | 'rock' | 'zone', s: number | string) => (k
 
 export const ART_FILES: Record<string, string> = {
   'lobby-bg': 'lobby-bg.jpg',
+  // 1.1.0 로비 화로(2026-12-10 Higgsfield, scripts/process_art_110c.py) — 없으면 kit2.torch 도형
+  'lobby-brazier': 'ui/lobby-brazier.webp',
   ...Object.fromEntries(STAGE_ART_READY.lobby.map((n) => [`lobby-bg-${n}`, `stage/lobby-bg-${artStage(n)}.jpg`])),
   ...Object.fromEntries(STAGE_ART_READY.floor.map((n) => [`floor-s${n}`, `stage/floor-s${artStage(n)}.webp`])),
   ...Object.fromEntries(Object.values(STAGE_ART_READY.enemy).flat().map((id) => [`art-e-${id}`, `enemy/art-e-${id}.webp`])),

@@ -44,7 +44,7 @@ export class SkyScene extends MiniGameScene {
 
   constructor() {
     super('dg-sky');
-    this.artKeys = ['dg-sky-bg'];
+    this.artKeys = ['dg-sky-bg', 'dg-sky-rock-1', 'dg-sky-rock-2', 'dg-sky-rock-3'];
   }
 
   protected howTo(): string {
@@ -138,7 +138,13 @@ export class SkyScene extends MiniGameScene {
       else obj = this.add.circle(x, -60, 30, 0x7fe8ff).setStrokeStyle(5, 0xffffff);
       this.tweens.add({ targets: obj, scale: (obj as Phaser.GameObjects.Image).scale * 1.12, yoyo: true, repeat: -1, duration: 300 });
     } else if (kind === 'rock') {
-      obj = this.add.polygon(x, -80, [0, -46, 40, -20, 46, 24, 10, 46, -38, 30, -46, -14], 0x7a6a5a).setStrokeStyle(5, 0x2b2118);
+      const rockKey = `dg-sky-rock-${Phaser.Math.Between(1, 3)}`;
+      if (this.textures.exists(rockKey)) {
+        // 그림 바위: 판정(60px)은 그대로, 보이는 크기 약 100px + 떨어지며 천천히 돎
+        const rock = this.add.image(x, -80, rockKey).setDisplaySize(104, 104).setFlipX(Math.random() < 0.5).setAngle(Phaser.Math.Between(-20, 20));
+        obj = rock;
+        this.tweens.add({ targets: rock, angle: Math.random() < 0.5 ? '-=360' : '+=360', duration: Phaser.Math.Between(6000, 9000), repeat: -1 });
+      } else obj = this.add.polygon(x, -80, [0, -46, 40, -20, 46, 24, 10, 46, -38, 30, -46, -14], 0x7a6a5a).setStrokeStyle(5, 0x2b2118);
     } else {
       obj = this.add.rectangle(x, 640, 150, 1600, 0xffe14d, 0.18).setStrokeStyle(4, 0xffe14d, 0.7);
     }
