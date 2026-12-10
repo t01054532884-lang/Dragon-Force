@@ -24,7 +24,7 @@ export interface DungeonDef {
 }
 
 export const DUNGEONS: Record<DungeonId, DungeonDef> = {
-  level: { id: 'level', name: '레벨업 던전', game: '용의 하늘길', unlock: { difficulty: 'easy', stage: 20 }, stamina: 5, limit: 5, period: 'daily', blurb: '하루 5번, 출격 드래곤 카드를 받아요', reward: '카드 획득' },
+  level: { id: 'level', name: '레벨업 던전', game: '용의 하늘길', unlock: { difficulty: 'easy', stage: 20 }, stamina: 5, limit: 3, period: 'daily', blurb: '하루 3번, 출격 드래곤 카드를 받아요', reward: '카드 획득' },
   equip: { id: 'equip', name: '장비 던전', game: '대장간 담금질', unlock: { difficulty: 'hard', stage: 20 }, stamina: 5, limit: 3, period: 'daily', blurb: '하루 3번, 고른 부위의 장비를 받아요', reward: '장비 획득' },
   rune: { id: 'rune', name: '룬 던전', game: '룬 찾기', unlock: { difficulty: 'extreme', stage: 10 }, stamina: 5, limit: 1, period: 'weekly', blurb: '한 주에 한 번, 룬 조각을 받아요', reward: '룬 조각 획득' },
 };

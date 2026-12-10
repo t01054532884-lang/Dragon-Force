@@ -335,6 +335,7 @@ export class LobbyScene extends Phaser.Scene {
     }
     // iOS(1.1.0): 같은 자리에 게임센터 리더보드. 게임센터를 꺼 둔 기기면 안내
     if (import.meta.env.VITE_PLATFORM === 'ios' && !this.lobbyTut) {
+      void import('../systems/gameCenter').then((m) => m.syncProgress()); // 업적·리더보드 진행 보내기(바뀐 것만)
       iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => void import('../systems/gameCenter').then((m) => m.openLeaderboard()).then((r) => r === 'none' && this.scene.isActive() && this.toast('설정 앱에서 Game Center에 로그인하면 랭킹을 볼 수 있어요')) });
     }
     // 1.0.9 던전 칸(기획서 v0.3 2-1): 전투 시작 (275,1088) 350×80 · 던전 (532,1088) 140×80. 로비 튜토리얼 중에는 예전 배치
@@ -539,12 +540,25 @@ export class LobbyScene extends Phaser.Scene {
     const open = (['level', 'equip', 'rune'] as DungeonId[]).some((id) => dungeonUnlocked(p, id));
     const left = open ? totalRunsLeft(p, now) : 0;
     const icon = this.textures.exists('ic-dungeon') ? 'ic-dungeon' : undefined;
-    const b = button(this, 532, 1088, 140, 80, '던전', () => {
+    // 1.0.10 제작자: 잠겨 있어도 그냥 "던전"으로 보이고, 누르면 화면 가운데 글자 배너로 여는 조건을 알려 줌
+    button(this, 532, 1088, 140, 80, '던전', () => {
       if (open) this.scene.start('dungeon');
-      else this.toast(unlockText('level'));
-    }, { kind: 'magic', size: 24, icon: open ? icon : 'ic-lock', sub: open ? `남은 ${left}회` : '쉬움 20단계', alert: open && left > 0 });
-    if (!open) b.root.setAlpha(0.85);
+      else this.lockedBanner('쉬움 20단계 클리어 시 열려요');
+    }, { kind: 'magic', size: 24, icon: open ? icon : 'ic-lock', ...(open ? { sub: `남은 ${left}회` } : {}), alert: open && left > 0 });
   }
+
+  /** 화면 가운데 가로 띠 글자 배너(잠긴 메뉴 안내). 연달아 누르면 앞의 것을 지우고 새로 띄움 */
+  private lockedBanner(msg: string): void {
+    this.lockedBannerObjs?.forEach((o) => o.destroy());
+    const y = 640;
+    const band = this.add.rectangle(360, y, 720, 110, 0x10131f, 0.88).setStrokeStyle(3, COLOR.gold, 0.9).setDepth(999);
+    const t = text(this, 360, y, msg, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5).setDepth(1000);
+    this.lockedBannerObjs = [band, t];
+    band.setScale(1, 0.2);
+    this.tweens.add({ targets: band, scaleY: 1, duration: 160, ease: 'Back.Out' });
+    this.tweens.add({ targets: [band, t], alpha: 0, delay: 1500, duration: 400, onComplete: () => (band.destroy(), t.destroy()) });
+  }
+  private lockedBannerObjs?: Phaser.GameObjects.GameObject[];
 
   /**
    * 던전 해금 팝업(1.0.9 기획서 v0.3 5절): 열렸는데 아직 안 본 던전이 있으면 로비에서 한 번. 띄우는 순간 저장(닫기 전에 꺼져도 다시 안 뜸).

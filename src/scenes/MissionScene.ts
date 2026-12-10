@@ -15,7 +15,8 @@ import { FONT, gameNow } from '../ui/widgets';
 import { preloadArt, preloadKeys } from '../ui/art';
 import { badge, button, glyph, text, type KitButton } from '../ui/kit';
 import { plate, tabs } from '../ui/kit2';
-import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
+import { CONTENT, popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
+import { offY } from '../ui/layout';
 import { COLOR, TYPE } from '../ui/theme';
 
 const PERIOD_LABEL = { daily: '일일', weekly: '주간', monthly: '월간', event: '이벤트' } as const;
@@ -33,6 +34,8 @@ const missionReward = (m: MissionDef) =>
 export class MissionScene extends Phaser.Scene {
   private tab: Tab = 'progress';
   private layer: Phaser.GameObjects.GameObject[] = [];
+  /** 탭을 다시 그릴 때 떼어 낼 장면 입력 처리기(업적 스크롤) */
+  private offs: (() => void)[] = [];
   private frame!: ScreenFrame;
 
   constructor() {
@@ -89,6 +92,8 @@ export class MissionScene extends Phaser.Scene {
   private refresh(): void {
     this.layer.forEach((o) => o.destroy());
     this.layer = [];
+    this.offs.forEach((fn) => fn());
+    this.offs = [];
     const p = Progress.load();
     this.frame.refresh();
     const now = gameNow();
@@ -234,6 +239,7 @@ export class MissionScene extends Phaser.Scene {
       { title: '수집', ids: ['collector-3'] },
     ];
     const doneN = prog.filter((a) => a.done).length;
+    const start = this.layer.length;
     this.A(text(this, 40, 330, `달성 ${doneN} / ${prog.length}`, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
     let y = 392;
     for (const c of cats) {
@@ -262,6 +268,52 @@ export class MissionScene extends Phaser.Scene {
       }
       y += 30;
     }
+    this.scrollAchievements(start + 1, y);
+  }
+
+  /**
+   * 업적 스크롤(1.0.10 제보: 업적 탭이 안 내려감 — 7줄이 하단 탭 밑까지 그려지는데 스크롤이 없었음).
+   * '달성 n / m' 아래부터 하단 탭 위까지만 보이게 가림막, 화면 어디서든 끌기·휠. 끌었으면 그 손가락 떼기로 '이동'이 눌리지 않음.
+   */
+  private scrollAchievements(from: number, bottom: number): void {
+    const items = this.layer.slice(from);
+    const box = this.A(this.add.container(0, 0));
+    box.add(items);
+    const top = 352;
+    const viewBottom = CONTENT.bottom + offY(this);
+    const maskG = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(0, top, 720, viewBottom - top);
+    box.enableFilters();
+    box.filters?.external.addMask(maskG, false, this.cameras.main);
+    box.once('destroy', () => maskG.destroy());
+    const minY = Math.min(0, viewBottom - bottom);
+    if (minY === 0) return;
+    const clamp = (v: number) => Phaser.Math.Clamp(v, minY, 0);
+    let down = false;
+    let dragged = false;
+    let startY = 0;
+    let startBox = 0;
+    const guard = (o: Phaser.GameObjects.GameObject) => {
+      if (o.input) {
+        const fns = o.listeners('pointerup') as ((...a: unknown[]) => void)[];
+        o.removeAllListeners('pointerup');
+        for (const fn of fns) o.on('pointerup', (...a: unknown[]) => (dragged ? undefined : fn(...a)));
+      }
+      if (o instanceof Phaser.GameObjects.Container) o.list.forEach(guard);
+    };
+    items.forEach(guard);
+    const onDown = (pt: Phaser.Input.Pointer) => { down = true; dragged = false; startY = pt.y; startBox = box.y; };
+    const onMove = (pt: Phaser.Input.Pointer) => {
+      if (!down || !pt.isDown) return;
+      if (Math.abs(pt.y - startY) > 12) dragged = true;
+      if (dragged) box.y = clamp(startBox + (pt.y - startY));
+    };
+    const onUp = () => { down = false; this.time.delayedCall(0, () => (dragged = false)); };
+    const onWheel = (_p: unknown, _o: unknown, _dx: number, dy: number) => { box.y = clamp(box.y - dy); };
+    this.input.on('pointerdown', onDown);
+    this.input.on('pointermove', onMove);
+    this.input.on('pointerup', onUp);
+    this.input.on('wheel', onWheel);
+    this.offs.push(() => { this.input.off('pointerdown', onDown); this.input.off('pointermove', onMove); this.input.off('pointerup', onUp); this.input.off('wheel', onWheel); });
   }
 
   /**

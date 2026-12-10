@@ -5,7 +5,7 @@ import { PATTERN } from '../data/enemies';
 import { M } from '../data/stats';
 import { baseSpawn, BOSS_ESCORT, difficulty, earlyEase, MID_EASE, pace, rankHpMult, TIMELINE, type StageData, S2_BOSS_SPAWN_RATE } from '../data/stages';
 import { edgePointAt, type ArenaGeom } from '../data/arenas';
-import { HARD_ATTACK_GAP_MS, HARD_PACE, S2_BOSS_EASE, S2_HARD_NORMAL_DMG, type HardStageDef } from '../data/hardStages';
+import { HARD_ATTACK_GAP_MS, HARD_PACE, S2_BOSS_EASE, S2_HARD_NORMAL_DMG, s2BossAtk, type HardStageDef } from '../data/hardStages';
 
 export type EliteSlotState = 'pending' | 'warning' | 'alive' | 'killed' | 'absorbed';
 export type StagePhase = 'WAVE_1' | 'ELITE_1' | 'WAVE_2' | 'ELITE_2' | 'WAVE_3' | 'BOSS_WARNING' | 'BOSS' | 'CLEAR' | 'FAIL';
@@ -360,7 +360,7 @@ export class StageDirector {
     const mech = this.hard?.specialMechanic ?? {};
     this.bosses = this.bossSpawnPoints.map((p, k) => {
       const boss = this.h.spawn(s.bossId, p.x, p.y, this.diff.hp * rankHpMult(s, 'boss') * pace(s.id).bossHp * hpBuff * each * this.midEase('bossHp'));
-      boss.damageMult = this.diff.damage * dmgBuff * this.midEase('bossDmg') * (this.hard && s.id > 20 ? S2_BOSS_EASE.atk : 1); // 1.0.9 21+ 보스 공격만 완화
+      boss.damageMult = this.diff.damage * dmgBuff * this.midEase('bossDmg') * (this.hard && s.id > 20 ? s2BossAtk(s.id) : 1); // 1.0.9 21+ 보스 공격만 완화(1.1.0: 22~29는 절반 되돌림)
       boss.spawnedAtMs = elapsed;
       if (mech.bossAreaMult) boss.areaMult = mech.bossAreaMult;
       if (mech.fanShots) boss.projBonus = mech.fanShots;
