@@ -236,8 +236,8 @@ export const TOSS_KRW: Record<string, number> = {
 /** 상품 가격(원): 토스면 토스 판매가, 아니면 기획 가격(App Store) */
 export const krwFor = (productId: string, toss: boolean): number => (toss ? TOSS_KRW[productId] : undefined) ?? iapProduct(productId)?.krw ?? 0;
 
-/** 콘솔 등록 전이어도 토스 상점 전체를 끄지 않는 상품(1.1.0 열쇠 단계 900·1,900) */
-export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set(['skin_key_900', 'skin_key_1900']);
+/** 콘솔 등록 전이어도 토스 상점 전체를 끄지 않는 상품. 지금은 없음: 열쇠 단계 900·1,900도 12/11 sku 등록(841694d)이라 모든 상품이 sku가 있어야 상점이 켜짐 */
+export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set<string>();
 /** 토스에서 이 상품 sku가 아직 비었나(빈 단계는 살 수 없음 → '준비 중') */
 export const tossSkuMissing = (productId: string, table: Record<string, string> = TOSS_SKU): boolean => !table[productId];
 
