@@ -18,7 +18,7 @@ import { DUNGEON_ICONS, preloadDungeonArt } from '../ui/dungeonUi';
 
 const SCENE_OF: Record<DungeonId, string> = { level: 'dg-sky', equip: 'dg-forge', rune: 'dg-rune' };
 const EMOJI: Record<DungeonId, string> = { level: '🐉', equip: '⚒', rune: '🔮' };
-const CARD_Y = [400, 650, 900];
+const CARD_Y = [378, 656, 934]; // 1.0.10 제작자 '잘려 보임' → 카드 220→260·그림 170→210·버튼 키움, 위아래 빈칸 사용
 
 /**
  * 던전 목록(1.0.9 기획서 v0.3 2-2): 카드 3장 — 해금 조건·남은 횟수·행동력·장비 열린 단계·"새로 열림" 띠, 맨 아래 초기화까지 시간.
@@ -70,7 +70,7 @@ export class DungeonScene extends Phaser.Scene {
     const now = gameNow();
     const p = Progress.load();
     DUNGEON_IDS.forEach((id, i) => this.card(p, id, CARD_Y[i], now));
-    this.resetLine = text(this, 360, 1080, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setAlign('center');
+    this.resetLine = text(this, 360, 1102, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setAlign('center');
     this.layer.push(this.resetLine);
     this.tickReset();
   }
@@ -85,15 +85,15 @@ export class DungeonScene extends Phaser.Scene {
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => (this.layer.push(o), o);
     const def = DUNGEONS[id];
     const open = dungeonUnlocked(p, id);
-    add(plate(this, 360, y, 660, 220, { r: 24 })).setAlpha(open ? 1 : 0.6);
+    add(plate(this, 360, y, 690, 260, { r: 26 })).setAlpha(open ? 1 : 0.6);
     const art = `dg-card-${id}`;
-    if (this.textures.exists(art)) add(this.add.image(130, y, art).setDisplaySize(170, 170)).setAlpha(open ? 1 : 0.45);
-    else add(this.add.text(130, y, EMOJI[id], { fontSize: '110px' }).setOrigin(0.5)).setAlpha(open ? 1 : 0.45);
-    if (id === 'level' && !this.textures.exists(art) && this.textures.exists(`portrait-${p.selectedDragonId}`)) add(this.add.image(180, y + 55, `portrait-${p.selectedDragonId}`).setDisplaySize(64, 64));
-    add(text(this, 236, y - 70, def.name, TYPE.heading, open ? COLOR.gold : COLOR.textDim, true, true).setOrigin(0, 0.5));
-    add(text(this, 236, y - 30, `「${def.game}」 · ${def.reward}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
+    if (this.textures.exists(art)) add(this.add.image(135, y, art).setDisplaySize(210, 210)).setAlpha(open ? 1 : 0.45);
+    else add(this.add.text(135, y, EMOJI[id], { fontSize: '130px' }).setOrigin(0.5)).setAlpha(open ? 1 : 0.45);
+    if (id === 'level' && !this.textures.exists(art) && this.textures.exists(`portrait-${p.selectedDragonId}`)) add(this.add.image(195, y + 70, `portrait-${p.selectedDragonId}`).setDisplaySize(72, 72));
+    add(text(this, 256, y - 88, def.name, TYPE.heading, open ? COLOR.gold : COLOR.textDim, true, true).setOrigin(0, 0.5));
+    add(text(this, 256, y - 46, `「${def.game}」 · ${def.reward}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
     if (!open) {
-      add(text(this, 236, y + 20, `🔒 ${unlockText(id)}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
+      add(text(this, 256, y + 20, `🔒 ${unlockText(id)}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5).setWordWrapWidth(420));
       return;
     }
     const left = runsLeft(p, id, now);
@@ -102,19 +102,19 @@ export class DungeonScene extends Phaser.Scene {
     if (id === 'level') lines.push(`출격: ${DRAGONS[p.selectedDragonId].short}`);
     if (id === 'equip') {
       const t = equipTierOpen(p, now);
-      lines.push(`${t}/${FORGE.maxTier}단계 열림${t < FORGE.maxTier ? ' (다음 단계: 월요일)' : ''}`);
+      lines.push(`${t}/${FORGE.maxTier}단계 열림${t < FORGE.maxTier ? ' (다음: 월요일)' : ''}`);
     }
-    add(text(this, 236, y + 14, lines.join('\n'), TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5).setAlign('left').setLineSpacing(6));
+    add(text(this, 256, y + 30, lines.join('\n'), TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5).setAlign('left').setLineSpacing(6));
     if (isNewDungeon(p, id)) {
-      add(this.add.rectangle(600, y - 92, 120, 34, COLOR.alert).setStrokeStyle(3, COLOR.outline));
-      add(text(this, 600, y - 92, '새로 열림', 17, COLOR.text, true, true).setOrigin(0.5));
+      add(this.add.rectangle(615, y - 112, 120, 34, COLOR.alert).setStrokeStyle(3, COLOR.outline));
+      add(text(this, 615, y - 112, '새로 열림', 17, COLOR.text, true, true).setOrigin(0.5));
     }
     const practice = canPractice(p, id);
     // 입장(행동력) + 처음 한 번은 위에 작은 '연습 · 무료 1회'(연습을 건너뛰고 바로 들어가도 됨)
-    const b = button(this, 590, y + 60, 150, 64, '입장', () => this.tryEnter(id, false), { kind: 'magic', size: TYPE.caption });
+    const b = button(this, 600, y + 74, 170, 76, '입장', () => this.tryEnter(id, false), { kind: 'magic', size: TYPE.heading });
     add(b.root);
     b.setEnabled(left > 0);
-    if (practice) add(button(this, 590, y - 18, 150, 50, '연습 · 무료 1회', () => this.tryEnter(id, true), { kind: 'growth', size: 17 }).root);
+    if (practice) add(button(this, 600, y - 16, 170, 58, '연습 · 무료 1회', () => this.tryEnter(id, true), { kind: 'growth', size: 17 }).root);
     if (this.focus === id && id !== 'equip') this.tweens.add({ targets: b.root, scale: 1.08, yoyo: true, repeat: 3, duration: 380 });
   }
 
