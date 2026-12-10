@@ -14,13 +14,13 @@ const grantOf = (productId: string, tx: string, at = T0): ServerGrant => {
 };
 
 describe('상품표', () => {
-  it('20종: 루비 5 · 패키지 3 · 특혜 6 · 패스 2 · 루비 패스 1 · 스킨 열쇠 1 · 신규 드래곤 패스 2, ID 중복 없음', () => {
-    expect(IAP_PRODUCTS).toHaveLength(20);
-    expect(IAP_PRODUCTS.filter((p) => p.kind === 'skinkey').map((p) => [p.productId, p.krw, p.grant.skinKeys])).toEqual([['skin_key_1', 4900, 1]]);
+  it('22종: 루비 5 · 패키지 3 · 특혜 6 · 패스 2 · 루비 패스 1 · 스킨 열쇠 3단계(1.1.0) · 신규 드래곤 패스 2, ID 중복 없음', () => {
+    expect(IAP_PRODUCTS).toHaveLength(22);
+    expect(IAP_PRODUCTS.filter((p) => p.kind === 'skinkey').map((p) => [p.productId, p.krw, p.grant.skinKeys])).toEqual([['skin_key_900', 900, 1], ['skin_key_1900', 1900, 1], ['skin_key_1', 4900, 1]]);
     expect(IAP_PRODUCTS.filter((p) => p.kind === 'ruby')).toHaveLength(RUBY_PRODUCTS.length);
     expect(IAP_PRODUCTS.filter((p) => p.kind === 'package')).toHaveLength(PACKAGES.length + DEALS.length);
     expect(IAP_PRODUCTS.filter((p) => p.kind === 'pass').map((p) => p.productId)).toEqual([PASS.productId.premium, PASS.productId.royal]);
-    expect(new Set(IAP_PRODUCTS.map((p) => p.productId)).size).toBe(20);
+    expect(new Set(IAP_PRODUCTS.map((p) => p.productId)).size).toBe(22);
     for (const p of IAP_PRODUCTS) expect(p.productId).toMatch(/^[a-z0-9_]+$/); // App Store 상품 ID로 쓸 수 있는 글자
   });
   it('기간 키가 상점(dealPeriodKey)·패스 시즌(seasonOf)과 같다', () => {

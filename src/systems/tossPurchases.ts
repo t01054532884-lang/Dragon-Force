@@ -1,6 +1,6 @@
 import { IAP } from '@apps-in-toss/web-framework';
 import type { ServerSkinState, ServerSpin } from '../data/skinRoulette';
-import { IAP_PRODUCTS, ledgerId, productIdOfTossSku, TOSS_SKU, type IapHistoryItem, type ServerGrant } from '../data/iap';
+import { IAP_PRODUCTS, ledgerId, productIdOfTossSku, TOSS_SKU, TOSS_SKU_OPTIONAL, type IapHistoryItem, type ServerGrant } from '../data/iap';
 import { holdAudio } from './audioHold';
 import { cloud } from './Cloud';
 import { deliverPending, enableCashShop, setPurchaseProvider, type CheckResult, type PurchaseProvider, type StoreProduct } from './Purchases';
@@ -170,7 +170,8 @@ const TossPurchases: PurchaseProvider = {
 export const purchaseHistory = (): Promise<IapHistoryItem[]> => cloud.call<IapHistoryItem[]>('iapHistory');
 
 /** 상품 20종 sku가 모두 콘솔 등록값으로 채워졌는지(하나라도 빈칸이면 토스 상점에 현금 상품을 켜지 않음 — 누를 수 없는 빈 버튼 방지) */
-export const tossSkusReady = (table: Record<string, string> = TOSS_SKU): boolean => IAP_PRODUCTS.every((p) => !!table[p.productId]);
+// 1.1.0 열쇠 단계(900·1,900)는 콘솔 등록 전이면 빈 칸이어도 상점 전체를 끄지 않음 — 그 단계만 '준비 중'(SkinScene, tossSkuMissing)
+export const tossSkusReady = (table: Record<string, string> = TOSS_SKU): boolean => IAP_PRODUCTS.every((p) => !!table[p.productId] || TOSS_SKU_OPTIONAL.has(p.productId));
 
 /** 토스 로그인 뒤: 결제 창구 교체 → 현금 상품 켜기 → 미지급 주문 복구·서버 장부 지급 */
 export async function installTossPurchases(): Promise<void> {

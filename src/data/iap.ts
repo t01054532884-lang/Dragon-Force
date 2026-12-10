@@ -52,6 +52,14 @@ const pkg = (d: PackageDef): IapProduct => ({
   limit: d.limit,
 });
 
+/** 스토어 상품 이름(App Store Connect·토스 콘솔 등록용) */
+export const SKIN_KEY_NAMES = ['스킨 룰렛 열쇠 첫 구매', '스킨 룰렛 열쇠 두 번째', '스킨 룰렛 열쇠'] as const;
+
+/** 이번 주 판에서 지금까지 산 열쇠 수(n)에 맞는 단계: 0 → 900 · 1 → 1,900 · 2 이상 → 4,900 */
+export const skinKeyTier = (boughtThisWeek: number) => SKIN_ROULETTE.keyTiers[Math.min(Math.max(0, Math.floor(boughtThisWeek)), SKIN_ROULETTE.keyTiers.length - 1)];
+const SKIN_KEY_IDS = new Set<string>(SKIN_ROULETTE.keyTiers.map((t) => t.productId));
+export const isSkinKeyProduct = (productId: string): boolean => SKIN_KEY_IDS.has(productId);
+
 export const IAP_PRODUCTS: IapProduct[] = [
   ...RUBY_PRODUCTS.map((r): IapProduct => ({
     productId: r.productId,
@@ -69,7 +77,9 @@ export const IAP_PRODUCTS: IapProduct[] = [
   // 스킨 룰렛 열쇠 1개(제작자 결정 2026-11-23 밤: 4,900원, 현금 결제만). 소모성, 구매 제한 없음
   // 루비 패스(2026-11-26 제작자: ₩25,000 · 가치 500% · 계정당 1번). 비소모성처럼 한 번만
   { productId: RUBY_PASS.productId, kind: 'rubypass', name: '루비 패스', krw: RUBY_PASS.price, grant: { ...emptyGrant, rubyPass: true }, period: 'once', limit: 1 },
-  { productId: SKIN_ROULETTE.keyProductId, kind: 'skinkey', name: '스킨 룰렛 열쇠', krw: SKIN_ROULETTE.keyKrw, grant: { ...emptyGrant, skinKeys: 1 }, period: 'none', limit: Infinity },
+  // 1.1.0 단계 가격: 그 주 1번째 900 · 2번째 1,900 · 3번째부터 4,900(skins.ts keyTiers). 장부 periodKey를 주 단위로 남겨 이번 주 산 개수를 센다
+  // (예전 4,900 거래는 periodKey 'none'이라 이번 주 개수에 안 들어감). 구매 제한은 canBuy의 단계 검사
+  ...SKIN_ROULETTE.keyTiers.map((t, i): IapProduct => ({ productId: t.productId, kind: 'skinkey', name: SKIN_KEY_NAMES[i], krw: t.krw, grant: { ...emptyGrant, skinKeys: 1 }, period: 'weekly', limit: Infinity })),
   // 신규 드래곤 패스(1.0.5 제작자 확정 2026-11-28): 계정당 1번, 패스 기간(ND_PASS) 안에만. 소모성으로 등록하고 서버 장부로 한 번만
   { productId: ND_PASS.productId.pass, kind: 'ndpass', name: '신규 드래곤 패스', krw: ND_PASS.price.pass, grant: { ...emptyGrant, ndPass: 'pass' }, period: 'ndpass', limit: 1 },
   { productId: ND_PASS.productId.bahamut, kind: 'ndpass', name: '바하무트 패스', krw: ND_PASS.price.bahamut, grant: { ...emptyGrant, ndPass: 'bahamut' }, period: 'ndpass', limit: 1 },
@@ -103,13 +113,21 @@ export interface LedgerLite {
   refunded?: boolean;
 }
 
+/** 이번 주 판(월요일 0시 KST)에 산 스킨 열쇠 수(환불 제외, 단계 상품 모두) */
+export function skinKeysBoughtThisWeek(ledger: LedgerLite[], now: number): number {
+  const wk = iapPeriodKey('weekly', now);
+  return ledger.filter((e) => !e.refunded && e.periodKey === wk && isSkinKeyProduct(e.productId)).length;
+}
+
 /**
  * 지금 이 상품을 더 살 수 있나(서버가 결제 창을 열기 전에 확인). 환불된 거래는 세지 않는다.
  * 패스: 프리미엄은 이번 시즌 프리미엄·로열 중 하나라도 있으면 막고, 로열은 로열이 있으면 막는다.
  */
-export function canBuy(productId: string, ledger: LedgerLite[], now: number): { ok: true } | { ok: false; reason: 'product' | 'limit' | 'owned' | 'closed' } {
+export function canBuy(productId: string, ledger: LedgerLite[], now: number): { ok: true } | { ok: false; reason: 'product' | 'limit' | 'owned' | 'closed' | 'tier' } {
   const def = iapProduct(productId);
   if (!def) return { ok: false, reason: 'product' };
+  // 스킨 열쇠 단계 가격(1.1.0): 이번 주 산 개수에 맞는 단계 상품만(다른 단계면 'tier' → 앱이 가격을 다시 받아 옴)
+  if (def.kind === 'skinkey') return skinKeyTier(skinKeysBoughtThisWeek(ledger, now)).productId === productId ? { ok: true } : { ok: false, reason: 'tier' };
   if (def.limit === Infinity) return { ok: true };
   const key = iapPeriodKey(def.period, now);
   const live = ledger.filter((e) => !e.refunded && e.periodKey === key);
@@ -191,6 +209,9 @@ export const TOSS_SKU: Record<string, string> = {
   pass_royal_s: 'ait.0000107708.a0d42727.e5432e3a70.6206271512',
   ruby_pass_1: 'ait.0000107708.6fbec959.12f40f91cf.6206283145',
   skin_key_1: 'ait.0000107708.29b79965.4253983357.6206328927',
+  // 1.1.0 열쇠 단계 가격: 토스 콘솔 등록 뒤 관리자팀이 sku를 채움(빈 칸이면 토스에서 그 단계를 못 삼 → 출시 전 필수)
+  skin_key_900: '',
+  skin_key_1900: '',
   newdragon_pass_1: 'ait.0000107708.7286757c.861e0a5aac.6206432022',
   newdragon_bahamut_1: 'ait.0000107708.7fab1a67.c549fba8fa.6206376931',
 };
@@ -204,7 +225,7 @@ export const TOSS_SKU: Record<string, string> = {
 export const TOSS_KRW: Record<string, number> = {
   ruby_100: 1_100,
   deal_daily_ruby: 1_100,
-  [SKIN_ROULETTE.keyProductId]: 4_400,
+  ...Object.fromEntries(SKIN_ROULETTE.keyTiers.map((t) => [t.productId, t.tossKrw])), // 열쇠 990(공급가 900) · 1,980(1,800) · 4,400(4,000)
   ruby_550: 5_500,
   pkg_growth_1: 5_500,
   deal_weekly_growth: 5_500,
@@ -214,6 +235,11 @@ export const TOSS_KRW: Record<string, number> = {
 
 /** 상품 가격(원): 토스면 토스 판매가, 아니면 기획 가격(App Store) */
 export const krwFor = (productId: string, toss: boolean): number => (toss ? TOSS_KRW[productId] : undefined) ?? iapProduct(productId)?.krw ?? 0;
+
+/** 콘솔 등록 전이어도 토스 상점 전체를 끄지 않는 상품(1.1.0 열쇠 단계 900·1,900) */
+export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set(['skin_key_900', 'skin_key_1900']);
+/** 토스에서 이 상품 sku가 아직 비었나(빈 단계는 살 수 없음 → '준비 중') */
+export const tossSkuMissing = (productId: string, table: Record<string, string> = TOSS_SKU): boolean => !table[productId];
 
 /** 토스 sku → 우리 상품 ID(표에 없거나 빈 칸이면 undefined) */
 export function productIdOfTossSku(sku: string, table: Record<string, string> = TOSS_SKU): string | undefined {

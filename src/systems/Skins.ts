@@ -112,13 +112,14 @@ export function applyServerSpin(p0: PlayerProgress, s: ServerSpin, now: number):
 }
 
 /** 서버 상태로 열쇠 수·이번 주 판·보유 스킨을 맞춘다(서버가 기준). 지급은 applyServerSpin이 따로 */
-export function syncServerSkinState(p: PlayerProgress, st: Pick<ServerSkinState, 'keysLeft' | 'owned' | 'board'>, now: number): PlayerProgress {
+export function syncServerSkinState(p: PlayerProgress, st: Pick<ServerSkinState, 'keysLeft' | 'owned' | 'board' | 'weekBought'>, now: number): PlayerProgress {
   const q = syncSkinBoard(p, now);
   const sameWeek = st.board.week === q.skins.board.week;
   return {
     ...q,
     skins: {
       ...q.skins,
+      ...(st.weekBought != null ? { buys: { week: rouletteWeek(now), n: st.weekBought } } : {}),
       keys: st.keysLeft,
       owned: [...new Set([...q.skins.owned, ...st.owned])],
       board: sameWeek ? { ...q.skins.board, picked: [...new Set([...q.skins.board.picked, ...st.board.picked])] } : q.skins.board,
@@ -126,11 +127,18 @@ export function syncServerSkinState(p: PlayerProgress, st: Pick<ServerSkinState,
   };
 }
 
-/** 결제로 산 열쇠 지급(같은 거래는 한 번만). 서버 추첨을 쓰는 앱에서는 화면 표시용 — 룰렛을 열면 서버 수로 맞춘다 */
-export function grantVerifiedSkinKeys(p: PlayerProgress, transactionId: string, keys: number): Result {
+/** 결제로 산 열쇠 지급(같은 거래는 한 번만). 서버 추첨을 쓰는 앱에서는 화면 표시용 — 룰렛을 열면 서버 수로 맞춘다.
+ *  purchasedAt이 있으면 그 주에 산 열쇠 수(단계 가격)도 +1 */
+export function grantVerifiedSkinKeys(p: PlayerProgress, transactionId: string, keys: number, purchasedAt?: number): Result {
   if (!Number.isInteger(keys) || keys <= 0) return { ok: false, reason: 'amount' };
-  return withTx(p, `skinkey:${transactionId}`, () => ({ ok: true, progress: { ...p, skins: { ...p.skins, keys: p.skins.keys + keys } } }));
+  const b = p.skins.buys ?? { week: '', n: 0 };
+  const wk = purchasedAt != null ? rouletteWeek(purchasedAt) : null;
+  const buys = wk == null ? b : wk === b.week ? { week: wk, n: b.n + 1 } : wk > b.week ? { week: wk, n: 1 } : b;
+  return withTx(p, `skinkey:${transactionId}`, () => ({ ok: true, progress: { ...p, skins: { ...p.skins, keys: p.skins.keys + keys, buys } } }));
 }
+
+/** 이번 주 판에 산 열쇠 수(주가 바뀌었으면 0 → 다시 900원부터) */
+export const skinKeysThisWeek = (p: PlayerProgress, now: number): number => (p.skins.buys?.week === rouletteWeek(now) ? p.skins.buys.n : 0);
 
 /** 스킨 장착(가진 것만)·해제(null) */
 export function equipSkin(p: PlayerProgress, kind: SkinKind, id: string | null): Result {

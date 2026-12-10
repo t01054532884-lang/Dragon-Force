@@ -84,4 +84,6 @@ export interface ServerSkinState {
   board: BoardState;
   /** 아직 앱에 지급하지 않은 추첨 */
   pending: ServerSpin[];
+  /** 이번 주 판에 산 열쇠 수(1.1.0 단계 가격 — 900 · 1,900 · 4,900 중 어느 단계인지). 예전 서버면 없음 */
+  weekBought?: number;
 }

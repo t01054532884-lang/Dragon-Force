@@ -24,6 +24,7 @@ import {
   ledgerId,
   passSeasonOf,
   readRcTransactions,
+  skinKeysBoughtThisWeek,
   type IapGrant,
   type IapHistoryItem,
   type LedgerLite,
@@ -350,9 +351,10 @@ interface RouletteDoc {
   board: BoardState;
 }
 
-async function keysBought(uid: string): Promise<number> {
+/** 산 열쇠 총수 + 이번 주 판에 산 수(1.1.0 단계 가격) */
+async function keysBought(uid: string, now: number): Promise<{ total: number; week: number }> {
   const ledger = await ledgerOf(uid);
-  return ledger.filter((e) => e.kind === 'skinkey' && !e.refunded).reduce((a, e) => a + (e.grant.skinKeys ?? 1), 0);
+  return { total: ledger.filter((e) => e.kind === 'skinkey' && !e.refunded).reduce((a, e) => a + (e.grant.skinKeys ?? 1), 0), week: skinKeysBoughtThisWeek(ledger, now) };
 }
 
 const rouletteOf = (d: Partial<RouletteDoc> | undefined, now: number): RouletteDoc => ({
@@ -370,16 +372,17 @@ async function pendingSpins(uid: string): Promise<ServerSpin[]> {
 export const skinState = onCall(async (req): Promise<ServerSkinState> => {
   const uid = requireUid(req.auth);
   const now = Date.now();
-  const [bought, snap, pending] = await Promise.all([keysBought(uid), db.collection(ROULETTE).doc(uid).get(), pendingSpins(uid)]);
+  const [kb, snap, pending] = await Promise.all([keysBought(uid, now), db.collection(ROULETTE).doc(uid).get(), pendingSpins(uid)]);
   const st = rouletteOf(snap.data() as Partial<RouletteDoc> | undefined, now);
-  return { keysLeft: Math.max(0, bought - st.spent), owned: st.owned, board: st.board, pending };
+  return { keysLeft: Math.max(0, kb.total - st.spent), owned: st.owned, board: st.board, pending, weekBought: kb.week };
 });
 
 /** 열쇠 1개로 1회 추첨(서버 난수). 열쇠 부족 → failed-precondition 'keys', 판을 다 받음 → 'done' */
 export const skinSpin = onCall(async (req): Promise<ServerSkinState & { spin: ServerSpin }> => {
   const uid = requireUid(req.auth);
   const now = Date.now();
-  const bought = await keysBought(uid);
+  const kb = await keysBought(uid, now);
+  const bought = kb.total;
   const ref = db.collection(ROULETTE).doc(uid);
   const spinRef = db.collection(SPINS).doc();
   const out = await db.runTransaction(async (tx) => {
@@ -399,7 +402,7 @@ export const skinSpin = onCall(async (req): Promise<ServerSkinState & { spin: Se
     return { spin, next };
   });
   const pending = await pendingSpins(uid);
-  return { spin: out.spin, keysLeft: Math.max(0, bought - out.next.spent), owned: out.next.owned, board: out.next.board, pending };
+  return { spin: out.spin, keysLeft: Math.max(0, bought - out.next.spent), owned: out.next.owned, board: out.next.board, pending, weekBought: kb.week };
 });
 
 /** 앱이 추첨 결과 지급을 저장까지 끝냄 → 다음부터 돌려주지 않는다(본인 것만) */

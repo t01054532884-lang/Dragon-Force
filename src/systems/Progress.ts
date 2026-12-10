@@ -199,6 +199,8 @@ export interface SkinState {
   keys: number;
   /** 룰렛 판: 주 키('w2026-11-23') · 그 주에 뽑은 칸 아이디 · 지금까지 돌린 횟수(난수 회차) */
   board: { week: string; picked: string[]; spins: number };
+  /** 그 주에 산 열쇠 수(1.1.0 단계 가격 표시용 — 서버가 있으면 서버 수로 맞춤) */
+  buys?: { week: string; n: number };
 }
 
 export interface NdPassState {
@@ -397,12 +399,14 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
       const owned = strs(rk.owned, 200).filter((id) => !!skinDef(id));
       const pick = (id: unknown, kind: 'cape' | 'trail') => (typeof id === 'string' && owned.includes(id) && skinDef(id)?.kind === kind ? id : null);
       const b = (rk.board ?? {}) as Partial<SkinState['board']>;
+      const bu = (rk.buys ?? {}) as Partial<NonNullable<SkinState['buys']>>;
       return {
         owned,
         cape: pick(rk.cape, 'cape'),
         trail: pick(rk.trail, 'trail'),
         keys: int(rk.keys, 0, 99_999, 0),
         board: { week: typeof b.week === 'string' ? b.week.slice(0, 16) : '', picked: strs(b.picked, 20), spins: int(b.spins, 0, 1e9, 0) },
+        ...(rk.buys ? { buys: { week: typeof bu.week === 'string' ? bu.week.slice(0, 16) : '', n: int(bu.n, 0, 999, 0) } } : {}), // 1.1.0 — 예전 저장엔 없음(그대로 둠)
       };
     })(),
     pass: (() => {

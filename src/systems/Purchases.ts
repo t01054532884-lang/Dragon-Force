@@ -35,7 +35,7 @@ export interface StoreProduct {
 /** 예전 이름(루비 충전 창) */
 export type RubyProduct = StoreProduct;
 
-export type CheckResult = { ok: true } | { ok: false; reason: 'limit' | 'owned' | 'product' | 'unavailable' | 'offline' | 'closed' };
+export type CheckResult = { ok: true } | { ok: false; reason: 'limit' | 'owned' | 'product' | 'unavailable' | 'offline' | 'closed' | 'tier' };
 
 export interface PurchaseProvider {
   /** 이 플랫폼에서 결제를 쓸 수 있나 */
@@ -139,7 +139,7 @@ export function applyServerGrant(p: PlayerProgress, g: ServerGrant, now: number)
   if (!def) return { ok: false, reason: 'product' };
   if (def.kind === 'ruby') return grantVerifiedRubies(p, g.transactionId, g.grant.rubies);
   if (def.kind === 'package') return grantVerifiedPackage(p, g.transactionId, g.productId, now, false, g.purchasedAt);
-  if (def.kind === 'skinkey') return grantVerifiedSkinKeys(p, g.transactionId, g.grant.skinKeys ?? def.grant.skinKeys ?? 1);
+  if (def.kind === 'skinkey') return grantVerifiedSkinKeys(p, g.transactionId, g.grant.skinKeys ?? def.grant.skinKeys ?? 1, g.purchasedAt);
   if (def.kind === 'rubypass') return grantVerifiedRubyPass(p, g.transactionId);
   if (def.kind === 'ndpass') return grantVerifiedNdPass(p, g.transactionId, g.grant.ndPass ?? def.grant.ndPass ?? 'pass', now);
   const season = g.season ?? passSeasonOf(g.purchasedAt);
@@ -202,7 +202,7 @@ const emptyTotal = (): IapGrant => ({ rubies: 0, gold: 0, dragonTickets: 0, equi
 
 export type BuyResult =
   | { ok: true; delivered: Delivered }
-  | { ok: false; reason: 'unavailable' | 'busy' | 'cancelled' | 'pending' | 'limit' | 'owned' | 'product' | 'offline' | 'failed' | 'undelivered' | 'closed' | 'update' };
+  | { ok: false; reason: 'unavailable' | 'busy' | 'cancelled' | 'pending' | 'limit' | 'owned' | 'product' | 'offline' | 'failed' | 'undelivered' | 'closed' | 'update' | 'tier' };
 
 let buying = false;
 
@@ -261,6 +261,8 @@ export function buyFailText(reason: Exclude<BuyResult, { ok: true }>['reason']):
       return '이미 가지고 있어요';
     case 'closed':
       return '판매 기간이 아니에요';
+    case 'tier':
+      return '열쇠 가격이 바뀌었어요. 다시 눌러 주세요';
     case 'pending':
       return '결제 승인을 기다리는 중이에요. 승인되면 자동으로 지급돼요';
     case 'undelivered':

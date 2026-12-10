@@ -63,6 +63,16 @@ export interface SkinSlot {
 export const SKIN_ROULETTE = {
   keyKrw: 4_900,
   keyProductId: 'skin_key_1', // App Store Connect·RevenueCat 소모성 상품으로 등록(등록 전 확정 필요)
+  /**
+   * 열쇠 단계 가격(1.1.0 제작자 12/10): 그 주 판(월요일 0시 KST 교체)에서 1번째 900원 → 2번째 1,900원 → 3번째부터 4,900원.
+   * 새 판이 오면 다시 900원부터. 단계마다 상품 ID가 다름(지급은 모두 열쇠 1개, 마지막 단계는 기존 skin_key_1).
+   * 토스는 판매가 = 공급가 × 1.1이라 990 · 1,980 · 4,400(제작자 확정). 서버 iapCheck(canBuy)가 이번 주 산 개수에 맞는 단계만 허락.
+   */
+  keyTiers: [
+    { productId: 'skin_key_900', krw: 900, tossKrw: 990 },
+    { productId: 'skin_key_1900', krw: 1_900, tossKrw: 1_980 },
+    { productId: 'skin_key_1', krw: 4_900, tossKrw: 4_400 },
+  ],
   /** 이미 가진 스킨이 다시 판에 오면 그 칸은 루비로 대신(11/24 제작자: 1,500은 과함 → 열쇠 1개 값어치 루비 410~670 중간인 500) */
   duplicateRubies: 500,
   capeWeight: 4,
