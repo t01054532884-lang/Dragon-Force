@@ -127,6 +127,8 @@ export function canBuy(productId: string, ledger: LedgerLite[], now: number): { 
   const def = iapProduct(productId);
   if (!def) return { ok: false, reason: 'product' };
   // 스킨 열쇠 단계 가격(1.1.0): 이번 주 산 개수에 맞는 단계 상품만(다른 단계면 'tier' → 앱이 가격을 다시 받아 옴)
+  // 4,900원(skin_key_1)은 언제나 통과: 1.0.9 이하 앱은 이 상품만 알아서, 막으면 새 서버 배포 뒤 옛 앱 열쇠 구매·지급이 끊김(iapCheck·iapSync overLimit). 1.1.0 앱은 서버가 준 단계만 요청
+  if (def.kind === 'skinkey' && productId === SKIN_ROULETTE.keyProductId) return { ok: true };
   if (def.kind === 'skinkey') return skinKeyTier(skinKeysBoughtThisWeek(ledger, now)).productId === productId ? { ok: true } : { ok: false, reason: 'tier' };
   if (def.limit === Infinity) return { ok: true };
   const key = iapPeriodKey(def.period, now);
@@ -210,8 +212,8 @@ export const TOSS_SKU: Record<string, string> = {
   ruby_pass_1: 'ait.0000107708.6fbec959.12f40f91cf.6206283145',
   skin_key_1: 'ait.0000107708.29b79965.4253983357.6206328927',
   // 1.1.0 열쇠 단계 가격: 토스 콘솔 등록 뒤 관리자팀이 sku를 채움(빈 칸이면 토스에서 그 단계를 못 삼 → 출시 전 필수)
-  skin_key_900: '',
-  skin_key_1900: '',
+  skin_key_900: 'ait.0000107708.920a4a83.57a59a03e7.6924193285',
+  skin_key_1900: 'ait.0000107708.b17ba7d8.9f9e42eaf6.6924231653',
   newdragon_pass_1: 'ait.0000107708.7286757c.861e0a5aac.6206432022',
   newdragon_bahamut_1: 'ait.0000107708.7fab1a67.c549fba8fa.6206376931',
 };
@@ -236,8 +238,8 @@ export const TOSS_KRW: Record<string, number> = {
 /** 상품 가격(원): 토스면 토스 판매가, 아니면 기획 가격(App Store) */
 export const krwFor = (productId: string, toss: boolean): number => (toss ? TOSS_KRW[productId] : undefined) ?? iapProduct(productId)?.krw ?? 0;
 
-/** 콘솔 등록 전이어도 토스 상점 전체를 끄지 않는 상품(1.1.0 열쇠 단계 900·1,900) */
-export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set(['skin_key_900', 'skin_key_1900']);
+/** 콘솔 등록 전이어도 토스 상점 전체를 끄지 않는 상품. 지금은 없음: 열쇠 단계 900·1,900도 12/11 sku 등록(841694d)이라 모든 상품이 sku가 있어야 상점이 켜짐 */
+export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set<string>();
 /** 토스에서 이 상품 sku가 아직 비었나(빈 단계는 살 수 없음 → '준비 중') */
 export const tossSkuMissing = (productId: string, table: Record<string, string> = TOSS_SKU): boolean => !table[productId];
 

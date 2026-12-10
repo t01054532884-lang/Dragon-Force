@@ -3,7 +3,7 @@ import { makeTextures } from '../textures';
 import { DRAGONS, type DragonId } from '../data/dragons';
 import { SKIN_ROULETTE as R, skinDef } from '../data/skins';
 import { Progress } from '../systems/Progress';
-import { applyServerSpin, boardSlots, nextRotationAt, resetLeftText, skinKeysThisWeek, skinOdds, slotLabel, spinSkinRoulette, syncServerSkinState, syncSkinBoard, type BoardSlot, type SkinSpinResult } from '../systems/Skins';
+import { applyServerSpin, boardSlots, confirmSkinKeyProduct, nextRotationAt, resetLeftText, skinKeysThisWeek, skinOdds, slotLabel, spinSkinRoulette, syncServerSkinState, syncSkinBoard, type BoardSlot, type SkinSpinResult } from '../systems/Skins';
 import { skinKeyTier, tossSkuMissing } from '../data/iap';
 import { PLATFORM } from '../platform';
 import type { ServerSkinState } from '../data/skinRoulette';
@@ -364,12 +364,31 @@ export class SkinScene extends Phaser.Scene {
       }
       return toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
     }
-    const tier = skinKeyTier(skinKeysThisWeek(Progress.load(), gameNow()));
-    if (PLATFORM === 'toss' && tossSkuMissing(tier.productId)) return toast(this, '이 가격의 열쇠는 준비 중이에요', COLOR.textSub); // 1.1.0 단계 sku 콘솔 등록 전
+    const local = skinKeyTier(skinKeysThisWeek(Progress.load(), gameNow())).productId;
     this.buying = true;
-    void buyProduct(tier.productId)
+    // 4,900원이면 결제 전에 서버 이번 주 개수로 단계를 다시 고름(서버가 4,900원은 늘 통과시켜서). 확인 실패면 결제하지 않음
+    void confirmSkinKeyProduct(local, async () => {
+      const st = await purchases.skinState();
+      if (this.sys.isActive()) {
+        this.applyServer(st);
+        this.refresh();
+      }
+      return st.weekBought;
+    })
+      .then((c) => {
+        if (!this.sys.isActive()) return undefined;
+        if ('retry' in c) {
+          toast(this, '잠시 뒤 다시 시도해 주세요', COLOR.textSub);
+          return undefined;
+        }
+        if (PLATFORM === 'toss' && tossSkuMissing(c.productId)) {
+          toast(this, '이 가격의 열쇠는 준비 중이에요', COLOR.textSub);
+          return undefined;
+        }
+        return buyProduct(c.productId);
+      })
       .then((r) => {
-        if (!this.sys.isActive()) return;
+        if (!r || !this.sys.isActive()) return;
         if (r.ok) {
           popPurchase(this, grantLine(r.delivered.total) || '스킨 열쇠');
           this.refresh();

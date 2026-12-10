@@ -18,9 +18,9 @@ describe('스킨 열쇠 단계 가격', () => {
     expect(['skin_key_900', 'skin_key_1900', 'skin_key_1'].map((id) => krwFor(id, false))).toEqual([900, 1900, 4900]);
     expect(['skin_key_900', 'skin_key_1900', 'skin_key_1'].map((id) => krwFor(id, true))).toEqual([990, 1980, 4400]);
   });
-  it('서버 canBuy: 이번 주 산 개수에 맞는 단계만, 다른 단계는 tier', () => {
+  it('서버 canBuy: 900·1,900은 이번 주 산 개수에 맞을 때만(아니면 tier), 4,900은 옛 앱 호환으로 언제나', () => {
     expect(canBuy('skin_key_900', [], WED)).toEqual({ ok: true });
-    expect(canBuy('skin_key_1', [], WED)).toEqual({ ok: false, reason: 'tier' });
+    expect(canBuy('skin_key_1', [], WED)).toEqual({ ok: true }); // 1.0.9 이하 앱 호환: 4,900원은 언제나 통과
     const one = [row('skin_key_900', WED)];
     expect(canBuy('skin_key_900', one, WED)).toEqual({ ok: false, reason: 'tier' });
     expect(canBuy('skin_key_1900', one, WED)).toEqual({ ok: true });
