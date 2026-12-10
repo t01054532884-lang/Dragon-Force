@@ -7,7 +7,7 @@ import { DUNGEONS, DUNGEON_IDS, FORGE, type DungeonId } from '../data/dungeons';
 import { SLOTS, SLOT_ICON, SLOT_LABEL, type Slot } from '../data/equipment';
 import { DRAGONS } from '../data/dragons';
 import { preloadArt } from '../ui/art';
-import { button, modal, text } from '../ui/kit';
+import { button, modal, text, glyph } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
@@ -17,7 +17,7 @@ import { formatLeft } from '../systems/Stamina';
 import { DUNGEON_ICONS, preloadDungeonArt } from '../ui/dungeonUi';
 
 const SCENE_OF: Record<DungeonId, string> = { level: 'dg-sky', equip: 'dg-forge', rune: 'dg-rune' };
-const EMOJI: Record<DungeonId, string> = { level: '🐉', equip: '⚒', rune: '🔮' };
+const ICON: Record<DungeonId, string> = { level: 'ic-dragon', equip: 'ic-gear', rune: 'ic-crystal' }; // 던전 카드 그림이 없을 때(1.1.0 이모지 대신)
 const CARD_Y = [400, 650, 900];
 
 /**
@@ -88,17 +88,18 @@ export class DungeonScene extends Phaser.Scene {
     add(plate(this, 360, y, 660, 220, { r: 24 })).setAlpha(open ? 1 : 0.6);
     const art = `dg-card-${id}`;
     if (this.textures.exists(art)) add(this.add.image(130, y, art).setDisplaySize(170, 170)).setAlpha(open ? 1 : 0.45);
-    else add(this.add.text(130, y, EMOJI[id], { fontSize: '110px' }).setOrigin(0.5)).setAlpha(open ? 1 : 0.45);
+    else add(glyph(this, 130, y, ICON[id], 130)).setAlpha(open ? 1 : 0.45);
     if (id === 'level' && !this.textures.exists(art) && this.textures.exists(`portrait-${p.selectedDragonId}`)) add(this.add.image(180, y + 55, `portrait-${p.selectedDragonId}`).setDisplaySize(64, 64));
     add(text(this, 236, y - 70, def.name, TYPE.heading, open ? COLOR.gold : COLOR.textDim, true, true).setOrigin(0, 0.5));
     add(text(this, 236, y - 30, `「${def.game}」 · ${def.reward}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
     if (!open) {
-      add(text(this, 236, y + 20, `🔒 ${unlockText(id)}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
+      add(glyph(this, 252, y + 20, 'ic-lock', 32));
+      add(text(this, 276, y + 20, unlockText(id), TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
       return;
     }
     const left = runsLeft(p, id, now);
     const used = def.limit - left;
-    const lines = [`${def.period === 'daily' ? '오늘' : '이번 주'} ${used}/${def.limit} · ⚡ 행동력 ${def.stamina}`];
+    const lines = [`${def.period === 'daily' ? '오늘' : '이번 주'} ${used}/${def.limit} · 행동력 ${def.stamina}`];
     if (id === 'level') lines.push(`출격: ${DRAGONS[p.selectedDragonId].short}`);
     if (id === 'equip') {
       const t = equipTierOpen(p, now);
@@ -155,7 +156,7 @@ export class DungeonScene extends Phaser.Scene {
       for (let t = 1; t <= FORGE.maxTier; t++) {
         const x = -240 + (t - 1) * 120;
         const can = t <= open;
-        const b = button(this, x, -210, 100, 70, can ? `${t}` : '🔒', () => { tier = t; draw(); }, { kind: t === tier ? 'cta' : 'secondary', size: TYPE.heading });
+        const b = button(this, x, -210, 100, 70, can ? `${t}` : '', () => { tier = t; draw(); }, { kind: t === tier ? 'cta' : 'secondary', size: TYPE.heading, icon: can ? undefined : 'ic-lock' });
         b.setEnabled(can);
         put(b.root);
       }

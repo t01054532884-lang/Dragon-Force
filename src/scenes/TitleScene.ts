@@ -79,7 +79,7 @@ export class TitleScene extends Phaser.Scene {
     // 언어 바꾸기(토스는 한국어 전용이라 없음): 누르면 한국어 ↔ English 저장 후 다시 불러옴
     if (PLATFORM !== 'toss') {
       const st = loadSettings();
-      button(this, 360, 1010, 340, 64, `🌐 ${st.lang === 'en' ? 'English' : '한국어'}  ·  Korean / English`, () => {
+      button(this, 360, 1010, 340, 64, `${st.lang === 'en' ? 'English' : '한국어'}  ·  Korean / English`, () => {
         saveSettings({ ...st, lang: st.lang === 'en' ? 'ko' : 'en' });
         setTimeout(() => location.reload(), 150);
       }, { kind: 'secondary', size: TYPE.tiny });

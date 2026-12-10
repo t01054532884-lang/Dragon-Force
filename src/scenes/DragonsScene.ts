@@ -88,7 +88,7 @@ export class DragonsScene extends Phaser.Scene {
     this.A(text(this, 30, 246, `보유 ${owned} / ${list.length}`, TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
     // 범용 조각(제작자 2026-11-25: 어디서 확인·교환하는지 티가 나게) — 누르면 설명 + 5성 드래곤 남은 조각 교환 창. 교환할 게 있으면 "!" 표시
     const canConvert = this.convertible(p).length > 0;
-    const uniBtn = this.B(button(this, 590, 246, 210, 50, `🧩 범용 조각 ${p.universalFragments}`, () => this.universalPopup(), { kind: canConvert ? 'growth' : 'secondary', size: TYPE.tiny }));
+    const uniBtn = this.B(button(this, 590, 246, 210, 50, `범용 조각 ${p.universalFragments}`, () => this.universalPopup(), { icon: 'ui-fragment', kind: canConvert ? 'growth' : 'secondary', size: TYPE.tiny }));
     if (canConvert) {
       const dot = this.A(badge(this, 690, 226, '!', COLOR.ruby));
       this.tweens.add({ targets: dot, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
@@ -284,7 +284,7 @@ export class DragonsScene extends Phaser.Scene {
     this.closePopup();
     const p = Progress.load();
     const R = UNIVERSAL.rate;
-    const m = modal(this, 660, 760, `🧩 범용 조각 ${p.universalFragments}개`, { closeOnBackdrop: true, ribbonColor: COLOR.violet });
+    const m = modal(this, 660, 760, `범용 조각 ${p.universalFragments}개`, { closeOnBackdrop: true, ribbonColor: COLOR.violet });
     m.body(text(this, 0, -300, [
       '어느 드래곤 승급에나 쓰는 조각이에요.',
       '· 얻는 법: 5성(최대 승급) 드래곤의 남은 조각을 교환',

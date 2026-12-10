@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DRAGONS, ELEMENT_LABEL, RARITY_COLOR, type DragonId } from '../data/dragons';
 import { SIGNATURES, ULT_NAMES, ultEffectText, ultSummary } from '../data/signature';
 import { playSfx } from '../systems/Sfx';
-import { button, text } from './kit';
+import { button, glyph, text } from './kit';
 import { plate } from './kit2';
 import { COLOR, TYPE } from './theme';
 import { fullH } from './layout';
@@ -87,7 +87,7 @@ export function rewardPopup(scene: Phaser.Scene, title: string, items0: RewardIt
     }
     if (it.portrait) card.add(scene.add.image(0, -22, `portrait-${it.portrait}`).setDisplaySize(88, 88));
     else if (it.image && scene.textures.exists(it.image)) card.add(scene.add.image(0, -22, it.image).setDisplaySize(76, 76));
-    else card.add(text(scene, 0, -22, it.emoji ?? '🎁', 46).setOrigin(0.5));
+    else card.add(it.emoji ? text(scene, 0, -22, it.emoji, 46).setOrigin(0.5) : glyph(scene, 0, -22, 'ic-gift', 76));
     card.add(text(scene, 0, 36, it.label, 16, COLOR.text, true, true).setOrigin(0.5).setWordWrapWidth(120).setAlign('center'));
     if (it.amount) card.add(text(scene, 0, 66, it.amount, 20, color === GRADE_COLOR.common ? COLOR.gold : color, true, true).setOrigin(0.5));
     // 처음부터 보이게(커지는 연출만) — 연출이 멈춘 화면·백그라운드 탭에서 내용이 비어 보이던 문제(2026-11-23 제보)
@@ -125,7 +125,7 @@ export function condenseRewards(items: RewardItem[], max = 12): RewardItem[] {
     else out.push({ ...it });
   }
   if (out.length <= max) return out;
-  return [...out.slice(0, max - 1), { emoji: '🎁', label: `외 ${out.length - (max - 1)}개`, grade: 'common' }];
+  return [...out.slice(0, max - 1), { image: 'ic-gift', label: `외 ${out.length - (max - 1)}개`, grade: 'common' }];
 }
 
 /**
@@ -256,8 +256,10 @@ export function difficultyUnlock(
     const spark = add(scene.add.circle(360, 540, 5 + Math.random() * 6, i % 3 ? o.color : 0xffe39a, 1));
     scene.tweens.add({ targets: spark, x: 360 + Math.cos(a) * dist, y: 540 + Math.sin(a) * dist, alpha: 0, scale: 0.3, duration: 900 + Math.random() * 500, delay: 120, ease: 'Cubic.Out' });
   }
-  const lock = add(text(scene, 360, 400, '🔓', 110).setOrigin(0.5).setAlpha(0).setScale(0.3));
-  tw({ targets: lock, alpha: 1, scale: 1, duration: 420, delay: 150, ease: 'Back.Out' });
+  const lock = add(glyph(scene, 360, 400, 'fx-lock-break', 200).setAlpha(0)); // 1.1.0: 열린 자물쇠 이모지 대신 깨지는 자물쇠 그림
+  const lockScale = lock.scale;
+  lock.setScale(lockScale * 0.3);
+  tw({ targets: lock, alpha: 1, scale: lockScale, duration: 420, delay: 150, ease: 'Back.Out' });
   const title = add(text(scene, 360, 560, o.title, 64, COLOR.gold, true, true).setOrigin(0.5).setAlpha(0).setScale(2.2));
   tw({ targets: title, alpha: 1, scale: 1, duration: 420, delay: 420, ease: 'Back.Out' });
   scene.tweens.add({ targets: title, scale: 1.06, yoyo: true, repeat: -1, duration: 700, delay: 1000, ease: 'Sine.InOut' });
@@ -342,7 +344,7 @@ export function bundleItem(b: RewardBundle): RewardItem {
   if (b.gold) return { image: 'ui-gold', emoji: '🪙', label: '골드', amount: `+${b.gold.toLocaleString()}` };
   if (b.rubies) return { image: 'ui-ruby', emoji: '💎', label: '루비', amount: `+${b.rubies.toLocaleString()}`, grade: 'epic' };
   if (b.fragments) return { portrait: b.fragments.dragonId, label: `${DRAGONS[b.fragments.dragonId].short} 조각`, amount: `+${b.fragments.count}`, grade: 'rare' };
-  return { emoji: '🎁', label: '보상' };
+  return { image: 'ic-gift', label: '보상' };
 }
 
 /**

@@ -172,7 +172,7 @@ export abstract class MiniGameScene extends Phaser.Scene {
       const rt = rewardText(r.reward);
       text(this, 360, 770, '받은 보상', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D);
       text(this, 360, 820, rt.line, TYPE.heading, rt.color, true, true).setOrigin(0.5).setDepth(D);
-      if (r.achievements.length) text(this, 360, 890, r.achievements.map((a) => `🏆 업적 「${a.text}」 루비 +${a.rubies}`).join('\n'), TYPE.tiny, COLOR.gold, true, true).setOrigin(0.5).setAlign('center').setDepth(D);
+      if (r.achievements.length) text(this, 360, 890, r.achievements.map((a) => `업적 「${a.text}」 루비 +${a.rubies}`).join('\n'), TYPE.tiny, COLOR.gold, true, true).setOrigin(0.5).setAlign('center').setDepth(D);
       playSfx(this, grade === 'S' || (r.reward.kind === 'rune' && r.hits >= 5) ? 'sfx-victory' : 'sfx-reward', { channel: 'reward' });
     } else {
       text(this, 360, 800, '이미 정산된 판이에요', TYPE.caption, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D);

@@ -47,6 +47,13 @@ export interface KitButton {
  * 누르는 버튼: 외곽선 + 아래 두께 + 위 하이라이트. 누르면 두께만큼 내려가고, 비활성은 회색.
  * icon = 텍스처 키(글자 왼쪽에 붙음), sub = 아래 작은 글씨(가격 등), alert = 오른쪽 위 "!" 표시
  */
+/** 1.1.0 이모지 대신 그림 아이콘 한 개(가운데 기준, 긴 변을 size에 맞춤). 그림이 없으면 글자(fallback)로 */
+export function glyph(scene: Phaser.Scene, x: number, y: number, key: string, size: number, fallback = ''): Phaser.GameObjects.Image | Phaser.GameObjects.Text {
+  if (!scene.textures.exists(key)) return text(scene, x, y, fallback, Math.round(size * 0.8), COLOR.text, true, true).setOrigin(0.5);
+  const img = scene.add.image(x, y, key);
+  return img.setScale(size / Math.max(img.width, img.height));
+}
+
 export function button(
   scene: Phaser.Scene,
   x: number,

@@ -12,17 +12,17 @@ import type { DragonId } from '../data/dragons';
 import { progressBar } from '../ui/kit';
 import { playSfx } from '../systems/Sfx';
 import { FONT, gameNow } from '../ui/widgets';
-import { preloadArt } from '../ui/art';
-import { badge, button, text, type KitButton } from '../ui/kit';
+import { preloadArt, preloadKeys } from '../ui/art';
+import { badge, button, glyph, text, type KitButton } from '../ui/kit';
 import { plate, tabs } from '../ui/kit2';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 
 const PERIOD_LABEL = { daily: '일일', weekly: '주간', monthly: '월간', event: '이벤트' } as const;
 const bundleText = (b: RewardBundle) =>
-  b.gold ? `🪙 ${b.gold.toLocaleString()}G` : b.rubies ? `루비 ${b.rubies.toLocaleString()}` : b.fragments ? `${DRAGONS[b.fragments.dragonId].short} 조각 ${b.fragments.count}` : '';
+  b.gold ? `${b.gold.toLocaleString()}G` : b.rubies ? `루비 ${b.rubies.toLocaleString()}` : b.fragments ? `${DRAGONS[b.fragments.dragonId].short} 조각 ${b.fragments.count}` : '';
 const missionReward = (m: MissionDef) =>
-  [m.reward.gold && `🪙 ${m.reward.gold}G`, m.reward.rubies && `루비 ${m.reward.rubies}`, m.reward.pickCards && `랜덤 카드 ${m.reward.pickCards}장`, m.reward.randomFragments && `랜덤 조각 ${m.reward.randomFragments}개`, m.reward.stamina && `⚡ 행동력 ${m.reward.stamina}`]
+  [m.reward.gold && `${m.reward.gold}G`, m.reward.rubies && `루비 ${m.reward.rubies}`, m.reward.pickCards && `랜덤 카드 ${m.reward.pickCards}장`, m.reward.randomFragments && `랜덤 조각 ${m.reward.randomFragments}개`, m.reward.stamina && `행동력 ${m.reward.stamina}`]
     .filter(Boolean)
     .join(' + ');
 
@@ -63,12 +63,15 @@ export class MissionScene extends Phaser.Scene {
 
   preload(): void {
     preloadArt(this);
+    if (this.tab === 'attendance') preloadKeys(this, ATT_ART); // 도장판 그림은 출석 화면에서만(LAZY_ART)
   }
 
   create(): void {
     this.layer = [];
     this.frame = screenFrame(this, { title: this.only ? ONLY_TITLE[this.only] : '보상', nav: '', bg: this.only === 'attendance' ? 'scrbg-attendance' : this.only === 'achievements' ? 'scrbg-achievements' : 'scrbg-missions' });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('lobby'));
+    // 화면을 나가면 도장판 그림을 내린다(메뉴 메모리)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => ATT_ART.forEach((k) => this.textures.exists(k) && this.textures.remove(k)));
     this.refresh();
     if (this.autoClaim && this.tab === 'attendance' && !attendanceState(Progress.load(), gameNow()).claimedToday) this.time.delayedCall(250, () => this.claimAttendance());
   }
@@ -309,83 +312,96 @@ export class MissionScene extends Phaser.Scene {
   }
 
   /**
-   * 출석 탭(상시 28일, 2026-11-21): 연속이 아니라 받은 날 수로 진행, 28일차 다음은 1일차.
-   * 날마다 보상이 다르고(골드·루비·카드·룬 조각·드래곤/장비/룬 상자 개봉권), 7일마다 큰 보상.
-   * 화면(2026-11-25 제작자: "한 화면에 다 담아 너무 작다"): 1주씩 묶어 칸을 크게(한 줄 4칸) — 한 화면에 2주,
-   * 위아래로 끌어(마우스 휠도) 15~28일을 본다. 처음엔 오늘이 있는 주가 보이게.
+   * 출석(상시 28일, 2026-11-21): 연속이 아니라 받은 날 수로 진행, 28일차 다음은 1일차. 규칙·보상·저장은 그대로.
+   * 1.1.0 「용의 둥지 도장판」(기획팀 AI 티 줄이기 3-2): 칸 28개 격자 대신 양피지 길 위 도장 자리 7개(이번 주)에
+   * 받은 날마다 용 발자국 도장이 "쾅" 찍힌다. 7일째 자리는 둥지 옆 큰 자리(7·14·21·28일 큰 보상).
    */
+  private stampNow = -1; // 방금 받은 날(0부터): 그 자리만 도장 찍는 연출
+
   private drawAttendance(p: PlayerProgress): void {
     const now = gameNow();
     const st = attendanceState(p, now);
     const doneInCycle = st.claimedToday ? st.index + 1 : st.index;
-    this.A(text(this, 40, 320, `출석 ${doneInCycle} / ${ATTENDANCE_28.length}일`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
-    this.A(text(this, 680, 320, '위아래로 밀어 보기', 16, COLOR.textDim, true).setOrigin(1, 0.5));
-    const top = 346;
-    const viewH = 660;
-    const CW = 150;
-    const CH = 126;
-    const weekH = 44 + 2 * (CH + 8) + 14; // 주 제목 + 2줄(4칸·3칸) + 간격
-    const box = this.A(this.add.container(0, top));
+    const week = Math.floor(st.index / 7);
     const weeks = Math.ceil(ATTENDANCE_28.length / 7);
-    for (let w = 0; w < weeks; w++) {
-      const wy = w * weekH;
-      box.add(text(this, 44, wy + 20, `${w + 1}주차 (${w * 7 + 1}~${w * 7 + 7}일)`, 18, COLOR.gold, true, true).setOrigin(0, 0.5));
-      for (let k = 0; k < 7; k++) {
-        const i = w * 7 + k;
-        const r = ATTENDANCE_28[i];
-        if (!r) break;
-        const col = k < 4 ? k : k - 4;
-        const perRow = k < 4 ? 4 : 3;
-        const x = 360 + (col - (perRow - 1) / 2) * (CW + 12);
-        const y = wy + 44 + CH / 2 + (k < 4 ? 0 : CH + 8);
-        const got = i < doneInCycle;
-        const today = !st.claimedToday && i === st.index;
-        const big = (i + 1) % 7 === 0;
-        // 7·14·21·28일 큰 보상(2026-11-25 Higgsfield): 금테 카드 + 뒤에서 천천히 도는 빛살 + 루비 날은 루비 보물 더미
-        if (big && this.textures.exists('att-big-frame')) box.add(this.add.image(x, y - 8, 'att-big-frame').setDisplaySize(CW + 12, CH + 28).setAlpha(got ? 0.45 : 1));
-        else box.add(plate(this, x, y, CW, CH, { r: 16, gold: today || big, fill: got ? 0x1a1626 : big ? 0x3a2a5a : undefined }));
-        if (big && !got && this.textures.exists('att-rays')) {
-          const ray = this.add.image(x, y - 2, 'att-rays').setDisplaySize(132, 132).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.75);
-          box.add(ray);
-          this.tweens.add({ targets: ray, angle: 360, duration: 9000, repeat: -1 });
-        }
-        box.add(text(this, x - CW / 2 + 14, y - CH / 2 + 18, `${i + 1}일`, 17, today ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0, 0.5));
-        const ic = activityRewardIcon(r);
-        const icImg = big && r.rubies && this.textures.exists('att-ruby-hoard') ? 'att-ruby-hoard' : ic.image;
-        if (this.textures.exists(icImg)) box.add(this.add.image(x, y - 2, icImg).setDisplaySize(big ? 76 : 62, big ? 76 : 62).setAlpha(got ? 0.35 : 1));
-        else box.add(text(this, x, y - 2, ic.emoji, 40).setOrigin(0.5).setAlpha(got ? 0.35 : 1));
-        box.add(text(this, x, y + CH / 2 - 22, ic.amount, 18, got ? COLOR.textDim : COLOR.text, true, true).setOrigin(0.5));
-        if (got) box.add(text(this, x + CW / 2 - 22, y - CH / 2 + 20, '✔', 26, COLOR.ok, true, true).setOrigin(0.5));
-        if (today) box.add(badge(this, x, y - CH / 2 - 2, '오늘', COLOR.ok));
+    this.A(text(this, 44, 318, `${week + 1}주차 도장판`, TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
+    this.A(text(this, 360, 354, '빠져도 괜찮아요. 받은 날만큼 길을 나아가요', 16, COLOR.textSub, true, true).setOrigin(0.5));
+    this.A(text(this, 676, 318, `${weeks * 7}일 중 ${doneInCycle}일`, TYPE.caption, COLOR.text, true, true).setOrigin(1, 0.5));
+    const S = 0.88;
+    const cx = 360;
+    const cy = 692;
+    const board = this.textures.exists('att-path-board');
+    if (board) this.A(this.add.image(cx, cy, 'att-path-board').setScale(S));
+    else this.A(plate(this, cx, cy, 484 * S, 720 * S, { r: 24 }));
+    const toScreen = (x: number, y: number) => ({ x: cx + (x - 242) * S, y: cy + (y - 360) * S });
+    for (let k = 0; k < 7; k++) {
+      const i = week * 7 + k;
+      const r = ATTENDANCE_28[i];
+      if (!r) break;
+      const spot = ATT_SPOTS[k];
+      const { x, y } = toScreen(spot.x, spot.y);
+      const rad = spot.r * S;
+      const got = i < doneInCycle;
+      const today = !st.claimedToday && i === st.index;
+      const big = k === 6;
+      if (!board) this.A(glyph(this, x, y, 'att-spot-empty', rad * 2, '○'));
+      if (today) {
+        // 오늘 자리: 점선 고리가 천천히 돌며 숨 쉰다
+        const ring = this.A(glyph(this, x, y, 'att-spot-empty', rad * 2 + 22));
+        this.tweens.add({ targets: ring, angle: 360, duration: 8000, repeat: -1 });
+        this.tweens.add({ targets: ring, alpha: 0.45, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       }
+      const ic = activityRewardIcon(r);
+      const icImg = big && r.rubies && this.textures.exists('att-ruby-hoard') ? 'att-ruby-hoard' : ic.image;
+      const icSize = big ? 92 : 60;
+      if (this.textures.exists(icImg)) this.A(this.add.image(x, y - 6, icImg).setDisplaySize(icSize, icSize).setAlpha(got ? 0.55 : 1));
+      else this.A(text(this, x, y - 6, ic.emoji, 36).setOrigin(0.5).setAlpha(got ? 0.55 : 1));
+      this.A(text(this, x, y + rad - 14, ic.amount, big ? 20 : 16, COLOR.text, true, true).setOrigin(0.5));
+      this.A(text(this, x, y - rad - 8, `${i + 1}일`, 18, today ? COLOR.gold : 0x4a2f17, true, today).setOrigin(0.5));
+      if (got) this.drawStamp(x, y, rad, i, i === this.stampNow);
+      if (today) this.A(badge(this, x + rad * 0.7, y - rad * 0.8, '오늘', COLOR.ok));
     }
-    // 보이는 칸만(가림막) + 끌기·휠로 스크롤
-    const maskG = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(0, top, 720, viewH);
-    box.enableFilters();
-    box.filters?.external.addMask(maskG, false, this.cameras.main); // Phaser 4 필터 마스크(src/ui/scroll.ts와 같은 방식)
-    const minY = top - Math.max(0, weeks * weekH - viewH);
-    const clamp = (y: number) => Phaser.Math.Clamp(y, minY, top);
-    box.y = clamp(top - Math.floor(st.index / 7) * weekH);
-    const hit = this.A(this.add.zone(360, top + viewH / 2, 720, viewH).setInteractive());
-    let dragFrom: number | null = null;
-    let boxFrom = box.y;
-    hit.on('pointerdown', (ptr: Phaser.Input.Pointer) => { dragFrom = ptr.y; boxFrom = box.y; });
-    // 끌기 처리는 이 영역에서만(화면을 다시 그릴 때마다 장면 전체에 처리기가 쌓이지 않게)
-    hit.on('pointermove', (ptr: Phaser.Input.Pointer) => { if (dragFrom !== null && ptr.isDown) box.y = clamp(boxFrom + (ptr.y - dragFrom)); });
-    hit.on('pointerup', () => { dragFrom = null; });
-    hit.on('pointerout', () => { dragFrom = null; });
-    hit.on('wheel', (_p: unknown, _dx: number, dy: number) => { box.y = clamp(box.y - dy * 0.8); });
-    const shown = st.claimedToday ? `내일 보상: ${activityRewardText(ATTENDANCE_28[(st.index + 1) % ATTENDANCE_28.length])}` : `오늘 보상: ${activityRewardText(ATTENDANCE_28[st.index])}`;
-    this.A(text(this, 360, 1040, shown, 17, COLOR.textSub, true).setOrigin(0.5));
-    const b = this.keep(button(this, 360, 1100, 360, 68, st.claimedToday ? '내일 또 만나요' : '오늘 출석 받기', () => this.claimAttendance(), { kind: st.claimedToday ? 'secondary' : 'growth', size: TYPE.body }));
+    this.stampNow = -1;
+    const shown = st.claimedToday ? `내일 보상 ${activityRewardText(ATTENDANCE_28[(st.index + 1) % ATTENDANCE_28.length])}` : `오늘 보상 ${activityRewardText(ATTENDANCE_28[st.index])}`;
+    this.A(text(this, 360, 1036, shown, 17, COLOR.text, true, true).setOrigin(0.5));
+    const b = this.keep(button(this, 360, 1092, 360, 64, st.claimedToday ? '내일 또 만나요' : '오늘 도장 찍기', () => this.claimAttendance(), { kind: st.claimedToday ? 'secondary' : 'growth', size: TYPE.body }));
     b.setEnabled(!st.claimedToday);
+    
+  }
+
+  /** 용 발자국 도장. fresh면 위에서 크게 내려와 "쾅"(작게 흔들림·먼지) */
+  private drawStamp(x: number, y: number, rad: number, i: number, fresh: boolean): void {
+    const ang = ((i * 37) % 30) - 15; // 날마다 조금씩 다른 기울기(늘 같은 값)
+    const size = rad * 2 * 0.95;
+    const st = this.A(glyph(this, x, y, 'att-stamp-paw', size, '✔').setAngle(ang).setAlpha(0.9));
+    if (!fresh) return;
+    const end = st.scale;
+    st.setScale(end * 2.4).setAlpha(0);
+    this.tweens.add({
+      targets: st, scale: end, alpha: 0.9, duration: 260, delay: 120, ease: 'Quad.In',
+      onComplete: () => {
+        this.cameras.main.shake(140, 0.006);
+        playSfx(this, 'sfx-claim');
+        for (let n = 0; n < 8; n++) {
+          const a = (n / 8) * Math.PI * 2;
+          const dust = this.A(this.add.circle(x, y, 5, 0xb23a2a, 0.8));
+          this.tweens.add({ targets: dust, x: x + Math.cos(a) * rad * 1.3, y: y + Math.sin(a) * rad * 1.3, alpha: 0, duration: 380, ease: 'Cubic.Out' });
+        }
+      },
+    });
   }
 
   private claimAttendance(): void {
     const r = Progress.claimDailyAttendance(gameNow());
     if (r.ok) {
-      playSfx(this, r.day % 7 === 0 ? 'sfx-day7' : 'sfx-claim'); // 7·14·21·28일 큰 보상은 전용 소리
-      rewardPopup(this, `출석 ${r.day}일차 보상`, activityItems(r.reward, r.cardDragon, r.runeId));
+      // 도장이 "쾅" 찍힌 뒤 보상 창(1.1.0 도장판)
+      if (this.tab === 'attendance') this.stampNow = r.day - 1;
+      this.refresh();
+      this.time.delayedCall(this.tab === 'attendance' ? 650 : 0, () => {
+        if (r.day % 7 === 0) playSfx(this, 'sfx-day7'); // 7·14·21·28일 큰 보상은 전용 소리
+        rewardPopup(this, `출석 ${r.day}일차 보상`, activityItems(r.reward, r.cardDragon, r.runeId));
+      });
+      return;
     } else toast(this, r.reason === 'claimed' ? '오늘은 이미 받았어요' : '받을 수 없어요', COLOR.danger);
     this.refresh();
   }
@@ -407,6 +423,13 @@ export class MissionScene extends Phaser.Scene {
   }
 }
 
+/** 도장판 그림 원본(484×720)에서 도장 자리 7개의 가운데·반지름(1→7 길 순서, 7은 둥지 옆 큰 자리) */
+const ATT_SPOTS = [
+  { x: 120, y: 163, r: 42 }, { x: 258, y: 194, r: 42 }, { x: 361, y: 280, r: 42 }, { x: 139, y: 326, r: 42 },
+  { x: 255, y: 406, r: 42 }, { x: 124, y: 505, r: 42 }, { x: 338, y: 546, r: 64 },
+];
+const ATT_ART = ['att-path-board', 'att-stamp-paw', 'att-spot-empty'];
+
 type Tab = 'progress' | 'daily' | 'missions' | 'achievements' | 'attendance';
 /** 업적별 메달 등급(2026-11-26 AI 1차안: 첫 판 동 · 첫 엘리트·수집 은 · 1,000마리 금 · 10,000마리 다이아) */
 const ACH_MEDAL: Record<string, 'bronze' | 'silver' | 'gold' | 'diamond'> = { 'first-run': 'bronze', 'first-elite': 'silver', 'collector-3': 'silver', 'kills-1000': 'gold', 'kills-10000': 'diamond', 'rift-easy': 'diamond', 'clock-easy': 'diamond' };
@@ -425,15 +448,15 @@ function missionItems(m: MissionDef): RewardItem[] {
   const out: RewardItem[] = [];
   if (m.reward.gold) out.push({ image: 'ui-gold', emoji: '🪙', label: '골드', amount: `+${m.reward.gold.toLocaleString()}` });
   if (m.reward.rubies) out.push({ image: 'ui-ruby', emoji: '💎', label: '루비', amount: `+${m.reward.rubies}`, grade: 'rare' });
-  if (m.reward.stamina) out.push({ emoji: '⚡', label: '행동력', amount: `+${m.reward.stamina}` });
-  if (m.period === 'daily') out.push({ emoji: '⭐', label: '활동 점수', amount: '+20' });
+  if (m.reward.stamina) out.push({ image: 'ic-energy', emoji: '⚡', label: '행동력', amount: `+${m.reward.stamina}` });
+  if (m.period === 'daily') out.push({ image: 'ic-star', emoji: '⭐', label: '활동 점수', amount: '+20' });
   return out;
 }
 
 /** 미션 보상의 대표 그림·수량(보상이 여러 개면 첫 번째 + "외") */
 function missionIcon(m: MissionDef): { image: string; emoji: string; amount: string } {
   const r = m.reward;
-  if (!r.gold && !r.rubies && !r.pickCards && !r.randomFragments) return { image: '', emoji: '⭐', amount: '활동 +20' };
+  if (!r.gold && !r.rubies && !r.pickCards && !r.randomFragments) return { image: 'ic-star', emoji: '⭐', amount: '활동 +20' };
   const many = [r.gold, r.rubies, r.pickCards, r.randomFragments, r.stamina].filter(Boolean).length > 1 ? '+' : '';
   if (r.rubies) return { image: 'ui-ruby', emoji: '💎', amount: `${r.rubies}${many}` };
   if (r.gold) return { image: 'ui-gold', emoji: '🪙', amount: `${r.gold}${many}` };

@@ -48,7 +48,7 @@ export class SkyScene extends MiniGameScene {
   }
 
   protected howTo(): string {
-    return `화면 왼쪽·오른쪽을 눌러 길을 바꿔요\n💠 카드 구슬을 줍고 🪨 바위·⚡ 번개를 피하세요\n${SKY.durationMs / 1000}초 · 하트 ${SKY.hearts}개 · 구슬 ${SKY.grade.S}개 이상이면 S`;
+    return `화면 왼쪽·오른쪽을 눌러 길을 바꿔요\n카드 구슬을 줍고 바위와 번개를 피하세요\n${SKY.durationMs / 1000}초 · 하트 ${SKY.hearts}개 · 구슬 ${SKY.grade.S}개 이상이면 S`;
   }
 
   preload(): void {
@@ -116,7 +116,7 @@ export class SkyScene extends MiniGameScene {
   }
 
   private drawHud(): void {
-    this.hud.setText(`💠 ${this.orbs}   ${'❤'.repeat(this.hearts)}${'♡'.repeat(SKY.hearts - this.hearts)}   ${Math.max(0, Math.ceil((SKY.durationMs - this.elapsed) / 1000))}초`);
+    this.hud.setText(`구슬 ${this.orbs}   ${'❤'.repeat(this.hearts)}${'♡'.repeat(SKY.hearts - this.hearts)}   ${Math.max(0, Math.ceil((SKY.durationMs - this.elapsed) / 1000))}초`);
     this.timeBar.width = 600 * Math.max(0, 1 - this.elapsed / SKY.durationMs);
   }
 

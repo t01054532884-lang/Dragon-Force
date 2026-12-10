@@ -10,7 +10,7 @@ import { Progress, type PlayerProgress } from '../systems/Progress';
 import { buyFailText, buyProduct, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
-import { badge, button, modal, progressBar, text } from '../ui/kit';
+import { badge, button, modal, progressBar, text, glyph } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { offY } from '../ui/layout';
 import { CONTENT, screenFrame, toast, type ScreenFrame } from '../ui/screen';
@@ -226,7 +226,7 @@ export class NdPassScene extends Phaser.Scene {
     if (this.textures.exists('pass-pedestal')) box.add(this.add.image(ix, 22, 'pass-pedestal').setDisplaySize(80, 80));
     const ic = t === 'pass' && st === 'buy' ? 'chest-dragon' : icon;
     if (this.textures.exists(ic)) box.add(this.add.image(ix, -6, ic).setDisplaySize(66, 66));
-    else box.add(text(this, ix, -6, '❔', 40).setOrigin(0.5));
+    else box.add(glyph(this, ix, -6, 'ic-info', 52));
     box.add(text(this, ix + 50, -16, label, 17, COLOR.text, true, true).setOrigin(0, 0.5));
     box.add(text(this, ix + 50, 14, amount, 24, big ? 0xffb3ff : COLOR.gold, true, true).setOrigin(0, 0.5));
     if (st === 'claimed') {
@@ -238,7 +238,7 @@ export class NdPassScene extends Phaser.Scene {
       box.add(tag);
       this.tweens.add({ targets: tag, scale: 1.08, duration: 500, yoyo: true, repeat: -1 });
     } else {
-      box.add(text(this, c.w / 2 - 22, -CELL_H / 2 + 22, st === 'pick' ? '❔' : '🔒', 22, COLOR.text).setOrigin(0.5));
+      box.add(glyph(this, c.w / 2 - 22, -CELL_H / 2 + 22, st === 'pick' ? 'ic-info' : 'ic-lock', 30));
       if (st === 'locked' || st === 'ended') box.setAlpha(0.8);
     }
     box.setInteractive({ useHandCursor: true, hitArea: new Phaser.Geom.Rectangle(0, 0, c.w, CELL_H + 14), hitAreaCallback: Phaser.Geom.Rectangle.Contains });

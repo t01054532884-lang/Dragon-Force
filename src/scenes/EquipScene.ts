@@ -6,7 +6,7 @@ import { bulkSellList, canSell, fuseCandidates, isEquipped, Progress, type Equip
 import type { Rarity } from '../data/economy';
 import { loadout } from '../systems/Loadout';
 import { ART_FILES, equipIcon, preloadArt } from '../ui/art';
-import { badge, button, modal, slot as slotBox, text, type KitButton } from '../ui/kit';
+import { badge, button, modal, slot as slotBox, text, type KitButton, glyph } from '../ui/kit';
 import { altar, plate, tabs } from '../ui/kit2';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
@@ -229,7 +229,7 @@ export class EquipScene extends Phaser.Scene {
       const box = A(slotBox(this, x, y, 106, { icon: equipIcon(this.slot, it.rarity), rarity: RARITY_COLOR[it.rarity] }));
       box.add(text(this, 0, 40, `Lv.${it.level}`, 15, COLOR.text, true, true).setOrigin(0.5));
       if (isEquipped(p, it.uid)) box.add(badge(this, -30, -40, '장착', COLOR.teal));
-      if (it.locked) box.add(text(this, 38, -38, '🔒', 18).setOrigin(0.5));
+      if (it.locked) box.add(glyph(this, 38, -38, 'ic-lock', 24));
       // 지금 골드로 강화할 수 있는 장비에만 초록 화살표(자원이 부족하면 표시하지 않음)
       else if (it.level < EQUIP_RULES.maxLevel && p.gold >= EQUIP_RULES.upgradeCost(it.level)) box.add(text(this, 38, -36, '▲', 22, COLOR.ok, true, true).setOrigin(0.5));
       box.setInteractive({ useHandCursor: true }).on('pointerdown', () => {

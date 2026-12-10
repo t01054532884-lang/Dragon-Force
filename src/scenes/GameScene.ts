@@ -15,7 +15,7 @@ import { BASIC_FIRE_SFX, BATTLE_SFX_FILES, playSfx, preloadSfx, SIGNATURE_SFX, S
 import { playMusic, preloadMusic, refreshMusic, stopMusic } from '../systems/Music';
 import { ART_FILES, preloadStageArt } from '../ui/art';
 import { preloadBattleArt, releaseLobbyArt } from '../ui/artMemory';
-import { badge, button as kitButton, ribbon, text as ktext } from '../ui/kit';
+import { badge, button as kitButton, glyph as kglyph, ribbon, text as ktext } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { TUT_ITEM_FALLBACK_MS, TUT_STEPS, TUT_TEXT, tutorialDue, type TutStep } from '../data/tutorial';
 import { ads } from '../systems/Ads';
@@ -1023,7 +1023,7 @@ export class GameScene extends Phaser.Scene {
     if (hudSlow) this.killText.setText(`처치 ${this.kills}`);
     this.levelText.setText(`Lv.${this.level}`);
     const sh = this.shieldUntil - this.elapsed;
-    this.shieldText.setText(sh > 0 ? `🛡 수호막 ${Math.ceil(sh / 1000)}초` : '');
+    this.shieldText.setText(sh > 0 ? `수호막 ${Math.ceil(sh / 1000)}초` : '');
     if (hudSlow) this.hpText.setText(`${Math.max(0, Math.ceil(this.hp))} / ${Math.ceil(this.stats.maxHp)}`);
     const icons = (kinds: string[]) =>
       UPGRADES.filter((u) => kinds.includes(u.kind) && (this.upgradeLevels.get(u.id) ?? 0) > 0)
@@ -1063,7 +1063,7 @@ export class GameScene extends Phaser.Scene {
     const left = Math.ceil(sg.cooldownLeft / 1000);
     this.sigText.setText(ready ? sg.ultName : left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `${left}초`);
     if (!ready) g.lineStyle(6, sg.def.color, 1).beginPath().arc(560, 140, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sg.charge).strokePath();
-    this.specialText.setText(sg.reduce > 0 ? `🛡 ${sg.def.name}` : '');
+    this.specialText.setText(sg.reduce > 0 ? sg.def.name : '');
   }
 
   // ───────── 첫 전투 튜토리얼(1.0.5, src/data/tutorial.ts) ─────────
@@ -1158,7 +1158,7 @@ export class GameScene extends Phaser.Scene {
     ui(plate(this, 360, 980, 560, 150, { r: 26 }));
     ui(ktext(this, 360, 950, '화면을 드래그해서 이동해요', TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
     ui(ktext(this, 360, 1002, '공격은 가까운 적에게 자동으로 나가요', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
-    const hand = ui(this.add.text(300, 1100, '👆', { fontSize: '64px' }).setOrigin(0.5));
+    const hand = ui(kglyph(this, 300, 1100, 'ic-arrow', 72, '↔').setAngle(-90)); // 1.1.0: 손가락 이모지 대신 화살표 그림(위를 가리킴)
     this.tweens.add({ targets: hand, x: 420, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.time.delayedCall(7000, () => this.hideMoveTip());
   }
@@ -1665,7 +1665,7 @@ export class GameScene extends Phaser.Scene {
   // 근접 피해도 둥근 장애물(동상·토템)만 — 벽은 막기만(17단계 벽을 따라 움직이면 피해 267이 쌓였음).
   private obstacleTimers: { o: Extract<Obstacle, { kind: 'pillar' }>; left: number; warn: Phaser.GameObjects.GameObject | null }[] = [];
   private auraTick = 0;
-  private auraFx: Phaser.GameObjects.Shape[] = [];
+  private auraFx: (Phaser.GameObjects.Shape | Phaser.GameObjects.Image)[] = [];
 
   private setupObstacleHazards(): void {
     this.obstacleTimers = [];
@@ -1678,7 +1678,8 @@ export class GameScene extends Phaser.Scene {
     if (th.aura) {
       for (const o of this.arena.obstacles ?? []) {
         if (o.kind !== 'pillar') continue;
-        const g = this.add.circle(o.x, o.y, o.r + AURA_PAD - PLAYER_BLOCK_R, th.aura.color, 0.1).setStrokeStyle(3, th.aura.color, 0.55);
+        // 1.1.0 렉(31~35 측정: 원 도형 Arc 그리기가 바쁜 시간 10.9%): 원은 매 프레임 다각형으로 다시 그려진다 → 같은 모양을 그림 한 장으로 굳혀 씀(모양·숨 쉬는 효과 그대로)
+        const g = this.add.image(o.x, o.y, this.auraTexture(o.r + AURA_PAD - PLAYER_BLOCK_R, th.aura.color));
         g.setDepth(3);
         this.tweens.add({ targets: g, alpha: 0.45, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
         this.auraFx.push(g);
@@ -1689,6 +1690,20 @@ export class GameScene extends Phaser.Scene {
     const pillars = (this.arena.obstacles ?? []).filter((o): o is Extract<Obstacle, { kind: 'pillar' }> => o.kind === 'pillar');
     if (!pillars.length) return;
     this.obstacleTimers.push({ o: pillars[0], left: h.every * 0.8, warn: null });
+  }
+
+  /** 장애물 둘레 빛 고리 그림(바탕 10% + 테두리 3px 55%) — 반지름·색마다 한 번만 만들고 장면이 끝나면 지움 */
+  private auraTexture(r: number, color: number): string {
+    const key = `aura-${Math.round(r)}-${color.toString(16)}`;
+    if (this.textures.exists(key)) return key;
+    const size = Math.ceil(r * 2 + 6);
+    const g = this.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(color, 0.1).fillCircle(size / 2, size / 2, r);
+    g.lineStyle(3, color, 0.55).strokeCircle(size / 2, size / 2, r);
+    g.generateTexture(key, size, size);
+    g.destroy();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.textures.exists(key) && this.textures.remove(key));
+    return key;
   }
 
   /** 개발용(봇 비교 측정): true면 맵 기믹(근접 피해·방해 요소)을 끈다 */
@@ -2554,9 +2569,9 @@ export class GameScene extends Phaser.Scene {
       // 지금 보유한 스킬과 어울리는 카드
       const syn = synergyWith(u, this.upgradeLevels);
       const mat = evoMaterialFor(u, this.upgradeLevels); // 1.0.5: 진화가 가까운 스킬의 짝 패시브
-      if (mat) card.add(badge(this, 196, -94, `✨ 진화 재료 · ${mat}`, 0xb8860b));
+      if (mat) card.add(badge(this, 196, -94, `진화 재료 · ${mat}`, 0xb8860b));
       else if (syn) {
-        const sb = badge(this, 196, -94, `🔗 보유 스킬과 연계 · ${syn}`, 0x2e9d6a);
+        const sb = badge(this, 196, -94, `보유 스킬과 연계 · ${syn}`, 0x2e9d6a);
         card.add(sb);
       }
       card.setInteractive({ useHandCursor: true });
@@ -2591,7 +2606,7 @@ export class GameScene extends Phaser.Scene {
         // 1.0.5 진화: 금빛 번쩍임 + 소리 + 글씨
         playSfx(this, SKILL10_SFX.evolve);
         this.cameras.main.flash(220, 255, 214, 110);
-        this.popText(this.player.x, this.player.y - 70, `✨ ${u.name}`, '#ffd34d', 36);
+        this.popText(this.player.x, this.player.y - 70, u.name, '#ffd34d', 36);
         this.choiceQueue.splice(1, 0, 'evoBonus'); // 진화 보너스 창을 바로 다음에(한 번)
       }
     }
@@ -3075,7 +3090,7 @@ export class GameScene extends Phaser.Scene {
       else add(this.add.text(cx - 110, cy, u.icon, { fontFamily: 'sans-serif', fontSize: '40px' }).setOrigin(0.5));
       const evo = u.kind === 'active' ? evoOf(u.id) : undefined;
       const evolved = !!evo && (this.upgradeLevels.get(evo.id) ?? 0) > 0;
-      add(ktext(this, cx - 70, cy - 13, evolved ? `✨ ${evo!.name}` : u.name, 21, evolved ? COLOR.gold : COLOR.text, true, true).setOrigin(0, 0.5));
+      add(ktext(this, cx - 70, cy - 13, evolved ? evo!.name : u.name, 21, evolved ? COLOR.gold : COLOR.text, true, true).setOrigin(0, 0.5));
       add(ktext(this, cx - 70, cy + 17, `${KIND_LABEL[u.kind]} · Lv.${lv}${lv >= u.maxLevel ? ' (최대)' : `/${u.maxLevel}`}`, 16, COLOR.textSub, true).setOrigin(0, 0.5));
     });
 
@@ -3087,13 +3102,13 @@ export class GameScene extends Phaser.Scene {
     };
     const line = add(this.add.graphics());
     line.fillStyle(COLOR.line, 1).fillRect(80, 950, 560, 3);
-    toggleRow(1010, '🔊 효과음', st.sound, () => {
+    toggleRow(1010, '효과음', st.sound, () => {
       saveSettings({ ...loadSettings(), sound: !st.sound });
       applySound(this.game);
       if (!st.sound) playSfx(this, 'sfx-ui-tap');
       this.drawPause(false);
     });
-    toggleRow(1100, '🎵 배경 음악', st.music, () => {
+    toggleRow(1100, '배경 음악', st.music, () => {
       saveSettings({ ...loadSettings(), music: !st.music });
       applySound(this.game);
       refreshMusic(this);
@@ -3270,7 +3285,7 @@ export class GameScene extends Phaser.Scene {
     add(this.add.rectangle(360, ty - 16, 610, 2, COLOR.line));
     T(60, ty + 4, `총 획득${notes.length ? `(${notes.join(' · ')})` : ''}`, 20, COLOR.gold, 0);
     T(664, ty + 4, `${paid ? '+' : ''}${gold.total}G`, 26, COLOR.gold, 1);
-    const extra = [cards ? `🃏 카드 +${cards}장` : '', rubies ? `루비 +${rubies}` : '', `보유 ${bank.toLocaleString()}G`].filter(Boolean).join('  ·  ');
+    const extra = [cards ? `카드 +${cards}장` : '', rubies ? `루비 +${rubies}` : '', `보유 ${bank.toLocaleString()}G`].filter(Boolean).join('  ·  ');
     T(360, gy + gh / 2 + 30, extra, 19, COLOR.text);
     // 앱인토스: 클리어하면 시드 글자 자리에 '자랑하기'(친구 초대 공유, 보상 없음)
     if (import.meta.env.VITE_PLATFORM === 'toss' && clear) {

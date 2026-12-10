@@ -6,7 +6,7 @@ import { Progress } from '../systems/Progress';
 import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
-import { badge, button, progressBar, text } from '../ui/kit';
+import { badge, button, progressBar, text, glyph } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { CONTENT, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { offY } from '../ui/layout';
@@ -77,7 +77,7 @@ export class PassScene extends Phaser.Scene {
     head.add(text(this, -310, -42, `시즌 ${p.pass.season}`, TYPE.title, COLOR.gold, true, true).setOrigin(0, 0.5));
     head.add(text(this, -310, 6, `${PASS.seasonDays}일 시즌 · ${PASS.levels}레벨`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
     const left = Math.max(0, seasonEnd(now) - now);
-    head.add(text(this, -310, 44, `⏱ 시즌 종료까지 ${Math.floor(left / 86_400_000)}일 ${Math.floor((left % 86_400_000) / 3_600_000)}시간`, TYPE.tiny, COLOR.gold, true, true).setOrigin(0, 0.5));
+    head.add(text(this, -310, 44, `시즌 종료까지 ${Math.floor(left / 86_400_000)}일 ${Math.floor((left % 86_400_000) / 3_600_000)}시간`, TYPE.tiny, COLOR.gold, true, true).setOrigin(0, 0.5));
     (['free', 'premium', 'royal'] as const).forEach((t, i) => {
       const x = 60 + i * 100;
       const key = `pass-${t}`;
@@ -99,7 +99,7 @@ export class PassScene extends Phaser.Scene {
       const c = COL[t];
       const h = plate(this, c.x, 572, c.w, 56, { r: 16, fill: c.headFill, gold: t === 'royal' });
       h.add(text(this, 0, 0, c.head, TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
-      if (t === 'royal') h.add(text(this, 0, -36, '👑', 22).setOrigin(0.5));
+      if (t === 'royal') h.add(glyph(this, 0, -36, 'ic-star', 32));
     }
 
     // ── 30칸 × 3줄
@@ -180,7 +180,7 @@ export class PassScene extends Phaser.Scene {
       box.setAlpha(0.55);
       box.add(text(this, c.w / 2 - 22, -H / 2 + 22, '✔', 28, COLOR.ok, true, true).setOrigin(0.5));
     } else if (st === 'locked' || st === 'buy') {
-      box.add(text(this, c.w / 2 - 20, -H / 2 + 22, '🔒', 22, COLOR.text).setOrigin(0.5));
+      box.add(glyph(this, c.w / 2 - 20, -H / 2 + 22, 'ic-lock', 30));
       if (st === 'locked') box.setAlpha(0.8);
     } else {
       // 받기 가능: 금 테두리 + 칸 아래쪽 가운데 "받기"(칸 어디를 눌러도 받아짐)

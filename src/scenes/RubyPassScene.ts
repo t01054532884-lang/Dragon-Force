@@ -6,7 +6,7 @@ import { Progress } from '../systems/Progress';
 import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup } from '../ui/celebrate';
-import { badge, button, progressBar, text } from '../ui/kit';
+import { badge, button, progressBar, text, glyph } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { CONTENT, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { offY } from '../ui/layout';
@@ -121,7 +121,7 @@ export class RubyPassScene extends Phaser.Scene {
       box.setAlpha(0.55);
       box.add(text(this, c.w / 2 - 24, -CELL_H / 2 + 22, '✔', 28, COLOR.ok, true, true).setOrigin(0.5));
     } else if (st === 'locked' || st === 'buy') {
-      box.add(text(this, c.w / 2 - 22, -CELL_H / 2 + 22, '🔒', 22, COLOR.text).setOrigin(0.5));
+      box.add(glyph(this, c.w / 2 - 22, -CELL_H / 2 + 22, 'ic-lock', 30));
       if (st === 'locked') box.setAlpha(0.8);
     } else {
       const tag = plate(this, 0, CELL_H / 2 - 4, 110, 34, { r: 12, fill: 0x2e9e4a });

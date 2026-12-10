@@ -34,7 +34,7 @@ export function showStaminaShort(scene: Phaser.Scene, now = gameNow()): void {
   const wait = next === null ? '' : `\n입장 가능까지 ${formatLeft(next + Math.max(0, need - 1) * STAMINA.regenMs)} 남음`;
   const box = scene.add.rectangle(360, 640, 600, 190, 0x1e2430, 0.97).setStrokeStyle(4, 0xff8a80, 0.9).setDepth(900);
   const t = scene.add
-    .text(360, 640, `⚡ 행동력이 부족해요 (필요 ${STAMINA.entryCost} · 현재 ${s.value})${wait}\n선물함에 받을 행동력이 있는지 확인해 보세요`, {
+    .text(360, 640, `행동력이 부족해요 (필요 ${STAMINA.entryCost} · 현재 ${s.value})${wait}\n선물함에 받을 행동력이 있는지 확인해 보세요`, {
       fontFamily: FONT, fontSize: '24px', color: '#ffffff', align: 'center', lineSpacing: 8,
     })
     .setOrigin(0.5)

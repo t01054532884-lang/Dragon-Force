@@ -13,7 +13,7 @@ import { devMode, devQuery, gameNow } from '../ui/widgets';
 import { enterBattle } from '../ui/entry';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { releaseBattleArt } from '../ui/artMemory';
-import { button, modal, navBar, text, type KitButton } from '../ui/kit';
+import { button, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
 import { applySound, loadSettings, markTip, saveSettings, tipSeen } from '../systems/Settings';
 import { kstDay, runLobbyPopups } from '../data/lobbyPopups';
 import { PACKAGES } from '../data/economy';
@@ -258,7 +258,7 @@ export class LobbyScene extends Phaser.Scene {
     const labels = shownDiffs.map((k) => {
       const released = DIFFICULTY_RELEASED[k];
       const real = released && p.difficulty[k].unlocked.length > 0;
-      return released ? `${DIFFICULTY_LABEL[k]}${real ? '' : ' 🔒'}` : `${DIFFICULTY_LABEL[k]} · 출시 예정`;
+      return released ? `${DIFFICULTY_LABEL[k]}${real ? '' : ' 잠김'}` : `${DIFFICULTY_LABEL[k]} · 출시 예정`;
     });
     if (shownDiffs.length > 1) tabs(this, 914, labels, shownDiffs.indexOf(curDiff), (i) => {
       const k = shownDiffs[i];
@@ -443,7 +443,7 @@ export class LobbyScene extends Phaser.Scene {
       crest.setScale(560 / crest.width);
       m.body(crest);
       m.body(text(this, -14, -284, String(n), 64, 0x7a3a00, true, true).setOrigin(0.5));
-    } else m.body(text(this, 0, -270, '축하드립니다! 🎉', TYPE.title, COLOR.gold, true, true).setOrigin(0.5));
+    } else m.body(text(this, 0, -270, '축하드립니다!', TYPE.title, COLOR.gold, true, true).setOrigin(0.5));
     m.body(text(this, 0, -122, '축하드립니다! ' + (n >= 20 ? '여기까지 온 용사님께 드리는 특별 제안' : '더 빠르게 강해지고 싶다면 지금이 기회예요'), TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
     const card = (x: number, icon: string, title: string, line1: string, line2: string, go: () => void, kind: 'magic' | 'cta' | 'growth') => {
       const g = this.add.graphics();
@@ -527,7 +527,7 @@ export class LobbyScene extends Phaser.Scene {
       m.body(im);
       this.tweens.add({ targets: im, scale: im.scale * 1.04, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
-    m.body(text(this, 0, 60, '축하드립니다! 🎉', TYPE.title, COLOR.gold, true, true).setOrigin(0.5));
+    m.body(text(this, 0, 60, '축하드립니다!', TYPE.title, COLOR.gold, true, true).setOrigin(0.5));
     m.body(text(this, 0, 128, `${names.join(' · ')} 클리어 보상으로\n룬 상자 ${total}회권을 선물함에 넣어드렸어요!`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(6));
     m.body(button(this, -140, 270, 240, 72, '닫기', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
     m.body(button(this, 140, 270, 240, 72, '선물함 가기', () => { m.close(); this.scene.start('gifts'); }, { kind: 'growth', size: TYPE.caption }).root);
@@ -539,10 +539,10 @@ export class LobbyScene extends Phaser.Scene {
     const open = (['level', 'equip', 'rune'] as DungeonId[]).some((id) => dungeonUnlocked(p, id));
     const left = open ? totalRunsLeft(p, now) : 0;
     const icon = this.textures.exists('ic-dungeon') ? 'ic-dungeon' : undefined;
-    const b = button(this, 532, 1088, 140, 80, open ? '던전' : '던전 🔒', () => {
+    const b = button(this, 532, 1088, 140, 80, '던전', () => {
       if (open) this.scene.start('dungeon');
       else this.toast(unlockText('level'));
-    }, { kind: 'magic', size: 24, icon, sub: open ? `남은 ${left}회` : '쉬움 20단계', alert: open && left > 0 });
+    }, { kind: 'magic', size: 24, icon: open ? icon : 'ic-lock', sub: open ? `남은 ${left}회` : '쉬움 20단계', alert: open && left > 0 });
     if (!open) b.root.setAlpha(0.85);
   }
 
@@ -569,7 +569,7 @@ export class LobbyScene extends Phaser.Scene {
       const y = top + i * 110;
       const art = `dg-card-${id}`;
       if (this.textures.exists(art)) m.body(this.add.image(-230, y, art).setDisplaySize(one ? 150 : 96, one ? 150 : 96));
-      else m.body(this.add.text(-230, y, id === 'level' ? '🐉' : id === 'equip' ? '⚒' : '🔮', { fontSize: one ? '96px' : '64px' }).setOrigin(0.5));
+      else m.body(glyph(this, -230, y, id === 'level' ? 'ic-dragon' : id === 'equip' ? 'ic-gear' : 'ic-crystal', one ? 120 : 80));
       m.body(text(this, -150, y - (one ? 22 : 18), DUNGEONS[id].name, one ? TYPE.heading : TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
       m.body(text(this, -150, y + (one ? 26 : 20), DUNGEONS[id].blurb, TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
     });
@@ -598,7 +598,7 @@ export class LobbyScene extends Phaser.Scene {
       m.body(text(this, -120, y - (free ? 40 : 26), title, TYPE.heading, COLOR.gold, true, true).setOrigin(0, 0.5));
       m.body(text(this, -120, y + (free ? 2 : 18), sub, TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
       if (free) {
-        const note = text(this, -120, y + 40, `🎁 무료 보상 ${free}개가 기다리고 있어요!`, 18, COLOR.ok, true, true).setOrigin(0, 0.5);
+        const note = text(this, -120, y + 40, `무료 보상 ${free}개가 기다리고 있어요!`, 18, COLOR.ok, true, true).setOrigin(0, 0.5);
         m.body(note);
         this.tweens.add({ targets: note, alpha: 0.55, duration: 700, yoyo: true, repeat: -1 });
       }
