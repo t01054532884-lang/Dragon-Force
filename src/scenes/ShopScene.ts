@@ -115,7 +115,13 @@ export class ShopScene extends Phaser.Scene {
     ban.add(this.ticketText);
     // 중복 정수 안내(제작자 2026-11-25): 이미 가진 드래곤의 정수는 그 자리에서 조각으로(따로 바꾸는 화면 없음)
     const E = ESSENCE.essenceToFragments;
-    ban.add(text(this, 0, 134, `보유한 드래곤의 정수는 조각으로 자동 변환: 일반 ${E.common} · 희귀 ${E.rare} · 영웅 ${E.epic} · 전설 ${E.legendary}개`, 15, 0xffe39a, true, true).setOrigin(0.5));
+    // 1.1.0 문구(기획팀 12/10): 한 줄로 줄이고 등급별 수량은 (i)에서
+    const essT = text(this, -14, 134, '가진 드래곤 정수는 조각이 돼요', 15, 0xffe39a, true, true).setOrigin(0.5);
+    ban.add(essT);
+    if (this.textures.exists('ic-info')) {
+      ban.add(this.add.image(-14 + essT.width / 2 + 20, 134, 'ic-info').setDisplaySize(28, 28).setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => toast(this, `정수 1개는 조각으로 일반 ${E.common}개, 희귀 ${E.rare}개, 영웅 ${E.epic}개, 전설 ${E.legendary}개`, COLOR.gold)));
+    }
 
     this.boxButtons('dragon', 600, 300, 88, TYPE.heading);
     // 무료 개봉권(기존 소환권) — 드래곤·스킬 상자 전용
@@ -466,7 +472,7 @@ export class ShopScene extends Phaser.Scene {
     this.ticketText.setText(`무료 개봉권 ${p.summon.legacyTickets}장`);
     // 보장 진행: 희귀 이상(10회) 막대 + 전설(90회) 숫자
     this.pityRoot?.destroy();
-    const pity = plate(this, 360, 770, 664, 68, { r: 20 });
+    const pity = matPlate(this, 360, 770, 664, 68, 'wood'); // 1.1.0 나무 재질
     pity.add(text(this, -306, 0, '희귀 이상 보장', TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
     const r10 = p.summon.tenPity / DRAGON_BOX.rareGuarantee;
     pity.add(progressBar(this, 10, 0, 250, 22, r10, COLOR.violet, `${p.summon.tenPity}/${DRAGON_BOX.rareGuarantee}`).root);

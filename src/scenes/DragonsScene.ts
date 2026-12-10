@@ -155,11 +155,29 @@ export class DragonsScene extends Phaser.Scene {
       this.A(text(this, x, y, s, size, color, bold, outline).setOrigin(0, 0.5));
 
     T(214, top + 24, d.name, TYPE.heading, COLOR.text, true, true);
-    T(214, top + 60, `${ELEMENT_LABEL[d.element]} · ${RARITY_LABEL[d.rarity]} · ${d.role}`, TYPE.tiny, rc, true, true);
+    // 1.1.0 문구(기획팀 12/10): 속성 칩 + 등급 칩 + 역할(가운데 점 없이)
+    let cx = 214;
+    for (const [label, col] of [[ELEMENT_LABEL[d.element], 0xffb74d], [RARITY_LABEL[d.rarity], rc]] as [string, number][]) {
+      const t = text(this, 0, 0, label, 15, col, true, true).setOrigin(0.5);
+      const w = t.width + 22;
+      const bg = this.add.graphics();
+      bg.fillStyle(0x140d08, 0.85).fillRoundedRect(cx, top + 47, w, 26, 13);
+      bg.lineStyle(2, col, 1).strokeRoundedRect(cx, top + 47, w, 26, 13);
+      this.A(bg);
+      this.A(t.setPosition(cx + w / 2, top + 60));
+      this.children.bringToTop(t);
+      cx += w + 8;
+    }
+    T(cx + 4, top + 60, d.role, TYPE.tiny, COLOR.text, true, true);
     T(214, top + 90, `${'★'.repeat(o.stars)}${'☆'.repeat(GROWTH.maxStars - o.stars)}  영구 Lv.${o.level}/${GROWTH.maxLevel}${o.unlocked ? '' : ' (미보유)'}`, TYPE.tiny, COLOR.gold, true, true);
     // 능력치·전투력: 장비·특수 스킬까지 포함한 실제 출격 값(로비와 같은 계산)
     const lo = loadout(p, d.id);
-    T(214, top + 122, `공격력 ${lo.stats.attack.toFixed(1)} · HP ${Math.round(lo.stats.maxHp)} · 속도 ${Math.round(lo.stats.speed)}`, 17);
+    // 1.1.0: 공격력·HP·속도 = 아이콘 3개 + 숫자
+    [['ic-swords', lo.stats.attack.toFixed(1)], ['ic-heart', String(Math.round(lo.stats.maxHp))], ['passive-wings', String(Math.round(lo.stats.speed))]].forEach(([ic, v], i) => {
+      const x = 214 + i * 140;
+      if (this.textures.exists(ic)) this.A(this.add.image(x + 14, top + 122, ic).setDisplaySize(30, 30));
+      T(x + 34, top + 122, v, 18);
+    });
     T(214, top + 148, `전투력 ${lo.cp.toLocaleString()}`, TYPE.caption, COLOR.gold, true, true);
 
     this.A(text(this, 46, top + 206, traitLine(d.id, o.stars), 16, COLOR.ok, true).setOrigin(0, 0).setWordWrapWidth(628).setAlign('left'));
@@ -173,8 +191,15 @@ export class DragonsScene extends Phaser.Scene {
     const sigKey = `sig-${d.id}`;
     const hasSigArt = this.textures.exists(sigKey);
     if (hasSigArt) this.A(this.add.image(46 + 15, top + 251, sigKey).setDisplaySize(30, 30));
-    this.A(text(this, hasSigArt ? 84 : 46, top + 240, `필살기${hasSigArt ? '' : ` ${sg.icon}`} ${ULT_NAMES[d.id]} · 성장 ${tier}/3단계 · 재사용 ${ultCooldown(d.id) / 60_000}분`, 17, 0xffcc80, true, true).setOrigin(0, 0));
-    this.A(text(this, 46, top + 268, nxt ? `다음 Lv.${next}: ${diff}` : '최고 단계 — 모든 성장 효과 적용 중', 15, nxt ? COLOR.gold : COLOR.ok, true).setOrigin(0, 0).setWordWrapWidth(628).setAlign('left'));
+    // 1.1.0 문구(기획팀 12/10): 이름 한 줄 + "2분 30초마다, 성장 0/3". 다음 성장 수치(diff)는 (i) 눌러 전용 스킬 창에서
+    void diff;
+    const name = this.A(text(this, hasSigArt ? 84 : 46, top + 240, `필살기${hasSigArt ? '' : ` ${sg.icon}`} ${ULT_NAMES[d.id]}`, 17, 0xffcc80, true, true).setOrigin(0, 0));
+    const cdS = Math.round(ultCooldown(d.id) / 1000);
+    const cdText = `${Math.floor(cdS / 60) ? `${Math.floor(cdS / 60)}분` : ''}${cdS % 60 ? ` ${cdS % 60}초` : ''}`.trim();
+    this.A(text(this, 46, top + 270, `${cdText}마다, 성장 ${tier}/3`, 15, COLOR.textSub, true).setOrigin(0, 0));
+    if (this.textures.exists('ic-info')) {
+      this.A(this.add.image(name.x + name.width + 22, top + 251, 'ic-info').setDisplaySize(30, 30).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.sigPopup()));
+    }
 
     // 성장표·기본 공격·전용 스킬 팝업
     const ty = top + 340;
@@ -187,16 +212,16 @@ export class DragonsScene extends Phaser.Scene {
     // 정수·조각 안내(제작자 2026-11-25): 중복 정수는 따로 바꿀 필요 없이 얻는 순간 조각으로 바뀐다
     const dupFrag = ESSENCE.essenceToFragments[econRarity(d.rarity)];
     this.A(text(this, 360, by + 62, d.id === 'red'
-      ? '레드 조각: 단계 상자·패스·미션에서 획득 → 승급에 사용'
+      ? '조각은 단계 상자, 패스, 미션에서 모아요'
       : o.unlocked
-        ? `이미 보유 — ${d.short} 정수를 또 얻으면 조각 ${dupFrag}개로 자동 변환(승급에 사용)`
-        : `${d.short} 정수를 얻으면 바로 해금 · 해금 뒤 중복 정수는 조각 ${dupFrag}개로 자동 변환`, 15, COLOR.textSub, true).setOrigin(0.5, 0).setWordWrapWidth(640).setAlign('center'));
+        ? `${d.short} 정수를 또 얻으면 조각 ${dupFrag}개가 돼요`
+        : `${d.short} 정수를 얻으면 해금, 그다음은 조각 ${dupFrag}개가 돼요`, 15, COLOR.textSub, true).setOrigin(0.5, 0).setWordWrapWidth(640).setAlign('center'));
     if (o.unlocked) {
       const lvMax = o.level >= GROWTH.maxLevel;
       const lvGold = GROWTH.levelCost(o.level);
       const lvCards = GROWTH.cardCost(o.level);
       const lvBtn = this.B(button(this, 140, by, 212, 84, lvMax ? '레벨 MAX' : '레벨업', () => this.grow('level'), {
-        kind: 'growth', size: TYPE.caption, sub: lvMax ? undefined : `카드 ${o.cards}/${lvCards} · ${lvGold.toLocaleString()}G`,
+        kind: 'growth', size: TYPE.caption, sub: lvMax ? undefined : `카드 ${o.cards}/${lvCards}, ${lvGold.toLocaleString()}G`,
       }));
       lvBtn.setEnabled(!lvMax && o.cards >= lvCards && p.gold >= lvGold);
       if (o.stars >= GROWTH.maxStars) {
