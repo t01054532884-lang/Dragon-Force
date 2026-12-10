@@ -64,6 +64,8 @@ export class EventScene extends Phaser.Scene {
   private bulbMode: 'idle' | 'spin' | 'win' = 'idle';
   private bulbStep = 0;
   private wheelR = 148;
+  /** 칸 위 아이콘·숫자(판과 반대로 돌려 늘 똑바로) */
+  private wheelLabels: Phaser.GameObjects.Components.Transform[] = [];
   private wheelRot = 0;
   private fx: { destroy: () => void } | null = null;
   /** 돌리기 직전 누적 게이지(결과 창을 닫을 때까지 이 값으로 그림) */
@@ -195,9 +197,12 @@ export class EventScene extends Phaser.Scene {
     this.A(text(this, 40, 314, `남은 기회 ${avail}회`, 24, COLOR.text, true, true).setOrigin(0, 0.5));
     this.A(text(this, 40, 346, `다음 기회까지 ${toNext}판`, 17, 0xbbdefb, true, true).setOrigin(0, 0.5));
     this.keep(button(this, 628, 314, 120, 52, '확률', () => this.openOdds(), { kind: 'secondary', size: TYPE.caption }));
+    // 칸이 모두 같은 크기라 고지 한 줄(관리자팀 승인 조건): 칸별 확률은 "확률" 창(이 화면 안)
+    this.A(text(this, 684, 356, '칸 크기와 확률은 다를 수 있어요', 15, 0xbbdefb, true, true).setOrigin(1, 0.5));
 
     // 1.1.0 그림 룰렛판(기획팀 도형 → 그림 요청): 금속 테두리(전구 23개) + 얼음·눈 칸 + 용 발톱 포인터 + 가운데 버튼.
-    // 칸 크기 = 확률(예전 그대로), 칸 순서·추첨은 규칙 쪽(Progress.spin) 그대로. 범례(색 네모)는 뺌 → 칸 위 아이콘·숫자로
+    // 칸은 보상 종류별 1칸·모두 같은 크기(기획팀 12/10: 다른 게임처럼, 확률은 "확률" 창). 추첨은 규칙 쪽(Progress.spin) 실제 확률표 그대로.
+    // 같은 보상 칸(조각 ×4)은 화면에서만 한 칸으로 합침(oddsGroups) → 데이터가 합쳐져도 그대로 동작. 범례(색 네모)는 뺌
     const cx = 360;
     const cy = 556;
     const hasRim = this.textures.exists('rl-wheel-rim');
@@ -206,29 +211,35 @@ export class EventScene extends Phaser.Scene {
     this.wheelR = R;
     const wheel = this.A(this.add.container(cx, cy).setRotation(this.wheelRot));
     this.wheel = wheel;
-    const spans = wheelSpans(EV.roulette.map((x) => x.weight));
-    if (this.bakeFace(R, spans)) wheel.add(this.add.image(0, 0, 'rl-face').setScale(0.5));
+    const slots = this.oddsGroups().map((g) => g.r);
+    const spans = wheelSpans(slots.map(() => 1));
+    if (this.bakeFace(R, spans, slots)) wheel.add(this.add.image(0, 0, 'rl-face').setScale(0.5));
     else {
       // 그림이 없을 때: 예전 단색 칸
       const g = this.add.graphics();
       wheel.add(g);
       spans.forEach((sp, i) => {
-        g.fillStyle(this.colorOf(EV.roulette[i]), 0.95).slice(0, 0, R, sp.a0, sp.a1, false).fillPath();
+        g.fillStyle(this.colorOf(slots[i]), 0.95).slice(0, 0, R, sp.a0, sp.a1, false).fillPath();
         g.lineStyle(2, 0x0e1a2a).slice(0, 0, R, sp.a0, sp.a1, false).strokePath();
       });
     }
-    // 칸 위 보상(아이콘 + 숫자, 바깥을 향해 세움)
+    // 칸 위 보상(아이콘 + 숫자): 판이 돌아도 늘 똑바로 서 있게(wheelLabels를 판 회전 반대로 돌림)
+    this.wheelLabels = [];
     spans.forEach((sp, i) => {
-      const r = EV.roulette[i];
+      const r = slots[i];
       const am = (sp.a0 + sp.a1) / 2;
       const at = (k: number) => [Math.cos(am) * R * k, Math.sin(am) * R * k] as const;
-      const rot = am + Math.PI / 2;
+      const rot = -this.wheelRot;
       const icon = r.rubies ? 'ui-ruby' : r.fragments ? 'ui-fragment' : 'ui-essence';
       const [ix, iy] = at(0.72);
-      if (this.textures.exists(icon)) wheel.add(this.add.image(ix, iy, icon).setDisplaySize(r.dragonEssence ? 44 : 38, r.dragonEssence ? 44 : 38).setRotation(rot));
+      if (this.textures.exists(icon)) this.wheelLabels.push(wheel.add(this.add.image(ix, iy, icon).setDisplaySize(r.dragonEssence ? 48 : 40, r.dragonEssence ? 48 : 40).setRotation(rot)).last as Phaser.GameObjects.Image);
       const label = r.rubies ? `${r.rubies}` : r.fragments ? `${r.fragments}` : '';
       const [tx, ty] = at(0.5);
-      if (label) wheel.add(this.add.text(tx, ty, label, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffffff', stroke: '#0e1a2a', strokeThickness: 5 }).setOrigin(0.5).setRotation(rot));
+      if (label) {
+        const t = this.add.text(tx, ty, label, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffffff', stroke: '#0e1a2a', strokeThickness: 5 }).setOrigin(0.5).setRotation(rot);
+        wheel.add(t);
+        this.wheelLabels.push(t);
+      }
     });
     // 테두리(돌지 않음) + 전구 빛
     this.bulbs = [];
@@ -262,7 +273,7 @@ export class EventScene extends Phaser.Scene {
    * 칸 바탕을 한 장으로 굽는다(rl-face, 2배 해상도): 칸마다 얼음·눈 그림 가운데를 칸 모양으로 잘라 넣고 금테.
    * 칸 크기가 확률대로 달라도 그림이 칸을 다 덮는다. 매 프레임 그리는 도형이 없어 토스 렉에 부담이 없다.
    */
-  private bakeFace(R: number, spans: { a0: number; a1: number }[]): boolean {
+  private bakeFace(R: number, spans: { a0: number; a1: number }[], slots: RouletteReward[]): boolean {
     if (this.textures.exists('rl-face')) return true;
     if (!this.textures.exists('rl-slice-ice') || !this.textures.exists('rl-slice-snow')) return false;
     const S = 2; // 2배로 그려 0.5배로 보임(선명하게)
@@ -273,7 +284,8 @@ export class EventScene extends Phaser.Scene {
     const c = size / 2;
     const src = [this.textures.get('rl-slice-ice').getSourceImage(), this.textures.get('rl-slice-snow').getSourceImage()] as HTMLImageElement[];
     spans.forEach((sp, i) => {
-      const img = src[(EV.roulette[i].dragonEssence ? 0 : i) % 2];
+      const img = src[i % 2];
+      const essence = !!slots[i].dragonEssence;
       const am = (sp.a0 + sp.a1) / 2;
       ctx.save();
       ctx.beginPath();
@@ -289,7 +301,8 @@ export class EventScene extends Phaser.Scene {
       const cover = R * S * 2.2;
       ctx.drawImage(img, img.width * 0.3, img.height * 0.12, sw, sh, -cover / 2, -R * S * 1.05, cover, R * S * 1.1);
       // 얼음 칸은 조금 진하게, 눈 칸은 더 하얗게(두 그림 색이 비슷해 칸 구분이 잘 되게)
-      ctx.fillStyle = img === src[0] ? 'rgba(30,110,210,0.22)' : 'rgba(255,255,255,0.45)';
+      // 얼음 칸은 진한 파랑, 눈 칸은 거의 흰색, 정수 칸은 금빛(번갈아 확실히 보이게)
+      ctx.fillStyle = essence ? 'rgba(255,196,40,0.55)' : img === src[0] ? 'rgba(16,80,190,0.38)' : 'rgba(255,255,255,0.7)';
       ctx.fillRect(-cover / 2, -R * S * 1.1, cover, R * S * 1.2);
       ctx.restore();
       // 칸 경계 금테
@@ -419,7 +432,8 @@ export class EventScene extends Phaser.Scene {
       gg.fillStyle(i % 2 ? 0x1b2a40 : 0x22334d, 1).fillRoundedRect(-270, y - 22, 540, 44, 10);
       m.body(gg);
       m.body(this.add.rectangle(-246, y, 20, 20, this.colorOf(r), 1).setStrokeStyle(2, 0x0e1a2a));
-      const name = r.fragments && slots > 1 ? `${r.label} (${pct(r.weight)} × ${slots}칸)` : r.label;
+      const name = r.label; // 1.1.0: 판에서 같은 보상은 한 칸(합친 확률)
+      void slots;
       m.body(text(this, -222, y, name, 19, COLOR.text, true, true).setOrigin(0, 0.5));
       m.body(text(this, 254, y, pct(weight), 20, COLOR.gold, true, true).setOrigin(1, 0.5));
     });
@@ -448,8 +462,9 @@ export class EventScene extends Phaser.Scene {
     this.gaugeHold = { spins: before.spinsUsed, milestones: [...before.milestones] };
     this.refresh(); // 남은 횟수·버튼 잠금(연출 중에는 버튼이 꺼져 있음) — 판은 같은 각도로 다시 그려짐
     const wheel = this.wheel!;
-    const spans = wheelSpans(EV.roulette.map((x) => x.weight));
-    const idx = Math.max(0, EV.roulette.findIndex((x) => x.id === r.reward.id));
+    const slots = this.oddsGroups().map((g) => g.r);
+    const spans = wheelSpans(slots.map(() => 1));
+    const idx = Math.max(0, slots.findIndex((x) => x.label === r.reward.label));
     const sp = spans[idx];
     // 6바퀴 이상 돌고 당첨 칸에서 멈춤(칸 안에서 조금씩 다른 자리) — tests/wheelMath.test.ts
     const to = landingRotation(spans, idx, wheel.rotation, 6, (Math.random() - 0.5) * 0.6);
@@ -463,6 +478,7 @@ export class EventScene extends Phaser.Scene {
       duration: jackpot ? 4200 : 3200, // 3초 남짓 돌며 느려짐(칸 지날 때 똑딱)
       ease: 'Quart.Out',
       onUpdate: () => {
+        for (const l of this.wheelLabels) l.rotation = -wheel.rotation;
         const k = slotAt(wheel.rotation);
         if (k !== slot) {
           slot = k;

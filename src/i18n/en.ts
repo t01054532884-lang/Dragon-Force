@@ -11,6 +11,7 @@ export const EN: Record<string, string> = {
   // 1.1.0 눈 덮인 마을 어드벤트(크리스마스 출석)
   "눈 덮인 마을 어드벤트": "Snowy Village Advent",
   "남은 기회 {0}회": "{0} spins left",
+  "칸 크기와 확률은 다를 수 있어요": "Slot size may differ from odds",
   "다음 기회까지 {0}판": "{0} more battles to the next spin",
   "{0}월 {1}일까지": "Until {0}/{1}",
   "모두 열면 루비 5,650\n그날 와야 그날 창문이 열려요": "Open them all for 5,650 Rubies\nEach window opens only on its own day",
