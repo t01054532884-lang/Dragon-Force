@@ -210,9 +210,11 @@ export class SkyScene extends MiniGameScene {
           const fx = this.add.circle(t.obj.x, t.obj.y, 20, 0x7fe8ff, 0.8).setDepth(9);
           this.tweens.add({ targets: fx, scale: 3, alpha: 0, duration: 250, onComplete: () => fx.destroy() });
         } else this.hit();
+        this.tweens.killTweensOf(t.obj); // 구슬 반짝임·바위 회전(무한 반복)을 같이 끝냄
         t.obj.destroy();
       } else if (t.obj.y > 1400) {
         t.done = true;
+        this.tweens.killTweensOf(t.obj);
         t.obj.destroy();
       }
     }
@@ -232,6 +234,12 @@ export class SkyScene extends MiniGameScene {
 
   private finish(): void {
     this.running = false;
+    // 1.1.0: 결과 화면 뒤에 떨어지던 바위·구슬이 '실패' 글자 뒤에 겹쳐 보이던 것 정리
+    for (const t of this.things) {
+      this.tweens.killTweensOf(t.obj);
+      t.obj.destroy();
+    }
+    this.things = [];
     const g = skyGrade(this.orbs, this.hearts);
     const lines = [`카드 구슬 ${this.orbs}개${this.hearts <= 0 ? ' · 하트를 모두 잃어 한 등급 아래' : ''}`];
     this.end({ grade: g }, lines);

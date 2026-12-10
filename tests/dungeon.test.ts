@@ -87,6 +87,21 @@ describe('횟수·초기화(KST)', () => {
     expect(enterDungeon(p, 'rune', KST('2026-12-20T23:59:59'))).toMatchObject({ ok: false, reason: 'noRuns' });
     expect(runsLeft(p, 'rune', KST('2026-12-21T00:00:00'))).toBe(1);
   });
+  it('1.1.0: 기기 시계를 어제·지난주로 돌려도 횟수가 다시 생기지 않음(돌렸다 되돌리기 무한 입장 막기)', () => {
+    let p = rich(all());
+    for (let i = 0; i < 3; i++) p = enterDungeon(p, 'level', T0 + i).progress;
+    p = enterDungeon(p, 'rune', T0).progress;
+    const back = KST('2026-12-15T12:00:00'); // 하루 전
+    const lastWeek = KST('2026-12-09T12:00:00'); // 지난주
+    expect(runsLeft(p, 'level', back)).toBe(0);
+    expect(enterDungeon(p, 'level', back)).toMatchObject({ ok: false, reason: 'noRuns' });
+    expect(runsLeft(p, 'rune', lastWeek)).toBe(0);
+    // 돌렸다가 원래대로 와도 그대로, 진짜 다음 날에는 다시 3
+    const t = dungeonTick(p, back);
+    expect(t.dungeon.day).toBe(p.dungeon.day);
+    expect(runsLeft(t, 'level', T0 + 60_000)).toBe(0);
+    expect(runsLeft(t, 'level', KST('2026-12-17T00:00:00'))).toBe(3);
+  });
   it('로비 "남은 n회" = 열린 던전 합', () => {
     expect(totalRunsLeft(all(), T0)).toBe(3 + 3 + 1);
     expect(totalRunsLeft(clear(defaultProgress(T0), 'easy', 20), T0)).toBe(3);
