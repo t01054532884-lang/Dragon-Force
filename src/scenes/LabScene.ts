@@ -7,6 +7,7 @@ import { soundOn } from '../systems/Settings';
 import { preloadArt } from '../ui/art';
 import { button, text, type KitButton } from '../ui/kit';
 import { plate, tabs } from '../ui/kit2';
+import { matPlate } from '../ui/material';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { RUNE_RULES, RUNE_STAT, RUNES, runeText, runeUpgradeCost } from '../data/runes';
@@ -89,7 +90,7 @@ export class LabScene extends Phaser.Scene {
       const lv = p.upgrades[type];
       const max = lv >= def.maxLevel;
       const pct = (l: number) => `+${Math.round(labBonus(type, l) * 10000) / 100}%`; // 비행 +0.15%/레벨 구간(1.0.5)까지 보이게 소수 둘째 자리
-      const box = this.A(plate(this, 360, y, 664, 156, { r: 22 }));
+      const box = this.A(matPlate(this, 360, y, 664, 156, 'stone')); // 1.1.0 돌 재질
       const g = this.add.graphics();
       g.fillStyle(COLOR.ember, 0.18).fillCircle(-262, 0, 52);
       box.add(g);
@@ -175,7 +176,7 @@ export class LabScene extends Phaser.Scene {
     const on = st.level > 0;
     const max = st.level >= RUNE_RULES.maxLevel;
     const y = 920;
-    this.A(plate(this, 360, y, 664, 230, { r: 22, gold: on }));
+    this.A(matPlate(this, 360, y, 664, 230, 'stone', { gold: on }));
     this.A(text(this, 52, y - 82, `${r.name} 룬`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
     this.A(text(this, 668, y - 82, on ? `Lv.${st.level} / ${RUNE_RULES.maxLevel}` : '잠김', TYPE.caption, on ? COLOR.gold : COLOR.textSub, true, true).setOrigin(1, 0.5));
     const stat = RUNE_STAT[r.id];

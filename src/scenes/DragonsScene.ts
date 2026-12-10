@@ -13,6 +13,7 @@ import { preloadArt } from '../ui/art';
 import { dragonCanGrow } from '../ui/alerts';
 import { badge, button, modal, text, type KitButton } from '../ui/kit';
 import { plate } from '../ui/kit2';
+import { matPlate } from '../ui/material';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, tint, TYPE } from '../ui/theme';
 
@@ -147,7 +148,7 @@ export class DragonsScene extends Phaser.Scene {
     const o = p.dragons[d.id];
     const rc = RARITY_COLOR[d.rarity];
     const top = 572;
-    this.A(plate(this, 360, 846, 668, 548, { r: 24 }));
+    this.A(matPlate(this, 360, 846, 668, 548, 'stone')); // 1.1.0 돌 재질
     const img = this.A(this.add.image(116, top + 96, `portrait-${d.id}`).setDisplaySize(170, 170));
     if (!o.unlocked) img.setTint(0x0b0e14).setTintMode(Phaser.TintModes.FILL);
     const T = (x: number, y: number, s: string, size: number, color: number = COLOR.text, bold = true, outline = false) =>

@@ -15,6 +15,7 @@ import { FONT, gameNow } from '../ui/widgets';
 import { preloadArt, preloadKeys } from '../ui/art';
 import { badge, button, glyph, text, type KitButton } from '../ui/kit';
 import { plate, tabs } from '../ui/kit2';
+import { matPlate } from '../ui/material';
 import { CONTENT, popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { offY } from '../ui/layout';
 import { COLOR, TYPE } from '../ui/theme';
@@ -130,7 +131,7 @@ export class MissionScene extends Phaser.Scene {
       const released = DIFFICULTY_RELEASED[d];
       const open = released && dp.unlocked.length > 0;
       const pct = progressPct(p, d);
-      this.A(plate(this, 360, y, 664, 236, { r: 22, gold: open, fill: open ? 0x2b2442 : 0x1a1626 }));
+      this.A(matPlate(this, 360, y, 664, 236, 'wood', { gold: open, dim: !open })); // 1.1.0 나무 재질
       this.A(this.add.text(40, y - 105, `${DIFFICULTY_LABEL[d]}${!released ? ' — 출시 예정' : open ? '' : ' — 잠김'}`, { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: open ? '#ffffff' : '#6f7a8c' }));
       this.A(this.add.text(680, y - 100, `${clearedS1(p, d)} / ${STAGE_COUNT} · ${pct}%${maxStage(d) > STAGE_COUNT && clearedS1(p, d) >= STAGE_COUNT ? ` · 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT && n <= 30).length}/10${dp.cleared.includes(30) ? ` · 태엽 성채 ${dp.cleared.filter((n) => n > 30).length}/${maxStage(d) - 30}` : ''}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
       this.A(this.add.rectangle(360, y - 50, 640, 18, 0x0d0b12).setStrokeStyle(1, 0x555566));
@@ -182,7 +183,7 @@ export class MissionScene extends Phaser.Scene {
     // 줄 구성(v1.2 UI 참고 반영): 왼쪽 보상 칸(그림 + 수량) · 가운데 미션 이름 + 진행 막대 · 오른쪽 이동/받기
     list.forEach(({ m, prog, claimed, done }, i) => {
       const y = y0 + i * gap;
-      this.A(plate(this, 360, y, 664, h, { r: 20, gold: done && !claimed, fill: claimed ? 0x1a1626 : undefined }));
+      this.A(matPlate(this, 360, y, 664, h, 'wood', { gold: done && !claimed, dim: claimed }));
       this.rewardBox(84, y, missionIcon(m), claimed);
       this.A(text(this, 140, y - 24, `[${PERIOD_LABEL[m.period]}] ${m.text}`, 19, claimed ? COLOR.textDim : COLOR.text, true, true).setOrigin(0, 0.5));
       this.A(progressBar(this, 330, y + 18, 380, 18, prog / m.goal, claimed ? 0x4a5577 : done ? COLOR.ok : COLOR.violet, `${prog.toLocaleString()} / ${m.goal.toLocaleString()}`).root);
@@ -250,7 +251,7 @@ export class MissionScene extends Phaser.Scene {
       const rows = c.ids.map((id) => ({ a: ACHIEVEMENTS.find((x) => x.id === id)!, pr: prog.find((x) => x.id === id)! }));
       rows.sort((r1, r2) => Number(r1.pr.done) - Number(r2.pr.done) || r2.pr.cur / r2.pr.goal - r1.pr.cur / r1.pr.goal);
       for (const { a, pr } of rows) {
-        this.A(plate(this, 360, y, 664, 96, { r: 20, fill: pr.done ? 0x1a1626 : undefined }));
+        this.A(matPlate(this, 360, y, 664, 96, 'wood', { dim: pr.done }));
         // 업적 메달(2026-11-26 Higgsfield): 어려울수록 동 → 은 → 금 → 다이아. 못 이룬 업적은 흐리게. 보상 루비는 제목 오른쪽
         const medal = `medal-${ACH_MEDAL[a.id] ?? 'bronze'}`;
         if (this.textures.exists(medal)) this.A(this.add.image(84, y, medal).setDisplaySize(78, 78).setAlpha(pr.done ? 1 : 0.55));
@@ -331,7 +332,7 @@ export class MissionScene extends Phaser.Scene {
   /** 활동 막대: 제목 · 점수 막대 · 그 위 상자 버튼(받을 수 있으면 초록, 받았으면 체크) */
   private activityBar(p: PlayerProgress, kind: 'daily' | 'weekly', y: number, pts: number, max: number, tiers: ActivityTier[], title: string): void {
     const now = gameNow();
-    this.A(plate(this, 360, y, 664, 150, { r: 20, fill: 0x231d38 }));
+    this.A(matPlate(this, 360, y, 664, 150, 'wood'));
     this.A(text(this, 44, y - 52, title, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
     const x0 = 64;
     const w = 576;
