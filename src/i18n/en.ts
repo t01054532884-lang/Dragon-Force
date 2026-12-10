@@ -1900,7 +1900,6 @@ export const EN: Record<string, string> = {
  "28일 시즌 · 최대 {0}% 가치": "28-day season · Up to {0}% Value",
  "계정 레벨 보상 · {0}% 가치": "Account level rewards · {0}% Value",
  "루비 패스는 계정당 한 번 살 수 있어요\n{0}": "The Ruby Pass can be bought once per account\n{0}",
- "범용 조각 {0}": "Universal Shards {0}",
  "{0}발 → {1}발": "{0} → {1} shots",
  "냉기 장판 {0}": "Frost Field {0}",
  "발동 기본 공격 {0}회마다": "Trigger: every {0} Basic Attacks",
