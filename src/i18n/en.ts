@@ -2451,6 +2451,7 @@ export const EN: Record<string, string> = {
  "레벨업 던전": "Level-Up Dungeon",
  "용의 하늘길": "Dragon Skyway",
  "하루 3번, 출격 드래곤 카드를 받아요": "3 times a day, earn cards for your deployed dragon",
+ "쉬움 20단계 클리어 시 열려요": "Unlocks after clearing Easy Stage 20",
  "장비 던전": "Gear Dungeon",
  "대장간 담금질": "Forge Tempering",
  "하루 3번, 고른 부위의 장비를 받아요": "3 times a day, earn gear for the slot you pick",

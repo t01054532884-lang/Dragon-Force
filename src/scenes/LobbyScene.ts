@@ -525,12 +525,25 @@ export class LobbyScene extends Phaser.Scene {
     const open = (['level', 'equip', 'rune'] as DungeonId[]).some((id) => dungeonUnlocked(p, id));
     const left = open ? totalRunsLeft(p, now) : 0;
     const icon = this.textures.exists('ic-dungeon') ? 'ic-dungeon' : undefined;
-    const b = button(this, 532, 1088, 140, 80, open ? '던전' : '던전 🔒', () => {
+    // 1.0.10 제작자: 잠겨 있어도 그냥 "던전"으로 보이고, 누르면 화면 가운데 글자 배너로 여는 조건을 알려 줌
+    button(this, 532, 1088, 140, 80, '던전', () => {
       if (open) this.scene.start('dungeon');
-      else this.toast(unlockText('level'));
-    }, { kind: 'magic', size: 24, icon, sub: open ? `남은 ${left}회` : '쉬움 20단계', alert: open && left > 0 });
-    if (!open) b.root.setAlpha(0.85);
+      else this.lockedBanner('쉬움 20단계 클리어 시 열려요');
+    }, { kind: 'magic', size: 24, icon, ...(open ? { sub: `남은 ${left}회` } : {}), alert: open && left > 0 });
   }
+
+  /** 화면 가운데 가로 띠 글자 배너(잠긴 메뉴 안내). 연달아 누르면 앞의 것을 지우고 새로 띄움 */
+  private lockedBanner(msg: string): void {
+    this.lockedBannerObjs?.forEach((o) => o.destroy());
+    const y = 640;
+    const band = this.add.rectangle(360, y, 720, 110, 0x10131f, 0.88).setStrokeStyle(3, COLOR.gold, 0.9).setDepth(999);
+    const t = text(this, 360, y, msg, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5).setDepth(1000);
+    this.lockedBannerObjs = [band, t];
+    band.setScale(1, 0.2);
+    this.tweens.add({ targets: band, scaleY: 1, duration: 160, ease: 'Back.Out' });
+    this.tweens.add({ targets: [band, t], alpha: 0, delay: 1500, duration: 400, onComplete: () => (band.destroy(), t.destroy()) });
+  }
+  private lockedBannerObjs?: Phaser.GameObjects.GameObject[];
 
   /**
    * 던전 해금 팝업(1.0.9 기획서 v0.3 5절): 열렸는데 아직 안 본 던전이 있으면 로비에서 한 번. 띄우는 순간 저장(닫기 전에 꺼져도 다시 안 뜸).
