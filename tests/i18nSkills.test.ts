@@ -35,7 +35,7 @@ function skillStrings(): string[] {
         if (st) for (const [k, v] of Object.entries(st)) push(`${k} ${v}`);
       }
       for (const t of u.tags ?? []) push(`#${t}`);
-      push(`🔗 보유 스킬과 연계 · ${u.name}`);
+      push(`보유 스킬과 연계 · ${u.name}`);
     }
     // 전용 스킬·필살기
     const sig = SIGNATURES[id];
