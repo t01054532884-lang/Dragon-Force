@@ -449,7 +449,7 @@ export class EventScene extends Phaser.Scene {
       '소환 천장과는 따로 세요',
     ];
     m.body(this.add.text(0, -236 + groups.length * 50 + 4, notes.join('\n'), { fontFamily: FONT, fontSize: '16px', color: '#5a3a1e', align: 'center', lineSpacing: 6 }).setOrigin(0.5, 0));
-    m.body(button(this, 0, 300, 220, 64, '닫기', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
+    m.body(button(this, 0, 300, 220, 64, '닫기', () => m.close(), { kind: 'metal', size: TYPE.caption }).root);
   }
 
   /**

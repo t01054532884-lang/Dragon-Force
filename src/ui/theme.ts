@@ -72,6 +72,8 @@ export const BUTTON = {
   magic: { fill: COLOR.violet, deep: 0x5534c9 },
   growth: { fill: COLOR.teal, deep: 0x117a6f },
   danger: { fill: COLOR.danger, deep: 0x8f1f30 },
+  /** 1.1.0 금속 테두리 그림 버튼(ui-button-metal, 가운데 단색 금색) — 양피지·나무 팝업용. 그림이 없으면 이 색 알약 */
+  metal: { fill: 0xf0a823, deep: 0x9a5f12 },
 } as const;
 export type ButtonKind = keyof typeof BUTTON;
 
