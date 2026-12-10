@@ -524,7 +524,7 @@ export class EventScene extends Phaser.Scene {
       if (missed) {
         // 놓친 날: 닫힌 창문을 어둡게 + 작은 자물쇠(받은 날의 열린 창문과 확실히 구분)
         if (win instanceof Phaser.GameObjects.Image) win.setTint(0x8a8fa3);
-        this.A(glyph(this, x + W * 0.32, y + W * 0.3, 'ic-lock', Math.max(26, W * 0.42), '잠김'));
+        this.A(glyph(this, x + W * 0.36, y - W * 0.18, 'ic-lock', Math.max(26, W * 0.42), '잠김'));
       }
       if (got && day === this.openNow && win instanceof Phaser.GameObjects.Image) this.openWindow(win, x, y);
       if (pick) {
