@@ -28,6 +28,7 @@ const SHAPE_ART: [key: string, w: number, h: number][] = [
   ['bolt-crescent', 34, 24],
   // 적 투사체 2종(enemyArt)
   ['e-shot', 20, 20],
+  ['e-shot-w', 20, 20], // 색을 입혀 쓰는 곳(패턴 탄)용 흰·회색 한 장(e-shot 그림에서 채도만 뺌, 도형 없음 → 없으면 e-shot)
   ['e-orb', 32, 32],
 ];
 

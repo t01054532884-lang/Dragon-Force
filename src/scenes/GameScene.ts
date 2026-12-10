@@ -1846,7 +1846,7 @@ export class GameScene extends Phaser.Scene {
       const a = h.radial ? aim + (i / h.count) * Math.PI * 2 : aim + (h.count > 1 ? (i / (h.count - 1) - 0.5) * h.spread * 2 : 0);
       const sx = o.x + Math.cos(a) * (o.r + 12);
       const sy = o.y + Math.sin(a) * (o.r + 12);
-      const img = this.add.image(sx, sy, h.homing ? 'e-orb' : 'e-shot').setDepth(9).setScale(h.size).setTint(h.color);
+      const img = this.add.image(sx, sy, h.homing ? 'e-orb' : this.textures.exists('e-shot-w') ? 'e-shot-w' : 'e-shot').setDepth(9).setScale(h.size).setTint(h.color);
       this.enemyShots.push({ img, homing: !!h.homing, speed: h.speed, vx: Math.cos(a) * h.speed, vy: Math.sin(a) * h.speed, life: h.homing ? 5500 : 4000, damage: h.damage * this.director.damageMult, r: (h.homing ? 14 : 8) * h.size, src: null, slow: h.slow });
     }
   }
