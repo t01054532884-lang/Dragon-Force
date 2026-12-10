@@ -29,6 +29,17 @@ const fmtKst = (t: number) => {
  * 8단계 v2.0 C: 공통 머리줄·리본(겨울 파랑)·하단 탭, 시안 형식 탭·버튼. 눈송이 배경은 유지.
  */
 const ADVENT_ART = ['advent-village', 'advent-window-closed', 'advent-window-open'];
+/**
+ * 어드벤트 창문 자리(화면 좌표 x, y, 창문 너비). 마을 그림의 집 벽·지붕·탑·광장에 흩어 얹고,
+ * 날짜는 왼쪽 아래 → 오른쪽 위로 이어진다. 마지막 칸은 광장 가운데 큰 창문.
+ * 다음 이벤트는 그림과 이 배열만 바꾸면 된다(칸이 모자라면 남는 날은 그리지 않음).
+ */
+const ADVENT_SPOTS: ReadonlyArray<readonly [number, number, number]> = [
+  [60, 866, 64], [48, 752, 60], [176, 814, 62], [80, 640, 70], [54, 526, 62], [250, 700, 66], [170, 590, 60],
+  [470, 830, 62], [84, 410, 72], [456, 704, 64], [392, 600, 58], [660, 860, 66], [228, 470, 68], [600, 750, 62],
+  [520, 600, 60], [340, 420, 60], [450, 480, 66], [672, 640, 70], [610, 520, 62], [548, 392, 62], [672, 405, 70],
+  [360, 812, 96],
+];
 
 export class EventScene extends Phaser.Scene {
   private tab: 'roulette' | 'attend' = 'roulette';
@@ -135,9 +146,12 @@ export class EventScene extends Phaser.Scene {
     const active = eventActive(now);
     const start = Date.parse(EV.startKst);
     const end = Date.parse(EV.endKst);
-    const period = `${fmtKst(start)} ~ ${fmtKst(end - 60_000)}`;
     this.frame.refresh();
-    this.A(text(this, 360, 1106, `❄ ${EV.name} · ${period}`, 15, 0xbbdefb, true, true).setOrigin(0.5));
+    // 맨 아래 기간 안내: 눈송이 그림 + "겨울 축제" / "12월 31일까지"(이모지·가운데 점 없이)
+    const endDay = new Date(end - 60_000 + 9 * 3600_000);
+    this.A(glyph(this, 300, 1096, 'ic-snowflake', 22, ''));
+    this.A(text(this, 316, 1096, '겨울 축제', 15, 0xbbdefb, true, true).setOrigin(0, 0.5));
+    this.A(text(this, 360, 1120, `${endDay.getUTCMonth() + 1}월 ${endDay.getUTCDate()}일까지`, 14, 0xbbdefb, true, true).setOrigin(0.5));
     if (!active) {
       const msg = now < start ? `${fmtKst(start)}에 시작합니다` : '이벤트가 끝났습니다. 받은 보상은 그대로 남아 있어요.';
       this.A(this.add.text(360, 560, msg, { fontFamily: FONT, fontSize: '30px', color: '#e3f2fd', align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5));
@@ -266,7 +280,8 @@ export class EventScene extends Phaser.Scene {
     const x1 = 642;
     const max = EV.milestones[EV.milestones.length - 1].spins;
     const xAt = (n: number) => x0 + ((x1 - x0) * Math.min(n, max)) / max;
-    this.A(this.add.text(360, 852, '❄ 룰렛 누적 보상', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#e3f2fd' }).setOrigin(0.5));
+    this.A(glyph(this, 250, 852, 'ic-snowflake', 26, ''));
+    this.A(this.add.text(360, 852, '룰렛 누적 보상', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#e3f2fd' }).setOrigin(0.5));
     const g = this.A(this.add.graphics());
     // 고드름(막대 아래)
     g.fillStyle(0xbfe6ff, 0.85);
@@ -482,12 +497,10 @@ export class EventScene extends Phaser.Scene {
     this.A(text(this, 36, top + 22, '눈 덮인 마을 어드벤트', TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
     this.A(text(this, 684, top + 22, `${days}일 중 ${n}일`, TYPE.caption, COLOR.text, true, true).setOrigin(1, 0.5));
     for (let day = 1; day <= days; day++) {
-      const i = day - 1;
-      // 22일 = 4줄(7·7·7·1). 마지막 1칸(12/31)은 가운데 큰 창문
-      const last = day === days && days % 7 === 1;
-      const x = last ? 360 : 66 + (i % 7) * 98;
-      const y = 404 + Math.floor(i / 7) * 130;
-      const W = last ? 96 : 80;
+      // 마지막 날은 배열 마지막 칸(광장 가운데 큰 창문), 나머지는 앞에서부터
+      const spot = day === days ? ADVENT_SPOTS[ADVENT_SPOTS.length - 1] : ADVENT_SPOTS[day - 1];
+      if (!spot || (day < days && day >= ADVENT_SPOTS.length)) continue;
+      const [x, y, W] = spot;
       const got = st.attendance.includes(attendanceDate(day));
       const today = day === todayN;
       const missed = day < todayN && !got;
@@ -496,13 +509,17 @@ export class EventScene extends Phaser.Scene {
         this.tweens.add({ targets: glow, alpha: 0.08, scale: 1.15, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       }
       const win = this.A(glyph(this, x, y, got ? 'advent-window-open' : 'advent-window-closed', W, got ? '▢' : '▣'));
-      if (missed) win.setAlpha(0.45);
+      if (missed) {
+        // 놓친 날: 닫힌 창문을 어둡게 + 작은 자물쇠(받은 날의 열린 창문과 확실히 구분)
+        if (win instanceof Phaser.GameObjects.Image) win.setTint(0x8a8fa3);
+        this.A(glyph(this, x + W * 0.32, y + W * 0.3, 'ic-lock', Math.max(26, W * 0.42), '잠김'));
+      }
       if (got && day === this.openNow && win instanceof Phaser.GameObjects.Image) this.openWindow(win, x, y);
       this.A(text(this, x, y - W / 2 - 12, `${attendanceDate(day).slice(5).replace('-', '/')}`, 16, today ? COLOR.gold : COLOR.text, true, true).setOrigin(0.5));
       this.rubyRow(x, y + W / 2 + 14, attendanceReward(day), 17, missed ? '#9e9e9e' : '#ffffff');
     }
     this.openNow = 0;
-    this.A(text(this, 360, 906, '22일 모두 오면 루비 5,650\n그날 와야 그날 창문이 열려요', 17, COLOR.text, true, true).setOrigin(0.5).setAlign('center'));
+    this.A(text(this, 360, 906, '모두 열면 루비 5,650\n그날 와야 그날 창문이 열려요', 17, COLOR.text, true, true).setOrigin(0.5).setAlign('center'));
     const b = this.keep(button(this, 360, 990, 440, 90, done ? '오늘 출석 완료' : `출석하고 ${attendanceReward(todayN)} 받기`, () => {
       const r = Progress.attend(gameNow());
       if (r.ok) {

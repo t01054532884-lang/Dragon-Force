@@ -10,7 +10,8 @@ export const EN: Record<string, string> = {
   "오늘 도장 찍기": "Stamp Today",
   // 1.1.0 눈 덮인 마을 어드벤트(크리스마스 출석)
   "눈 덮인 마을 어드벤트": "Snowy Village Advent",
-  "22일 모두 오면 루비 5,650\n그날 와야 그날 창문이 열려요": "Visit all 22 days for 5,650 Rubies\nEach window opens only on its own day",
+  "{0}월 {1}일까지": "Until {0}/{1}",
+  "모두 열면 루비 5,650\n그날 와야 그날 창문이 열려요": "Open them all for 5,650 Rubies\nEach window opens only on its own day",
  "총 획득({0})": "Total ({0})",
  "카드 +{0}장  ·  보유 {1}G": "Cards +{0}  ·  Owned {1}G",
  "행동력 구매": "Buy Energy",
@@ -239,7 +240,7 @@ export const EN: Record<string, string> = {
  "행동력이 부족해요 (필요 {0} · 현재 {1}){2}": "Not enough Energy (need {0} · have {1}){2}",
  "행동력이 부족해요 (필요 {0} · 현재 {1}){2}\n선물함에 받을 행동력이 있는지 확인해 보세요": "Not enough Energy (need {0} · have {1}){2}\nCheck your Mailbox for Energy to claim",
  "행동력이 부족해요 (필요 {0} · 현재 {1}){2} 선물함에 받을 행동력이 있는지 확인해 보세요": "Not enough Energy (need {0} · have {1}){2} Check your Mailbox for Energy to claim",
- "❄ 룰렛 누적 보상": "❄ Roulette Milestone Rewards",
+ "룰렛 누적 보상": "Roulette Milestone Rewards",
  "가까운 적에게 얼음 파편 ({0}), 맞으면 {1} 느려짐": "Ice shards at nearby enemies ({0}), slows by {1} on hit",
  "가득": "Full",
  "가시": "Thorns",
