@@ -131,11 +131,11 @@ export const UPGRADES: Upgrade[] = [
     stat: (lv) => ({ 피해: pct(SKILL.breath.coef(lv)), 범위: m1(SKILL.breath.range(lv)), 각도: `${Math.round(SKILL.breath.angle(lv))}°`, 공격: SKILL.breath.extraBurst(lv) ? '2회' : '1회', 화상: SKILL.breath.burn(lv) ? '있음' : '없음' }),
     describe: (lv) =>
       [
-        `${sec(SKILL.breath.interval())}마다 앞쪽 부채꼴 화염 (${pct(SKILL.breath.coef(1))})`,
+        `${sec(SKILL.breath.interval())}마다 앞쪽으로 화염, 피해 ${pct(SKILL.breath.coef(1))}`,
         '피해량 +20%',
-        '범위·각도 +20%',
-        '추가 화염 공격 (0.3초 뒤 한 번 더)',
-        '화상 부여 (초당 공격력 20%, 3초, 최대 3중첩)',
+        '범위와 각도 +20%',
+        '0.3초 뒤 화염 한 번 더',
+        '화상, 3초 동안 초당 공격력 20%, 3번까지 겹침',
       ][lv - 1],
   },
   {
@@ -143,7 +143,7 @@ export const UPGRADES: Upgrade[] = [
     stat: (lv) => ({ 투사체: `${SKILL.ice.count(lv)}개`, 피해: pct(SKILL.ice.coef(lv)), 둔화: pct(SKILL.ice.slow(lv)) }),
     describe: (lv) =>
       lv === 1
-        ? `가까운 적에게 얼음 파편 (${pct(SKILL.ice.coef(1))}), 맞으면 ${pct(SKILL.ice.slow(1))} 느려짐`
+        ? `가까운 적에게 얼음 파편, 피해 ${pct(SKILL.ice.coef(1))}, 맞으면 ${pct(SKILL.ice.slow(1))} 느려짐`
         : `파편 ${SKILL.ice.count(lv)}개, 피해 ${pct(SKILL.ice.coef(lv))}, 둔화 ${pct(SKILL.ice.slow(lv))}`,
   },
   {
@@ -151,7 +151,7 @@ export const UPGRADES: Upgrade[] = [
     stat: (lv) => ({ 연쇄: `${SKILL.lightning.chains(lv)}마리`, 피해: pct(SKILL.lightning.coef(lv)), 간격: sec(SKILL.lightning.interval(lv)) }),
     describe: (lv) =>
       lv === 1
-        ? `적 ${SKILL.lightning.chains(1)}마리 사이를 튀는 번개 (${pct(SKILL.lightning.coef(1))})`
+        ? `적 ${SKILL.lightning.chains(1)}마리 사이를 튀는 번개, 피해 ${pct(SKILL.lightning.coef(1))}`
         : `${SKILL.lightning.chains(lv)}마리 연쇄, 피해 ${pct(SKILL.lightning.coef(lv))}`,
   },
   {
@@ -159,7 +159,7 @@ export const UPGRADES: Upgrade[] = [
     stat: (lv) => ({ 운석: `${SKILL.meteor.count(lv)}개`, 피해: pct(SKILL.meteor.coef(lv)), 범위: m1(SKILL.meteor.radius(lv)), 간격: sec(SKILL.meteor.interval(lv)) }),
     describe: (lv) =>
       lv === 1
-        ? `${sec(SKILL.meteor.interval(1))}마다 적 밀집 지점에 운석 (${pct(SKILL.meteor.coef(1))})`
+        ? `${sec(SKILL.meteor.interval(1))}마다 적이 몰린 곳에 운석, 피해 ${pct(SKILL.meteor.coef(1))}`
         : `운석 ${SKILL.meteor.count(lv)}개, 피해 ${pct(SKILL.meteor.coef(lv))}, 간격 ${sec(SKILL.meteor.interval(lv))}`,
   },
   {
@@ -167,7 +167,7 @@ export const UPGRADES: Upgrade[] = [
     stat: (lv) => ({ 보주: `${SKILL.orb.count(lv)}개`, 피해: pct(SKILL.orb.coef(lv)), 회전: `${SKILL.orb.spin(lv).toFixed(1)}` }),
     describe: (lv) =>
       lv === 1
-        ? `주위를 도는 보주 1개 (닿은 적 ${pct(SKILL.orb.coef(1))})`
+        ? `주위를 도는 보주 1개, 닿으면 피해 ${pct(SKILL.orb.coef(1))}`
         : `보주 ${SKILL.orb.count(lv)}개, 피해 ${pct(SKILL.orb.coef(lv))}, 더 빠르게 회전`,
   },
   {
@@ -175,19 +175,19 @@ export const UPGRADES: Upgrade[] = [
     stat: (lv) => ({ 피해: pct(SKILL.wind.coef(lv)), 범위: m1(SKILL.wind.radius(lv)), 간격: sec(SKILL.wind.interval(lv)) }),
     describe: (lv) =>
       lv === 1
-        ? `${sec(SKILL.wind.interval(1))}마다 주변 회오리, 적을 밀쳐냄 (${pct(SKILL.wind.coef(1))})`
-        : `피해 ${pct(SKILL.wind.coef(lv))}, 범위·밀쳐내기 증가, 간격 ${sec(SKILL.wind.interval(lv))}`,
+        ? `${sec(SKILL.wind.interval(1))}마다 주변 회오리로 적을 밀쳐냄, 피해 ${pct(SKILL.wind.coef(1))}`
+        : `피해 ${pct(SKILL.wind.coef(lv))}, 범위와 밀쳐내기 증가, 간격 ${sec(SKILL.wind.interval(lv))}`,
   },
 
   // ───────── 1.0.5 전투 스킬 10종(기획팀 v0.3, src/data/skills10.ts) ─────────
   ...NEW_ACTIVES,
 
   // ───────── 패시브 8종 (기획서 v0.1 5장: 최대 레벨 효과를 5레벨로 나눔) ─────────
-  { id: 'heart', kind: 'passive', icon: '❤️', name: '용의 심장', maxLevel: 5, tags: ['생존'], stat: passiveStat('최대 HP', 10, ''), describe: () => '최대 HP +10% (늘어난 만큼 회복)', apply: (s) => (s.maxHp += 10) },
+  { id: 'heart', kind: 'passive', icon: '❤️', name: '용의 심장', maxLevel: 5, tags: ['생존'], stat: passiveStat('최대 HP', 10, ''), describe: () => '최대 HP +10%, 늘어난 만큼 회복', apply: (s) => (s.maxHp += 10) },
   { id: 'scale', kind: 'passive', icon: '🛡️', name: '용의 비늘', maxLevel: 5, tags: ['생존'], stat: passiveStat('받는 피해', 4, '%', '−'), describe: () => '받는 피해 −4%', apply: (s) => (s.damageTaken -= 0.04) },
-  { id: 'amp', kind: 'passive', icon: '🔮', name: '마력 증폭', maxLevel: 5, tags: ['액티브 강화'], stat: passiveStat('스킬 피해', 8, '%'), describe: () => '액티브 스킬 피해 +8% (기본공격 제외)', apply: (s) => (s.skillDamageMult += 0.08) },
-  { id: 'clock', kind: 'passive', icon: '⏳', name: '고대의 시계', maxLevel: 5, tags: ['액티브 강화'], stat: passiveStat('재사용 대기', 5, '%', '−'), describe: () => '액티브 재사용 대기시간 −5% (기본공격 제외)', apply: (s) => (s.cooldownMult -= 0.05) },
-  { id: 'eye', kind: 'passive', icon: '👁️', name: '용의 눈', maxLevel: 5, tags: ['치명'], stat: passiveStat('치명타 확률', 3, '%'), describe: () => '치명타 확률 +3% (치명타 피해 150%)', apply: (s) => (s.critChance += 0.03) },
+  { id: 'amp', kind: 'passive', icon: '🔮', name: '마력 증폭', maxLevel: 5, tags: ['액티브 강화'], stat: passiveStat('스킬 피해', 8, '%'), describe: () => '스킬 피해 +8%, 기본 공격은 빼고', apply: (s) => (s.skillDamageMult += 0.08) },
+  { id: 'clock', kind: 'passive', icon: '⏳', name: '고대의 시계', maxLevel: 5, tags: ['액티브 강화'], stat: passiveStat('재사용 대기', 5, '%', '−'), describe: () => '스킬 재사용 대기 −5%, 기본 공격은 빼고', apply: (s) => (s.cooldownMult -= 0.05) },
+  { id: 'eye', kind: 'passive', icon: '👁️', name: '용의 눈', maxLevel: 5, tags: ['치명'], stat: passiveStat('치명타 확률', 3, '%'), describe: () => '치명타 확률 +3%, 치명타는 150% 피해', apply: (s) => (s.critChance += 0.03) },
   { id: 'wings', kind: 'passive', icon: '🪽', name: '폭풍의 날개', maxLevel: 5, tags: ['이동'], stat: passiveStat('이동 속도', 5, '%'), describe: () => '이동 속도 +5%', apply: (s) => (s.speed += 260 * 0.05) },
   { id: 'reach', kind: 'passive', icon: '🌀', name: '마력 확장', maxLevel: 5, tags: ['범위'], stat: passiveStat('공격 범위', 6, '%'), describe: () => '공격 범위 +6%', apply: (s) => (s.areaMult += 0.06) },
   { id: 'greed', kind: 'passive', icon: '💎', name: '탐욕의 보석', maxLevel: 5, tags: ['성장'], stat: passiveStat('경험치', 6, '%'), describe: () => '경험치 획득량 +6%', apply: (s) => (s.xpMult += 0.06) },
@@ -378,7 +378,7 @@ export function synergyWith(u: Upgrade, levels: Map<string, number>): string | n
 export function compareText(u: Upgrade, nextLevel: number): string {
   if (!u.stat) return '';
   const after = u.stat(nextLevel);
-  if (nextLevel <= 1) return Object.entries(after).slice(0, 3).map(([k, v]) => `${k} ${v}`).join(' · ');
+  if (nextLevel <= 1) return Object.entries(after).slice(0, 3).map(([k, v]) => `${k} ${v}`).join(', ');
   const before = u.stat(nextLevel - 1);
-  return Object.keys(after).filter((k) => before[k] !== after[k]).map((k) => `${k} ${before[k] ?? '—'} → ${after[k]}`).join(' · ');
+  return Object.keys(after).filter((k) => before[k] !== after[k]).map((k) => `${k} ${before[k] ?? '없음'} → ${after[k]}`).join(', ');
 }

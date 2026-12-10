@@ -119,9 +119,9 @@ export interface BoxDef {
 }
 export const BOXES: Record<BoxId, BoxDef> = {
   // 종합 개선 기획서 v1.1(2026-11-21): 150/1,350 → 250/2,200(10회 12% 할인). 제작자 확정 — 이벤트 루비가 많아 초반 영향은 괜찮음
-  dragon: { name: '드래곤·스킬 상자', desc: '정수·조각·카드', price1: 250, price10: 2200, color: 0x6a3fb5 },
-  equipment: { name: '장비 상자', desc: '발톱 장식·비늘 갑주·목걸이·반지', price1: 100, price10: 900, color: 0x2e7d6a },
-  rune: { name: '룬 상자', desc: '룬 조각(15종)', price1: 100, price10: 900, color: 0x3b5bd6 }, // v1.2 제안가
+  dragon: { name: '드래곤·스킬 상자', desc: '정수, 조각, 스킬 카드', price1: 250, price10: 2200, color: 0x6a3fb5 },
+  equipment: { name: '장비 상자', desc: '발톱 장식, 비늘 갑주, 목걸이, 반지', price1: 100, price10: 900, color: 0x2e7d6a },
+  rune: { name: '룬 상자', desc: '룬 조각 15종', price1: 100, price10: 900, color: 0x3b5bd6 }, // v1.2 제안가
 };
 
 /** 드래곤·스킬 상자 1차 추첨(원문): 카드 40 · 조각 25 · 정수 15 · 특수 스킬 조각 20 */
@@ -161,9 +161,9 @@ export const ACHIEVEMENTS = [
   { id: 'kills-10000', text: '마수 누적 10,000마리 처치', rubies: 750 },
   { id: 'collector-3', text: '드래곤 3종 보유', rubies: 300 },
   // 1.0.7 천공 균열 지대(기획서 v0.3 4-5 "21~30 업적은 새로"): 쉬움 21~30단계를 모두 클리어. 루비는 AI 1차안
-  { id: 'rift-easy', text: '천공 균열 지대 정복(쉬움 21~30단계)', rubies: 500 },
+  { id: 'rift-easy', text: '쉬움 21~30단계 천공 균열 지대 정복', rubies: 500 },
   // 1.0.9 태엽 성채(31-35 기획서 4절): 쉬움 31~35 모두 클리어
-  { id: 'clock-easy', text: '태엽 성채 정복(쉬움 31~35단계)', rubies: 300 },
+  { id: 'clock-easy', text: '쉬움 31~35단계 태엽 성채 정복', rubies: 300 },
 ];
 
 // ───────── 주기 보상 (원문 5장 예시 + AI 1차안 수량, 초기화는 제작자 임시: KST 자정·월요일·매월 1일) ─────────
@@ -195,12 +195,12 @@ export interface MissionDef {
 }
 export const MISSIONS: MissionDef[] = [
   // 2026-11-21 상시 활동 점수(src/data/activity.ts): 일일 미션 5개, 하나 받을 때마다 활동 점수 20(하루 100)
-  { id: 'd-sortie', period: 'daily', text: '전투 1회 출격(30초 이상)', metric: 'sorties', goal: 1, reward: {} },
+  { id: 'd-sortie', period: 'daily', text: '30초 넘게 전투 1번 하기', metric: 'sorties', goal: 1, reward: {} },
   { id: 'd-clear', period: 'daily', text: '스테이지 1회 클리어', metric: 'clears', goal: 1, reward: { pickCards: 1 } },
   // 2026-11-20: 몬스터 수 −30%·판 길이 단축(1단계 클리어 판 처치 약 340~530마리) → 일일 처치 목표 1,000 → 300(약 한 판)
   { id: 'd-kills', period: 'daily', text: '몬스터 300마리 처치', metric: 'normalKills', goal: 300, reward: { gold: 300 } },
   { id: 'd-elite', period: 'daily', text: '엘리트 3마리 처치', metric: 'eliteKills', goal: 3, reward: {} },
-  { id: 'd-growth', period: 'daily', text: '강화 1회(연구소·드래곤·룬·장비)', metric: 'growth', goal: 1, reward: {} },
+  { id: 'd-growth', period: 'daily', text: '연구소, 드래곤, 룬, 장비 중 아무거나 1번 강화', metric: 'growth', goal: 1, reward: {} },
   { id: 'w-clear', period: 'weekly', text: '스테이지 10회 클리어', metric: 'clears', goal: 10, reward: { pickCards: 5 } },
   { id: 'w-elite', period: 'weekly', text: '엘리트 15마리 처치', metric: 'eliteKills', goal: 15, reward: { randomFragments: 10 } },
   // 1.0.9 던전(기획서 v0.3 8절, 임시): 종류 상관없이 입장(연습 판 제외) — 수치는 src/data/dungeons.ts DUNGEON_MISSION

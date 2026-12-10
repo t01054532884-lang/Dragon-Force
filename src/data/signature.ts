@@ -68,33 +68,33 @@ export const SIGNATURE_RULES = {
 const R = SIGNATURE_RULES;
 const CD = R.cooldownMs;
 export const SIGNATURES: Record<DragonId, SignatureDef> = {
-  red: { name: '화염 폭풍', icon: '🔥', text: '주변 광역 화염 피해', detail: `광역: 주변 5m, 적마다 DPS×${R.aoePerTargetSec}초(합계 최대 ${R.aoeTotalCapSec}초) + 화상`, kind: 'aoe', cooldownMs: CD, radius: 5 * M, burn: true, color: 0xff5a3d },
-  blue: { name: '얼음 감옥', icon: '🧊', text: '주변 둔화·일반 적 빙결', detail: `광역: 주변 5.6m, 적마다 DPS×${R.aoePerTargetSec}초 + 일반 적 2.5초 빙결·50% 둔화 4초`, kind: 'aoe', cooldownMs: CD, radius: 5.6 * M, freezeMs: 2500, slow: { ratio: 0.5, ms: 4000 }, color: 0x9be7ff },
-  yellow: { name: '천둥 폭발', icon: '⚡', text: '범위 내 연쇄 전격', detail: `광역: 주변 6.2m, 적마다 DPS×${R.aoePerTargetSec}초 + 감전 3초`, kind: 'aoe', cooldownMs: CD, radius: 6.2 * M, shock: true, color: 0xfff176 },
-  green: { name: '독의 영역', icon: '☠', text: '일정 시간 독구름 생성', detail: `지속 피해: 드래곤을 따라다니는 4.4m 독구름 5초, 머문 적마다 총 DPS×${R.dotSec}초 + 중독`, kind: 'dot', cooldownMs: CD, radius: 4.4 * M, durationMs: R.dotMs, ticks: 10, poison: true, color: 0x8bc34a },
-  white: { name: '신성한 가호', icon: '✚', text: 'HP 회복·짧은 피해 감소', detail: `회복: 최대 HP ${R.heal * 100}% 회복 + ${R.healGuardMs / 1000}초 동안 받는 피해 −${R.healGuardReduce * 100}% + 주변 3m 밀쳐냄`, kind: 'heal', cooldownMs: CD, radius: 3 * M, knock: 420, color: 0xfff3c4 },
-  black: { name: '암흑 폭발', icon: '🌑', text: '전방 관통 광역 공격', detail: `광역: 적이 가장 많은 방향으로 12m·폭 4.5m 관통, 적마다 DPS×${R.aoePerTargetSec}초(합계 최대 ${R.aoeTotalCapSec}초)`, kind: 'beam', cooldownMs: CD, length: 12 * M, width: 2.25 * M, color: 0x7e57c2 },
-  stone: { name: '대지의 수호', icon: '🪨', text: '일시적 피해 감소', detail: `방어: ${R.guardMs / 1000}초 동안 받는 피해 −${R.guardReduce * 100}% + 주변 4m 밀쳐내며 적마다 DPS×${R.guardHitSec}초`, kind: 'guard', cooldownMs: CD, radius: 4 * M, knock: 600, color: 0xb08d57 },
-  wind: { name: '폭풍의 질주', icon: '🌪️', text: '이동속도 강화·주변 공격', detail: `이동 강화: ${R.moveMs / 1000}초 동안 이동속도 +${R.moveBoost * 100}% + 주변 3.2m 회오리(적마다 총 DPS×${R.moveWeakSec}초)`, kind: 'move', cooldownMs: CD, radius: 3.2 * M, durationMs: R.moveMs, ticks: 12, color: 0xb2fff0 },
-  water: { name: '해일', icon: '🌊', text: '전방 넓은 파도 공격', detail: `광역: 적이 가장 많은 방향으로 8.5m·폭 7.6m, 적마다 DPS×${R.aoePerTargetSec}초 + 밀쳐냄·40% 둔화 3초`, kind: 'beam', cooldownMs: CD, length: 8.5 * M, width: 3.8 * M, knock: 520, slow: { ratio: 0.4, ms: 3000 }, color: 0x4fc3f7 },
+  red: { name: '화염 폭풍', icon: '🔥', text: '주변 광역 화염 피해', detail: `주변 5m 적마다 초당 피해 ${R.aoePerTargetSec}초치, 모두 합쳐 최대 ${R.aoeTotalCapSec}초치, 화상까지`, kind: 'aoe', cooldownMs: CD, radius: 5 * M, burn: true, color: 0xff5a3d },
+  blue: { name: '얼음 감옥', icon: '🧊', text: '주변을 느리게, 일반 적은 얼림', detail: `주변 5.6m 적마다 초당 피해 ${R.aoePerTargetSec}초치, 일반 적은 2.5초 얼고 4초 동안 50% 느려짐`, kind: 'aoe', cooldownMs: CD, radius: 5.6 * M, freezeMs: 2500, slow: { ratio: 0.5, ms: 4000 }, color: 0x9be7ff },
+  yellow: { name: '천둥 폭발', icon: '⚡', text: '범위 내 연쇄 전격', detail: `주변 6.2m 적마다 초당 피해 ${R.aoePerTargetSec}초치, 3초 감전`, kind: 'aoe', cooldownMs: CD, radius: 6.2 * M, shock: true, color: 0xfff176 },
+  green: { name: '독의 영역', icon: '☠', text: '일정 시간 독구름 생성', detail: `드래곤을 따라다니는 4.4m 독구름 5초, 머문 적마다 초당 피해 ${R.dotSec}초치, 중독까지`, kind: 'dot', cooldownMs: CD, radius: 4.4 * M, durationMs: R.dotMs, ticks: 10, poison: true, color: 0x8bc34a },
+  white: { name: '신성한 가호', icon: '✚', text: 'HP 회복, 잠깐 받는 피해 감소', detail: `최대 HP ${R.heal * 100}% 회복, ${R.healGuardMs / 1000}초 동안 받는 피해 −${R.healGuardReduce * 100}%, 주변 3m 밀쳐냄`, kind: 'heal', cooldownMs: CD, radius: 3 * M, knock: 420, color: 0xfff3c4 },
+  black: { name: '암흑 폭발', icon: '🌑', text: '전방 관통 광역 공격', detail: `적이 가장 많은 쪽으로 길이 12m 폭 4.5m 관통, 적마다 초당 피해 ${R.aoePerTargetSec}초치, 모두 합쳐 최대 ${R.aoeTotalCapSec}초치`, kind: 'beam', cooldownMs: CD, length: 12 * M, width: 2.25 * M, color: 0x7e57c2 },
+  stone: { name: '대지의 수호', icon: '🪨', text: '일시적 피해 감소', detail: `${R.guardMs / 1000}초 동안 받는 피해 −${R.guardReduce * 100}%, 주변 4m 밀쳐내며 적마다 초당 피해 ${R.guardHitSec}초치`, kind: 'guard', cooldownMs: CD, radius: 4 * M, knock: 600, color: 0xb08d57 },
+  wind: { name: '폭풍의 질주', icon: '🌪️', text: '빨리 달리며 주변 공격', detail: `${R.moveMs / 1000}초 동안 이동 속도 +${R.moveBoost * 100}%, 주변 3.2m 회오리가 적마다 초당 피해 ${R.moveWeakSec}초치`, kind: 'move', cooldownMs: CD, radius: 3.2 * M, durationMs: R.moveMs, ticks: 12, color: 0xb2fff0 },
+  water: { name: '해일', icon: '🌊', text: '전방 넓은 파도 공격', detail: `적이 가장 많은 쪽으로 길이 8.5m 폭 7.6m 파도, 적마다 초당 피해 ${R.aoePerTargetSec}초치, 밀쳐내고 3초 동안 40% 느리게`, kind: 'beam', cooldownMs: CD, length: 8.5 * M, width: 3.8 * M, knock: 520, slow: { ratio: 0.4, ms: 3000 }, color: 0x4fc3f7 },
   // 신규 1묶음(2026-11-22, AI 1차안 — docs/NEW_DRAGONS_SKILLS.md): 같은 예산 규칙(지속형 DPS×5초 · 단일형 DPS×9초 · 광역 총 24초)
-  sand: { name: '모래 늪', icon: '🏜️', text: '주변에 모래 늪', detail: `지속: 주변 5m 모래 늪 6초, 안의 적 50% 둔화·약화(공격 피해 −20%) + 머문 적마다 총 DPS×${R.dotSec}초`, kind: 'dot', cooldownMs: CD, radius: 5 * M, durationMs: 6000, slow: { ratio: 0.5, ms: 700 }, weaken: { ratio: 0.2, ms: 1000 }, color: 0xd8b27a },
-  steel: { name: '칼날비', icon: '⚔️', text: '하늘에서 강철 검이 떨어짐', detail: `단일+범위: 1.5초 동안 검 12자루가 적이 많은 곳에 떨어짐(처음 3자루는 엘리트·보스 우선), 자루마다 1.2m, 합계 DPS×${R.singleSec}초`, kind: 'single', cooldownMs: CD, durationMs: 1500, radius: 10 * M, color: 0xc9d0d6 },
-  bloom: { name: '가시 정원', icon: '🌸', text: '가시 꽃이 다가온 적을 붙잡음', detail: '함정: 주변 4곳에 가시 꽃 8초, 다가온 적 속박 1.5초 + 피해(꽃마다 최대 3번, 한 번에 DPS×2초)', kind: 'aoe', cooldownMs: CD, radius: 2.6 * M, durationMs: 8000, root: 1500, color: 0xf48fb1 },
-  howl: { name: '용의 포효', icon: '🐉', text: '사방으로 퍼지는 포효 3겹', detail: `광역: 주변 5.2m 음파 3겹, 적마다 DPS×${R.aoePerTargetSec}초(3겹 합) + 일반 적 1.5초 기절·밀쳐냄, 엘리트·보스 30% 둔화 3초`, kind: 'aoe', cooldownMs: CD, radius: 5.2 * M, stunMs: 1500, knock: 480, slow: { ratio: 0.3, ms: 3000 }, color: 0x8fa8ff },
-  crimson: { name: '진홍의 갈증', icon: '🩸', text: '주변 베기 + 준 피해만큼 회복', detail: `광역: 주변 4.5m, 적마다 DPS×${R.aoePerTargetSec}초 + 준 피해의 10% 회복(최대 HP 25%까지)`, kind: 'aoe', cooldownMs: CD, radius: 4.5 * M, color: 0xc2185b },
-  mirror: { name: '만화경', icon: '🪞', text: '거울 분신 3개가 함께 쏨', detail: `단일: 6초 동안 거울 분신 3개가 0.5초마다 가까운 적을 쏨(엘리트·보스 우선), 합계 DPS×${R.singleSec}초`, kind: 'single', cooldownMs: CD, durationMs: 6000, radius: 10 * M, color: 0x9be7ff },
+  sand: { name: '모래 늪', icon: '🏜️', text: '주변에 모래 늪', detail: `주변 5m 모래 늪 6초, 안의 적은 50% 느려지고 주는 피해 −20%, 머문 적마다 초당 피해 ${R.dotSec}초치`, kind: 'dot', cooldownMs: CD, radius: 5 * M, durationMs: 6000, slow: { ratio: 0.5, ms: 700 }, weaken: { ratio: 0.2, ms: 1000 }, color: 0xd8b27a },
+  steel: { name: '칼날비', icon: '⚔️', text: '하늘에서 강철 검이 떨어짐', detail: `1.5초 동안 검 12자루가 적이 많은 곳에 떨어짐, 처음 3자루는 엘리트와 보스 먼저, 자루마다 1.2m, 모두 합쳐 초당 피해 ${R.singleSec}초치`, kind: 'single', cooldownMs: CD, durationMs: 1500, radius: 10 * M, color: 0xc9d0d6 },
+  bloom: { name: '가시 정원', icon: '🌸', text: '가시 꽃이 다가온 적을 붙잡음', detail: '주변 4곳에 가시 꽃 8초, 다가온 적을 1.5초 묶고 꽃마다 3번까지 초당 피해 2초치', kind: 'aoe', cooldownMs: CD, radius: 2.6 * M, durationMs: 8000, root: 1500, color: 0xf48fb1 },
+  howl: { name: '용의 포효', icon: '🐉', text: '사방으로 퍼지는 포효 3겹', detail: `주변 5.2m 음파 3겹, 적마다 3겹 합쳐 초당 피해 ${R.aoePerTargetSec}초치, 일반 적은 1.5초 기절하고 밀려남, 엘리트와 보스는 3초 동안 30% 느리게`, kind: 'aoe', cooldownMs: CD, radius: 5.2 * M, stunMs: 1500, knock: 480, slow: { ratio: 0.3, ms: 3000 }, color: 0x8fa8ff },
+  crimson: { name: '진홍의 갈증', icon: '🩸', text: '주변 베기 + 준 피해만큼 회복', detail: `주변 4.5m 적마다 초당 피해 ${R.aoePerTargetSec}초치, 준 피해의 10% 회복, 최대 HP 25%까지`, kind: 'aoe', cooldownMs: CD, radius: 4.5 * M, color: 0xc2185b },
+  mirror: { name: '만화경', icon: '🪞', text: '거울 분신 3개가 함께 쏨', detail: `6초 동안 거울 분신 3개가 0.5초마다 가까운 적을 쏨, 엘리트와 보스 먼저, 모두 합쳐 초당 피해 ${R.singleSec}초치`, kind: 'single', cooldownMs: CD, durationMs: 6000, radius: 10 * M, color: 0x9be7ff },
   // 신규 3묶음(전설): 60초 전용 스킬 대신 기본 공격 N회마다 자동 발동하는 고유 공격(제작자 결정 2026-11-22)
-  chrono: { name: '시계 폭탄', icon: '⏰', text: '기본 공격 5회마다 시계를 던져 3초 뒤 폭발', detail: '자동: 기본 공격 5회마다 적이 많은 곳에 시계 폭탄 → 3초 뒤 2.6m 폭발, 적마다 DPS×2.5초', kind: 'counter', cooldownMs: 0, every: 5, radius: 2.6 * M, durationMs: 3000, perTargetSec: 2.5, color: 0xe0a14a },
-  void: { name: '중력 붕괴', icon: '🕳️', text: '기본 공격 10회마다 블랙홀로 끌어당김', detail: '자동: 기본 공격 10회마다 적이 많은 곳에 3m 블랙홀 2.5초 — 일반 적을 가운데로 끌어당기며 적마다 총 DPS×4초(엘리트·보스는 끌리지 않음)', kind: 'counter', cooldownMs: 0, every: 10, radius: 3 * M, durationMs: 2500, perTargetSec: 4, color: 0x7c4dff },
+  chrono: { name: '시계 폭탄', icon: '⏰', text: '기본 공격 5회마다 시계를 던져 3초 뒤 폭발', detail: '기본 공격 5회마다 적이 많은 곳에 시계 폭탄, 3초 뒤 2.6m 폭발, 적마다 초당 피해 2.5초치', kind: 'counter', cooldownMs: 0, every: 5, radius: 2.6 * M, durationMs: 3000, perTargetSec: 2.5, color: 0xe0a14a },
+  void: { name: '중력 붕괴', icon: '🕳️', text: '기본 공격 10회마다 블랙홀로 끌어당김', detail: '기본 공격 10회마다 적이 많은 곳에 3m 블랙홀 2.5초, 일반 적을 가운데로 끌어당기며 적마다 초당 피해 4초치, 엘리트와 보스는 안 끌려옴', kind: 'counter', cooldownMs: 0, every: 10, radius: 3 * M, durationMs: 2500, perTargetSec: 4, color: 0x7c4dff },
   // 신규 4묶음(2026-11-27, 제작자 기획의 필살기를 전용 스킬 효과로 — 같은 예산 규칙)
-  gears: { name: '전술 포대', icon: '🛠️', text: '포탑 여러 대가 집중 포격', detail: `단일: 3초 동안 포탑 3대가 엘리트·보스 우선 집중 포격, 합계 DPS×${R.singleSec}초`, kind: 'single', cooldownMs: CD, durationMs: 3000, radius: 10 * M, color: 0xffb74d },
-  silva: { name: '세계수의 각성', icon: '🌳', text: '거대한 고목이 솟아 주변을 휩쓸고 파편을 흩뿌림', detail: `광역: 주변 5.5m, 적마다 DPS×${R.aoePerTargetSec}초 + 밀쳐냄 + 나무 파편이 범위 밖 적에게 튐`, kind: 'aoe', cooldownMs: CD, radius: 5.5 * M, knock: 420, color: 0x8bc34a },
-  forge: { name: '대지 강타', icon: '🔨', text: '망치로 바닥을 내리쳐 넓은 충격파', detail: `광역: 주변 5.8m 충격파, 적마다 DPS×${R.aoePerTargetSec}초 + 밀쳐냄`, kind: 'aoe', cooldownMs: CD, radius: 5.8 * M, knock: 520, color: 0xff7043 },
-  crystal: { name: '수정의 폭발', icon: '💠', text: '전방 넓은 범위에 거대한 수정 기둥', detail: `광역: 적이 가장 많은 방향으로 10m·폭 6m, 적마다 DPS×${R.aoePerTargetSec}초 + 30% 둔화 2초`, kind: 'beam', cooldownMs: CD, length: 10 * M, width: 3 * M, slow: { ratio: 0.3, ms: 2000 }, color: 0x4dd0e1 },
-  bahamut: { name: '용왕의 숨결', icon: '🐲', text: '전장을 가로지르는 브레스', detail: `광역: 적이 가장 많은 방향으로 16m·폭 6.4m, 적마다 DPS×${R.aoePerTargetSec}초 + 화상`, kind: 'beam', cooldownMs: CD, length: 16 * M, width: 3.2 * M, burn: true, color: 0xffd54f },
-  aurora: { name: '극광의 장막', icon: '🌌', text: '기본 공격 20회마다 바라보는 방향으로 극광이 휩쓺', detail: '자동: 기본 공격 20회마다 드래곤이 바라보는 방향 14m·폭 4.4m 극광 휩쓸기, 적마다 DPS×6초', kind: 'counter', cooldownMs: 0, every: 20, length: 14 * M, width: 2.2 * M, perTargetSec: 6, color: 0x7cf2c4 },
-  arcane: { name: '마력 폭주', icon: '🔮', text: '짧은 시간 추가 마력탄', detail: `단일: 4초 동안 마력탄 10발, 엘리트·보스 우선, 합계 DPS×${R.singleSec}초`, kind: 'single', cooldownMs: CD, durationMs: 4000, ticks: 10, radius: 11 * M, color: 0xb693ff },
+  gears: { name: '전술 포대', icon: '🛠️', text: '포탑 여러 대가 집중 포격', detail: `3초 동안 포탑 3대가 엘리트와 보스 먼저 집중 포격, 모두 합쳐 초당 피해 ${R.singleSec}초치`, kind: 'single', cooldownMs: CD, durationMs: 3000, radius: 10 * M, color: 0xffb74d },
+  silva: { name: '세계수의 각성', icon: '🌳', text: '거대한 고목이 솟아 주변을 휩쓸고 파편을 흩뿌림', detail: `주변 5.5m 적마다 초당 피해 ${R.aoePerTargetSec}초치, 밀쳐내고 나무 파편이 범위 밖 적에게도 튐`, kind: 'aoe', cooldownMs: CD, radius: 5.5 * M, knock: 420, color: 0x8bc34a },
+  forge: { name: '대지 강타', icon: '🔨', text: '망치로 바닥을 내리쳐 넓은 충격파', detail: `주변 5.8m 충격파, 적마다 초당 피해 ${R.aoePerTargetSec}초치, 밀쳐냄`, kind: 'aoe', cooldownMs: CD, radius: 5.8 * M, knock: 520, color: 0xff7043 },
+  crystal: { name: '수정의 폭발', icon: '💠', text: '전방 넓은 범위에 거대한 수정 기둥', detail: `적이 가장 많은 쪽으로 길이 10m 폭 6m, 적마다 초당 피해 ${R.aoePerTargetSec}초치, 2초 동안 30% 느리게`, kind: 'beam', cooldownMs: CD, length: 10 * M, width: 3 * M, slow: { ratio: 0.3, ms: 2000 }, color: 0x4dd0e1 },
+  bahamut: { name: '용왕의 숨결', icon: '🐲', text: '전장을 가로지르는 브레스', detail: `적이 가장 많은 쪽으로 길이 16m 폭 6.4m, 적마다 초당 피해 ${R.aoePerTargetSec}초치, 화상까지`, kind: 'beam', cooldownMs: CD, length: 16 * M, width: 3.2 * M, burn: true, color: 0xffd54f },
+  aurora: { name: '극광의 장막', icon: '🌌', text: '기본 공격 20회마다 바라보는 방향으로 극광이 휩쓺', detail: '기본 공격 20회마다 바라보는 쪽으로 길이 14m 폭 4.4m 극광, 적마다 초당 피해 6초치', kind: 'counter', cooldownMs: 0, every: 20, length: 14 * M, width: 2.2 * M, perTargetSec: 6, color: 0x7cf2c4 },
+  arcane: { name: '마력 폭주', icon: '🔮', text: '짧은 시간 추가 마력탄', detail: `4초 동안 마력탄 10발, 엘리트와 보스 먼저, 모두 합쳐 초당 피해 ${R.singleSec}초치`, kind: 'single', cooldownMs: CD, durationMs: 4000, ticks: 10, radius: 11 * M, color: 0xb693ff },
 };
 
 /**
@@ -129,11 +129,11 @@ export const ultCap = (rank: 'normal' | 'elite' | 'boss', maxHp: number): number
   rank === 'boss' ? maxHp * ULT_RULES.bossCapPct : rank === 'elite' ? maxHp * ULT_RULES.eliteCapPct : Infinity;
 /** 화면 설명: "필살기: 3초 연출 뒤 …" 한 줄 */
 export function ultSummary(id: DragonId): string {
-  return `연출 뒤 화면 안 일반 몬스터 모두 처치 · 엘리트·보스 피해 ×${ultMult(id)} · 재사용 ${ultCooldown(id) / 60_000}분`;
+  return `연출 뒤 화면 속 일반 몬스터는 모두 처치, 엘리트와 보스는 피해 ×${ultMult(id)}, 재사용 ${ultCooldown(id) / 60_000}분`;
 }
 /** 같이 나가는 원래 전용 스킬 효과 설명(전설 3종의 "자동: 기본 공격 N회마다" 표현은 뺌) */
 export function ultEffectText(id: DragonId): string {
-  return SIGNATURES[id].detail.replace(/^자동: 기본 공격 \d+회마다 /, '');
+  return SIGNATURES[id].detail.replace(/^(자동: )?기본 공격 \d+회마다 /, '');
 }
 /** 필살기 이름(시트 "180초 필살기" 1차안) */
 export const ULT_NAMES: Record<DragonId, string> = {
@@ -209,7 +209,7 @@ export function sigGrowthLines(id: DragonId, tier: number): Record<string, strin
   const m = (px: number) => `${((px * g.radius) / M).toFixed(1)}m`;
   const out: Record<string, string> = { 피해: `${Math.round(g.dmg * 100)}%` };
   if (d.radius) out['범위'] = m(d.radius);
-  if (d.length) out['길이·폭'] = `${m(d.length)} · ${m(d.width! * 2)}`;
+  if (d.length) out['길이와 폭'] = `${m(d.length)} × ${m(d.width! * 2)}`;
   if (d.kind === 'counter') out['발동'] = `기본 공격 ${d.every}회마다`;
   const label: Partial<Record<DragonId, string>> = { gears: '포격', silva: '나무 파편', forge: '충격파', crystal: '수정 기둥', bahamut: '브레스', yellow: '연쇄 번개', black: '암흑 빔', stone: '바위 파동', wind: '바람 칼날', water: '해일', arcane: '마력탄', steel: '강철 검', bloom: '가시 꽃', howl: '포효', mirror: '거울 분신' };
   const unit: Partial<Record<DragonId, string>> = { gears: '발', silva: '개', crystal: '줄', bahamut: '줄', yellow: '갈래', arcane: '개', wind: '개', steel: '자루', bloom: '송이', howl: '겹', mirror: '개' };

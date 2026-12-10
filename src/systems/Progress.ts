@@ -1413,7 +1413,7 @@ export function spinRoulette(p: PlayerProgress, now: number): Result<SpinResult>
   if (ms) {
     // 1.1.0 제작자: 누적 보상은 바로 넣지 않고 선물함으로(바로 들어오면 보기 어려움). 선물 id로 한 번만 — 이미 받은 구간(milestones)은 다시 안 감
     next = addGift(next, { id: rouletteMilestoneGiftId(ms.spins), kind: 'rubies', amount: ms.rubies, title: `룰렛 누적 ${ms.spins}회 보상`, source: '행운 룰렛', sender: 'system', createdAt: now, expiresAt: null }).progress;
-    if (ms.essence) next = addGift(next, { id: `${rouletteMilestoneGiftId(ms.spins)}:essence`, kind: 'epicEssence', amount: 1, title: `룰렛 누적 ${ms.spins}회 보상`, body: '영웅 드래곤 하나 — 없으면 해금, 있으면 조각', source: '행운 룰렛', sender: 'system', createdAt: now, expiresAt: null }).progress;
+    if (ms.essence) next = addGift(next, { id: `${rouletteMilestoneGiftId(ms.spins)}:essence`, kind: 'epicEssence', amount: 1, title: `룰렛 누적 ${ms.spins}회 보상`, body: '영웅 드래곤 하나, 없으면 해금 있으면 조각', source: '행운 룰렛', sender: 'system', createdAt: now, expiresAt: null }).progress;
     res.milestone = { spins: ms.spins, rubies: ms.rubies, toMailbox: true, ...(ms.essence ? { essenceRarity: ms.essence } : {}) };
   }
   next = setEvent(next, { ...st, spinsUsed: used, milestones: ms ? [...st.milestones, ms.spins] : st.milestones });
