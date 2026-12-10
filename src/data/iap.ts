@@ -210,8 +210,8 @@ export const TOSS_SKU: Record<string, string> = {
   ruby_pass_1: 'ait.0000107708.6fbec959.12f40f91cf.6206283145',
   skin_key_1: 'ait.0000107708.29b79965.4253983357.6206328927',
   // 1.1.0 열쇠 단계 가격: 토스 콘솔 등록 뒤 관리자팀이 sku를 채움(빈 칸이면 토스에서 그 단계를 못 삼 → 출시 전 필수)
-  skin_key_900: '',
-  skin_key_1900: '',
+  skin_key_900: 'ait.0000107708.920a4a83.57a59a03e7.6924193285',
+  skin_key_1900: 'ait.0000107708.b17ba7d8.9f9e42eaf6.6924231653',
   newdragon_pass_1: 'ait.0000107708.7286757c.861e0a5aac.6206432022',
   newdragon_bahamut_1: 'ait.0000107708.7fab1a67.c549fba8fa.6206376931',
 };
