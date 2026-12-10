@@ -29,6 +29,15 @@ const fmtKst = (t: number) => {
  * 8단계 v2.0 C: 공통 머리줄·리본(겨울 파랑)·하단 탭, 시안 형식 탭·버튼. 눈송이 배경은 유지.
  */
 const ADVENT_ART = ['advent-village', 'advent-window-closed', 'advent-window-open'];
+/** 1.1.0 그림 룰렛판(행운 룰렛): 테두리·칸 바탕 2·발톱 포인터·가운데 버튼. 이 화면에서만 읽고 나가면 내림 */
+const RL_ART = ['rl-wheel-rim', 'rl-slice-ice', 'rl-slice-snow', 'rl-pointer', 'rl-hub'];
+/** 테두리 그림(633×640) 안 원 중심·바깥 반지름(px)과 전구 23개 자리(각도°, 반지름px) — 그림에서 잰 값(위 용 장식·이음쇠 자리는 전구 없음) */
+const RIM = { w: 633, h: 640, cx: 316, cy: 326, outer: 313, inner: 238 };
+const RIM_BULBS: ReadonlyArray<readonly [number, number]> = [
+  [-177.4, 278], [-164.9, 280], [-152.7, 282], [-140.6, 283], [-121.5, 282], [-58.8, 280], [-39.5, 283], [-27.3, 282],
+  [-15.1, 279], [-2.5, 278], [10.0, 274], [22.7, 270], [35.2, 268], [53.1, 267], [65.4, 268], [77.5, 269], [89.9, 269],
+  [102.3, 268], [114.5, 268], [126.8, 267], [144.5, 267], [157.2, 270], [169.9, 274],
+];
 /**
  * 어드벤트 창문 자리(화면 좌표 x, y, 창문 너비). 마을 그림의 집 벽·지붕·탑·광장에 흩어 얹고,
  * 날짜는 왼쪽 아래 → 오른쪽 위로 이어진다. 마지막 칸은 광장 가운데 큰 창문.
@@ -49,7 +58,12 @@ export class EventScene extends Phaser.Scene {
   private frame!: ScreenFrame;
   /** 룰렛 판(돌리는 컨테이너)·화살표·멈춘 각도(다시 그려도 그 자리) */
   private wheel: Phaser.GameObjects.Container | null = null;
-  private pointer: Phaser.GameObjects.Triangle | null = null;
+  private pointer: Phaser.GameObjects.Image | Phaser.GameObjects.Triangle | null = null;
+  /** 테두리 전구 빛(돌 때 빨리 돌고, 멈추면 다 같이 깜빡) */
+  private bulbs: Phaser.GameObjects.Arc[] = [];
+  private bulbMode: 'idle' | 'spin' | 'win' = 'idle';
+  private bulbStep = 0;
+  private wheelR = 148;
   private wheelRot = 0;
   private fx: { destroy: () => void } | null = null;
   /** 돌리기 직전 누적 게이지(결과 창을 닫을 때까지 이 값으로 그림) */
@@ -66,6 +80,7 @@ export class EventScene extends Phaser.Scene {
 
   preload(): void {
     preloadArt(this);
+    if (eventActive(gameNow())) preloadKeys(this, RL_ART); // 그림 룰렛판(LAZY_ART, 이 화면에서만)
     if (attendanceActive(gameNow())) preloadKeys(this, ADVENT_ART); // 어드벤트 마을 그림은 출석 기간에만, 이 화면에서만(LAZY_ART)
   }
 
@@ -82,7 +97,7 @@ export class EventScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.fx?.destroy();
       this.fx = null;
-      ADVENT_ART.forEach((k) => this.textures.exists(k) && this.textures.remove(k)); // 화면을 나가면 내림(메뉴 메모리)
+      [...ADVENT_ART, ...RL_ART, 'rl-face'].forEach((k) => this.textures.exists(k) && this.textures.remove(k)); // 화면을 나가면 내림(메뉴 메모리)
     });
     this.frame = screenFrame(this, { title: '겨울 축제', nav: '', ribbonColor: 0x3b82c4, banner: getLang() === 'en' ? 'event-winter-en' : 'event-winter' }); // 배너 그림에 글자가 박혀 있어 영어판 따로
     this.add.rectangle(360, 640, 720, fullH(this), 0x0e2a4a, 0.45); // 겨울 빛(공통 배경 위에 푸른 막)
@@ -92,6 +107,10 @@ export class EventScene extends Phaser.Scene {
       this.tweens.add({ targets: s, y: s.y + 1280, duration: Phaser.Math.Between(9000, 16000), repeat: -1, onRepeat: () => s.setY(-10) });
     }
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('lobby'));
+    this.bulbMode = 'idle';
+    this.bulbStep = 0;
+    // 전구: 쉬는 동안은 천천히 번갈아, 도는 동안은 빛이 빠르게 한 바퀴씩, 멈추면 다 같이 깜빡
+    this.time.addEvent({ delay: 90, loop: true, callback: () => this.tickBulbs() });
     this.refresh();
   }
 
@@ -173,79 +192,134 @@ export class EventScene extends Phaser.Scene {
     const avail = Math.max(0, spinsAvailable(st));
     const toNext = EV.battlesPerSpin - (st.battles % EV.battlesPerSpin);
     // (2026-11-23 제작자 요청) 긴 설명은 빼고 꼭 필요한 숫자만. 규칙·확률은 "확률" 버튼 창에서
-    this.A(this.add.text(300, 314, `남은 룰렛 ${avail}회 · 다음까지 ${toNext}판`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5));
+    this.A(text(this, 40, 314, `남은 기회 ${avail}회`, 24, COLOR.text, true, true).setOrigin(0, 0.5));
+    this.A(text(this, 40, 346, `다음 기회까지 ${toNext}판`, 17, 0xbbdefb, true, true).setOrigin(0, 0.5));
     this.keep(button(this, 628, 314, 120, 52, '확률', () => this.openOdds(), { kind: 'secondary', size: TYPE.caption }));
 
-    // 룰렛 판(칸 크기 = 확률) + 오른쪽 범례(무엇이 나오는지만, 확률 숫자는 "확률" 창)
-    // 칸 색: 루비는 금액이 클수록 진한 빨강, 워터 조각은 물빛, 워터 정수는 금색
-    const cx = 236;
-    const cy = 536;
-    const R = 148;
-    // 판은 컨테이너에 그려 돌린다(1.0.5 결과 연출: 돌다가 멈춘 칸이 위 화살표 아래로)
+    // 1.1.0 그림 룰렛판(기획팀 도형 → 그림 요청): 금속 테두리(전구 23개) + 얼음·눈 칸 + 용 발톱 포인터 + 가운데 버튼.
+    // 칸 크기 = 확률(예전 그대로), 칸 순서·추첨은 규칙 쪽(Progress.spin) 그대로. 범례(색 네모)는 뺌 → 칸 위 아이콘·숫자로
+    const cx = 360;
+    const cy = 556;
+    const hasRim = this.textures.exists('rl-wheel-rim');
+    const rs = 196 / RIM.outer; // 테두리 바깥 반지름 196px
+    const R = hasRim ? Math.round((RIM.inner + 8) * rs) : 160; // 칸은 테두리 안쪽 밑으로 조금 들어가게
+    this.wheelR = R;
     const wheel = this.A(this.add.container(cx, cy).setRotation(this.wheelRot));
     this.wheel = wheel;
-    const g = this.add.graphics();
-    wheel.add(g);
-    const total = EV.roulette.reduce((a, r) => a + r.weight, 0);
-    const dragonShort = DRAGONS[WINTER_DRAGON].short;
-    let a0 = -Math.PI / 2;
-    EV.roulette.forEach((r) => {
-      const a1 = a0 + (r.weight / total) * Math.PI * 2;
-      g.fillStyle(this.colorOf(r), 0.95).slice(0, 0, R, a0, a1, false).fillPath();
-      g.lineStyle(2, 0x0e1a2a).slice(0, 0, R, a0, a1, false).strokePath();
-      const am = (a0 + a1) / 2;
-      if (r.rubies) {
-        wheel.add(this.add.text(Math.cos(am) * R * 0.7, Math.sin(am) * R * 0.7, `${r.rubies}`, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: r.rubies >= 40 ? '#ffffff' : '#4a0d0d' }).setOrigin(0.5).setRotation(am + Math.PI / 2));
-      } else if (r.fragments && this.textures.exists('ui-fragment')) {
-        wheel.add(this.add.image(Math.cos(am) * R * 0.78, Math.sin(am) * R * 0.78, 'ui-fragment').setDisplaySize(26, 26).setRotation(am + Math.PI / 2));
-      } else if (r.dragonEssence) {
-        wheel.add(this.add.star(Math.cos(am) * R * 0.84, Math.sin(am) * R * 0.84, 5, 4, 10, 0xffffff).setRotation(am + Math.PI / 2));
-      }
-      a0 = a1;
-    });
-    g.lineStyle(5, 0xbfe6ff, 0.9).strokeCircle(0, 0, R + 2);
-    this.pointer = this.A(this.add.triangle(cx, cy - R - 6, -14, -18, 14, -18, 0, 6, 0xffffff).setStrokeStyle(2, 0x0e1a2a));
-    // 가운데: 축제 드래곤(빙하 드래곤) 초상 — 정수 칸의 주인공(2026-11-25 제작자)
-    const pk = `portrait-${WINTER_DRAGON}`;
-    this.A(this.add.circle(cx, cy, 52, 0x0e1a2a, 1).setStrokeStyle(4, 0xffd54f));
-    if (this.textures.exists(pk)) this.A(this.add.image(cx, cy - 2, pk).setDisplaySize(96, 96));
-    const groups = this.oddsGroups();
-    const rowH = 44;
-    groups.forEach(({ r, slots }, i) => {
-      const ly = cy - ((groups.length - 1) * rowH) / 2 + i * rowH;
-      this.A(this.add.rectangle(420, ly, 22, 22, this.colorOf(r), 0.95).setStrokeStyle(2, 0x0e1a2a));
-      const icon = r.rubies ? 'ui-ruby' : r.fragments ? 'ui-fragment' : r.dragonEssence ? `portrait-${WINTER_DRAGON}` : '';
-      let tx = 442;
-      if (icon && this.textures.exists(icon)) {
-        this.A(this.add.image(tx, ly, icon).setDisplaySize(28, 28).setOrigin(0, 0.5));
-        tx += 34;
-      }
-      const name = r.rubies ? `${r.rubies}` : r.fragments ? `${dragonShort} 조각 ${r.fragments}${slots > 1 ? ` ×${slots}` : ''}` : `${dragonShort} 드래곤 정수`;
-      this.A(this.add.text(tx, ly, name, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: r.dragonEssence ? '#ffd54f' : r.fragments ? '#81d4fa' : '#ffffff' }).setOrigin(0, 0.5));
-    });
-    const spin = this.keep(button(this, 360, 748, 360, 76, avail > 0 ? '룰렛 돌리기' : '기회가 없어요', () => this.spin(), { kind: 'cta', size: TYPE.heading }));
-    spin.setEnabled(avail > 0 && !this.busy);
-
-    if (this.last && !this.busy) { // 도는 중에는 결과를 미리 보이지 않음(연출이 끝난 뒤 한 줄 요약)
-      const r = this.last;
-      const dname = (id: keyof typeof DRAGONS) => DRAGONS[id].name;
-      const lines = [
-        r.essence
-          ? r.essence.isNew
-            ? `${dname(r.essence.dragonId)} 해금!`
-            : `${dname(r.essence.dragonId)} 정수 → 조각 +${r.essence.fragments}`
-          : r.fragments
-            ? `${DRAGONS[r.fragments.dragonId].short} 조각 +${r.fragments.count}`
-            : r.reward.label,
-      ];
-      if (r.milestone) lines.push(`누적 ${r.milestone.spins}회 보상 도착!`);
-      this.A(this.add.text(360, 800, lines.join('  ·  '), { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffe082', align: 'center' }).setOrigin(0.5));
+    const spans = wheelSpans(EV.roulette.map((x) => x.weight));
+    if (this.bakeFace(R, spans)) wheel.add(this.add.image(0, 0, 'rl-face').setScale(0.5));
+    else {
+      // 그림이 없을 때: 예전 단색 칸
+      const g = this.add.graphics();
+      wheel.add(g);
+      spans.forEach((sp, i) => {
+        g.fillStyle(this.colorOf(EV.roulette[i]), 0.95).slice(0, 0, R, sp.a0, sp.a1, false).fillPath();
+        g.lineStyle(2, 0x0e1a2a).slice(0, 0, R, sp.a0, sp.a1, false).strokePath();
+      });
     }
+    // 칸 위 보상(아이콘 + 숫자, 바깥을 향해 세움)
+    spans.forEach((sp, i) => {
+      const r = EV.roulette[i];
+      const am = (sp.a0 + sp.a1) / 2;
+      const at = (k: number) => [Math.cos(am) * R * k, Math.sin(am) * R * k] as const;
+      const rot = am + Math.PI / 2;
+      const icon = r.rubies ? 'ui-ruby' : r.fragments ? 'ui-fragment' : 'ui-essence';
+      const [ix, iy] = at(0.72);
+      if (this.textures.exists(icon)) wheel.add(this.add.image(ix, iy, icon).setDisplaySize(r.dragonEssence ? 44 : 38, r.dragonEssence ? 44 : 38).setRotation(rot));
+      const label = r.rubies ? `${r.rubies}` : r.fragments ? `${r.fragments}` : '';
+      const [tx, ty] = at(0.5);
+      if (label) wheel.add(this.add.text(tx, ty, label, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#ffffff', stroke: '#0e1a2a', strokeThickness: 5 }).setOrigin(0.5).setRotation(rot));
+    });
+    // 테두리(돌지 않음) + 전구 빛
+    this.bulbs = [];
+    if (hasRim) {
+      this.A(this.add.image(cx + (RIM.w / 2 - RIM.cx) * rs, cy + (RIM.h / 2 - RIM.cy) * rs, 'rl-wheel-rim').setScale(rs));
+      for (const [deg, rr] of RIM_BULBS) {
+        const a = Phaser.Math.DegToRad(deg);
+        const b = this.A(this.add.circle(cx + Math.cos(a) * rr * rs, cy + Math.sin(a) * rr * rs, 10, 0xfff59d, 0).setBlendMode(Phaser.BlendModes.ADD));
+        this.bulbs.push(b);
+      }
+    } else this.A(this.add.circle(cx, cy, R + 4).setStrokeStyle(5, 0xbfe6ff, 0.9));
+    // 포인터: 위 용 장식에 매달린 발톱(그림이 없으면 예전 세모)
+    if (this.textures.exists('rl-pointer')) {
+      this.pointer = this.A(this.add.image(cx, cy - R - 34, 'rl-pointer').setOrigin(0.5, 0.2).setDisplaySize(52, 90));
+    } else this.pointer = this.A(this.add.triangle(cx, cy - R - 6, -14, -18, 14, -18, 0, 6, 0xffffff).setStrokeStyle(2, 0x0e1a2a));
+    // 가운데 버튼(돌지 않음)
+    if (this.textures.exists('rl-hub')) this.A(this.add.image(cx, cy, 'rl-hub').setDisplaySize(86, 88));
+    else this.A(this.add.circle(cx, cy, 40, 0x0e1a2a, 1).setStrokeStyle(4, 0xffd54f));
+    this.tickBulbs();
+
+    const spin = this.keep(button(this, 360, 790, 360, 66, avail > 0 ? '룰렛 돌리기' : '기회가 없어요', () => this.spin(), { kind: 'cta', size: TYPE.heading }));
+    spin.setEnabled(avail > 0 && !this.busy);
 
     // 1.0.5: 도는 중·결과 창이 떠 있는 동안은 돌리기 전 게이지 그대로(누적 보상 ✔가 결과 창보다 먼저 보이지 않게)
     const gauge = this.busy && this.gaugeHold ? this.gaugeHold : { spins: st.spinsUsed, milestones: st.milestones };
     this.snowGauge(gauge.spins, gauge.milestones);
     void now;
+  }
+
+  /**
+   * 칸 바탕을 한 장으로 굽는다(rl-face, 2배 해상도): 칸마다 얼음·눈 그림 가운데를 칸 모양으로 잘라 넣고 금테.
+   * 칸 크기가 확률대로 달라도 그림이 칸을 다 덮는다. 매 프레임 그리는 도형이 없어 토스 렉에 부담이 없다.
+   */
+  private bakeFace(R: number, spans: { a0: number; a1: number }[]): boolean {
+    if (this.textures.exists('rl-face')) return true;
+    if (!this.textures.exists('rl-slice-ice') || !this.textures.exists('rl-slice-snow')) return false;
+    const S = 2; // 2배로 그려 0.5배로 보임(선명하게)
+    const size = Math.ceil((R + 2) * 2 * S);
+    const tex = this.textures.createCanvas('rl-face', size, size);
+    if (!tex) return false;
+    const ctx = tex.getContext();
+    const c = size / 2;
+    const src = [this.textures.get('rl-slice-ice').getSourceImage(), this.textures.get('rl-slice-snow').getSourceImage()] as HTMLImageElement[];
+    spans.forEach((sp, i) => {
+      const img = src[(EV.roulette[i].dragonEssence ? 0 : i) % 2];
+      const am = (sp.a0 + sp.a1) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(c, c);
+      ctx.arc(c, c, R * S, sp.a0, sp.a1, false);
+      ctx.closePath();
+      ctx.clip();
+      // 그림 가운데(가장자리 금테·투명 부분 빼고)를 칸을 덮을 만큼 키워 칸 방향으로 눕힘
+      ctx.translate(c, c);
+      ctx.rotate(am + Math.PI / 2);
+      const sw = img.width * 0.4;
+      const sh = img.height * 0.45;
+      const cover = R * S * 2.2;
+      ctx.drawImage(img, img.width * 0.3, img.height * 0.12, sw, sh, -cover / 2, -R * S * 1.05, cover, R * S * 1.1);
+      // 얼음 칸은 조금 진하게, 눈 칸은 더 하얗게(두 그림 색이 비슷해 칸 구분이 잘 되게)
+      ctx.fillStyle = img === src[0] ? 'rgba(30,110,210,0.22)' : 'rgba(255,255,255,0.45)';
+      ctx.fillRect(-cover / 2, -R * S * 1.1, cover, R * S * 1.2);
+      ctx.restore();
+      // 칸 경계 금테
+      ctx.strokeStyle = '#3a2410';
+      ctx.lineWidth = 7 * S / 2;
+      ctx.beginPath();
+      ctx.moveTo(c, c);
+      ctx.lineTo(c + Math.cos(sp.a0) * R * S, c + Math.sin(sp.a0) * R * S);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd54f';
+      ctx.lineWidth = 3 * S / 2;
+      ctx.stroke();
+    });
+    tex.refresh();
+    return true;
+  }
+
+  /** 전구 빛: idle 둘씩 번갈아 천천히, spin 빛 세 개가 빠르게 돎, win 다 같이 깜빡 */
+  private tickBulbs(): void {
+    const n = this.bulbs.length;
+    if (!n) return;
+    this.bulbStep++;
+    const k = this.bulbStep;
+    this.bulbs.forEach((b, i) => {
+      let on: boolean;
+      if (this.bulbMode === 'spin') on = (((i - k) % 8) + 8) % 8 === 0;
+      else if (this.bulbMode === 'win') on = Math.floor(k / 3) % 2 === 0;
+      else on = (i + Math.floor(k / 6)) % 2 === 0;
+      b.setFillStyle(0xfff59d, on ? (this.bulbMode === 'idle' ? 0.45 : 0.85) : 0);
+    });
   }
 
   /** 칸 색: 루비는 금액이 클수록 진한 빨강, 워터 조각은 물빛, 워터 정수는 금색 */
@@ -382,10 +456,11 @@ export class EventScene extends Phaser.Scene {
     const slotAt = (rot: number) => slotUnderPointer(spans, rot);
     let slot = slotAt(wheel.rotation);
     const jackpot = !!r.reward.dragonEssence;
+    this.bulbMode = 'spin';
     this.tweens.add({
       targets: wheel,
       rotation: to,
-      duration: jackpot ? 4600 : 3800,
+      duration: jackpot ? 4200 : 3200, // 3초 남짓 돌며 느려짐(칸 지날 때 똑딱)
       ease: 'Quart.Out',
       onUpdate: () => {
         const k = slotAt(wheel.rotation);
@@ -404,7 +479,8 @@ export class EventScene extends Phaser.Scene {
 
   /** 멈춘 칸 강조(빛 조각이 세 번 깜빡) → 결과 연출 */
   private landed(wheel: Phaser.GameObjects.Container, sp: { a0: number; a1: number }, r: SpinResult): void {
-    const R = 148;
+    const R = this.wheelR;
+    this.bulbMode = 'win';
     const jackpot = !!r.reward.dragonEssence;
     const hl = this.add.graphics();
     hl.fillStyle(0xffffff, 0.75).slice(0, 0, R + 6, sp.a0, sp.a1, false).fillPath();
@@ -421,6 +497,7 @@ export class EventScene extends Phaser.Scene {
         const unlocked = [r.essence?.isNew ? r.essence.dragonId : null].filter((x): x is DragonId => !!x);
         const after = () => {
           this.busy = false;
+          this.bulbMode = 'idle';
           this.gaugeHold = null;
           this.refresh();
         };
