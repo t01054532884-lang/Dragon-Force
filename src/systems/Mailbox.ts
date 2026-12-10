@@ -4,8 +4,8 @@ import { DIFFICULTY_REWARD, type Difficulty } from '../data/economy';
 // 선물함(8단계 v1.0 4장 · 기획 v1.4) — 순수 함수. 시각 now를 인자로 받아 테스트·서버 이전이 쉽다.
 // 서버가 생기면 같은 규칙을 Cloud Functions로 옮기고, 앱은 "요청 → 결과 표시"만 하면 된다(docs/STAGE8.md).
 
-export type GiftKind = 'stamina' | 'gold' | 'rubies' | 'tickets' | 'universalFragments' | 'runeTickets';
-export const GIFT_KINDS: GiftKind[] = ['stamina', 'gold', 'rubies', 'tickets', 'universalFragments', 'runeTickets'];
+export type GiftKind = 'stamina' | 'gold' | 'rubies' | 'tickets' | 'universalFragments' | 'runeTickets' | 'epicEssence';
+export const GIFT_KINDS: GiftKind[] = ['stamina', 'gold', 'rubies', 'tickets', 'universalFragments', 'runeTickets', 'epicEssence'];
 export const GIFT_LABEL: Record<GiftKind, { name: string; icon: string; unit: string }> = {
   stamina: { name: '행동력', icon: '⚡', unit: '' },
   gold: { name: '골드', icon: '🪙', unit: 'G' },
@@ -13,6 +13,8 @@ export const GIFT_LABEL: Record<GiftKind, { name: string; icon: string; unit: st
   tickets: { name: '무료 개봉권', icon: '🎟', unit: '장' },
   universalFragments: { name: '범용 조각', icon: '🧩', unit: '개' },
   runeTickets: { name: '룬 상자 개봉권', icon: '🎟', unit: '회' }, // 2026-11-26 10·20단계 클리어 보상
+  // 1.1.0 룰렛 누적 30회 보상: 영웅 드래곤 하나(받는 순간 정함 — 없으면 해금, 있으면 조각). 지급은 Progress.claimGift가 한다
+  epicEssence: { name: '영웅 드래곤 정수', icon: '🥚', unit: '개' },
 };
 
 export interface Gift {
@@ -158,6 +160,8 @@ function apply<P extends WalletLike>(p: P, g: Gift, now: number): P {
     case 'universalFragments':
       q = { ...q, universalFragments: q.universalFragments + g.amount };
       break;
+    case 'epicEssence':
+      break; // 드래곤 고르기·해금은 Progress(grantEssence)에서 — 여기서는 수령 기록만
   }
   const rec: ClaimRecord = { id: g.id, title: g.title, kind: g.kind, amount: g.amount, claimedAt: now };
   return {

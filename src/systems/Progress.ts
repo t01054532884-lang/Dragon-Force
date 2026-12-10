@@ -2,7 +2,7 @@ import { markTutorialDone, skipLobbyTutorial } from '../data/tutorial';
 import { stageRule } from '../data/veryHardStages';
 import { newStamina, type StaminaState } from './Stamina';
 import {
-  newMailbox, sanitizeMailbox, sanitizeStamina, grantClearGift, grantRuneMilestoneGift, claimOne, claimAll, spendStamina, syncCampaigns, pruneMailbox, addGift,
+  type Gift, newMailbox, sanitizeMailbox, sanitizeStamina, grantClearGift, grantRuneMilestoneGift, claimOne, claimAll, spendStamina, syncCampaigns, pruneMailbox, addGift,
   type MailboxState,
 } from './Mailbox';
 import { activeCampaigns } from '../data/campaigns';
@@ -1350,7 +1350,38 @@ export interface SpinResult {
   essence?: { dragonId: DragonId; isNew: boolean; fragments: number };
   /** 축제 드래곤 조각 칸 */
   fragments?: { dragonId: DragonId; count: number };
-  milestone?: { spins: number; rubies: number; essence?: { dragonId: DragonId; isNew: boolean; fragments: number } };
+  /** 누적 보상(1.1.0부터 선물함으로 — toMailbox). essence는 예전(바로 지급) 결과 모양 호환용 */
+  milestone?: { spins: number; rubies: number; toMailbox?: boolean; essenceRarity?: Rarity; essence?: { dragonId: DragonId; isNew: boolean; fragments: number } };
+}
+
+/** 룰렛 누적 보상 선물 id(이벤트·구간마다 하나 → 이중 지급 없음) */
+export const rouletteMilestoneGiftId = (spins: number) => `roulette-ms:${EV.id}:${spins}`;
+
+export type GiftEssence = { dragonId: DragonId; isNew: boolean; fragments: number };
+/** 받은 선물 중 영웅 정수(epicEssence)를 실제 드래곤으로 바꿔 지급 */
+function resolveGiftEssence(p: PlayerProgress, gifts: Gift[], r: () => number = Math.random): { progress: PlayerProgress; essences: GiftEssence[] } {
+  let q = p;
+  const essences: GiftEssence[] = [];
+  for (const g of gifts) {
+    if (g.kind !== 'epicEssence') continue;
+    for (let i = 0; i < g.amount; i++) {
+      const e = grantEssence(q, 'epic', r());
+      q = e.progress;
+      essences.push({ dragonId: e.dragonId, isNew: e.isNew, fragments: e.fragments });
+    }
+  }
+  return { progress: q, essences };
+}
+export function claimGiftWithEssence(p: PlayerProgress, id: string, now: number, r?: () => number) {
+  const c = claimOne(p, id, now);
+  if (!c.ok) return { ...c, essences: [] as GiftEssence[] };
+  const e = resolveGiftEssence(c.progress, [c.gift], r);
+  return { ...c, progress: e.progress, essences: e.essences };
+}
+export function claimAllGiftsWithEssence(p: PlayerProgress, now: number, r?: () => number) {
+  const c = claimAll(p, now);
+  const e = resolveGiftEssence(c.progress, c.claimed, r);
+  return { ...c, progress: e.progress, essences: e.essences };
 }
 
 /** 룰렛 1회: 기회 차감 → 추첨(시드 난수) → 지급 → 누적 보상(도달한 구간은 그 자리에서 1회 지급)을 한 번에 */
@@ -1380,13 +1411,10 @@ export function spinRoulette(p: PlayerProgress, now: number): Result<SpinResult>
   const used = st.spinsUsed + 1;
   const ms = EV.milestones.find((m) => m.spins === used && !st.milestones.includes(m.spins));
   if (ms) {
-    next = { ...next, rubies: next.rubies + ms.rubies };
-    res.milestone = { spins: ms.spins, rubies: ms.rubies };
-    if (ms.essence) {
-      const g = grantEssence(next, ms.essence, rnd());
-      next = g.progress;
-      res.milestone.essence = { dragonId: g.dragonId, isNew: g.isNew, fragments: g.fragments };
-    }
+    // 1.1.0 제작자: 누적 보상은 바로 넣지 않고 선물함으로(바로 들어오면 보기 어려움). 선물 id로 한 번만 — 이미 받은 구간(milestones)은 다시 안 감
+    next = addGift(next, { id: rouletteMilestoneGiftId(ms.spins), kind: 'rubies', amount: ms.rubies, title: `룰렛 누적 ${ms.spins}회 보상`, source: '행운 룰렛', sender: 'system', createdAt: now, expiresAt: null }).progress;
+    if (ms.essence) next = addGift(next, { id: `${rouletteMilestoneGiftId(ms.spins)}:essence`, kind: 'epicEssence', amount: 1, title: `룰렛 누적 ${ms.spins}회 보상`, body: '영웅 드래곤 하나 — 없으면 해금, 있으면 조각', source: '행운 룰렛', sender: 'system', createdAt: now, expiresAt: null }).progress;
+    res.milestone = { spins: ms.spins, rubies: ms.rubies, toMailbox: true, ...(ms.essence ? { essenceRarity: ms.essence } : {}) };
   }
   next = setEvent(next, { ...st, spinsUsed: used, milestones: ms ? [...st.milestones, ms.spins] : st.milestones });
   return { ok: true, progress: claimAchievements(next).progress, ...res };
@@ -1557,8 +1585,8 @@ export const Progress = {
     if (x !== p || r.added.length || box !== r.progress.mailbox) this.save({ ...r.progress, mailbox: box });
     return r.added;
   },
-  claimGift: (id: string, now: number) => act((p) => claimOne(p, id, now)),
-  claimAllGifts: (now: number) => act((p) => claimAll(p, now)),
+  claimGift: (id: string, now: number) => act((p) => claimGiftWithEssence(p, id, now)),
+  claimAllGifts: (now: number) => act((p) => claimAllGiftsWithEssence(p, now)),
   /** 스테이지 입장: 행동력 차감(부족하면 ok:false, 아무것도 바뀌지 않음) */
   spendEntry: (now: number, cost: number = STAMINA.entryCost) => act((p) => spendStamina(p, cost, now)),
   save: (p: PlayerProgress) => saveProgress(browserStore(), p),

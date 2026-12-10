@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { WINTER_2026 as EV, WINTER_DRAGON } from '../src/data/events';
 import { DRAGONS } from '../src/data/dragons';
 import {
-  claimAttendance, attendedDaysCount,
+  claimAttendance, attendedDaysCount, claimAllGiftsWithEssence, rouletteMilestoneGiftId,
   attendanceDays, defaultProgress, eventActive, eventRng, eventState, loadProgress, pickRoulette, SAVE_KEY, saveProgress, settleRun, spinRoulette,
   spinsAvailable, type PlayerProgress, type RunRecord, type Store,
 } from '../src/systems/Progress';
+import { addGift } from '../src/systems/Mailbox';
 
 const KST = (s: string) => Date.parse(`${s}+09:00`);
 const DEC5 = KST('2026-12-05T12:00:00');
@@ -132,25 +133,46 @@ describe('룰렛 추첨', () => {
 });
 
 describe('룰렛 누적 보상', () => {
-  it('5·10·20·30회 도달 때 한 번씩: 루비 100+200+400+700 = 1,400 + 영웅 정수 1', () => {
+  it('5·10·20·30회 도달 때 한 번씩 선물함으로(1.1.0): 루비 100+200+400+700 = 1,400 + 영웅 정수 1, 바로 지급 없음', () => {
     let p = battles(defaultProgress(), 150);
-    let milestoneRubies = 0;
-    let epic = 0;
+    let rubiesFromSpins = 0;
     const got: number[] = [];
     for (let i = 0; i < 30; i++) {
+      const before = p.rubies;
       const r = spinRoulette(p, DEC5);
       if (!r.ok) throw new Error();
       p = r.progress;
+      rubiesFromSpins += r.reward.rubies ?? 0;
+      expect(p.rubies - before).toBe(r.reward.rubies ?? 0); // 누적 보상 루비는 여기서 안 들어옴
       if (r.milestone) {
         got.push(r.milestone.spins);
-        milestoneRubies += r.milestone.rubies;
-        if (r.milestone.essence) epic++;
+        expect(r.milestone.toMailbox).toBe(true);
       }
     }
     expect(got).toEqual([5, 10, 20, 30]);
-    expect(milestoneRubies).toBe(1400);
-    expect(epic).toBe(1);
     expect(eventState(p).milestones).toEqual([5, 10, 20, 30]);
+    const gifts = p.mailbox.gifts.filter((g) => g.id.startsWith('roulette-ms:'));
+    expect(gifts.filter((g) => g.kind === 'rubies').reduce((a, g) => a + g.amount, 0)).toBe(1400);
+    expect(gifts.filter((g) => g.kind === 'epicEssence').map((g) => g.amount)).toEqual([1]);
+    // 선물함에서 모두 받기 → 루비 1,400 + 영웅 드래곤 하나(없으면 해금, 있으면 조각)
+    const before = p.rubies;
+    const c = claimAllGiftsWithEssence(p, DEC5, () => 0.5);
+    expect(c.progress.rubies - before).toBe(1400 + c.claimed.filter((g) => !g.id.startsWith('roulette-ms:') && g.kind === 'rubies').reduce((a, g) => a + g.amount, 0));
+    expect(c.essences).toHaveLength(1);
+    expect(DRAGONS[c.essences[0].dragonId].rarity).toBe('epic');
+    expect(c.essences[0].isNew ? c.progress.dragons[c.essences[0].dragonId].unlocked : c.essences[0].fragments > 0).toBe(true);
+    expect(rubiesFromSpins).toBeGreaterThan(0);
+  });
+  it('이미 바로 받은 사람(1.0.x에서 milestones 기록)은 선물이 다시 오지 않음 · 같은 구간 선물 id는 한 번만', () => {
+    let p = battles(defaultProgress(), 150);
+    p = { ...p, events: { ...p.events, [EV.id]: { ...eventState(p), spinsUsed: 4, milestones: [5] } } }; // 예전 버전에서 5회 보상을 이미 받음(기록만 남은 상태 가정)
+    const r = spinRoulette(p, DEC5);
+    if (!r.ok) throw new Error();
+    expect(r.milestone).toBeUndefined();
+    expect(r.progress.mailbox.gifts.some((g) => g.id.startsWith('roulette-ms:'))).toBe(false);
+    const g = { id: rouletteMilestoneGiftId(5), kind: 'rubies' as const, amount: 100, title: 't', source: 's', sender: 'system' as const, createdAt: DEC5, expiresAt: null };
+    const once = addGift(p, g).progress;
+    expect(addGift(once, g).added).toBe(false);
   });
 });
 

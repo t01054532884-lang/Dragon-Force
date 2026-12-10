@@ -399,7 +399,7 @@ export class EventScene extends Phaser.Scene {
       wheel.setScale(1);
       this.fx = rouletteResultFx(this, this.fxResult(r), () => {
         this.fx = null;
-        const unlocked = [r.essence?.isNew ? r.essence.dragonId : null, r.milestone?.essence?.isNew ? r.milestone.essence.dragonId : null].filter((x): x is DragonId => !!x);
+        const unlocked = [r.essence?.isNew ? r.essence.dragonId : null].filter((x): x is DragonId => !!x);
         const after = () => {
           this.busy = false;
           this.gaugeHold = null;
@@ -415,7 +415,7 @@ export class EventScene extends Phaser.Scene {
   private fxResult(r: SpinResult): RouletteFxResult {
     const color = this.colorOf(r.reward);
     const ms = r.milestone;
-    const extra = ms ? { icon: 'ui-ruby', text: ms.essence ? `누적 ${ms.spins}회 보상: ${ms.rubies} + ${DRAGONS[ms.essence.dragonId].name} 정수` : `누적 ${ms.spins}회 보상: ${ms.rubies}` } : undefined;
+    const extra = ms ? { icon: 'ui-ruby', text: `누적 ${ms.spins}회 보상이 선물함에 도착했어요` } : undefined; // 1.1.0: 선물함으로
     if (r.essence) {
       const d = DRAGONS[r.essence.dragonId];
       return {

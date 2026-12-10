@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { Progress } from '../systems/Progress';
+import { Progress, type GiftEssence } from '../systems/Progress';
+import { DRAGONS } from '../data/dragons';
+import { dragonUnlock } from '../ui/celebrate';
 import { CLAIM_FAIL_TEXT, GIFT_LABEL, GIFT_KINDS, pendingGifts, staminaNow, type ClaimFail, type Gift, type GiftKind } from '../systems/Mailbox';
 import { STAMINA, formatLeft } from '../systems/Stamina';
 import { devMode, gameNow } from '../ui/widgets';
@@ -13,6 +15,9 @@ import { getLang, tr } from '../i18n';
 
 /** 글자 앞 아이콘(루비는 이모지 없이 — 빨간 루비 그림은 따로 그린다) */
 const tag = (k: GiftKind) => (GIFT_LABEL[k].icon ? `${GIFT_LABEL[k].icon} ` : '');
+/** 영웅 정수 결과(1.1.0 룰렛 누적 30회 선물): '영웅 드래곤 정수: 실바 드래곤 해금!' · '… 이미 있어서 조각 +50' */
+const essenceLine = (es: GiftEssence[]): string =>
+  es.map((e) => (e.isNew ? `영웅 드래곤 정수: ${DRAGONS[e.dragonId].name} 해금!` : `영웅 드래곤 정수: ${DRAGONS[e.dragonId].name} 이미 있어서 조각 +${e.fragments}`)).join('\n');
 
 const PER_PAGE = 6;
 const ROW_H = 106;
@@ -132,10 +137,17 @@ export class GiftScene extends Phaser.Scene {
       this.cameras.main.shake(100, 0.002);
     } else {
       const L = GIFT_LABEL[r.gift.kind];
-      toast(this, `${tag(r.gift.kind)}${L.name} ${r.gift.amount.toLocaleString()}${L.unit} 받았어요`, COLOR.ok);
+      toast(this, r.essences.length ? essenceLine(r.essences) : `${tag(r.gift.kind)}${L.name} ${r.gift.amount.toLocaleString()}${L.unit} 받았어요`, COLOR.ok);
     }
     this.render();
     if (r.ok) this.mailPop();
+    if (r.ok) this.showUnlocks(r.essences);
+  }
+
+  /** 영웅 정수로 새로 연 드래곤이 있으면 해금 연출 */
+  private showUnlocks(es: GiftEssence[]): void {
+    const ids = es.filter((e) => e.isNew).map((e) => e.dragonId);
+    if (ids.length) dragonUnlock(this, ids, () => this.render());
   }
 
   private claimAll(): void {
@@ -149,10 +161,12 @@ export class GiftScene extends Phaser.Scene {
     const sum = new Map<GiftKind, number>();
     for (const g of r.claimed) sum.set(g.kind, (sum.get(g.kind) ?? 0) + g.amount);
     const lines = GIFT_KINDS.filter((k) => sum.has(k)).map((k) => `${tag(k)}${GIFT_LABEL[k].name} +${sum.get(k)!.toLocaleString()}${GIFT_LABEL[k].unit}`);
+    if (r.essences.length) lines.push(essenceLine(r.essences));
     const keptLines = r.kept.map((k) => `${tag(k.gift.kind)}${k.gift.amount}${GIFT_LABEL[k.gift.kind].unit} — ${CLAIM_FAIL_TEXT[k.reason]}`);
     this.render();
     this.showSummary(r.claimed.length, lines, keptLines);
     if (r.claimed.length) this.mailPop();
+    this.showUnlocks(r.essences);
   }
 
   /** 받기 연출(2026-11-26 Higgsfield): 봉인이 깨진 봉투에서 빛나는 편지가 떠오르는 그림이 톡 튀어 올랐다 사라짐 */
