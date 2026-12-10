@@ -145,6 +145,13 @@ main()
     } catch {
       /* 무시 */
     }
-    chrome.kill();
+    // 1.1.0: 오류가 나도 멈춰 있지 않게 — Chrome 프로세스 묶음을 통째로 끄고 몇 초 뒤 node도 끝낸다(12/10 밤 측정이 오류 뒤 밤새 멈춘 일)
+    try {
+      if (process.platform === 'win32') spawn('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' });
+      else chrome.kill('SIGKILL');
+    } catch {
+      chrome.kill();
+    }
     setTimeout(() => { try { fs.rmSync(userDir, { recursive: true, force: true }); } catch { /* Chrome이 아직 잡고 있으면 남김 */ } }, 1500);
+    setTimeout(() => process.exit(process.exitCode ?? 0), 4000);
   });
