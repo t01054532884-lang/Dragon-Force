@@ -17,14 +17,18 @@ export function leaderboardScore(d: Difficulty, stageId: number, remainingMs: nu
 }
 
 const LB = 'lb:';
+/** iOS 게임센터(1.1.0)는 따로 'gc:' — 토스·iOS 계정이 달라 최고점 기록을 섞지 않는다 */
+export const GC_PREFIX = 'gc:';
+/** App Store Connect 게임센터 리더보드 ID(관리자팀이 ASC에서 '최고 점수·높은 점수가 위' 유형으로 만듦) */
+export const GC_LEADERBOARD_ID = 'dragonforce_best_clear';
 /** 저장된 최고점(없으면 0) */
-export function bestScoreOf(claimed: readonly string[]): number {
+export function bestScoreOf(claimed: readonly string[], prefix = LB): number {
   let best = 0;
-  for (const c of claimed) if (c.startsWith(LB)) best = Math.max(best, Number(c.slice(LB.length)) || 0);
+  for (const c of claimed) if (c.startsWith(prefix)) best = Math.max(best, Number(c.slice(prefix.length)) || 0);
   return best;
 }
 /** 최고점 기록을 하나로 바꿔 넣음 */
-export const withBestScore = (claimed: readonly string[], score: number): string[] => [...claimed.filter((c) => !c.startsWith(LB)), `${LB}${score}`];
+export const withBestScore = (claimed: readonly string[], score: number, prefix = LB): string[] => [...claimed.filter((c) => !c.startsWith(prefix)), `${prefix}${score}`];
 
 /** 리뷰 요청(쉬움 3단계 첫 클리어 결과 화면, 계정당 1번) */
 export const REVIEW_KEY = 'toss-review-asked';

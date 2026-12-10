@@ -332,6 +332,10 @@ export class LobbyScene extends Phaser.Scene {
       const g = tossGrowth;
       iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => g.openLeaderboard() });
     }
+    // iOS(1.1.0): 같은 자리에 게임센터 리더보드. 게임센터를 꺼 둔 기기면 안내
+    if (import.meta.env.VITE_PLATFORM === 'ios' && !this.lobbyTut) {
+      iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => void import('../systems/gameCenter').then((m) => m.openLeaderboard()).then((r) => r === 'none' && this.scene.isActive() && this.toast('설정 앱에서 Game Center에 로그인하면 랭킹을 볼 수 있어요')) });
+    }
     // 1.0.9 던전 칸(기획서 v0.3 2-1): 전투 시작 (275,1088) 350×80 · 던전 (532,1088) 140×80. 로비 튜토리얼 중에는 예전 배치
     const withDungeon = !this.lobbyTut;
     const startBtn: KitButton = button(this, withDungeon ? 275 : 360, 1088, withDungeon ? 350 : 420, 80, this.lobbyTut ? '게임 시작' : !s ? '준비 중' : !isOpen ? '잠김' : '전투 시작', go, {

@@ -3148,6 +3148,8 @@ export class GameScene extends Phaser.Scene {
         const info = { difficulty: this.difficulty, stageId: this.stage.id, remainingMs: this.stage.durationMs - this.elapsed, firstClear };
         void import('../systems/tossGrowth').then((m) => m.onStageClear(info, (msg) => this.sys.isActive() && toast(this, msg, COLOR.ok, 300)));
       }
+      // iOS 게임센터 리더보드(1.1.0): 같은 점수식
+      if (import.meta.env.VITE_PLATFORM === 'ios' && clear) void import('../systems/gameCenter').then((m) => m.onStageClear({ difficulty: this.difficulty, stageId: this.stage.id, remainingMs: this.stage.durationMs - this.elapsed }));
       // 겨울 축제 기간이면 룰렛 진행(정상 종료 + 60초 이상만 1판)
       if (eventActive(gameNow())) {
         const st = eventState(r.progress);

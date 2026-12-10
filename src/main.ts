@@ -57,6 +57,8 @@ async function boot(): Promise<void> {
   if (import.meta.env.VITE_PLATFORM === 'toss') await import('./systems/tossGrowth').then((m) => setTossGrowth(m)).catch((e) => console.warn('toss growth load failed', e));
   // 앱인토스 잡렉(2026-12-03, 개발 2팀): 원·둥근 사각형 조각 수를 반지름에 맞춤(src/platform/tossPerf.ts). 토스 빌드에서만
   if (import.meta.env.VITE_PLATFORM === 'toss') installTossPerf();
+  // iOS 게임센터(1.1.0): 조용히 로그인만(로그인 화면은 로비 '랭킹'을 누를 때). 기다리지 않음
+  if (import.meta.env.VITE_PLATFORM === 'ios') void import('./systems/gameCenter').then((m) => m.signInQuietly());
 
   // 게임 전체 설정. 설계 기준은 세로형 휴대폰(720×1280, 9:16)이고, Scale.FIT으로 비율을 지키며 꽉 차게 한다(안전 영역 안쪽에서).
   // 세로가 더 긴 화면(요즘 아이폰 약 9:19.5)은 높이를 그만큼 늘려 위아래 빈 띠가 생기지 않게 한다(src/ui/layout.ts).

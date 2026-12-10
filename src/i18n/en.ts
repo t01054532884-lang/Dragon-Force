@@ -502,6 +502,7 @@ export const EN: Record<string, string> = {
  "누적 {0}회 보상: {1} + {2} 정수": "{0}-spin reward: {1} + {2} Essence",
  "누적 {0}회 보상: {1}": "{0}-spin reward: {1}",
  "누적 {0}회 보상이 선물함에 도착했어요": "Your {0}-spin reward is in the Mailbox",
+ "설정 앱에서 Game Center에 로그인하면 랭킹을 볼 수 있어요": "Sign in to Game Center in the Settings app to see the rankings",
  "룰렛 누적 {0}회 보상": "Roulette {0}-spin reward",
  "영웅 드래곤 정수: {0} 이미 있어서 조각 +{1}": "Epic Dragon Essence: already own {0}, Shards +{1}",
  "영웅 드래곤 정수: {0} 해금!": "Epic Dragon Essence: {0} unlocked!",
