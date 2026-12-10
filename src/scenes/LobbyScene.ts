@@ -27,7 +27,7 @@ import { giftAlert } from '../ui/giftFx';
 import { Dungeons, dungeonUnlocked, pendingDungeonUnlocks, totalRunsLeft, unlockText } from '../systems/Dungeon';
 import { DUNGEONS, type DungeonId } from '../data/dungeons';
 import { DUNGEON_ICONS, preloadDungeonArt } from '../ui/dungeonUi';
-import { matPanel } from '../ui/material';
+import { matPanel, matPlate } from '../ui/material';
 import { bundleItems, difficultyUnlock, openSmallChest, rewardPopup } from '../ui/celebrate';
 import { openStaminaShop } from '../ui/staminaShop';
 import { account, shortId } from '../systems/Account';
@@ -280,7 +280,9 @@ export class LobbyScene extends Phaser.Scene {
 
     // ── 단계 선택 + 권장 전투력
     // 제작자 요청(2026-11-22): 단계 이름 아래에는 권장 전투력만
-    plate(this, 360, 994, 660, 84, { r: 24 });
+    // 1.1.0 나무 표지판(기획팀 재질 3종: 로비 단계 표지판 = 나무), 그림이 없으면 임시 나무 무늬
+    matPlate(this, 360, 994, 660, 84, 'wood');
+    this.add.rectangle(360, 994, 560, 64, 0x1a0c04, 0.55); // 밝은 나무 위 초록·노랑 판정 글자가 잘 보이게 가운데만 어둡게
     const stageText = text(this, 360, 976, '', TYPE.body, COLOR.text, true, true).setOrigin(0.5);
     const cpLine = text(this, 360, 1014, '', TYPE.tiny, COLOR.text, true, true).setOrigin(0.5);
     const arrow = (dir: -1 | 1) => {
