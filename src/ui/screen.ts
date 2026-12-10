@@ -7,6 +7,7 @@ import { staminaNow } from '../systems/Mailbox';
 import { STAMINA, formatLeft, nextRegenIn } from '../systems/Stamina';
 import { ART_FILES, drawScreenBackdrop, makeArtPlaceholders } from './art';
 import { navBar, ribbon, text } from './kit';
+import { matRibbon } from './material';
 import { topBar } from './kit2';
 import { COLOR, TYPE } from './theme';
 import { gameNow } from './widgets';
@@ -84,7 +85,7 @@ export interface ScreenFrame {
  * 공통 틀 그리기. nav = 선택된 하단 탭 키(탭에 없는 화면은 ''), ribbonColor = 제목 리본 색.
  * 행동력 게이지는 1초마다 갱신, + 는 선물함(결제 없음 — 로비와 같음).
  */
-export function screenFrame(scene: Phaser.Scene, opts: { title: string; nav: string; ribbonColor?: number; banner?: string; bg?: string }): ScreenFrame {
+export function screenFrame(scene: Phaser.Scene, opts: { title: string; nav: string; ribbonColor?: number; banner?: string; bg?: string; titleArt?: 'wood' | 'stone' }): ScreenFrame {
   makeArtPlaceholders(scene);
   drawScreenBackdrop(scene).setDepth(-20);
   screenBackground(scene, opts.bg ?? `scrbg-${scene.scene.key}`);
@@ -124,7 +125,9 @@ export function screenFrame(scene: Phaser.Scene, opts: { title: string; nav: str
     const b = scene.add.image(360, 190, opts.banner).setDepth(41);
     b.setScale(380 / b.width);
   } else {
-    ribbon(scene, 360, 182, 340, opts.title, opts.ribbonColor ?? 0xe0a032, 70).setDepth(40);
+    // 1.1.0: 그림 리본(나무·돌 간판)을 고르면 그것으로, 그림이 없으면 예전 색 리본
+    const art = opts.titleArt ? matRibbon(scene, 360, 172, 330, opts.title, opts.titleArt) : null;
+    (art ?? ribbon(scene, 360, 182, 340, opts.title, opts.ribbonColor ?? 0xe0a032, 70)).setDepth(40);
   }
   navBar(scene, navTabsWithAlerts(opts.nav), opts.nav, (k) => {
     if (k !== opts.nav) goTab(scene, k);

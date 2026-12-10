@@ -11,6 +11,7 @@ import { buyFailText, buyProduct, grantLine, PAY_NOTICE, priceKrw, purchases } f
 import { preloadArt, preloadKeys } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { button, modal, text, type KitButton } from '../ui/kit';
+import { matPanel } from '../ui/material';
 import { popPurchase, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { FONT, gameNow, devMode } from '../ui/widgets';
@@ -72,7 +73,7 @@ export class SkinScene extends Phaser.Scene {
     makeSkinTextures(this);
     this.layer = [];
     this.busy = false;
-    this.frame = screenFrame(this, { title: '스킨 룰렛', nav: '', ribbonColor: 0x7b3fe4 });
+    this.frame = screenFrame(this, { title: '스킨 룰렛', nav: '', ribbonColor: 0x7b3fe4, titleArt: this.textures.exists('sk-board-frame') ? 'wood' : undefined });
     this.add.rectangle(360, 640, 720, 2000, 0x1a0b33, 0.55);
     this.input.keyboard?.on('keydown-ESC', () => !this.busy && this.scene.start('lobby'));
     // 판이 바뀌는 순간 화면에 있으면 다시 그림
@@ -133,7 +134,12 @@ export class SkinScene extends Phaser.Scene {
     if (this.shownWeekEnd && now >= this.shownWeekEnd && !this.busy) return this.refresh();
     if (!this.timerText?.active) return;
     const left = Math.max(0, this.shownWeekEnd - now);
-    this.timerText.setText(`새 판까지 ${resetLeftText(left)}`);
+    if (this.textures.exists('sk-board-frame')) {
+      // 짧게: 하루 넘으면 일·시간, 하루 안이면 시간, 1시간 안이면 분·초(빨간 글씨로 주의)
+      const h = Math.floor(left / 3_600_000);
+      const short = h >= 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : h >= 1 ? `${h}시간` : resetLeftText(left);
+      this.timerText.setText(`새 판까지 ${short}`).setColor(h >= 1 ? '#5a2a10' : '#c62828');
+    } else this.timerText.setText(`새 판까지 ${resetLeftText(left)}`);
   }
 
   private refresh(): void {
@@ -150,26 +156,34 @@ export class SkinScene extends Phaser.Scene {
     this.frame.refresh();
     this.shownWeekEnd = nextRotationAt(now);
     const art = this.textures.exists('sk-board-frame');
-    // 1.1.0 배너(왼쪽 위) + 오른쪽에 초기화 타이머·확률 버튼·고지 한 줄
-    if (art && this.textures.exists('sk-banner')) this.A(this.add.image(36, 262, 'sk-banner').setOrigin(0, 0.5).setDisplaySize(300, 126));
-    // 초기화 타이머(제작자 요청 2026-11-24): 빨간 글씨로 눈에 띄게 — 받지 못한 칸이 사라지는 시각을 주의하도록
-    const tx = art ? 516 : 300;
-    const tw = art ? 336 : 470;
-    this.A(this.add.rectangle(tx, art ? 228 : 250, tw, art ? 46 : 56, 0x2a0006, 0.85).setStrokeStyle(3, 0xff3b3b, 0.9));
-    this.timerText = this.A(this.add.text(tx, art ? 228 : 250, '', { fontFamily: FONT, fontSize: art ? '21px' : '28px', fontStyle: 'bold', color: '#ff4d4d', stroke: '#120000', strokeThickness: 5 }).setOrigin(0.5));
-    this.tweens.add({ targets: this.timerText, alpha: 0.65, yoyo: true, repeat: -1, duration: 900 });
-    this.tickTimer();
-    this.keep(button(this, art ? 610 : 625, art ? 284 : 250, 120, 50, '확률', () => this.openOdds(), { kind: 'secondary', size: TYPE.caption }));
-    // 칸이 모두 같은 크기라 고지 한 줄(관리자팀 승인 조건): 칸별 확률은 "확률" 창(이 화면 안)
-    this.A(text(this, art ? 540 : 684, art ? 318 : 290, '칸 크기와 확률은 다를 수 있어요', 14, 0xd9c8ff, true, true).setOrigin(art ? 0.5 : 1, 0.5));
+    if (art) {
+      // 1.1.0(기획팀 12/10): 배너를 화면 너비로 맨 위에(제목은 나무 간판 리본이 배너 위에 얹힘),
+      // 배너 아래 띠에 양피지 타이머 칩 · 확률 버튼, 그 아래 고지 한 줄
+      if (this.textures.exists('sk-banner')) this.A(this.add.image(360, 262, 'sk-banner').setDisplaySize(660, 278));
+      this.A(matPanel(this, 186, 382, 300, 50, 'parch', { shadow: true }));
+      if (this.textures.exists('ic-calendar')) this.A(this.add.image(62, 382, 'ic-calendar').setDisplaySize(34, 34));
+      this.timerText = this.A(this.add.text(86, 382, '', { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#5a2a10' }).setOrigin(0, 0.5));
+      this.tickTimer();
+      this.keep(button(this, 610, 380, 120, 50, '확률', () => this.openOdds(), { kind: 'metal', size: TYPE.caption }));
+      // 칸이 모두 같은 크기라 고지 한 줄(관리자팀 승인 조건): 칸별 확률은 "확률" 창(이 화면 안)
+      this.A(text(this, 360, 428, '칸 크기와 확률은 다를 수 있어요', 14, 0xd9c8ff, true, true).setOrigin(0.5));
+    } else {
+      // 초기화 타이머(제작자 요청 2026-11-24): 빨간 글씨로 눈에 띄게 — 받지 못한 칸이 사라지는 시각을 주의하도록
+      this.A(this.add.rectangle(300, 250, 470, 56, 0x2a0006, 0.85).setStrokeStyle(3, 0xff3b3b, 0.9));
+      this.timerText = this.A(this.add.text(300, 250, '', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: '#ff4d4d', stroke: '#120000', strokeThickness: 5 }).setOrigin(0.5));
+      this.tweens.add({ targets: this.timerText, alpha: 0.65, yoyo: true, repeat: -1, duration: 900 });
+      this.tickTimer();
+      this.keep(button(this, 625, 250, 110, 52, '확률', () => this.openOdds(), { kind: 'secondary', size: TYPE.caption }));
+      this.A(text(this, 684, 290, '칸 크기와 확률은 다를 수 있어요', 14, 0xd9c8ff, true, true).setOrigin(1, 0.5));
+    }
 
     // ── 판: 3×3 진열장, 모든 칸 같은 크기(가운데 = 그 주의 대표 망토, 금색 칸)
     const slots = boardSlots(p, now);
     const picked = new Set(p.skins.board.picked);
     this.bulbs = [];
-    const bs = 600 / SK.w; // 진열장 폭 600
+    const bs = 540 / SK.w; // 진열장 폭 540(위 배너 자리만큼 줄임)
     const bx = 360;
-    const by = 640;
+    const by = 718;
     if (art) {
       this.A(this.add.image(bx, by, 'sk-board-frame').setScale(bs));
       for (const [x, y] of SK.bulbs) this.bulbs.push(this.A(this.add.circle(bx + (x - SK.w / 2) * bs, by + (y - SK.h / 2) * bs, 11, 0xfff3a0, 0).setBlendMode(Phaser.BlendModes.ADD)));
@@ -190,31 +204,39 @@ export class SkinScene extends Phaser.Scene {
 
     // ── 아래: 열쇠·뽑기·구매
     const keys = p.skins.keys;
-    const keyLine = this.A(text(this, 378, 966, `열쇠 ${keys}개, 받지 못한 칸은 초기화 때 사라져요`, TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
-    if (this.textures.exists('ui-skinkey')) this.A(this.add.image(keyLine.x - keyLine.width / 2 - 22, 966, 'ui-skinkey').setDisplaySize(38, 38));
+    const keyLine = this.A(text(this, 378, 1000, `열쇠 ${keys}개, 받지 못한 칸은 초기화 때 사라져요`, TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
+    if (this.textures.exists('ui-skinkey')) this.A(this.add.image(keyLine.x - keyLine.width / 2 - 22, 1000, 'ui-skinkey').setDisplaySize(38, 38));
     const left = slots.filter((s) => !picked.has(s.id)).length;
     const canBuy = purchases.available || devMode();
-    const spinBtn = this.keep(button(this, canBuy ? 270 : 360, 1024, canBuy ? 360 : 400, 80, left ? '1회 뽑기' : '이번 판을 다 받았어요', () => this.spin(), { kind: 'cta', size: 34, sub: left ? '열쇠 1개' : '다음 주 새 판' }));
+    const spinBtn = this.keep(button(this, canBuy ? 270 : 360, 1054, canBuy ? 360 : 400, 80, left ? '1회 뽑기' : '이번 판을 다 받았어요', () => this.spin(), { kind: 'cta', size: 34, sub: left ? '열쇠 1개' : '다음 주 새 판' }));
     spinBtn.setEnabled(left > 0);
     if (canBuy) {
       // 1.1.0 단계 가격: 이번 주 1번째 900 · 2번째 1,900 · 3번째부터 4,900(토스 990 · 1,980 · 4,400)
       const tier = skinKeyTier(skinKeysThisWeek(p, gameNow()));
-      const buy = this.keep(button(this, 572, 1024, 210, 74, '열쇠 구매', () => this.buyKey(), { kind: 'secondary', size: TYPE.caption, sub: `${priceKrw(tier.productId).toLocaleString()}원` }));
+      const buy = this.keep(button(this, 572, 1054, 210, 70, '열쇠 구매', () => this.buyKey(), { kind: 'secondary', size: TYPE.caption, sub: `${priceKrw(tier.productId).toLocaleString()}원` }));
       if (this.textures.exists('ui-skinkey')) buy.root.add(this.add.image(-78, 0, 'ui-skinkey').setDisplaySize(46, 46));
     }
-    this.A(this.add.text(360, 1074, PAY_NOTICE, { fontFamily: FONT, fontSize: '13px', color: '#b9a9d9', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
+    this.A(this.add.text(360, 1102, PAY_NOTICE, { fontFamily: FONT, fontSize: '13px', color: '#b9a9d9', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
   }
 
   /** 칸 하나: 스킨이면 스킨 그림, 재화면 아이콘 + 수량. 받은 칸은 어둡게 + "획득" */
   private drawCell(slot: BoardSlot, x: number, y: number, cw: number, ch: number, got: boolean): void {
     const skin = slot.skin ? skinDef(slot.skin) : undefined;
     const glass = slot.center ? 'sk-cell-main' : 'sk-cell';
-    if (this.textures.exists(glass)) this.A(this.add.image(x, y, glass).setDisplaySize(cw + 10, ch + 10)); // 유리 칸(대표 칸은 금색)
-    else {
+    // 대표 망토 칸: 뒤에서 금빛이 숨 쉬듯(가장 높은 급)
+    if (slot.center && !got) {
+      const glow = this.A(this.add.rectangle(x, y, cw + 26, ch + 26, 0xffd54f, 0.35).setBlendMode(Phaser.BlendModes.ADD));
+      this.tweens.add({ targets: glow, alpha: 0.1, yoyo: true, repeat: -1, duration: 900 });
+    }
+    if (this.textures.exists(glass)) {
+      this.A(this.add.image(x, y, glass).setDisplaySize(cw + 10, ch + 10)); // 유리 칸(대표 칸은 금색)
+    } else {
       const fill = skin ? (skin.kind === 'cape' ? 0x6a2bbf : 0xe08a1e) : slot.epicEssence ? 0x8e3bd8 : slot.rubies && slot.rubies >= 1000 ? 0xc62828 : 0x3a2f63;
       this.A(this.add.rectangle(x, y, cw, ch, fill, 1).setStrokeStyle(5, 0x120a24));
       this.A(this.add.rectangle(x, y, cw - 16, ch - 16, 0xffffff, 0.08));
     }
+    // 발자국 스킨 칸: 망토보다 한 단계 약하게, 금테만 빛 없이(기획팀 12/10)
+    if (skin && !slot.center) this.A(this.add.rectangle(x, y, cw + 2, ch + 2).setStrokeStyle(5, 0xffc93c, 1));
     const size = Math.min(cw, ch);
     const iconSize = size * (skin ? 0.72 : 0.5);
     let key = '';
