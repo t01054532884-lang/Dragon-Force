@@ -63,6 +63,22 @@ export function matPanel(scene: Phaser.Scene, x: number, y: number, w: number, h
   return scene.add.container(x, y, parts).setSize(w, h);
 }
 
+/** 그림 리본(나무·돌 간판, 768px 그림): 판 가운데 글자 자리 비율 cy. 그림이 없으면 null(호출하는 쪽이 예전 리본) */
+const ART_RIBBON: Record<'wood' | 'stone', { key: string; cy: number }> = {
+  wood: { key: 'ui-ribbon-wood', cy: 0.53 },
+  stone: { key: 'ui-ribbon-stone', cy: 0.53 },
+};
+export function matRibbon(scene: Phaser.Scene, x: number, y: number, w: number, title: string, m: 'wood' | 'stone' = 'wood'): Phaser.GameObjects.Container | null {
+  const art = ART_RIBBON[m];
+  if (!scene.textures.exists(art.key)) return null;
+  const img = scene.add.image(0, 0, art.key);
+  const sc = w / img.width;
+  img.setScale(sc);
+  const ty = (art.cy - 0.5) * img.height * sc;
+  const t = scene.add.text(0, ty, title, { fontFamily: 'Pretendard, "Noto Sans KR", sans-serif', fontSize: `${Math.round(img.height * sc * 0.2)}px`, fontStyle: 'bold', color: '#fff6e0', stroke: '#3a2410', strokeThickness: 6 }).setOrigin(0.5);
+  return scene.add.container(x, y, [img, t]);
+}
+
 // ---------- 임시 재질(그림이 오기 전) ----------
 type Ctx = CanvasRenderingContext2D;
 

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BUTTON, COLOR, css, FONT_FAMILY, RADIUS, STROKE, tint, TYPE, type ButtonKind } from './theme';
 import { fullH, offY, safeBottom } from './layout';
-import { matPanel, type Material } from './material';
+import { matPanel, matRibbon, type Material } from './material';
 
 // UI 부품(디자인 시스템). 기존 src/ui/widgets.ts는 그대로 두고, 화면을 새 디자인으로 바꿀 때 이 부품으로 옮긴다.
 // 모든 부품은 Container 하나로 돌려줘서 위치 이동·표시 끄기·지우기가 한 번에 된다.
@@ -95,7 +95,8 @@ export function button(
   } else {
     fit(lbl, w - 20);
   }
-  const items: Phaser.GameObjects.GameObject[] = [base, face, content];
+  const metal = opts.kind === 'metal' ? metalFrame(scene, w, h) : null;
+  const items: Phaser.GameObjects.GameObject[] = metal ? [metal, content] : [base, face, content];
   if (opts.alert) items.push(alertDot(scene, w / 2 - 6, -h / 2 + 2));
   const root = scene.add.container(x, y, items).setSize(w, h + depth);
   let enabled = true;
@@ -104,6 +105,11 @@ export function button(
     const fill = enabled ? c.fill : 0x5a6072;
     const deep = enabled ? c.deep : 0x353a47;
     const dy = pressed ? depth - 2 : 0;
+    if (metal) {
+      metal.setY(pressed ? 3 : 0).setAlpha(enabled ? 1 : 0.55);
+      content.setY(pressed ? 3 : 0).setAlpha(enabled ? 1 : 0.6);
+      return;
+    }
     base.clear();
     base.fillStyle(COLOR.outline, 1).fillRoundedRect(-w / 2 - 3, -h / 2 - 3 + dy, w + 6, h + depth + 6 - dy, r + 3);
     base.fillStyle(deep, 1).fillRoundedRect(-w / 2, -h / 2 + depth, w, h, r);
@@ -136,6 +142,45 @@ export function button(
       lbl.setText(s);
     },
   };
+}
+
+/**
+ * 금속 테두리 버튼 판(ui-button-metal 512×284): 가운데 용 장식은 늘리지 않고, 장식과 모서리 사이 민무늬 띠만 늘려 폭을 맞춘다.
+ * 그림 가운데의 흐린 빛은 단색 금색으로 덮는다(기획팀 요청). 그림이 없으면 null → 예전 알약 버튼
+ */
+function metalFrame(scene: Phaser.Scene, w: number, h: number): Phaser.GameObjects.Container | null {
+  const key = 'ui-button-metal';
+  if (!scene.textures.exists(key)) return null;
+  const tex = scene.textures.get(key);
+  const H = 284;
+  // 원본에서 자를 칸(x, 폭): 왼쪽 모서리 · 늘릴 띠 · 가운데 장식 · 늘릴 띠 · 오른쪽 모서리
+  const cuts: [string, number, number][] = [['mL', 0, 130], ['mS1', 100, 30], ['mC', 130, 252], ['mS2', 382, 30], ['mR', 382, 130]];
+  for (const [n, x, cw] of cuts) if (!tex.has(n)) tex.add(n, 0, x, 0, cw, H);
+  const k = (h + 8) / H; // 테두리 그림이 버튼보다 조금 크게
+  const fixed = (130 + 252 + 130) * k;
+  const strip = Math.max(0, (w + 8 - fixed) / 2);
+  const parts: Phaser.GameObjects.GameObject[] = [];
+  let x = -(fixed + strip * 2) / 2;
+  const put = (frame: string, srcW: number, dispW: number) => {
+    if (dispW <= 0) return;
+    parts.push(scene.add.image(x, 0, key, frame).setOrigin(0, 0.5).setDisplaySize(dispW, H * k));
+    x += dispW;
+  };
+  put('mL', 130, 130 * k);
+  put('mS1', 30, strip);
+  put('mC', 252, 252 * k);
+  put('mS2', 30, strip);
+  put('mR', 130, 130 * k);
+  const tw = fixed + strip * 2;
+  const g = scene.add.graphics();
+  const ix = -tw / 2 + 40 * k;
+  const iy = -H * k / 2 + 64 * k;
+  const iw = tw - 80 * k;
+  const ih = 172 * k;
+  g.fillStyle(0xf0a823, 1).fillRoundedRect(ix, iy, iw, ih, 6);
+  g.fillStyle(0xffffff, 0.22).fillRoundedRect(ix + 4, iy + 3, iw - 8, ih * 0.38, 5);
+  parts.push(g);
+  return scene.add.container(0, 0, parts);
 }
 
 /** 새 소식 표시: 빨간 둥근 사각형 안의 "!" */
@@ -299,13 +344,15 @@ export function badge(scene: Phaser.Scene, x: number, y: number, label: string, 
  * 팝업: 화면을 어둡게 덮고 가운데 패널 + 리본 제목. 바깥을 누르면 닫힘(closeOnBackdrop).
  * close()는 지우기 — 장면의 onPlatformBack에서 "팝업이 열려 있으면 닫기"에 쓴다.
  */
-export function modal(scene: Phaser.Scene, w: number, h: number, title: string, opts: { closeOnBackdrop?: boolean; depth?: number; fill?: number; ribbonColor?: number; material?: Material } = {}) {
+export function modal(scene: Phaser.Scene, w: number, h: number, title: string, opts: { closeOnBackdrop?: boolean; depth?: number; fill?: number; ribbonColor?: number; material?: Material; ribbonArt?: 'wood' | 'stone' } = {}) {
   const depth = opts.depth ?? 900;
   // 화면에 고정(전투 카메라가 움직여도 그대로) — 세로가 긴 화면이면 실제 화면 가운데(640 + 늘어난 높이 절반)
   const cy = 640 + offY(scene);
   const dim = scene.add.rectangle(360, cy, 720, fullH(scene), 0x10131f, 0.72).setInteractive().setDepth(depth).setScrollFactor(0);
   const box = panel(scene, 360, cy, w, h, { radius: RADIUS.l, fill: opts.fill, material: opts.material }).setDepth(depth + 1).setScrollFactor(0);
-  box.add(ribbon(scene, 0, -h / 2, Math.min(w - 80, 440), title, opts.ribbonColor ?? COLOR.ember, 70));
+  // 1.1.0: 그림 리본(나무·돌 간판)을 고르면 판 위에 매달고, 그림이 없으면 예전 리본
+  const art = opts.ribbonArt ? matRibbon(scene, 0, -h / 2 - 18, Math.min(w - 40, 460), title, opts.ribbonArt) : null;
+  box.add(art ?? ribbon(scene, 0, -h / 2, Math.min(w - 80, 440), title, opts.ribbonColor ?? COLOR.ember, 70));
   box.setScale(0.9).setAlpha(0);
   scene.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 160, ease: 'Back.Out' });
   const close = () => {
