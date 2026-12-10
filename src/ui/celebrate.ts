@@ -4,6 +4,7 @@ import { SIGNATURES, ULT_NAMES, ultEffectText, ultSummary } from '../data/signat
 import { playSfx } from '../systems/Sfx';
 import { button, glyph, text } from './kit';
 import { plate } from './kit2';
+import { matPanel, matRibbon } from './material';
 import { COLOR, TYPE } from './theme';
 import { fullH } from './layout';
 import type { RewardBundle } from '../data/economy';
@@ -60,10 +61,16 @@ export function rewardPopup(scene: Phaser.Scene, title: string, items0: RewardIt
   const cols = Math.min(4, items.length);
   const rows = Math.ceil(items.length / 4);
   const panelH = Math.max(420, 200 + rows * 220);
-  add(plate(scene, 360, 640, 660, panelH, { r: 28, gold: rare }));
-  const rb = add(scene.add.container(360, 640 - panelH / 2, []));
-  rb.add(plate(scene, 0, 0, 380, 70, { r: 35, gold: true, fill: 0x3a2a6b }));
-  rb.add(text(scene, 0, 0, title, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5));
+  // 1.1.0 재질(기획팀 3-4): 양피지 판 + 나무 간판 제목 + 금속 확인 버튼. 그림이 없으면 예전 판·리본
+  const parch = scene.textures.exists('ui-panel-parchment');
+  add(parch ? matPanel(scene, 360, 640, 660, panelH, 'parch') : plate(scene, 360, 640, 660, panelH, { r: 28, gold: rare }));
+  const art = matRibbon(scene, 360, 640 - panelH / 2 - 14, 400, title, 'wood');
+  if (art) add(art);
+  else {
+    const rb = add(scene.add.container(360, 640 - panelH / 2, []));
+    rb.add(plate(scene, 0, 0, 380, 70, { r: 35, gold: true, fill: 0x3a2a6b }));
+    rb.add(text(scene, 0, 0, title, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5));
+  }
   items.forEach((it, i) => {
     const row = Math.floor(i / 4);
     const inRow = row === rows - 1 ? items.length - row * 4 : cols;
@@ -94,7 +101,7 @@ export function rewardPopup(scene: Phaser.Scene, title: string, items0: RewardIt
     card.setScale(0.7);
     scene.tweens.add({ targets: card, scale: 1, duration: 220, delay: 80 + i * 70, ease: 'Back.Out' });
   });
-  const ok = button(scene, 360, 640 + panelH / 2 - 62, 300, 76, '확인', close, { kind: 'cta', size: TYPE.body });
+  const ok = button(scene, 360, 640 + panelH / 2 - 62, 300, 72, '확인', close, { kind: parch ? 'metal' : 'cta', size: TYPE.body });
   add(ok.root);
   add(text(scene, 360, 640 + panelH / 2 + 34, '화면을 눌러도 닫혀요', TYPE.tiny, COLOR.textSub, true).setOrigin(0.5));
 }
