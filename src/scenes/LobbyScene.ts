@@ -27,6 +27,7 @@ import { giftAlert } from '../ui/giftFx';
 import { Dungeons, dungeonUnlocked, pendingDungeonUnlocks, totalRunsLeft, unlockText } from '../systems/Dungeon';
 import { DUNGEONS, type DungeonId } from '../data/dungeons';
 import { DUNGEON_ICONS, preloadDungeonArt } from '../ui/dungeonUi';
+import { matPanel } from '../ui/material';
 import { bundleItems, difficultyUnlock, openSmallChest, rewardPopup } from '../ui/celebrate';
 import { openStaminaShop } from '../ui/staminaShop';
 import { account, shortId } from '../systems/Account';
@@ -226,8 +227,8 @@ export class LobbyScene extends Phaser.Scene {
     side(658, 2, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '패스', () => this.openPassMenu(), claimablePass(syncPass(p, t0)).length > 0 || claimableRubyPass(p).length > 0 || claimableNd(syncNd(p, t0), t0).length > 0);
 
     // ── 횃불 · 제단 · 출격 드래곤(숨쉬기 + 터치하면 살짝 뛰어오름)
-    torch(this, 172, 560);
-    torch(this, 548, 560);
+    this.brazier(172, 560);
+    this.brazier(548, 560);
     altar(this, 360, 598, 400);
     const hero = this.add.image(360, 428, `portrait-${d.id}`).setDisplaySize(310, 310);
     const baseScale = hero.scaleX;
@@ -548,10 +549,26 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   /** 화면 가운데 가로 띠 글자 배너(잠긴 메뉴 안내). 연달아 누르면 앞의 것을 지우고 새로 띄움 */
+  /** 1.1.0 로비 화로 그림(lobby-brazier) + 불빛 깜박임. 그림이 없으면 기존 도형 횃불(kit2.torch)과 같은 자리 */
+  private brazier(x: number, y: number): void {
+    if (!this.textures.exists('lobby-brazier')) {
+      torch(this, x, y);
+      return;
+    }
+    const light = this.add.circle(x, y - 40, 86, 0xff8a2a, 0.14);
+    this.tweens.add({ targets: light, alpha: 0.05, scale: 0.92, yoyo: true, repeat: -1, duration: 520, ease: 'Sine.InOut' });
+    const img = this.add.image(x, y + 70, 'lobby-brazier').setOrigin(0.5, 1);
+    img.setScale(150 / img.height);
+    // 불꽃 자리에만 더하기 빛을 겹쳐 흔들림(그림 불꽃은 그대로)
+    const flick = this.add.ellipse(x, y - 42, 54, 66, 0xffb040, 0.35).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: flick, scaleY: 1.2, scaleX: 0.85, alpha: 0.15, yoyo: true, repeat: -1, duration: 280, ease: 'Sine.InOut' });
+  }
+
   private lockedBanner(msg: string): void {
     this.lockedBannerObjs?.forEach((o) => o.destroy());
     const y = 640;
-    const band = this.add.rectangle(360, y, 720, 110, 0x10131f, 0.88).setStrokeStyle(3, COLOR.gold, 0.9).setDepth(999);
+    // 1.1.0: 2팀 공통 재질(돌판 9-slice, src/ui/material.ts) — 그림이 없으면 코드로 만든 돌판
+    const band = matPanel(this, 360, y, 660, 120, 'stone', { shadow: true }).setDepth(999);
     const t = text(this, 360, y, msg, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5).setDepth(1000);
     this.lockedBannerObjs = [band, t];
     band.setScale(1, 0.2);
