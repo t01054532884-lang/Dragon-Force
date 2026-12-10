@@ -11,6 +11,7 @@ import { NewSkills } from '../systems/NewSkills';
 import { BasicAttack, NO_TRAITS } from '../systems/BasicAttack';
 import { BASIC_VS_NORMAL_MULT } from '../data/basicAttack';
 import { BattleFx, FX, PALETTE } from '../fx/BattleFx';
+import { DamageNumbers } from '../fx/DamageNumbers';
 import { BASIC_FIRE_SFX, BATTLE_SFX_FILES, playSfx, preloadSfx, SIGNATURE_SFX, SKILL10_SFX } from '../systems/Sfx';
 import { playMusic, preloadMusic, refreshMusic, stopMusic } from '../systems/Music';
 import { ART_FILES, preloadStageArt } from '../ui/art';
@@ -424,6 +425,7 @@ export class GameScene extends Phaser.Scene {
     this.player.setCircle(18, 14, 18);
     // 8단계 D: 기획자 탑다운 그림(top-<id>)이 있으면 그 그림을 보이고 물리 몸체(충돌 범위 그대로)는 숨긴다
     this.fx = new BattleFx(this);
+    this.dmgNums = new DamageNumbers(this); // 1.0.10 데미지 숫자(BitmapText 풀)
     BattleFx.quality = 1; // 판마다 보통 품질로 시작(아래 perfWatch가 필요하면 낮춤)
     this.perf = { last: 0, frames: 0, from: 0, slow: 0, fast: 0, drops: 0 };
     // 맵 테마 공격 효과(B안, src/data/attackThemes.ts): 그림이 있으면 바닥 효과·탄 그림, 없으면 색만
@@ -1358,6 +1360,7 @@ export class GameScene extends Phaser.Scene {
       this.skin.setPosition(this.player.x + Math.cos(ang) * off, this.player.y + Math.sin(ang) * off).setRotation(this.player.rotation);
     }
     this.updateSkinFx(_time);
+    this.dmgNums?.update(rawDelta);
     if (this.tut && this.mode === 'play') {
       // 아이템이 안 나오면 90초에(경고 안내 뒤) 아이템 안내만
       if (this.tut.left.includes('item') && !this.tut.left.includes('warn') && this.elapsed >= TUT_ITEM_FALLBACK_MS) this.tutAsk('item');
@@ -2155,7 +2158,7 @@ export class GameScene extends Phaser.Scene {
       this.fx.hit(enemy.x, enemy.y, crit, PALETTE[this.dragon.id]);
       playSfx(this, crit ? 'sfx-crit' : 'sfx-hit', { pitch: 0.9 + Math.random() * 0.2 });
     }
-    if (crit) this.popText(enemy.x + (Math.random() - 0.5) * 16, enemy.y - 20, `★${Math.round(amount)}`, '#ffd34d', 31, true);
+    if (spec.source !== 'dot') this.dmgNums.add(enemy.x, enemy.y - 20, amount, crit, enemy); // 1.0.10: 일반·치명타 모두(치명타는 ★·주황·크게)
     if (spec.source === 'basic' && this.gear.lifesteal > 0) this.gearLifesteal(amount);
     if (enemy.hurt(amount)) {
       this.killEnemy(enemy, tag);
@@ -2207,6 +2210,7 @@ export class GameScene extends Phaser.Scene {
    * 매번 캔버스·GPU 텍스처가 새로 생겨 후반 치명타가 몰릴 때 휴대폰에서 끊김 → 다 쓴 글자를 모아 두고 다시 쓴다(최대 24개).
    * 치명타 숫자는 동시에 12개까지만(넘으면 건너뜀 — 숫자가 너무 겹치면 어차피 읽을 수 없음).
    */
+  private dmgNums!: DamageNumbers;
   private popPool: Phaser.GameObjects.Text[] = [];
   private popLive = 0;
   private popText(x: number, y: number, text: string, color: string, size = 26, optional = false): void {
