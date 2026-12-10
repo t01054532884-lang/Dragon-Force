@@ -5,8 +5,8 @@ import { WINTER_2026 as EV, WINTER_DRAGON, type RouletteReward } from '../data/e
 import { ESSENCE, econRarity } from '../data/economy';
 import { attendanceActive, attendanceDate, attendanceDay, attendanceDays, attendanceReward, attendedDaysCount, attendedToday, eventActive, eventState, Progress, spinsAvailable, type SpinResult } from '../systems/Progress';
 import { FONT, gameNow } from '../ui/widgets';
-import { preloadArt } from '../ui/art';
-import { button, modal, text, type KitButton } from '../ui/kit';
+import { preloadArt, preloadKeys } from '../ui/art';
+import { button, glyph, modal, text, type KitButton } from '../ui/kit';
 import { tabs } from '../ui/kit2';
 import { screenFrame, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
@@ -28,6 +28,8 @@ const fmtKst = (t: number) => {
  * 확률·보상 표는 `src/data/events.ts`를 그대로 읽어 보여 준다(설정과 화면이 어긋나지 않게).
  * 8단계 v2.0 C: 공통 머리줄·리본(겨울 파랑)·하단 탭, 시안 형식 탭·버튼. 눈송이 배경은 유지.
  */
+const ADVENT_ART = ['advent-village', 'advent-window-closed', 'advent-window-open'];
+
 export class EventScene extends Phaser.Scene {
   private tab: 'roulette' | 'attend' = 'roulette';
   private layer: Phaser.GameObjects.GameObject[] = [];
@@ -53,6 +55,7 @@ export class EventScene extends Phaser.Scene {
 
   preload(): void {
     preloadArt(this);
+    if (attendanceActive(gameNow())) preloadKeys(this, ADVENT_ART); // 어드벤트 마을 그림은 출석 기간에만, 이 화면에서만(LAZY_ART)
   }
 
   create(): void {
@@ -68,6 +71,7 @@ export class EventScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.fx?.destroy();
       this.fx = null;
+      ADVENT_ART.forEach((k) => this.textures.exists(k) && this.textures.remove(k)); // 화면을 나가면 내림(메뉴 메모리)
     });
     this.frame = screenFrame(this, { title: '겨울 축제', nav: '', ribbonColor: 0x3b82c4, banner: getLang() === 'en' ? 'event-winter-en' : 'event-winter' }); // 배너 그림에 글자가 박혀 있어 영어판 따로
     this.add.rectangle(360, 640, 720, fullH(this), 0x0e2a4a, 0.45); // 겨울 빛(공통 배경 위에 푸른 막)
@@ -428,6 +432,28 @@ export class EventScene extends Phaser.Scene {
     return { icon: 'ui-ruby', jackpot: false, color, extra, name: `루비 ${r.reward.rubies ?? 0}` };
   }
 
+  /** 방금 출석한 날(창문 여는 연출) */
+  private openNow = 0;
+
+  /** 닫힌 창문 → 덧문이 열리며 불빛(가로로 접혔다 펴짐) + 반짝이 */
+  private openWindow(win: Phaser.GameObjects.Image, x: number, y: number): void {
+    const sx = win.scaleX;
+    win.setTexture('advent-window-closed');
+    this.tweens.add({
+      targets: win, scaleX: 0, duration: 160, delay: 150, ease: 'Quad.In',
+      onComplete: () => {
+        win.setTexture('advent-window-open');
+        this.tweens.add({ targets: win, scaleX: sx, duration: 220, ease: 'Back.Out' });
+        this.cameras.main.flash(200, 255, 236, 179);
+        for (let k = 0; k < 10; k++) {
+          const a = (k / 10) * Math.PI * 2;
+          const sp = this.A(this.add.circle(x, y, 4, 0xffe082, 1));
+          this.tweens.add({ targets: sp, x: x + Math.cos(a) * 70, y: y + Math.sin(a) * 70, alpha: 0, duration: 500, ease: 'Cubic.Out' });
+        }
+      },
+    });
+  }
+
   private drawAttend(p: ReturnType<typeof Progress.load>, now: number): void {
     const st = eventState(p);
     const n = attendedDaysCount(p); // 기간 안 날짜만 센다(이전 버전·시계 오류로 남은 기간 밖 날짜는 빼기)
@@ -439,28 +465,50 @@ export class EventScene extends Phaser.Scene {
       this.A(this.add.text(360, 640, '12/10(목) ~ 12/31(목) 22일 · 매일 루비 100~500\n7일 보상 100·150·200·250·300·350·500 반복 · 22일 개근 루비 5,650\n매일 접속해서 그날 보상을 받아 주세요\n지난 일차 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '20px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
       return;
     }
-    // 달력(제작자 2026-11-25, 12/6 기간 변경): 12/10 = 1일차 … 12/31 = 22일차(4줄). 그날 들어와야 그날 보상 — 지난 날은 "놓침"(나중에 못 받음)
+    // 달력(제작자 2026-11-25, 12/6 기간 변경): 12/10 = 1일차 … 12/31 = 22일차. 그날 들어와야 그날 보상 — 지난 날은 "놓침"(나중에 못 받음)
+    // 1.1.0 「눈 덮인 마을 어드벤트」(기획팀 AI 티 줄이기 3-2): 네모 달력 대신 해 질 녘 눈 마을 위 창문 22개.
+    // 받은 날은 창문이 열려 불빛, 오늘 창문은 빛나고, 지난 날은 닫힌 채 흐리게. 규칙·보상·저장은 그대로.
     const todayN = attendanceDay(now);
     const days = attendanceDays();
-    this.A(this.add.text(360, 316, `출석 ${n}/${days}일 · 오늘 ${todayN}일차`, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5));
+    const top = 300;
+    const bottom = 940;
+    if (this.textures.exists('advent-village')) {
+      // 그림(720×1287)의 마을 부분만 잘라 보여 준다(화면 머리줄·탭은 가리지 않게)
+      const img = this.add.image(0, 0, 'advent-village').setOrigin(0, 0);
+      const srcTop = 360;
+      img.setCrop(0, srcTop, 720, bottom - top).setPosition(0, top - srcTop);
+      this.A(img);
+    }
+    this.A(text(this, 36, top + 22, '눈 덮인 마을 어드벤트', TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
+    this.A(text(this, 684, top + 22, `${days}일 중 ${n}일`, TYPE.caption, COLOR.text, true, true).setOrigin(1, 0.5));
     for (let day = 1; day <= days; day++) {
       const i = day - 1;
-      // 22일 = 4줄(7·7·7·1, 12/6 기간 변경). 칸 높이 112, 줄 간격 122
-      const x = 66 + (i % 7) * 98;
-      const y = 410 + Math.floor(i / 7) * 122;
+      // 22일 = 4줄(7·7·7·1). 마지막 1칸(12/31)은 가운데 큰 창문
+      const last = day === days && days % 7 === 1;
+      const x = last ? 360 : 66 + (i % 7) * 98;
+      const y = 404 + Math.floor(i / 7) * 130;
+      const W = last ? 96 : 80;
       const got = st.attendance.includes(attendanceDate(day));
       const today = day === todayN;
       const missed = day < todayN && !got;
-      this.A(this.add.rectangle(x, y, 90, 112, got ? 0x1b5e20 : today ? 0x0d47a1 : missed ? 0x2a2a2a : 0x1f2a3a).setStrokeStyle(today ? 5 : 2, today ? 0xffe082 : 0x37474f).setAlpha(missed ? 0.6 : 1));
-      this.A(this.add.text(x, y - 38, `${day}일차`, { fontFamily: FONT, fontSize: '16px', color: '#ffffff' }).setOrigin(0.5));
-      this.A(this.add.text(x, y - 18, attendanceDate(day).slice(5).replace('-', '/'), { fontFamily: FONT, fontSize: '13px', color: '#90caf9' }).setOrigin(0.5));
-      this.rubyRow(x, y + 8, attendanceReward(day), 18, missed ? '#9e9e9e' : '#ffffff');
-      this.A(this.add.text(x, y + 38, got ? '받았어요 ✔' : today ? '오늘' : missed ? '지났어요' : '', { fontFamily: FONT, fontSize: '15px', color: missed ? '#9e9e9e' : '#ffe082' }).setOrigin(0.5));
+      if (today && !done) {
+        const glow = this.A(this.add.circle(x, y, W * 0.62, 0xffe082, 0.35));
+        this.tweens.add({ targets: glow, alpha: 0.08, scale: 1.15, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      }
+      const win = this.A(glyph(this, x, y, got ? 'advent-window-open' : 'advent-window-closed', W, got ? '▢' : '▣'));
+      if (missed) win.setAlpha(0.45);
+      if (got && day === this.openNow && win instanceof Phaser.GameObjects.Image) this.openWindow(win, x, y);
+      this.A(text(this, x, y - W / 2 - 12, `${attendanceDate(day).slice(5).replace('-', '/')}`, 16, today ? COLOR.gold : COLOR.text, true, true).setOrigin(0.5));
+      this.rubyRow(x, y + W / 2 + 14, attendanceReward(day), 17, missed ? '#9e9e9e' : '#ffffff');
     }
-    this.A(this.add.text(360, 900, '22일 개근 루비 5,650 · 그날 출석해야 그날 보상을 받아요\n지난 날 보상은 받을 수 없어요', { fontFamily: FONT, fontSize: '17px', color: '#90caf9', align: 'center' }).setOrigin(0.5));
+    this.openNow = 0;
+    this.A(text(this, 360, 906, '22일 모두 오면 루비 5,650\n그날 와야 그날 창문이 열려요', 17, COLOR.text, true, true).setOrigin(0.5).setAlign('center'));
     const b = this.keep(button(this, 360, 990, 440, 90, done ? '오늘 출석 완료' : `출석하고 ${attendanceReward(todayN)} 받기`, () => {
       const r = Progress.attend(gameNow());
-      if (r.ok) this.cameras.main.flash(250, 200, 255, 200);
+      if (r.ok) {
+        this.openNow = attendanceDay(gameNow()); // 그 창문이 열리는 연출
+        playSfx(this, 'sfx-claim');
+      }
       this.refresh();
     }, { kind: 'growth', size: TYPE.body, icon: done ? undefined : 'ui-ruby' }));
     b.setEnabled(!done);

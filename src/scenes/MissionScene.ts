@@ -356,7 +356,7 @@ export class MissionScene extends Phaser.Scene {
       const icSize = big ? 92 : 60;
       if (this.textures.exists(icImg)) this.A(this.add.image(x, y - 6, icImg).setDisplaySize(icSize, icSize).setAlpha(got ? 0.55 : 1));
       else this.A(text(this, x, y - 6, ic.emoji, 36).setOrigin(0.5).setAlpha(got ? 0.55 : 1));
-      this.A(text(this, x, y + rad - 14, ic.amount, big ? 20 : 16, COLOR.text, true, true).setOrigin(0.5));
+      this.A(text(this, x, y + rad - 14, ic.amount.replace(/([가-힣])(\d)/, '$1 $2'), big ? 20 : 16, COLOR.text, true, true).setOrigin(0.5));
       this.A(text(this, x, y - rad - 8, `${i + 1}일`, 18, today ? COLOR.gold : 0x4a2f17, true, today).setOrigin(0.5));
       if (got) this.drawStamp(x, y, rad, i, i === this.stampNow);
       if (today) this.A(badge(this, x + rad * 0.7, y - rad * 0.8, '오늘', COLOR.ok));

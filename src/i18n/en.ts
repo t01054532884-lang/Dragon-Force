@@ -8,6 +8,9 @@ export const EN: Record<string, string> = {
   "내일 보상 {0}": "Tomorrow: {0}",
   "오늘 보상 {0}": "Today: {0}",
   "오늘 도장 찍기": "Stamp Today",
+  // 1.1.0 눈 덮인 마을 어드벤트(크리스마스 출석)
+  "눈 덮인 마을 어드벤트": "Snowy Village Advent",
+  "22일 모두 오면 루비 5,650\n그날 와야 그날 창문이 열려요": "Visit all 22 days for 5,650 Rubies\nEach window opens only on its own day",
  "총 획득({0})": "Total ({0})",
  "카드 +{0}장  ·  보유 {1}G": "Cards +{0}  ·  Owned {1}G",
  "행동력 구매": "Buy Energy",
