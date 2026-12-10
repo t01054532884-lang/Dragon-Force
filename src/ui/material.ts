@@ -79,6 +79,17 @@ export function matRibbon(scene: Phaser.Scene, x: number, y: number, w: number, 
   return scene.add.container(x, y, [img, t]);
 }
 
+/**
+ * 화면 판(줄·카드)을 재질 그림으로: kit2.plate 자리에 쓴다. gold = 금테(받을 수 있음·선택됨), dim = 어둡게(받음·잠김).
+ * 재질 그림이 없으면 matPanel이 임시 무늬로 그린다.
+ */
+export function matPlate(scene: Phaser.Scene, x: number, y: number, w: number, h: number, m: Material, opts: { gold?: boolean; dim?: boolean } = {}) {
+  const c = matPanel(scene, x, y, w, h, m);
+  if (opts.dim) c.add(scene.add.rectangle(0, 0, w - 12, h - 12, 0x05040a, 0.4));
+  if (opts.gold) c.add(scene.add.rectangle(0, 0, w + 4, h + 4).setStrokeStyle(4, 0xffd54f, 1));
+  return c;
+}
+
 // ---------- 임시 재질(그림이 오기 전) ----------
 type Ctx = CanvasRenderingContext2D;
 

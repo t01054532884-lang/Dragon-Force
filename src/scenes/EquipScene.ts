@@ -8,6 +8,7 @@ import { loadout } from '../systems/Loadout';
 import { ART_FILES, equipIcon, preloadArt } from '../ui/art';
 import { badge, button, modal, slot as slotBox, text, type KitButton, glyph } from '../ui/kit';
 import { altar, plate, tabs } from '../ui/kit2';
+import { matPlate } from '../ui/material';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { SKINS, skinDef, type SkinKind } from '../data/skins';
@@ -181,7 +182,7 @@ export class EquipScene extends Phaser.Scene {
     });
 
     // 능력치 줄(장비·특수 스킬·연구소까지 들어간 실제 출격 값)
-    const st = A(plate(this, 360, 624, 664, 64, { r: 20 }));
+    const st = A(matPlate(this, 360, 624, 664, 64, 'stone')); // 1.1.0 돌 재질
     const stats: [string, string, string][] = [
       ['ic-swords', '공격력', lo.stats.attack.toFixed(1)],
       ['ic-heart', '최대 HP', `${Math.round(lo.stats.maxHp)}`],
@@ -243,7 +244,7 @@ export class EquipScene extends Phaser.Scene {
 
     // 고른 장비 판: 이름·능력치 + 장착·강화·잠금·합성
     const it = p.equipment.items.find((x) => x.uid === this.selected && equipDef(x.itemId)!.slot === this.slot);
-    const pl = A(plate(this, 360, 1028, 664, 176, { r: 22, fill: it ? 0x2b2442 : 0x221d36 }));
+    const pl = A(matPlate(this, 360, 1028, 664, 176, 'stone', { dim: !it }));
     if (!it) {
       pl.add(text(this, 0, 0, '장비를 눌러 보세요', TYPE.tiny, COLOR.textSub, true).setOrigin(0.5));
       return;
@@ -329,7 +330,7 @@ export class EquipScene extends Phaser.Scene {
     makeSkinTextures(this);
     const A = this.A.bind(this);
     const d = DRAGONS[p.selectedDragonId];
-    A(plate(this, 360, 440, 664, 280, { r: 26, fill: 0x161126 }));
+    A(matPlate(this, 360, 440, 664, 280, 'stone', { dim: true }));
     A(text(this, 44, 322, '전투에서 보이는 모습', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
     const cx = 360;
     const cy = 462;

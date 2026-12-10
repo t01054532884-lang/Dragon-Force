@@ -28,6 +28,7 @@ import { CHEST_SFX_FILES, playSfx, preloadSfx } from '../systems/Sfx';
 import { CHEST_LAYER_KEYS, equipIcon, preloadArt, preloadKeys } from '../ui/art';
 import { badge, button, progressBar, text, type KitButton } from '../ui/kit';
 import { plate } from '../ui/kit2';
+import { matPlate } from '../ui/material';
 import { screenFrame, type ScreenFrame } from '../ui/screen';
 import { COLOR, css, TYPE } from '../ui/theme';
 import { fullH } from '../ui/layout';
@@ -204,7 +205,7 @@ export class ShopScene extends Phaser.Scene {
 
   /** 칸 제목(왼쪽 아이콘 + 글자 + 오른쪽 작은 안내) */
   private section(y: number, icon: string, title: string, note?: string): void {
-    const bar = plate(this, 360, y, 680, 64, { r: 20, fill: 0x241c3d });
+    const bar = matPlate(this, 360, y, 680, 64, 'wood'); // 1.1.0 구역 띠: 나무 간판
     if (this.textures.exists(icon)) bar.add(this.add.image(-300, 0, icon).setDisplaySize(48, 48));
     bar.add(text(this, -264, 0, title, TYPE.body, COLOR.text, true, true).setOrigin(0, 0.5));
     if (note) bar.add(text(this, 320, 0, note, TYPE.tiny, COLOR.gold, true, true).setOrigin(1, 0.5));
