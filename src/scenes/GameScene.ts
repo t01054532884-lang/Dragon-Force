@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { makeTextures } from '../textures';
+import { applyShapeArt } from '../battleArt';
 import { ENEMIES, HIT_CAP, HIT_CAP_S2_NORMAL, type EnemyKind } from '../data/enemies';
 import { BASE_STATS, M, xpToNext, type RunStats } from '../data/stats';
 import { BOSS_ESCORT, MID_EASE, REWARD, STAGES, type StageData, S2_EXTRA_GEM_CHANCE } from '../data/stages';
@@ -3416,6 +3417,7 @@ function makeGemTextures(scene: Phaser.Scene): void {
   g.fillStyle(0xfff8e1, 1).fillRect(9, 6, 2, 10);
   g.generateTexture('coin', 22, 22);
   g.destroy();
+  applyShapeArt(scene, ['gem-small', 'gem-medium', 'gem-large', 'coin']); // 1.1.0 그림이 있으면 같은 키로 바꿈(battleArt.ts)
 }
 
 /** 어려움 공격 범위 배율: 원형 반지름·부채꼴 길이·충격파 안팎·직선 폭에 같은 배율(예고·판정 모두 이 값을 씀) */

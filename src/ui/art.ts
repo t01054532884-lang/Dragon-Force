@@ -3,6 +3,8 @@ import { BOSS_P2_ART } from '../data/bossPhase2';
 import { attackTheme, SHOT_KINDS } from '../data/attackThemes';
 import { COLOR } from './theme';
 import { fullH, offY } from './layout';
+import { SHAPE_ART_KEYS } from '../battleArt';
+
 
 // UI 그림 키와 임시 그림.
 // 기획자가 만든 그림이 public/art/에 들어오면 ART_FILES에 파일명을 적는다 → preloadArt가 실제 그림을 읽는다.
@@ -245,6 +247,9 @@ export const ART_FILES: Record<string, string> = {
   // 출석 도장판 · 알 부화 · 어드벤트 마을: 그 화면에 들어갈 때만 읽음(LAZY_ART)
   ...Object.fromEntries(['att-path-board', 'att-stamp-paw', 'att-spot-empty', 'egg-nest', 'egg-winter', 'egg-basic', 'egg-crack', 'egg-shell', 'egg-baby',
     'advent-village', 'advent-window-closed', 'advent-window-open'].map((k) => [k, `ui/${k}.webp`])),
+  // 1.1.0 도형 → 그림(Higgsfield 본 생성, scripts/process_art_110b.py): 아이템·보석·동전·탄 8·적 탄 2를 b110-<키>로 읽고
+  // battleArt.ts가 같은 키의 도형 자리에 원래 크기로 다시 그림(그림이 없으면 도형 그대로)
+  ...Object.fromEntries(SHAPE_ART_KEYS.map((k) => [`b110-${k}`, `b110/${k}.webp`])),
   // 신규 5종 전투 이펙트(2026-11-28): 포탄·포탑·쌍포·잎·식물·망치·수정 창 + 바하무트 브레스(fx-breath, BasicAttack이 직접 씀)
   ...Object.fromEntries(['proj-gears', 'proj-turret', 'proj-turret2', 'proj-silva', 'proj-plant', 'proj-forge', 'proj-crystal', 'fx-breath'].map((k) => [k, `proj/${k}.webp`])),
 };
