@@ -422,29 +422,34 @@ export class EventScene extends Phaser.Scene {
 
   /** 확률·규칙 창(긴 설명은 여기로만) */
   private openOdds(): void {
-    const m = modal(this, 620, 660, '룰렛 확률', { closeOnBackdrop: true, ribbonColor: 0x3b82c4 });
+    // 1.1.0: 양피지 판 + 나무 간판 리본, 색 네모 대신 보상 아이콘(기획팀 12/10)
+    const m = modal(this, 620, 740, '룰렛 확률', { closeOnBackdrop: true, ribbonColor: 0x3b82c4, material: 'parch', ribbonArt: 'wood' });
     const total = EV.roulette.reduce((a, r) => a + r.weight, 0);
     const pct = (w: number) => `${((w / total) * 100).toFixed(0)}%`;
     const groups = this.oddsGroups();
     groups.forEach(({ r, weight, slots }, i) => {
-      const y = -210 + i * 50;
+      const y = -236 + i * 50;
       const gg = this.add.graphics();
-      gg.fillStyle(i % 2 ? 0x1b2a40 : 0x22334d, 1).fillRoundedRect(-270, y - 22, 540, 44, 10);
+      gg.fillStyle(0x6b4423, i % 2 ? 0.1 : 0.2).fillRoundedRect(-256, y - 23, 512, 46, 10);
       m.body(gg);
-      m.body(this.add.rectangle(-246, y, 20, 20, this.colorOf(r), 1).setStrokeStyle(2, 0x0e1a2a));
+      const icon = r.rubies ? 'ui-ruby' : r.fragments ? 'ui-fragment' : 'ui-essence';
+      if (this.textures.exists(icon)) m.body(this.add.image(-226, y, icon).setDisplaySize(36, 36));
       const name = r.label; // 1.1.0: 판에서 같은 보상은 한 칸(합친 확률)
       void slots;
-      m.body(text(this, -222, y, name, 19, COLOR.text, true, true).setOrigin(0, 0.5));
-      m.body(text(this, 254, y, pct(weight), 20, COLOR.gold, true, true).setOrigin(1, 0.5));
+      m.body(this.add.text(-194, y, name, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#3a2410' }).setOrigin(0, 0.5));
+      m.body(this.add.text(236, y, pct(weight), { fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: '#9a3412' }).setOrigin(1, 0.5));
     });
     const dupFrag = ESSENCE.essenceToFragments[econRarity(DRAGONS[WINTER_DRAGON].rarity)];
+    // 문구 규칙(괄호·가운데 점 없이, 짧게) — 내용은 예전 그대로
     const notes = [
-      `${DRAGONS[WINTER_DRAGON].name} 정수: 없으면 해금, 있으면 조각 ${dupFrag}개`,
-      `전투 ${EV.battlesPerSpin}판마다 룰렛 1회 (${EV.minBattleMs / 1000}초 이상, 포기 제외)`,
-      '누적 보상은 도달하면 자동 지급 · 소환 천장과 별개',
+      `정수: 드래곤이 없으면 해금, 있으면 조각 ${dupFrag}개`,
+      `${EV.minBattleMs / 1000}초 넘게 싸운 전투 ${EV.battlesPerSpin}판마다 1번`,
+      '포기한 판은 세지 않아요',
+      '누적 보상은 선물함으로 들어가요',
+      '소환 천장과는 따로 세요',
     ];
-    m.body(text(this, 0, -210 + groups.length * 50 + 14, notes.join('\n'), 16, COLOR.textSub, true).setOrigin(0.5, 0).setAlign('center').setLineSpacing(8));
-    m.body(button(this, 0, 262, 220, 64, '닫기', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
+    m.body(this.add.text(0, -236 + groups.length * 50 + 4, notes.join('\n'), { fontFamily: FONT, fontSize: '16px', color: '#5a3a1e', align: 'center', lineSpacing: 6 }).setOrigin(0.5, 0));
+    m.body(button(this, 0, 300, 220, 64, '닫기', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
   }
 
   /**

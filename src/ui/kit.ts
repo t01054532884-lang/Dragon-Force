@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BUTTON, COLOR, css, FONT_FAMILY, RADIUS, STROKE, tint, TYPE, type ButtonKind } from './theme';
 import { fullH, offY, safeBottom } from './layout';
-import { matPanel, type Material } from './material';
+import { matPanel, matRibbon, type Material } from './material';
 
 // UI 부품(디자인 시스템). 기존 src/ui/widgets.ts는 그대로 두고, 화면을 새 디자인으로 바꿀 때 이 부품으로 옮긴다.
 // 모든 부품은 Container 하나로 돌려줘서 위치 이동·표시 끄기·지우기가 한 번에 된다.
@@ -299,13 +299,15 @@ export function badge(scene: Phaser.Scene, x: number, y: number, label: string, 
  * 팝업: 화면을 어둡게 덮고 가운데 패널 + 리본 제목. 바깥을 누르면 닫힘(closeOnBackdrop).
  * close()는 지우기 — 장면의 onPlatformBack에서 "팝업이 열려 있으면 닫기"에 쓴다.
  */
-export function modal(scene: Phaser.Scene, w: number, h: number, title: string, opts: { closeOnBackdrop?: boolean; depth?: number; fill?: number; ribbonColor?: number; material?: Material } = {}) {
+export function modal(scene: Phaser.Scene, w: number, h: number, title: string, opts: { closeOnBackdrop?: boolean; depth?: number; fill?: number; ribbonColor?: number; material?: Material; ribbonArt?: 'wood' | 'stone' } = {}) {
   const depth = opts.depth ?? 900;
   // 화면에 고정(전투 카메라가 움직여도 그대로) — 세로가 긴 화면이면 실제 화면 가운데(640 + 늘어난 높이 절반)
   const cy = 640 + offY(scene);
   const dim = scene.add.rectangle(360, cy, 720, fullH(scene), 0x10131f, 0.72).setInteractive().setDepth(depth).setScrollFactor(0);
   const box = panel(scene, 360, cy, w, h, { radius: RADIUS.l, fill: opts.fill, material: opts.material }).setDepth(depth + 1).setScrollFactor(0);
-  box.add(ribbon(scene, 0, -h / 2, Math.min(w - 80, 440), title, opts.ribbonColor ?? COLOR.ember, 70));
+  // 1.1.0: 그림 리본(나무·돌 간판)을 고르면 판 위에 매달고, 그림이 없으면 예전 리본
+  const art = opts.ribbonArt ? matRibbon(scene, 0, -h / 2 - 18, Math.min(w - 40, 460), title, opts.ribbonArt) : null;
+  box.add(art ?? ribbon(scene, 0, -h / 2, Math.min(w - 80, 440), title, opts.ribbonColor ?? COLOR.ember, 70));
   box.setScale(0.9).setAlpha(0);
   scene.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 160, ease: 'Back.Out' });
   const close = () => {
