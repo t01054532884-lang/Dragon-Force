@@ -127,6 +127,8 @@ export function canBuy(productId: string, ledger: LedgerLite[], now: number): { 
   const def = iapProduct(productId);
   if (!def) return { ok: false, reason: 'product' };
   // 스킨 열쇠 단계 가격(1.1.0): 이번 주 산 개수에 맞는 단계 상품만(다른 단계면 'tier' → 앱이 가격을 다시 받아 옴)
+  // 4,900원(skin_key_1)은 언제나 통과: 1.0.9 이하 앱은 이 상품만 알아서, 막으면 새 서버 배포 뒤 옛 앱 열쇠 구매·지급이 끊김(iapCheck·iapSync overLimit). 1.1.0 앱은 서버가 준 단계만 요청
+  if (def.kind === 'skinkey' && productId === SKIN_ROULETTE.keyProductId) return { ok: true };
   if (def.kind === 'skinkey') return skinKeyTier(skinKeysBoughtThisWeek(ledger, now)).productId === productId ? { ok: true } : { ok: false, reason: 'tier' };
   if (def.limit === Infinity) return { ok: true };
   const key = iapPeriodKey(def.period, now);
