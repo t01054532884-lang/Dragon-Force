@@ -30,6 +30,10 @@ export class DungeonScene extends Phaser.Scene {
   private popup: { close: () => void } | null = null;
   private focus: DungeonId | null = null;
   private resetLine: Phaser.GameObjects.Text | null = null;
+  /** 다음 자정·월요일 0시(그때 다시 그림) */
+  private renderedUntil = 0;
+  /** 입장 눌러 장면이 바뀌는 중(두 번 입장 막기) */
+  private entering = false;
 
   constructor() {
     super('dungeon');
@@ -53,6 +57,7 @@ export class DungeonScene extends Phaser.Scene {
   create(): void {
     this.layer = [];
     this.popup = null;
+    this.entering = false;
     const now = gameNow();
     const t = Dungeons.tick(now);
     this.frame = screenFrame(this, { title: '던전', nav: '', ribbonColor: COLOR.violet });
@@ -68,6 +73,7 @@ export class DungeonScene extends Phaser.Scene {
     this.layer = [];
     this.frame.refresh();
     const now = gameNow();
+    this.renderedUntil = now + Math.min(nextDailyReset(now), nextWeeklyReset(now));
     const p = Progress.load();
     DUNGEON_IDS.forEach((id, i) => this.card(p, id, CARD_Y[i], now));
     this.resetLine = text(this, 360, 1102, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setAlign('center');
@@ -78,6 +84,8 @@ export class DungeonScene extends Phaser.Scene {
   private tickReset(): void {
     if (!this.resetLine?.active) return;
     const now = gameNow();
+    // 1.1.0: 이 화면에 있는 채로 자정·월요일이 지나면 횟수·입장 버튼을 새로 그림(전에는 나갔다 와야 열렸음)
+    if (now >= this.renderedUntil) return this.render();
     this.resetLine.setText(`매일 자정·매주 월요일 0시(한국 시간) 초기화\n다음 초기화까지 ${formatLeft(nextDailyReset(now))} · 주간 ${formatLeft(nextWeeklyReset(now))}`);
   }
 
@@ -125,6 +133,8 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private enter(id: DungeonId, practice: boolean, opts: { tier?: number; slot?: Slot } = {}): void {
+    // 1.1.0: 장면은 다음 프레임에 바뀜 → 같은 프레임에 두 번 누르면 행동력·횟수가 두 번 빠지고 첫 판은 실패로 정산되던 문제
+    if (this.entering) return;
     const now = gameNow();
     const r = Dungeons.enter(id, now, { practice, ...opts });
     if (!r.ok) {
@@ -132,6 +142,7 @@ export class DungeonScene extends Phaser.Scene {
       toast(this, r.reason === 'noRuns' ? (DUNGEONS[id].period === 'daily' ? '오늘 횟수를 모두 썼어요' : '이번 주 횟수를 모두 썼어요') : r.reason === 'locked' ? unlockText(id) : '들어갈 수 없어요', COLOR.danger);
       return;
     }
+    this.entering = true;
     this.closePopup();
     this.scene.start(SCENE_OF[id], { run: r.run, practice: r.practice });
   }

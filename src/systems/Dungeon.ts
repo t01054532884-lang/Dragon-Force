@@ -38,14 +38,15 @@ export const unlockText = (id: DungeonId) => UNLOCK_TEXT[id];
 /**
  * 날짜가 바뀌었으면 횟수를 0으로, 장비 던전이 막 열렸으면 연 시각을 적는다. 바뀐 게 없으면 같은 객체.
  * 모든 던전 규칙이 먼저 이걸 거친다(화면 표시도).
+ * 1.1.0: 날짜는 앞으로만 — 기기 시계를 어제로 돌리면 횟수가 0이 되던 문제(돌렸다 되돌리면 무한 입장). 'YYYY-MM-DD'·'wYYYY-MM-DD'는 글자 비교 = 날짜 비교
  */
 export function dungeonTick(p: PlayerProgress, now: number): PlayerProgress {
   const d = dg(p);
   const day = dayKey(now);
   const week = weekKey(now);
   let next = d;
-  if (d.day !== day) next = { ...next, day, runs: { ...next.runs, level: 0, equip: 0 } };
-  if (d.week !== week) next = { ...next, week, runs: { ...next.runs, rune: 0 } };
+  if (day > d.day) next = { ...next, day, runs: { ...next.runs, level: 0, equip: 0 } };
+  if (week > d.week) next = { ...next, week, runs: { ...next.runs, rune: 0 } };
   if (!next.equipOpenedAt && dungeonUnlocked(p, 'equip')) next = { ...next, equipOpenedAt: now };
   return next === p.dungeon ? p : setDg(p, next);
 }
