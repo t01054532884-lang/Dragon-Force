@@ -213,6 +213,8 @@ export class SkinScene extends Phaser.Scene {
 
   private spin(): void {
     if (this.busy) return;
+    // 1.1.0(2팀 제보: skinSpin 400이 52번 중 36번): 열쇠가 0개면 서버를 부르지 않고 바로 안내
+    if (purchases.available && Progress.load().skins.keys <= 0) return toast(this, '열쇠가 없어요. 열쇠를 사면 돌릴 수 있어요', COLOR.textSub);
     if (purchases.available) return void this.spinServer();
     const now = gameNow();
     const r = spinSkinRoulette(Progress.load(), now);
@@ -239,7 +241,10 @@ export class SkinScene extends Phaser.Scene {
     } catch (e) {
       this.busy = false;
       const msg = String((e as { message?: unknown })?.message ?? '');
-      if (msg === 'keys') return toast(this, '열쇠가 없어요 — 열쇠를 구매해 주세요', COLOR.textSub);
+      if (msg === 'keys' || /keys/.test(msg)) {
+        void this.syncServer(); // 다른 기기에서 쓴 열쇠 → 이 기기 숫자 맞추기
+        return toast(this, '열쇠가 없어요. 열쇠를 사면 돌릴 수 있어요', COLOR.textSub);
+      }
       if (msg === 'done') return toast(this, '이번 판은 모두 받았어요', COLOR.textSub);
       console.warn('룰렛 추첨 실패', e);
       toast(this, '서버에 연결하지 못했어요 — 열쇠는 쓰지 않았어요', COLOR.danger);
