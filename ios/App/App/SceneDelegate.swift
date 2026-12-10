@@ -43,6 +43,7 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
         CAPPluginMethod(name: "signIn", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "submitScore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showLeaderboard", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reportAchievements", returnType: CAPPluginReturnPromise),
     ]
 
     private var loginVC: UIViewController?
@@ -106,6 +107,29 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
             vc.gameCenterDelegate = self
             host.present(vc, animated: true)
             call.resolve(["shown": "leaderboard"])
+        }
+    }
+
+    /// 업적 진행률(0~100) 여러 개를 한 번에. 100이면 달성 배너
+    @objc func reportAchievements(_ call: CAPPluginCall) {
+        guard let items = call.getArray("items") as? [[String: Any]] else {
+            call.reject("args")
+            return
+        }
+        guard GKLocalPlayer.local.isAuthenticated else {
+            call.reject("notAuthenticated")
+            return
+        }
+        let list: [GKAchievement] = items.compactMap { item in
+            guard let id = item["id"] as? String else { return nil }
+            let pct = (item["percent"] as? NSNumber)?.doubleValue ?? 0
+            let a = GKAchievement(identifier: id)
+            a.percentComplete = min(100, max(0, pct))
+            a.showsCompletionBanner = true
+            return a
+        }
+        GKAchievement.report(list) { err in
+            if let err = err { call.reject(err.localizedDescription) } else { call.resolve() }
         }
     }
 
