@@ -6,7 +6,7 @@ import { ESSENCE, econRarity } from '../data/economy';
 import { attendanceActive, attendanceDate, attendanceDay, attendanceDays, attendanceReward, attendedDaysCount, attendedToday, eventActive, eventState, Progress, spinsAvailable, type SpinResult } from '../systems/Progress';
 import { FONT, gameNow } from '../ui/widgets';
 import { preloadArt, preloadKeys } from '../ui/art';
-import { button, glyph, modal, text, type KitButton } from '../ui/kit';
+import { badge, button, glyph, modal, text, type KitButton } from '../ui/kit';
 import { tabs } from '../ui/kit2';
 import { screenFrame, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
@@ -496,15 +496,27 @@ export class EventScene extends Phaser.Scene {
     }
     this.A(text(this, 36, top + 22, '눈 덮인 마을 어드벤트', TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
     this.A(text(this, 684, top + 22, `${days}일 중 ${n}일`, TYPE.caption, COLOR.text, true, true).setOrigin(1, 0.5));
+    const spotOf = (day: number) => (day === days ? ADVENT_SPOTS[ADVENT_SPOTS.length - 1] : day < ADVENT_SPOTS.length ? ADVENT_SPOTS[day - 1] : undefined);
+    // 날짜 순서대로 창문 사이를 아주 연한 점선으로 잇는다("다음은 저기"). 창문 밑에 깔리게 먼저 그린다
+    const path = this.A(this.add.graphics());
+    path.fillStyle(0x4a2f1c, 0.5); // 눈 위 발자국처럼 진한 갈색을 반투명으로
+    for (let day = 1; day < days; day++) {
+      const a = spotOf(day);
+      const b = spotOf(day + 1);
+      if (!a || !b) continue;
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let t = a[2] / 2 + 8; t < len - b[2] / 2 - 8; t += 16) path.fillCircle(a[0] + ((b[0] - a[0]) * t) / len, a[1] + ((b[1] - a[1]) * t) / len, 3);
+    }
     for (let day = 1; day <= days; day++) {
       // 마지막 날은 배열 마지막 칸(광장 가운데 큰 창문), 나머지는 앞에서부터
-      const spot = day === days ? ADVENT_SPOTS[ADVENT_SPOTS.length - 1] : ADVENT_SPOTS[day - 1];
-      if (!spot || (day < days && day >= ADVENT_SPOTS.length)) continue;
+      const spot = spotOf(day);
+      if (!spot) continue;
       const [x, y, W] = spot;
       const got = st.attendance.includes(attendanceDate(day));
       const today = day === todayN;
       const missed = day < todayN && !got;
-      if (today && !done) {
+      const pick = today && !done; // 오늘 받을 창문: 금빛 테두리 + 숨쉬기 + "오늘" 리본
+      if (pick) {
         const glow = this.A(this.add.circle(x, y, W * 0.62, 0xffe082, 0.35));
         this.tweens.add({ targets: glow, alpha: 0.08, scale: 1.15, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       }
@@ -515,7 +527,14 @@ export class EventScene extends Phaser.Scene {
         this.A(glyph(this, x + W * 0.32, y + W * 0.3, 'ic-lock', Math.max(26, W * 0.42), '잠김'));
       }
       if (got && day === this.openNow && win instanceof Phaser.GameObjects.Image) this.openWindow(win, x, y);
-      this.A(text(this, x, y - W / 2 - 12, `${attendanceDate(day).slice(5).replace('-', '/')}`, 16, today ? COLOR.gold : COLOR.text, true, true).setOrigin(0.5));
+      if (pick) {
+        const ring = this.A(this.add.graphics({ x, y }));
+        ring.lineStyle(4, 0xffd34d, 1).strokeRoundedRect(-W / 2 - 5, -W / 2 - 5, W + 10, W + 10, 10);
+        const base = win.scale;
+        this.tweens.add({ targets: win, scale: base * 1.08, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+        this.tweens.add({ targets: ring, scale: 1.08, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+        this.A(badge(this, x, y - W / 2 - 14, '오늘', COLOR.ok));
+      } else this.A(text(this, x, y - W / 2 - 12, `${attendanceDate(day).slice(5).replace('-', '/')}`, 16, today ? COLOR.gold : COLOR.text, true, true).setOrigin(0.5));
       this.rubyRow(x, y + W / 2 + 14, attendanceReward(day), 17, missed ? '#9e9e9e' : '#ffffff');
     }
     this.openNow = 0;
