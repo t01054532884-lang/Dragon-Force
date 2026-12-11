@@ -8,7 +8,7 @@ import { FONT, gameNow } from '../ui/widgets';
 import { preloadArt, preloadKeys } from '../ui/art';
 import { badge, button, glyph, modal, text, type KitButton } from '../ui/kit';
 import { tabs } from '../ui/kit2';
-import { screenFrame, type ScreenFrame } from '../ui/screen';
+import { popPurchase, screenFrame, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { fullH } from '../ui/layout';
 import { getLang, tr } from '../i18n';
@@ -642,6 +642,9 @@ export class EventScene extends Phaser.Scene {
       if (r.ok) {
         this.openNow = attendanceDay(gameNow()); // 그 창문이 열리는 연출
         playSfx(this, 'sfx-claim');
+        // 창문 연출 뒤 루비 그림 + "루비 n개 획득" 띠(상점 충전과 같은 연출 — 12/11 제작자: 노란 번쩍만 뜨고 무엇을 받았는지 안 보였음)
+        const got = r;
+        this.time.delayedCall(650, () => popPurchase(this, `루비 ${got.rubies.toLocaleString()}개 획득`, `출석 ${got.day}일차 보상`, 'ui-ruby'));
       }
       this.refresh();
     }, { kind: 'growth', size: TYPE.body, icon: done ? undefined : 'ui-ruby' }));

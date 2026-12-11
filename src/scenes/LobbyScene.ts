@@ -45,7 +45,7 @@ import { LOBBY_TUT_TEXT, lobbyTutorialDue } from '../data/tutorial';
 import { RUBY_PASS, rubyPassValuePct } from '../data/rubyPass';
 import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/activity';
 import { fullH } from '../ui/layout';
-import { CASH_SHOP, priceKrw, purchases } from '../systems/Purchases';
+import { CASH_SHOP, onPurchasesReady, priceKrw, purchases } from '../systems/Purchases';
 import { tossGrowth } from '../systems/tossGrowthRef';
 import { redeem, redeemAvailable, redeemFailText } from '../systems/RedeemCode';
 import { openCodeInput } from '../ui/codeInput';
@@ -208,6 +208,11 @@ export class LobbyScene extends Phaser.Scene {
     if (live || (dev && !DEMO)) leftTiles.push(['ic-cal-star', live ? '이벤트' : '이벤트(시험)', () => this.scene.start('event'), evAlert]);
     // 스킨 룰렛(2026-11-23 밤 제작자 요청: 겨울 축제 아래). 열쇠는 App Store 결제로만 → 결제가 되는 iOS 앱(또는 개발 모드)에서만 보임.
     // 열쇠가 남아 있으면 "!"(이번 판에 남은 칸이 있을 때)
+    if (!purchases.available) {
+      // 토스는 결제 창구가 로비보다 늦게 켜질 수 있다 → 켜지면 로비를 다시 그려 스킨 룰렛 칸을 넣는다
+      const off = onPurchasesReady(() => this.time.delayedCall(0, () => this.scene.isActive() && this.scene.restart()));
+      this.events.once('shutdown', off);
+    }
     if (purchases.available || (dev && !DEMO)) {
       makeSkinTextures(this);
       const sk = syncSkinBoard(p, t0).skins;

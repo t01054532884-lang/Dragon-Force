@@ -79,7 +79,19 @@ export const NoPurchases: PurchaseProvider = {
 
 export let purchases: PurchaseProvider = NoPurchases;
 /** 플랫폼 초기화(iOS + Firebase 연결)에서 RevenueCat 구현으로 바꿔 끼운다 */
-export const setPurchaseProvider = (p: PurchaseProvider) => (purchases = p);
+const readyListeners = new Set<() => void>();
+export const setPurchaseProvider = (p: PurchaseProvider): void => {
+  purchases = p;
+  if (p.available) for (const f of [...readyListeners]) f();
+};
+/**
+ * 결제가 늦게 켜질 때 알림(토스: 로그인·클라우드 맞추기 뒤에 결제 창구를 끼우므로 로비가 먼저 그려질 수 있음 →
+ * 그때 스킨 룰렛 칸이 빠졌다가 로비를 다시 들어와야 보이던 문제, 12/11 제작자 제보). 반환값을 부르면 해제.
+ */
+export const onPurchasesReady = (f: () => void): (() => void) => {
+  readyListeners.add(f);
+  return () => readyListeners.delete(f);
+};
 
 /** 서버가 검증한 거래만 루비로 지급. 같은 거래 ID는 한 번만(재시도·중복 요청 방지). */
 export function grantVerifiedRubies(p: PlayerProgress, transactionId: string, rubies: number): Result {

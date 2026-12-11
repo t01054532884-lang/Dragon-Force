@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Progress, type GiftEssence } from '../systems/Progress';
 import { DRAGONS } from '../data/dragons';
-import { dragonUnlock } from '../ui/celebrate';
+import { dragonUnlock, rewardPopup, type RewardItem } from '../ui/celebrate';
 import { CLAIM_FAIL_TEXT, GIFT_LABEL, GIFT_KINDS, pendingGifts, staminaNow, type ClaimFail, type Gift, type GiftKind } from '../systems/Mailbox';
 import { STAMINA, formatLeft } from '../systems/Stamina';
 import { devMode, gameNow } from '../ui/widgets';
@@ -9,7 +9,7 @@ import { markGiftsSeen } from '../ui/giftFx';
 import { preloadArt } from '../ui/art';
 import { button, modal, text } from '../ui/kit';
 import { plate, tabs } from '../ui/kit2';
-import { screenFrame, toast, type ScreenFrame } from '../ui/screen';
+import { popPurchase, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { getLang, tr } from '../i18n';
 
@@ -18,6 +18,18 @@ const tag = (k: GiftKind) => (GIFT_LABEL[k].icon ? `${GIFT_LABEL[k].icon} ` : ''
 /** 영웅 정수 결과(1.1.0 룰렛 누적 30회 선물): '영웅 드래곤 정수: 실바 드래곤 해금!' · '… 이미 있어서 조각 +50' */
 const essenceLine = (es: GiftEssence[]): string =>
   es.map((e) => (e.isNew ? `영웅 드래곤 정수: ${DRAGONS[e.dragonId].name} 해금!` : `영웅 드래곤 정수: ${DRAGONS[e.dragonId].name} 이미 있어서 조각 +${e.fragments}`)).join('\n');
+
+/** 선물 종류별 그림(도형·이모지 대신 실제 아이콘 — 12/11 제작자: 받으면 그림 + "루비 n개 획득"이 보여야 함) */
+const GIFT_ICON: Record<GiftKind, string> = {
+  stamina: 'ui-energy',
+  gold: 'ui-gold',
+  rubies: 'ui-ruby',
+  tickets: 'ui-ticket',
+  universalFragments: 'ui-fragment',
+  runeTickets: 'ui-ticket-rune',
+  epicEssence: 'ui-essence',
+};
+const giftUnit = (k: GiftKind) => GIFT_LABEL[k].unit || '개';
 
 const PER_PAGE = 6;
 const ROW_H = 106;
@@ -136,11 +148,11 @@ export class GiftScene extends Phaser.Scene {
       toast(this, CLAIM_FAIL_TEXT[r.reason as ClaimFail], COLOR.danger);
       this.cameras.main.shake(100, 0.002);
     } else {
-      const L = GIFT_LABEL[r.gift.kind];
-      toast(this, r.essences.length ? essenceLine(r.essences) : `${tag(r.gift.kind)}${L.name} ${r.gift.amount.toLocaleString()}${L.unit} 받았어요`, COLOR.ok);
+      const k = r.gift.kind;
+      if (r.essences.length) toast(this, essenceLine(r.essences), COLOR.ok);
+      else popPurchase(this, `${GIFT_LABEL[k].name} ${r.gift.amount.toLocaleString()}${giftUnit(k)} 획득`, '선물 받기', GIFT_ICON[k]);
     }
     this.render();
-    if (r.ok) this.mailPop();
     if (r.ok) this.showUnlocks(r.essences);
   }
 
@@ -160,23 +172,21 @@ export class GiftScene extends Phaser.Scene {
     // 종류별 합계
     const sum = new Map<GiftKind, number>();
     for (const g of r.claimed) sum.set(g.kind, (sum.get(g.kind) ?? 0) + g.amount);
-    const lines = GIFT_KINDS.filter((k) => sum.has(k)).map((k) => `${tag(k)}${GIFT_LABEL[k].name} +${sum.get(k)!.toLocaleString()}${GIFT_LABEL[k].unit}`);
-    if (r.essences.length) lines.push(essenceLine(r.essences));
     const keptLines = r.kept.map((k) => `${tag(k.gift.kind)}${k.gift.amount}${GIFT_LABEL[k.gift.kind].unit} — ${CLAIM_FAIL_TEXT[k.reason]}`);
     this.render();
-    this.showSummary(r.claimed.length, lines, keptLines);
-    if (r.claimed.length) this.mailPop();
-    this.showUnlocks(r.essences);
-  }
-
-  /** 받기 연출(2026-11-26 Higgsfield): 봉인이 깨진 봉투에서 빛나는 편지가 떠오르는 그림이 톡 튀어 올랐다 사라짐 */
-  private mailPop(): void {
-    if (!this.textures.exists('mail-open')) return;
-    const im = this.add.image(360, 560, 'mail-open').setDepth(1000).setDisplaySize(240, 240).setAlpha(0);
-    const s0 = im.scale;
-    im.setScale(s0 * 0.4);
-    this.tweens.add({ targets: im, scale: s0, alpha: 1, y: 520, duration: 260, ease: 'Back.Out' });
-    this.tweens.add({ targets: im, alpha: 0, y: 470, delay: 750, duration: 350, onComplete: () => im.destroy() });
+    if (!r.claimed.length) {
+      this.showSummary(0, [], keptLines);
+      return;
+    }
+    // 받은 것은 그림 카드로(보상 팝업), 남겨 둔 것이 있으면 닫은 뒤 알림
+    const items: RewardItem[] = GIFT_KINDS.filter((k) => sum.has(k) && k !== 'epicEssence').map((k) => ({
+      image: GIFT_ICON[k], emoji: GIFT_LABEL[k].icon || '💎', label: GIFT_LABEL[k].name, amount: `+${sum.get(k)!.toLocaleString()}${GIFT_LABEL[k].unit}`, grade: k === 'rubies' ? 'rare' : 'common',
+    }));
+    for (const e of r.essences) items.push({ portrait: e.dragonId, label: `${DRAGONS[e.dragonId].short} 정수`, amount: e.isNew ? '해금!' : `조각 +${e.fragments}`, grade: 'epic' });
+    rewardPopup(this, `선물 ${r.claimed.length}개 받았어요`, items, () => {
+      if (keptLines.length) toast(this, `남겨 둔 선물 ${keptLines.length}개: ${keptLines[0]}`, COLOR.danger);
+      this.showUnlocks(r.essences);
+    });
   }
 
   private showSummary(n: number, lines: string[], kept: string[]): void {
