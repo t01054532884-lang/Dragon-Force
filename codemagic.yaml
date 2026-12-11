@@ -40,7 +40,9 @@ workflows:
           sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $NEXT;/g" ios/App/App.xcodeproj/project.pbxproj
           echo "build $NEXT"
       - name: ipa 빌드
-        script: xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App"
+        script: |
+          # 실패하면 xcodebuild 오류 줄을 화면에 바로 찍기(아티팩트를 받지 않아도 원인이 보이게)
+          xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App" || { grep -hE "error:|warning: .*entitlement|ARCHIVE FAILED|Provisioning profile" /tmp/xcodebuild_logs/*.log | sort -u | tail -60; exit 1; }
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
