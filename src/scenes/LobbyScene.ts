@@ -543,7 +543,7 @@ export class LobbyScene extends Phaser.Scene {
     m.box.once('destroy', then);
   }
 
-  /** 던전 칸(1.0.9): 성 아이콘 + "던전" + 남은 n회(열린 던전 합). 남은 게 있으면 빨간 점, 하나도 안 열렸으면 잠김 안내 */
+  /** 던전 칸(1.0.9): 성 아이콘 + "던전"(남은 횟수 글자는 12/13에 뺌, 계산은 빨간 점용). 남은 게 있으면 빨간 점, 하나도 안 열렸으면 잠김 안내 */
   private dungeonButton(p: ReturnType<typeof Progress.load>, now: number): void {
     const open = (['level', 'equip', 'rune'] as DungeonId[]).some((id) => dungeonUnlocked(p, id));
     const left = open ? totalRunsLeft(p, now) : 0;
@@ -552,7 +552,8 @@ export class LobbyScene extends Phaser.Scene {
     button(this, 532, 1088, 140, 80, '던전', () => {
       if (open) this.scene.start('dungeon');
       else this.lockedBanner('쉬움 20단계 클리어 시 열려요');
-    }, { kind: 'magic', size: 24, icon: open ? icon : 'ic-lock', ...(open ? { sub: `남은 ${left}회` } : {}), alert: open && left > 0 });
+      // 12/13 제작자: 로비에는 '던전'만. 남은 횟수는 던전 화면(세 종류 고르는 곳)에만. 빨간 점은 유지
+    }, { kind: 'magic', size: 24, icon: open ? icon : 'ic-lock', alert: open && left > 0 });
   }
 
   /** 화면 가운데 가로 띠 글자 배너(잠긴 메뉴 안내). 연달아 누르면 앞의 것을 지우고 새로 띄움 */
