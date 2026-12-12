@@ -35,14 +35,24 @@ const addClaim = (keyOrList: (c: readonly string[]) => string[]) => {
   Progress.save({ ...p, claimed: keyOrList(p.claimed) });
 };
 
-/** 점수가 계정 최고점보다 높을 때만 제출. 성공하면 최고점 기록(실패하면 다음 클리어 때 다시) */
-export async function submitBest(score: number): Promise<'sent' | 'lower' | 'failed'> {
-  if (!leaderboardSupported() || score <= bestScoreOf(Progress.load().claimed)) return 'lower';
+/**
+ * 클리어마다 이번 점수와 계정 최고점 중 높은 쪽을 제출(1.1.2, 12/13 제작자: 토스 랭킹 40명 → 10명).
+ * 예전에는 최고점을 넘을 때만 보내서, 토스 쪽 랭킹이 비워지면 기존 유저가 기록을 새로 깨기 전까지 다시 올라오지 않았다.
+ * 토스는 높은 점수를 남기므로 같은 점수를 다시 보내도 손해가 없다. 새 최고점이 성공하면 기록(실패하면 다음 클리어 때 다시).
+ */
+export async function submitBest(score: number): Promise<'sent' | 'resent' | 'unsupported' | 'failed'> {
+  if (!leaderboardSupported()) return 'unsupported';
+  const best = bestScoreOf(Progress.load().claimed);
+  const send = Math.max(score, best);
+  if (send <= 0) return 'failed';
   try {
-    const r = await submitGameCenterLeaderBoardScore({ score: String(score) });
+    const r = await submitGameCenterLeaderBoardScore({ score: String(send) });
     if (r?.statusCode === 'SUCCESS') {
-      addClaim((c) => withBestScore(c, score));
-      return 'sent';
+      if (send > best) {
+        addClaim((c) => withBestScore(c, send));
+        return 'sent';
+      }
+      return 'resent';
     }
     console.warn('leaderboard submit', r?.statusCode);
   } catch (e) {

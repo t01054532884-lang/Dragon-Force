@@ -65,13 +65,18 @@ describe('리더보드 점수', () => {
 });
 
 describe('리더보드 제출', () => {
-  it('최고점보다 높을 때만 보내고, 성공하면 저장', async () => {
+  it('클리어마다 이번 점수와 최고점 중 높은 쪽을 보내고, 새 최고점만 저장(랭킹이 비워져도 다시 올라오게)', async () => {
     expect(await submitBest(5_100)).toBe('sent');
-    expect(await submitBest(5_050)).toBe('lower');
-    expect(await submitBest(5_100)).toBe('lower');
+    expect(await submitBest(5_050)).toBe('resent');
+    expect(await submitBest(5_100)).toBe('resent');
     expect(await submitBest(6_000)).toBe('sent');
-    expect(sdk.submitted).toEqual(['5100', '6000']);
+    expect(sdk.submitted).toEqual(['5100', '5100', '5100', '6000']);
     expect(bestScoreOf(Progress.load().claimed)).toBe(6_000);
+  });
+  it('예전 버전에서 최고점만 저장된 계정도 낮은 점수로 깨면 최고점을 다시 보냄', async () => {
+    Progress.save({ ...defaultProgress(), claimed: withBestScore([], 40_120) });
+    expect(await submitBest(1_050)).toBe('resent');
+    expect(sdk.submitted).toEqual(['40120']);
   });
   it('실패하면 최고점을 올리지 않아 다음에 다시 보냄', async () => {
     sdk.status = 'PROFILE_NOT_FOUND';
@@ -81,7 +86,7 @@ describe('리더보드 제출', () => {
   });
   it('토스앱이 오래되면 보내지 않음', async () => {
     sdk.version = false;
-    expect(await submitBest(9_000)).toBe('lower');
+    expect(await submitBest(9_000)).toBe('unsupported');
     expect(sdk.submitted).toEqual([]);
   });
 });
