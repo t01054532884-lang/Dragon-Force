@@ -19,6 +19,8 @@ export interface DirectorHost {
   enemyCount(): number;
   warnSpawn(x: number, y: number, ms: number, color: number): void; // 바닥 표시 + 화면 가장자리 방향 강조
   banner(text: string, color: string): void;
+  /** 1.1.3 등장 연출(제작자 2026-12-18): 이름 나열 대신 짧은 한 줄 + 화면 가장자리 붉은 깜빡임 + 경고 띠. 없으면 banner로 */
+  alert?(kind: 'boss' | 'elite'): void;
   darken(ms: number): void;
   emit(event: string, data?: unknown): void; // stage:start, elite:spawn … (기획서 17장 이벤트)
   fail(reason: 'timeout'): void;
@@ -244,7 +246,9 @@ export class StageDirector {
         this.eliteSlots[i] = 'alive';
         this.record.eliteSpawnAt[i] = elapsed;
         this.phase = i === 0 ? 'ELITE_1' : 'ELITE_2';
-        this.h.banner(`엘리트 등장 — ${group[0].def.name}${n > 1 ? ` ×${n}` : ''}`, '#ffb74d');
+        // 1.1.3(제작자 2026-12-18): 이름 나열은 AI 티가 남 → "강한 적이 나타났어요" 한 줄 + 경고 연출(이름은 위쪽 엘리트 체력바에 있음)
+        if (this.h.alert) this.h.alert('elite');
+        else this.h.banner('강한 적이 나타났어요', '#ffb74d');
         this.h.emit('elite:spawn', { slot: i + 1, at: elapsed, count: n });
       }
       // 엘리트를 오래 못 잡으면 다음 웨이브는 그냥 시작(약한 이용자도 진행, 엘리트는 남아 있다가 보스에게 흡수)
@@ -288,7 +292,9 @@ export class StageDirector {
       : [new Phaser.Math.Vector2(a.x - a.r * 0.45, a.y - a.r * 0.35), new Phaser.Math.Vector2(a.x + a.r * 0.45, a.y - a.r * 0.35)];
     for (const p of this.bossSpawnPoints) this.h.warnSpawn(p.x, p.y, TIMELINE.bossWarnMs, 0xff1744);
     this.h.darken(TIMELINE.bossWarnMs);
-    this.h.banner(n > 1 ? '경고 — 우두머리 둘이 다가온다' : '경고 — 우두머리가 다가온다', '#ff5252');
+    // 1.1.3(제작자 2026-12-18): "보스가 등장합니다!" 한 줄 + 붉은 가장자리 깜빡임·경고 띠(뿔피리는 boss:warning 소리)
+    if (this.h.alert) this.h.alert('boss');
+    else this.h.banner('보스가 등장합니다!', '#ff5252');
     if (n > 1) this.h.sfx?.('sfx-boss-double');
     this.h.emit('boss:warning', { at: elapsed, count: n });
   }
@@ -374,8 +380,7 @@ export class StageDirector {
     this.spawnEscorts(elapsed);
     this.record.bossSpawnAt = elapsed;
     this.phase = 'BOSS';
-    const esc = this.escorts.length ? `\n+ 호위 엘리트 ${this.escorts.length}` : ''; // 한 줄이면 긴 보스 이름에서 화면 밖으로 넘침
-    this.h.banner(`보스 — ${this.bosses[0].def.name}${n > 1 ? ' ×2' : ''}${esc}`, '#ff1744');
+    // 1.1.3(제작자 2026-12-18): 등장 때 가운데 "보스 — 이름 + 호위 엘리트" 나열은 뺌(이름은 보스 체력바에, 등장 알림은 경고 때 한 번)
     this.h.emit('boss:spawn', { at: elapsed, count: n, escorts: this.escorts.length });
   }
 

@@ -10,6 +10,9 @@ export const EN: Record<string, string> = {
   "오늘 도장 찍기": "Stamp Today",
   // 1.1.0 눈 덮인 마을 어드벤트(크리스마스 출석)
   "눈 덮인 마을 어드벤트": "Snowy Village Advent",
+  // 1.1.3 보스·엘리트 등장 연출
+  "보스가 등장합니다!": "A boss is coming!",
+  "강한 적이 나타났어요": "A strong enemy appeared",
   "남은 기회 {0}회": "{0} spins left",
   "칸 크기와 확률은 다를 수 있어요": "Slot size may differ from odds",
   // 1.1.0 결제 안내: 가운데 점 → 줄바꿈(한 줄 화면은 띄어쓰기)

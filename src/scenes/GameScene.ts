@@ -13,6 +13,7 @@ import { BasicAttack, NO_TRAITS } from '../systems/BasicAttack';
 import { BASIC_VS_NORMAL_MULT } from '../data/basicAttack';
 import { BattleFx, FX, PALETTE } from '../fx/BattleFx';
 import { DamageNumbers } from '../fx/DamageNumbers';
+import { HitBars } from '../fx/HitBars';
 import { BASIC_FIRE_SFX, BATTLE_SFX_FILES, playSfx, preloadSfx, SIGNATURE_SFX, SKILL10_SFX } from '../systems/Sfx';
 import { playMusic, preloadMusic, refreshMusic, stopMusic } from '../systems/Music';
 import { ART_FILES, preloadStageArt } from '../ui/art';
@@ -429,6 +430,7 @@ export class GameScene extends Phaser.Scene {
     // 8단계 D: 기획자 탑다운 그림(top-<id>)이 있으면 그 그림을 보이고 물리 몸체(충돌 범위 그대로)는 숨긴다
     this.fx = new BattleFx(this);
     this.dmgNums = new DamageNumbers(this); // 1.0.10 데미지 숫자(BitmapText 풀)
+    this.hitBars = new HitBars(this); // 1.1.3 일반 몹 머리 위 체력바(풀 30개)
     BattleFx.quality = 1; // 판마다 보통 품질로 시작(아래 perfWatch가 필요하면 낮춤)
     this.perf = { last: 0, frames: 0, from: 0, slow: 0, fast: 0, drops: 0 };
     // 맵 테마 공격 효과(B안, src/data/attackThemes.ts): 그림이 있으면 바닥 효과·탄 그림, 없으면 색만
@@ -575,6 +577,7 @@ export class GameScene extends Phaser.Scene {
         enemyCount: () => this.enemies.countActive(),
         warnSpawn: (x, y, ms, color) => this.warnSpawn(x, y, ms, color),
         banner: (t, c) => this.banner(t, c),
+        alert: (kind) => this.arrivalAlert(kind),
         darken: (ms) => this.darken(ms),
         emit: (name, data) => {
           this.stageLog.push({ name, at: Math.round(this.elapsed), data });
@@ -1229,6 +1232,63 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * 1.1.3 보스·엘리트 등장 연출(제작자 2026-12-18): 이름 나열 글자 대신 짧은 한 줄 + 화면 가장자리 깜빡임 + 흐르는 경고 띠.
+   * 도형 오브젝트 대신 처음 한 번 만든 그림(캔버스 텍스처: 가장자리만 밝은 원형 그라데이션, 사선 줄무늬)을 색만 입혀 쓰고, 끝나면 지운다.
+   * 보스 = 붉은색 3번 깜빡임, 엘리트 = 주황 2번(같은 톤, 더 짧게). 뿔피리 소리는 elite:warning·boss:warning에서 이미 남.
+   */
+  private arrivalAlert(kind: 'boss' | 'elite'): void {
+    const boss = kind === 'boss';
+    const tint = boss ? 0xff1f1f : 0xff9800;
+    const H = fullH(this);
+    if (!this.textures.exists('fx-edge-glow')) {
+      const t = this.textures.createCanvas('fx-edge-glow', 180, 320);
+      if (t) {
+        const ctx = t.getContext();
+        const gr = ctx.createRadialGradient(90, 160, 60, 90, 160, 190);
+        gr.addColorStop(0, 'rgba(255,255,255,0)');
+        gr.addColorStop(0.55, 'rgba(255,255,255,0.15)');
+        gr.addColorStop(1, 'rgba(255,255,255,0.95)');
+        ctx.fillStyle = gr;
+        ctx.fillRect(0, 0, 180, 320);
+        t.refresh();
+      }
+    }
+    if (!this.textures.exists('fx-warn-stripe')) {
+      const t = this.textures.createCanvas('fx-warn-stripe', 48, 24);
+      if (t) {
+        const ctx = t.getContext();
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(0, 0, 48, 24);
+        ctx.fillStyle = '#ffffff';
+        for (let x = -24; x < 72; x += 24) {
+          ctx.beginPath();
+          ctx.moveTo(x, 24);
+          ctx.lineTo(x + 12, 24);
+          ctx.lineTo(x + 24, 0);
+          ctx.lineTo(x + 12, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+        t.refresh();
+      }
+    }
+    const glow = this.add.image(360, H / 2, 'fx-edge-glow').setDisplaySize(720, H).setTint(tint).setAlpha(0).setScrollFactor(0).setDepth(UI_DEPTH + 4);
+    const blinks = boss ? 3 : 2;
+    this.tweens.add({ targets: glow, alpha: boss ? 0.9 : 0.7, duration: 260, yoyo: true, repeat: blinks - 1, onComplete: () => glow.destroy() });
+    // 가운데 문구를 먼저 놓고(다른 문구가 떠 있으면 그 아래로 쌓임) 경고 띠를 그 위아래에 붙인다
+    this.banner(boss ? '보스가 등장합니다!' : '강한 적이 나타났어요', boss ? '#ff5252' : '#ffb74d');
+    const y = this.banners[this.banners.length - 1]?.y ?? 420;
+    const bands = [y - 44, y + 44].map((by, i) =>
+      this.add.tileSprite(360, by, 720, 20, 'fx-warn-stripe').setTint(tint).setAlpha(0).setScrollFactor(0).setDepth(UI_DEPTH + 4).setTilePosition(i * 12, 0),
+    );
+    const hold = boss ? 1900 : 1300;
+    this.tweens.add({ targets: bands, alpha: 0.95, duration: 160 });
+    this.tweens.add({ targets: bands, tilePositionX: '+=240', duration: hold + 300 });
+    this.tweens.add({ targets: bands, alpha: 0, delay: hold, duration: 300, onComplete: () => bands.forEach((b) => b.destroy()) });
+    if (boss) this.cameras.main.shake(300, 0.003);
+  }
+
   /** 등장 위치 경고: 바닥에 깜박이는 원 + 화면 밖이면 가장자리 화살표 */
   private warnSpawn(x: number, y: number, ms: number, color: number): void {
     const c = this.add.circle(x, y, 70, color, 0.2).setStrokeStyle(6, color, 0.9).setDepth(3);
@@ -1365,6 +1425,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.updateSkinFx(_time);
     this.dmgNums?.update(rawDelta);
+    this.hitBars?.update(rawDelta);
     if (this.tut && this.mode === 'play') {
       // 아이템이 안 나오면 90초에(경고 안내 뒤) 아이템 안내만
       if (this.tut.left.includes('item') && !this.tut.left.includes('warn') && this.elapsed >= TUT_ITEM_FALLBACK_MS) this.tutAsk('item');
@@ -2185,6 +2246,7 @@ export class GameScene extends Phaser.Scene {
       this.killEnemy(enemy, tag);
       return true;
     }
+    if (enemy.def.rank === 'normal') this.hitBars.show(enemy); // 1.1.3: 맞은 일반 몹만 잠깐(엘리트·보스는 위쪽 막대)
     return false;
   }
 
@@ -2232,6 +2294,7 @@ export class GameScene extends Phaser.Scene {
    * 치명타 숫자는 동시에 12개까지만(넘으면 건너뜀 — 숫자가 너무 겹치면 어차피 읽을 수 없음).
    */
   private dmgNums!: DamageNumbers;
+  private hitBars!: HitBars;
   private popPool: Phaser.GameObjects.Text[] = [];
   private popLive = 0;
   private popText(x: number, y: number, text: string, color: string, size = 26, optional = false): void {
@@ -2325,6 +2388,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private killEnemy(enemy: Enemy, tag = ''): void {
+    this.hitBars.release(enemy);
     // 1.1.3 뼈 병사: 처음 쓰러지면 보상 없이 뼈 더미로(다시 맞으면 여기로 다시 와서 진짜 처치)
     if (shouldPile({ rank: enemy.rank, revive: enemy.def.revive, revived: enemy.revived, pileLeft: enemy.pileLeft }, this.piles.size)) {
       enemy.toPile(enemy.def.revive!.ms);
