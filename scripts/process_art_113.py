@@ -1,6 +1,9 @@
 """1.1.3 36~40단계 몬스터 그림 가공(개발 2팀, 2026-12-17).
 원본: art-src/batch113/<아이디>.png — Higgsfield gpt_image_2_6 본 생성(1024x1024 투명, 요청서 docs/plan/36-40단계_Higgsfield그림요청서.md 4절)
 결과: public/art/enemy/art-e-<아이디>.webp — 투명 여백을 잘라 정사각형 가운데 정렬. 보스 512 · 엘리트 384 · 일반 256(요청서 9절).
+배경: art-src/batch113/floor-s36.png(1024 이음새 없는 타일) → public/art/stage/floor-s36.webp 512,
+      art-src/batch113/lobby-bg-36.png(모델이 9:16이 없어 2:3, 688x1024) → 높이 1920에 맞춰 키우고 가운데 1080만 잘라 lobby-bg-36.jpg
+      (양옆 약 105px씩 잘림 — 봉인문은 안쪽이라 남음. 기존 lobby-bg-30·31과 같은 1080x1920 JPG)
 없는 원본은 건너뜀(묶음마다 고른 뒤 본 생성하므로 차례로 채워짐).
 실행: py scripts/process_art_113.py
 """
@@ -28,7 +31,26 @@ def square_trim(im: Image.Image, size: int) -> Image.Image:
     return canvas.resize((size, size), Image.LANCZOS)
 
 
+def backgrounds() -> None:
+    stage = Path('public/art/stage')
+    p = SRC / 'floor-s36.png'
+    if p.exists():
+        dst = stage / 'floor-s36.webp'
+        Image.open(p).convert('RGB').resize((512, 512), Image.LANCZOS).save(dst, 'WEBP', quality=86, method=4)
+        print(f'{dst} {dst.stat().st_size // 1024}KB')
+    p = SRC / 'lobby-bg-36.png'
+    if p.exists():
+        im = Image.open(p).convert('RGB')
+        w = round(im.width * 1920 / im.height)
+        im = im.resize((w, 1920), Image.LANCZOS)
+        x = (w - 1080) // 2
+        dst = stage / 'lobby-bg-36.jpg'
+        im.crop((x, 0, x + 1080, 1920)).save(dst, 'JPEG', quality=84, optimize=True, progressive=True)
+        print(f'{dst} {dst.stat().st_size // 1024}KB')
+
+
 def main() -> None:
+    backgrounds()
     OUT.mkdir(parents=True, exist_ok=True)
     for name, size in SIZE.items():
         p = SRC / f'{name}.png'
