@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PLATFORM } from '../platform';
 import { RUBY_PASS, rubyPassPaidTotal, rubyPassValuePct } from '../data/rubyPass';
 import { accountLevel } from '../systems/AccountLevel';
 import { claimRubyPass, rubyCellState, rubyPassLevel, type RubyTrack } from '../systems/RubyPass';
@@ -174,7 +175,8 @@ export class RubyPassScene extends Phaser.Scene {
   /** 구매: 서버 확인 → App Store 결제 → 서버 검증 → 유료 줄 열기(드래곤 패스와 같은 경로, docs/PAYMENTS.md) */
   private buy(): void {
     if (this.scroll?.dragged || this.buying) return;
-    if (!purchases.available) return toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
+    // 토스는 결제가 준비 전이어도 buyProduct가 토스 안내(준비 중·연결 실패·업데이트)를 돌려주고 다시 연결한다(App Store 문구 금지)
+    if (!purchases.available && PLATFORM !== 'toss') return toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
     this.buying = true;
     void buyProduct(RUBY_PASS.productId)
       .then((r) => {

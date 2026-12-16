@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PLATFORM } from '../platform';
 import { PASS, PASS_ITEM_ICON, PASS_ITEM_LABEL, PASS_REWARDS, passValuePct, type PassItem, type PassTrack } from '../data/pass';
 import { DRAGONS } from '../data/dragons';
 import { cellState, claimPass, passLevel, seasonEnd, syncPass, type PassGot } from '../systems/Pass';
@@ -221,7 +222,8 @@ export class PassScene extends Phaser.Scene {
   private buying = false;
   private buy(kind: 'premium' | 'royal'): void {
     if (this.scroll?.dragged || this.buying) return;
-    if (!purchases.available) return toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
+    // 토스는 결제가 준비 전이어도 buyProduct가 토스 안내(준비 중·연결 실패·업데이트)를 돌려주고 다시 연결한다(App Store 문구 금지)
+    if (!purchases.available && PLATFORM !== 'toss') return toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
     this.buying = true;
     void buyProduct(PASS.productId[kind])
       .then((r) => {

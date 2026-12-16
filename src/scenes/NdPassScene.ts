@@ -18,7 +18,7 @@ import { makeScroll, type Scroller } from '../ui/scroll';
 import { COLOR, TYPE } from '../ui/theme';
 
 /**
- * 신규 드래곤 패스 화면(1.0.5, 기획 docs/NEW_DRAGON_PASS.md): 22일 · 20레벨 · 무료 줄(기어스 해금) / 신규 패스 줄(영웅 1종 골라 해금).
+ * 신규 드래곤 패스 화면(1.0.5, 기획 docs/NEW_DRAGON_PASS.md): 53일(1.1.3 연장, 처음 22일) · 20레벨 · 무료 줄(기어스 해금) / 신규 패스 줄(영웅 1종 골라 해금).
  * 아래 고정 줄: 일괄 수령 · 신규 패스 ₩11,000 · 바하무트 패스 ₩33,000(바하무트 즉시 해금 + 신규 패스 줄).
  * 유료 줄은 iOS 앱에서만(웹·토스는 무료 줄만, 개발 서버 ?dev=1은 모두 보임).
  */
@@ -315,7 +315,8 @@ export class NdPassScene extends Phaser.Scene {
   /** 구매: 서버 확인 → App Store 결제 → 서버 검증 → 반영(드래곤 패스와 같은 경로) */
   private buy(kind: 'pass' | 'bahamut'): void {
     if (this.scroll?.dragged || this.buying || this.popup) return;
-    if (!purchases.available) return toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
+    // 토스는 결제가 준비 전이어도 buyProduct가 토스 안내(준비 중·연결 실패·업데이트)를 돌려주고 다시 연결한다(App Store 문구 금지)
+    if (!purchases.available && PLATFORM !== 'toss') return toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
     const p = Progress.load();
     if (kind === 'pass' && !p.ndPass.pick) return toast(this, '먼저 해금할 영웅을 골라 주세요', COLOR.gold);
     this.buying = true;

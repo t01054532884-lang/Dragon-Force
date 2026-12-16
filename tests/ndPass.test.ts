@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ND_PASS, ND_REWARDS, ndEnd, ndValuePct } from '../src/data/ndPass';
+import { ND_PASS, ND_REWARDS, ndEnd, ndOpen, ndValuePct } from '../src/data/ndPass';
 import { canBuy, iapPeriodKey, iapProduct } from '../src/data/iap';
 import { choosePick, claimNd, grantVerifiedNdPass, ndCellState, ndLevel, ndPointsTo, pickLocked, syncNd } from '../src/systems/NdPass';
 import { defaultProgress, sanitize, settleRun, type PlayerProgress } from '../src/systems/Progress';
@@ -13,11 +13,20 @@ const started = () => syncNd(defaultProgress(T0 - 10 * DAY), T0);
 const maxed = (p: PlayerProgress) => withXp(p, Math.ceil(ndPointsTo(ND_PASS.levels) / 100) + 1);
 
 describe('신규 드래곤 패스 데이터', () => {
-  it('22일 · 20레벨 · 합계 9,025P', () => {
-    expect(ndEnd() - ND_PASS.start).toBe(22 * DAY);
+  it('53일(1.1.3 연장) · 20레벨 · 합계 9,025P', () => {
+    expect(ndEnd() - ND_PASS.start).toBe(53 * DAY);
     expect(ndPointsTo(20)).toBe(9025);
     expect(ND_REWARDS.free.length).toBe(20);
     expect(ND_REWARDS.pass.length).toBe(20);
+  });
+  it('기간 연장(제작자 승인 2026-12-17): 2027-01-22 0시(KST)에 끝남 — 12/22 이후에도 열림, 판매도 그때까지', () => {
+    const end = Date.parse('2027-01-22T00:00:00+09:00');
+    expect(ndEnd()).toBe(end);
+    expect(ndOpen(Date.parse('2026-12-22T00:00:00+09:00'))).toBe(true);
+    expect(ndOpen(end - 1)).toBe(true);
+    expect(ndOpen(end)).toBe(false);
+    expect(canBuy(ND_PASS.productId.pass, [], end - 1)).toEqual({ ok: true });
+    expect(canBuy(ND_PASS.productId.pass, [], end)).toEqual({ ok: false, reason: 'closed' });
   });
   it('무료 줄 기어스 조각 60(희귀 해금량) · 신규 패스 줄 고른 영웅 조각 100(5·10·15·20레벨) · 루비 1,500', () => {
     const sum = (t: 'free' | 'pass', k: string) => ND_REWARDS[t].filter((i) => i.kind === k).reduce((s, i) => s + i.n, 0);
