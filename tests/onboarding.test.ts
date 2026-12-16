@@ -61,3 +61,23 @@ describe('토스 결제 준비 상태(기획서 4-2)', () => {
     expect(cashVisible('off')).toBe(false);
   });
 });
+
+describe('토스 로그인 보상 서버 판단(tossLoginReward)', () => {
+  it('계정당 한 번, 같은 인증 코드는 다시 못 씀', async () => {
+    const { tossLoginRewardDecision } = await import('../src/systems/tossLoginGift');
+    expect(tossLoginRewardDecision(false, false)).toBe('grant');
+    expect(tossLoginRewardDecision(true, false)).toBe('already');
+    expect(tossLoginRewardDecision(true, true)).toBe('already');
+    expect(tossLoginRewardDecision(false, true)).toBe('code-used');
+  });
+
+  it('인증 코드 모양: 빈 값·공백·너무 긴 값·문자열 아님은 거절', async () => {
+    const { validTossAuthCode } = await import('../src/systems/tossLoginGift');
+    expect(validTossAuthCode('abc123-XYZ')).toBe(true);
+    expect(validTossAuthCode('')).toBe(false);
+    expect(validTossAuthCode('a b')).toBe(false);
+    expect(validTossAuthCode('x'.repeat(1025))).toBe(false);
+    expect(validTossAuthCode(123)).toBe(false);
+    expect(validTossAuthCode(undefined)).toBe(false);
+  });
+});

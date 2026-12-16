@@ -31,6 +31,7 @@ import {
   type ServerGrant,
 } from '../../src/data/iap';
 import { exchangeAnonCode, getOrderStatus, TossApiError, type MtlsCred } from './tossApi';
+import { TOSS_LOGIN_GIFT_ID, TOSS_LOGIN_RUBIES, tossLoginRewardDecision, validTossAuthCode } from '../../src/systems/tossLoginGift';
 import { promoById, promoMayGrant, promoReady, promoStatusOf, type PromoStatus } from '../../src/data/promo';
 import { checkCodeDef, normalizeCode, type CodeDef, type RedeemGift, type RedeemResult } from '../../src/data/redeem';
 import { boardSlots, drawSlot, syncBoard, type BoardState, type ServerSkinState, type ServerSpin } from '../../src/data/skinRoulette';
@@ -201,6 +202,31 @@ export const tossLogin = onCall({ secrets: [TOSS_MTLS_CERT, TOSS_MTLS_KEY] }, as
   const uid = `toss_${createHash('sha256').update(anonKey).digest('hex').slice(0, 40)}`;
   await db.collection(TOSS_USERS).doc(uid).set({ anonKey, lastLoginAt: FieldValue.serverTimestamp() }, { merge: true });
   return { token: await getAuth().createCustomToken(uid, { toss: true }) };
+});
+
+// 토스 로그인 첫 보상(1.1.3, 관리자팀 '가' 확정): "토스로 로그인하고 시작하기"로 받은 인증 코드 → 계정당 한 번 루비 100(앱이 선물함에 넣음).
+// 장부 tossLoginRewards/{uid}(지급 기록) · tossLoginCodes/{코드 sha256}(같은 코드 다시 쓰기 차단). 둘 다 서버만 읽고 씀(firestore.rules 기본 거부).
+// 1차는 코드를 토스 서버와 교환하지 않는다(mTLS generate-token 교환은 콘솔 문서 확인 뒤 2차) → 판단 규칙은 src/systems/tossLoginGift.ts
+const TOSS_LOGIN_REWARDS = 'tossLoginRewards';
+const TOSS_LOGIN_CODES = 'tossLoginCodes';
+
+export const tossLoginReward = onCall(async (req) => {
+  const uid = requireUid(req.auth);
+  if (!isTossUid(uid)) throw new HttpsError('permission-denied', 'toss-only');
+  const { authorizationCode, referrer } = (req.data ?? {}) as { authorizationCode?: unknown; referrer?: unknown };
+  if (!validTossAuthCode(authorizationCode)) throw new HttpsError('invalid-argument', 'authorizationCode');
+  const codeHash = createHash('sha256').update(authorizationCode).digest('hex');
+  const rewardRef = db.collection(TOSS_LOGIN_REWARDS).doc(uid);
+  const codeRef = db.collection(TOSS_LOGIN_CODES).doc(codeHash);
+  return db.runTransaction(async (tx) => {
+    const [reward, code] = await Promise.all([tx.get(rewardRef), tx.get(codeRef)]);
+    const d = tossLoginRewardDecision(reward.exists, code.exists);
+    if (d !== 'grant') return { granted: false, reason: d };
+    const ref = referrer === 'SANDBOX' ? 'SANDBOX' : 'DEFAULT';
+    tx.create(codeRef, { uid, at: FieldValue.serverTimestamp() });
+    tx.create(rewardRef, { uid, rubies: TOSS_LOGIN_RUBIES, giftId: TOSS_LOGIN_GIFT_ID, codeHash, referrer: ref, at: FieldValue.serverTimestamp() });
+    return { granted: true };
+  });
 });
 
 export const tossVerify = onCall({ secrets: [TOSS_MTLS_CERT, TOSS_MTLS_KEY] }, async (req) => {
