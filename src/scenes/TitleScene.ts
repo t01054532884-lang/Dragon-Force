@@ -9,6 +9,8 @@ import { loadSettings, saveSettings } from '../systems/Settings';
 import { fullH } from '../ui/layout';
 import { APP_STORE_URL, APP_VERSION, checkVersion, type VersionCheck } from '../systems/Version';
 import { button, modal } from '../ui/kit';
+import { pendingOnboard } from '../systems/Onboarding';
+import { showOnboarding } from '../ui/onboarding';
 
 /**
  * 시작 화면(8단계 HANDOFF 5번): 기획자 그림 한글 로고(logo-ko) + 타이틀 장식(title-deco).
@@ -77,7 +79,8 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: tap, alpha: 0.35, duration: 800, yoyo: true, repeat: -1 });
     if (getLang() === 'ko') text(this, 360, 1182, 'Tap to start', TYPE.tiny, COLOR.textSub, true).setOrigin(0.5);
     // 언어 바꾸기(토스는 한국어 전용이라 없음): 누르면 한국어 ↔ English 저장 후 다시 불러옴
-    if (PLATFORM !== 'toss') {
+    // 1.1.3: 첫 실행 언어 고르기가 따로 있으면 여기 언어 버튼은 숨김
+    if (PLATFORM !== 'toss' && pendingOnboard() !== 'lang') {
       const st = loadSettings();
       button(this, 360, 1010, 340, 64, `${st.lang === 'en' ? 'English' : '한국어'}  ·  Korean / English`, () => {
         saveSettings({ ...st, lang: st.lang === 'en' ? 'ko' : 'en' });
@@ -99,14 +102,24 @@ export class TitleScene extends Phaser.Scene {
       if (going || blocked) return;
       going = true;
       playMusic(this, 'bgm-lobby');
-      this.cameras.main.fadeOut(220, 11, 13, 23);
-      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('lobby'));
+      // 1.1.3(기획서 3장): 처음 설치한 사람만 언어 → 로그인 화면을 먼저(데모는 출시 화면 촬영용이라 건너뜀)
+      const step = DEMO ? null : pendingOnboard();
+      if (step) {
+        tap.setVisible(false);
+        return showOnboarding(this, step, () => this.toLobby());
+      }
+      this.toLobby();
     };
     // 버튼(언어 등)을 누른 건 시작으로 치지 않음
     this.input.on('pointerdown', (_p: Phaser.Input.Pointer, hit: Phaser.GameObjects.GameObject[]) => {
       if (!hit.length) go();
     });
     this.input.keyboard?.on('keydown', go);
+  }
+
+  private toLobby(): void {
+    this.cameras.main.fadeOut(220, 11, 13, 23);
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('lobby'));
   }
 
   /** 업데이트 안내 창: 필수 업데이트는 닫기 없음 */

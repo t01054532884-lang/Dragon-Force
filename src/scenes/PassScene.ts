@@ -3,12 +3,12 @@ import { PASS, PASS_ITEM_ICON, PASS_ITEM_LABEL, PASS_REWARDS, passValuePct, type
 import { DRAGONS } from '../data/dragons';
 import { cellState, claimPass, passLevel, seasonEnd, syncPass, type PassGot } from '../systems/Pass';
 import { Progress } from '../systems/Progress';
-import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, PAY_STATE, priceKrw, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, progressBar, text, glyph } from '../ui/kit';
 import { plate } from '../ui/kit2';
-import { CONTENT, screenFrame, toast, type ScreenFrame } from '../ui/screen';
+import { CONTENT, redrawOnPay, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { offY } from '../ui/layout';
 import { makeScroll, type Scroller } from '../ui/scroll';
 import { COLOR, TYPE } from '../ui/theme';
@@ -69,6 +69,7 @@ export class PassScene extends Phaser.Scene {
     const p = syncPass(loaded, now);
     if (p !== loaded) Progress.save(p); // 새 시즌 시작점 저장
     this.frame = screenFrame(this, { title: '드래곤 패스', nav: '' });
+    redrawOnPay(this, undefined, () => this.buying); // 1.1.3: 토스 결제가 켜지거나 상태가 바뀌면 다시 그림
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('lobby'));
     const before = new Set(this.children.list);
 
@@ -115,7 +116,7 @@ export class PassScene extends Phaser.Scene {
     let y = ROW0 + PASS.levels * ROW_GAP + 10;
 
     // 앱인토스(CASH_SHOP false, 1.0.6 점검): 결제가 없어 App Store 결제 안내 대신 무료 패스 안내
-    text(this, 360, y + 20, CASH_SHOP ? `유료 패스는 구매한 시즌에만 적용돼요\n${PAY_NOTICE.replace(/\n/g, ' ')}` : '시즌마다 레벨을 올려 무료 패스 보상을 받으세요', 13, COLOR.textSub, true)
+    text(this, 360, y + 20, CASH_SHOP ? `유료 패스는 구매한 시즌에만 적용돼요\n${PAY_NOTICE.replace(/\n/g, ' ')}` : PAY_STATE === 'unsupported' ? '토스 앱을 최신 버전으로 업데이트하면 유료 패스를 살 수 있어요' : '시즌마다 레벨을 올려 무료 패스 보상을 받으세요', 13, COLOR.textSub, true)
       .setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(660).setLineSpacing(4);
     y += 130 + BAR_H; // 맨 아래 칸이 고정 줄에 가리지 않게
 

@@ -1,0 +1,131 @@
+import Phaser from 'phaser';
+import { PLATFORM } from '../platform';
+import { account } from '../systems/Account';
+import { finishOnboarding, markLangChosen, type OnboardStep } from '../systems/Onboarding';
+import { loadSettings, saveSettings } from '../systems/Settings';
+import { tossLoginShown } from '../systems/tossLoginGift';
+import { button, text } from './kit';
+import { fullH } from './layout';
+import { matPanel } from './material';
+import { toast } from './screen';
+import { COLOR, TYPE } from './theme';
+
+// 1.1.3 첫 실행 화면(기획서 3장): 시작 화면 위에 판을 띄운다 — 1.1.0 재질(양피지 판·금속 버튼), 그림 추가 없음.
+// 언어(iOS·웹·안드로이드) → 로그인(iOS: Apple/게스트, 토스: 바로 시작/토스 로그인). 끝나면 done()(→ 튜토리얼·로비).
+
+const D = 3000; // 시작 화면 위
+
+export function showOnboarding(scene: Phaser.Scene, step: Exclude<OnboardStep, null>, done: () => void): void {
+  const layer: Phaser.GameObjects.GameObject[] = [];
+  const A = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+    (o as unknown as Phaser.GameObjects.Components.Depth).setDepth?.(D + layer.length * 0.001);
+    layer.push(o);
+    return o;
+  };
+  const clear = () => layer.splice(0).forEach((o) => o.destroy());
+  // 뒤 시작 화면을 누르지 못하게 가림
+  A(scene.add.rectangle(360, fullH(scene) / 2, 720, fullH(scene) + 200, 0x0b0d17, 0.55).setInteractive());
+  const finish = () => {
+    finishOnboarding();
+    clear();
+    done();
+  };
+  if (step === 'lang') langStep(scene, A, () => (PLATFORM === 'ios' ? (clearPanel(), loginStep(scene, A, finish)) : finish()));
+  else loginStep(scene, A, finish);
+
+  /** 배경 가림막만 남기고 판을 지움 */
+  function clearPanel(): void {
+    layer.splice(1).forEach((o) => o.destroy());
+  }
+}
+
+type Adder = <T extends Phaser.GameObjects.GameObject>(o: T) => T;
+
+/** 언어 고르기: 기기 언어(저장값이 없으면 기기 언어)가 미리 골라져 있음. 다른 언어를 고르면 저장 후 다시 불러옴 */
+function langStep(scene: Phaser.Scene, A: Adder, next: () => void): void {
+  const st = loadSettings();
+  const y = 760;
+  A(matPanel(scene, 360, y, 600, 500, 'parch'));
+  A(text(scene, 360, y - 170, '언어를 골라 주세요', TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
+  A(text(scene, 360, y - 124, 'Choose your language', TYPE.caption, COLOR.textSub, true, true).setOrigin(0.5));
+  const pick = (lang: 'ko' | 'en') => {
+    markLangChosen();
+    if (lang !== st.lang) {
+      saveSettings({ ...st, lang });
+      setTimeout(() => location.reload(), 150); // 글자 번역은 시작 때 정해져 다시 불러옴 → 저장된 단계(로그인)부터
+      return;
+    }
+    next();
+  };
+  A(button(scene, 360, y - 30, 440, 92, '한국어', () => pick('ko'), { kind: st.lang === 'ko' ? 'metal' : 'secondary', size: TYPE.heading }).root);
+  A(button(scene, 360, y + 80, 440, 92, 'English', () => pick('en'), { kind: st.lang === 'en' ? 'metal' : 'secondary', size: TYPE.heading }).root);
+  A(text(scene, 360, y + 180, '설정에서 언제든 바꿀 수 있어요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5));
+}
+
+/** 로그인: 강제하지 않음(제작자) — 어느 쪽을 골라도 게임은 같음 */
+function loginStep(scene: Phaser.Scene, A: Adder, finish: () => void): void {
+  const y = 780;
+  let busy = false;
+  if (PLATFORM === 'toss') {
+    const withLogin = tossLoginShown(import.meta.env.VITE_TOSS_LOGIN as string | undefined, true);
+    A(matPanel(scene, 360, y, 600, withLogin ? 470 : 360, 'parch'));
+    A(text(scene, 360, y - (withLogin ? 160 : 110), '시작하기', TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
+    A(button(scene, 360, y - (withLogin ? 60 : 20), 460, 92, '바로 시작하기', () => !busy && finish(), { kind: 'cta', size: TYPE.heading }).root);
+    if (withLogin) {
+      A(button(scene, 360, y + 50, 460, 84, '토스로 로그인하고 시작하기', () => void tossLogin(), { kind: 'secondary', size: TYPE.body }).root);
+      A(text(scene, 360, y + 140, '토스로 로그인하면 루비 100을 선물함에 드려요\n어느 쪽으로 시작해도 진행은 토스 계정에 저장돼요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(4));
+    } else {
+      A(text(scene, 360, y + 80, '진행은 토스 계정에 저장돼요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5));
+    }
+    return;
+  }
+  // iOS: Apple 공식 모양(검은 바탕·흰 Apple 로고·같은 문구) + 게스트
+  A(matPanel(scene, 360, y, 600, 470, 'parch'));
+  A(text(scene, 360, y - 160, '시작하기', TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
+  appleButton(scene, A, 360, y - 60, () => void apple());
+  A(button(scene, 360, y + 50, 460, 84, '게스트로 시작하기', () => !busy && finish(), { kind: 'secondary', size: TYPE.body }).root);
+  A(text(scene, 360, y + 140, '게스트는 이 기기에만 저장돼요\n나중에 설정에서 Apple 계정을 연결할 수 있어요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(4));
+
+  async function apple(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    try {
+      let r = await account.linkApple();
+      // 이 Apple ID에 예전 기록이 있으면 그 계정으로(다시 설치한 사람). 기록이 다르면 로비가 고르기 창을 띄움
+      if (!r.ok && r.reason === 'in-use') r = await account.switchToApple();
+      if (r.ok) return finish();
+      if (r.reason === 'cancelled') return;
+      toast(scene, r.reason === 'offline' ? '인터넷 연결을 확인해 주세요' : 'Apple 로그인을 하지 못했어요. 게스트로 시작할 수 있어요', COLOR.textSub);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function tossLogin(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    try {
+      const m = await import('../systems/tossLogin');
+      if (!m.tossLoginSupported()) return toast(scene, '토스 앱을 최신 버전으로 업데이트하면 로그인할 수 있어요', COLOR.textSub);
+      const r = await m.tossLoginAndReward();
+      if (r === 'cancelled') return;
+      if (r === 'failed') return toast(scene, '토스 로그인을 하지 못했어요. 바로 시작할 수 있어요', COLOR.textSub);
+      finish();
+      if (r === 'ok') toast(scene, '선물함에 루비 100을 넣었어요', COLOR.ok);
+    } finally {
+      busy = false;
+    }
+  }
+}
+
+/** Apple 로그인 버튼(애플 안내 규칙: 검은 바탕, 흰 Apple 로고와 "Apple로 계속하기", 둥근 모서리) */
+function appleButton(scene: Phaser.Scene, A: Adder, x: number, y: number, onClick: () => void): void {
+  const w = 460;
+  const h = 92;
+  const g = A(scene.add.graphics());
+  g.fillStyle(0x000000, 1).fillRoundedRect(x - w / 2, y - h / 2, w, h, 16);
+  const label = A(text(scene, x + 18, y, 'Apple로 계속하기', TYPE.body, 0xffffff, true, false).setOrigin(0.5));
+  // Apple 로고는 애플 기기 시스템 글꼴의 문자(U+F8FF) — Apple 로그인 버튼은 iOS에서만 보이므로 그대로 씀
+  A(scene.add.text(label.x - label.width / 2 - 22, y - 2, '', { fontFamily: '-apple-system, system-ui', fontSize: '34px', color: '#ffffff' }).setOrigin(0.5));
+  A(scene.add.zone(x, y, w, h).setInteractive({ useHandCursor: true }).on('pointerup', onClick));
+}

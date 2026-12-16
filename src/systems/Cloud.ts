@@ -3,6 +3,7 @@ import { ACCOUNT_KEY, setAccountProvider, wipeLocalData, type AccountProvider, t
 import { AppleCancelled, appleCredential } from './appleAuth';
 import { CLOUD_KEY, decideSync, ownUploadLanded, paidTxMissing, pickSide, readMeta, saveHash, summarize, type CloudMeta, type SaveSummary } from './cloudSync';
 import { loadProgress, mergeSides, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
+import { retryPay, setPayRetry, setPayState } from './Purchases';
 
 // 클라우드 저장 1단계(2026-11-21, docs/CLOUD.md): Firebase 익명 로그인(= 게스트 UID) + Firestore users/{uid}에 진행 저장.
 // - 설정 값(VITE_FIREBASE_*)이 없거나 토스·데모 빌드면 꺼짐 → 지금처럼 기기에만 저장.
@@ -58,11 +59,19 @@ export const cloud = {
 
   /** 게임 만들기 전에 부른다. 오래 걸려도 START_TIMEOUT_MS 뒤에는 게임을 시작(이후 계속 진행) */
   async start(): Promise<void> {
-    if (!this.enabled) return;
+    if (!this.enabled) return setPayState('off'); // 토스: 서버 설정이 없으면 결제도 없음(빌드 전 검사로 출시본엔 없어야 함)
     setStatus('connecting');
+    if (PLATFORM === 'toss') {
+      // 1.1.3(기획서 4-2): 토스 연결이 실패해도 조용히 끝내지 않음 — 버튼을 누를 때·온라인이 될 때·앱으로 돌아올 때·30초마다 다시 로그인
+      setPayRetry(() => void retryToss());
+      window.addEventListener('online', retryPay);
+      platform.onResume(retryPay);
+      setInterval(retryPay, 30_000);
+    }
     const run = connect().catch((e) => {
       console.warn('클라우드 연결 실패', e);
       setStatus(navigator.onLine === false ? 'offline' : 'error');
+      setPayState('failed');
     });
     await Promise.race([run, new Promise((r) => setTimeout(r, START_TIMEOUT_MS))]);
   },
@@ -237,9 +246,39 @@ async function connectToss(): Promise<void> {
     },
   });
   await startSyncLoop();
-  void import('./tossPurchases')
+  tossConnected = true;
+  void installTossPay();
+}
+
+/** 토스 서버 로그인까지 끝났는지(다시 시도 때 결제 준비만 다시) */
+let tossConnected = false;
+let tossRetrying = false;
+
+function installTossPay(): Promise<void> {
+  return import('./tossPurchases')
     .then((m) => m.installTossPurchases())
-    .catch((e) => console.warn('toss IAP setup failed', e));
+    .catch((e) => {
+      console.warn('toss IAP setup failed', e);
+      setPayState('failed');
+    });
+}
+
+/** 토스 연결 실패 뒤 다시: 로그인 전이면 처음부터, 로그인은 됐으면 결제 준비만 */
+async function retryToss(): Promise<void> {
+  if (tossRetrying) return;
+  tossRetrying = true;
+  setPayState('loading');
+  try {
+    if (tossConnected) return await installTossPay();
+    setStatus('connecting');
+    await connectToss();
+  } catch (e) {
+    console.warn('토스 다시 연결 실패', e);
+    setStatus(navigator.onLine === false ? 'offline' : 'error');
+    setPayState('failed');
+  } finally {
+    tossRetrying = false;
+  }
 }
 
 /** 저장이 바뀌면 8초 뒤 올리기 · 백그라운드 때 바로 올리기 · 돌아오면/온라인되면 맞추기 → 첫 맞추기 */

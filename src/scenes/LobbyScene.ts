@@ -45,7 +45,7 @@ import { LOBBY_TUT_TEXT, lobbyTutorialDue } from '../data/tutorial';
 import { RUBY_PASS, rubyPassValuePct } from '../data/rubyPass';
 import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/activity';
 import { fullH } from '../ui/layout';
-import { CASH_SHOP, onPurchasesReady, priceKrw, purchases } from '../systems/Purchases';
+import { CASH_SHOP, onPayState, onPurchasesReady, priceKrw, purchases } from '../systems/Purchases';
 import { tossGrowth } from '../systems/tossGrowthRef';
 import { redeem, redeemAvailable, redeemFailText } from '../systems/RedeemCode';
 import { openCodeInput } from '../ui/codeInput';
@@ -130,6 +130,7 @@ export class LobbyScene extends Phaser.Scene {
     makeArtPlaceholders(this);
     releaseBattleArt(this); // 1.0.3 메모리: 전투 전용 그림·필살기 영상 캐시를 내림(다음 전투가 다시 읽음)
     const dev = devMode();
+    const tossCash = PLATFORM === 'toss' && CASH_SHOP; // 1.1.3: 토스 결제 준비 중에도 현금 칸을 보임(누르면 준비 안내)
     const now = gameNow();
     // 테스터 링크(?dev=1, 웹만): 로비에 올 때마다 루비·골드 20,000 이상 + 만든 단계 전부 열기
     if (devQuery()) Progress.devBoost(STAGES.map((st) => st.id));
@@ -192,7 +193,7 @@ export class LobbyScene extends Phaser.Scene {
     const live = eventActive(now);
     // 딥 링크(1.0.1): App Store 이벤트 카드 "열기" 등으로 들어왔으면 그 화면으로(이벤트는 기간 중에만, 룰렛은 결제가 될 때만)
     const deep = takeDeepLink();
-    const deepOk = deep === 'event' ? live : deep === 'skins' ? purchases.available : deep === 'shop';
+    const deepOk = deep === 'event' ? live : deep === 'skins' ? purchases.available || tossCash : deep === 'shop';
     if (deep && deepOk) this.time.delayedCall(0, () => this.scene.start(deep));
     const evAlert = live && (spinsAvailable(eventState(p)) > 0 || (attendanceActive(now) && !attendedToday(p, now)));
     // 2026-11-22 제작자 요청: 왼쪽 이벤트·미션·업적·출석, 오른쪽 우편함·설정. 진행도 상자는 드래곤 아래에서 바로 받기
@@ -212,8 +213,13 @@ export class LobbyScene extends Phaser.Scene {
       // 토스는 결제 창구가 로비보다 늦게 켜질 수 있다 → 켜지면 로비를 다시 그려 스킨 룰렛 칸을 넣는다
       const off = onPurchasesReady(() => this.time.delayedCall(0, () => this.scene.isActive() && this.scene.restart()));
       this.events.once('shutdown', off);
+      // 1.1.3: 토스 결제가 미지원·꺼짐으로 바뀌면(현금 칸을 숨겨야 하면) 다시 그림
+      const shown = CASH_SHOP;
+      const off2 = onPayState(() => CASH_SHOP !== shown && this.time.delayedCall(0, () => this.scene.isActive() && this.scene.restart()));
+      this.events.once('shutdown', off2);
     }
-    if (purchases.available || (dev && !DEMO)) {
+    // 1.1.3(기획서 4-2): 토스는 결제를 준비하는 동안에도 스킨 룰렛 입구를 보임(판·확률은 볼 수 있고, 뽑기·구매는 준비 안내)
+    if (purchases.available || tossCash || (dev && !DEMO)) {
       makeSkinTextures(this);
       const sk = syncSkinBoard(p, t0).skins;
       leftTiles.push([skinIconKey(SKIN_ROULETTE.rotations[rotationIndex(t0)].cape), '스킨 룰렛', () => this.scene.start('skins'), sk.keys > 0 && sk.board.picked.length < 9]);

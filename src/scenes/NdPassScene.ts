@@ -13,7 +13,7 @@ import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, modal, progressBar, text, glyph } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { offY } from '../ui/layout';
-import { CONTENT, screenFrame, toast, type ScreenFrame } from '../ui/screen';
+import { CONTENT, redrawOnPay, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { makeScroll, type Scroller } from '../ui/scroll';
 import { COLOR, TYPE } from '../ui/theme';
 
@@ -92,6 +92,7 @@ export class NdPassScene extends Phaser.Scene {
     const p = syncNd(p0, now);
     if (p !== p0) Progress.save(p);
     this.frame = screenFrame(this, { title: '신규 드래곤 패스', nav: '', ribbonColor: 0xb8860b, bg: 'scrbg-pass' });
+    redrawOnPay(this, undefined, () => this.buying); // 1.1.3: 토스 결제가 켜지거나 상태가 바뀌면 다시 그림
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('lobby'));
     this.events.once('shutdown', () => {
       for (const k of this.cache.video.getKeys()) if (k.startsWith('ndprev-')) releasePreview(this, null, k);

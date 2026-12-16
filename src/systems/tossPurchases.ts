@@ -3,7 +3,7 @@ import type { ServerSkinState, ServerSpin } from '../data/skinRoulette';
 import { IAP_PRODUCTS, ledgerId, productIdOfTossSku, TOSS_SKU, TOSS_SKU_OPTIONAL, type IapHistoryItem, type ServerGrant } from '../data/iap';
 import { holdAudio } from './audioHold';
 import { cloud } from './Cloud';
-import { deliverPending, enableCashShop, setPurchaseProvider, type CheckResult, type PurchaseProvider, type StoreProduct } from './Purchases';
+import { deliverPending, enableCashShop, setPayState, setPurchaseProvider, type CheckResult, type PurchaseProvider, type StoreProduct } from './Purchases';
 
 // 앱인토스 인앱결제(toss-iap, 제작자 결정 2026-12-02) — 문서 guide/monetization/in-app-payment · sdk/domains-api/iap
 // iOS와 같은 흐름: 서버 확인(iapCheck) → 토스 주문서(createOneTimePurchaseOrder) → processProductGrant 안에서
@@ -175,9 +175,13 @@ export const tossSkusReady = (table: Record<string, string> = TOSS_SKU): boolean
 
 /** 토스 로그인 뒤: 결제 창구 교체 → 현금 상품 켜기 → 미지급 주문 복구·서버 장부 지급 */
 export async function installTossPurchases(): Promise<void> {
-  if (!tossSkusReady() || !supported(IAP.createOneTimePurchaseOrder)) {
-    console.info('toss IAP off (sku not registered or unsupported Toss app version)');
-    return;
+  if (!tossSkusReady()) {
+    console.info('toss IAP off (sku not registered)');
+    return setPayState('off');
+  }
+  if (!supported(IAP.createOneTimePurchaseOrder)) {
+    console.info('toss IAP off (unsupported Toss app version)');
+    return setPayState('unsupported'); // 1.1.3: 버튼 대신 "토스 앱을 최신 버전으로…" 한 줄
   }
   // 토스 가격 문자열을 먼저 받아 둔다 → 상점을 처음 열 때부터 결제창과 같은 금액(출시 체크리스트 "주문 금액과 결제창 금액 일치")
   await loadCatalog().catch((e) => console.warn('toss product list failed', e));

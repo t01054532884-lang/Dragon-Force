@@ -7,12 +7,12 @@ import { applyServerSpin, boardSlots, confirmSkinKeyProduct, nextRotationAt, res
 import { skinKeyTier, tossSkuMissing } from '../data/iap';
 import { PLATFORM } from '../platform';
 import type { ServerSkinState } from '../data/skinRoulette';
-import { buyFailText, buyProduct, grantLine, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, grantLine, PAY_NOTICE, payWaitText, priceKrw, purchases, retryPay } from '../systems/Purchases';
 import { preloadArt, preloadKeys } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { button, modal, text, type KitButton } from '../ui/kit';
 import { matPanel } from '../ui/material';
-import { popPurchase, screenFrame, toast, type ScreenFrame } from '../ui/screen';
+import { popPurchase, redrawOnPay, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { FONT, gameNow, devMode } from '../ui/widgets';
 import { tr } from '../i18n';
@@ -84,6 +84,7 @@ export class SkinScene extends Phaser.Scene {
     this.events.once('shutdown', () => SK_ART.forEach((k) => this.textures.exists(k) && this.textures.remove(k)));
     this.refresh();
     if (purchases.available) void this.syncServer();
+    redrawOnPay(this, undefined, () => this.busy || this.buying); // 1.1.3: 토스 결제가 켜지거나 상태가 바뀌면 다시 그림
   }
 
   /** 서버 상태 반영: 아직 지급 안 한 추첨을 지급하고(같은 추첨은 한 번만) 열쇠·판·보유 스킨을 서버 기준으로 맞춘다 */
@@ -207,7 +208,7 @@ export class SkinScene extends Phaser.Scene {
     const keyLine = this.A(text(this, 378, 1000, `열쇠 ${keys}개, 받지 못한 칸은 초기화 때 사라져요`, TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
     if (this.textures.exists('ui-skinkey')) this.A(this.add.image(keyLine.x - keyLine.width / 2 - 22, 1000, 'ui-skinkey').setDisplaySize(38, 38));
     const left = slots.filter((s) => !picked.has(s.id)).length;
-    const canBuy = purchases.available || devMode();
+    const canBuy = purchases.available || devMode() || (PLATFORM === 'toss' && CASH_SHOP); // 토스: 준비 중에도 구매 버튼(누르면 안내)
     const spinBtn = this.keep(button(this, canBuy ? 270 : 360, 1054, canBuy ? 360 : 400, 80, left ? '1회 뽑기' : '이번 판을 다 받았어요', () => this.spin(), { kind: 'cta', size: 34, sub: left ? '열쇠 1개' : '다음 주 새 판' }));
     spinBtn.setEnabled(left > 0);
     if (canBuy) {
@@ -271,6 +272,9 @@ export class SkinScene extends Phaser.Scene {
     // 1.1.0(2팀 제보: skinSpin 400이 52번 중 36번): 열쇠가 0개면 서버를 부르지 않고 바로 안내
     if (purchases.available && Progress.load().skins.keys <= 0) return toast(this, '열쇠가 없어요. 열쇠를 사면 돌릴 수 있어요', COLOR.textSub);
     if (purchases.available) return void this.spinServer();
+    // 토스: 열쇠는 서버 기준이라 결제 준비 전에는 앱에서 돌리지 않음
+    const wait = payWaitText();
+    if (wait) return retryPay(), toast(this, wait, COLOR.textSub);
     const now = gameNow();
     const r = spinSkinRoulette(Progress.load(), now);
     if (!r.ok) {
@@ -362,6 +366,8 @@ export class SkinScene extends Phaser.Scene {
         toast(this, '[개발용] 열쇠 +1', COLOR.ok);
         return this.refresh();
       }
+      const wait = payWaitText();
+      if (wait) return retryPay(), toast(this, wait, COLOR.textSub);
       return toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
     }
     const local = skinKeyTier(skinKeysThisWeek(Progress.load(), gameNow())).productId;

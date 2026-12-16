@@ -7,11 +7,51 @@ import { PLATFORM } from '../platform';
  * 토스 빌드는 처음엔 숨기고, 토스 인앱결제가 준비되면(tossPurchases.installTossPurchases — sku 20종 등록·지원 버전) 켠다. iOS·웹은 그대로.
  * (let 내보내기: 불러간 화면들도 바뀐 값을 본다)
  */
-export let CASH_SHOP = PLATFORM !== 'toss';
+// 1.1.3(기획서 4-2): 토스도 처음부터 보임 — 결제가 준비되는 동안은 버튼을 숨기지 않고 누르면 "준비하고 있어요" 안내.
+// 숨기는 것은 토스 앱이 결제를 지원하지 않을 때(한 줄 안내로 대신)와 상품표가 비었을 때뿐.
+export let CASH_SHOP = true;
 /** 화면에 쓰는 상품 가격(원): 토스 빌드는 토스 판매가(TOSS_KRW), 그 밖은 기획 가격 — 스토어 가격 문자열이 없을 때·'% 가치' 계산용 */
 export const priceKrw = (productId: string): number => krwFor(productId, PLATFORM === 'toss');
+
+/**
+ * 토스 결제 준비 상태(1.1.3, 기획서 4-2). 토스 빌드에서만 바뀐다(iOS·웹은 늘 'ready'로 두고 쓰지 않음).
+ * loading = 서버 로그인·결제 준비 중 · ready = 결제 가능 · failed = 연결 실패(다시 시도) · unsupported = 토스 앱이 결제 미지원 · off = 상품표 미완성·서버 설정 없음
+ */
+export type PayState = 'loading' | 'ready' | 'failed' | 'unsupported' | 'off';
+export let PAY_STATE: PayState = PLATFORM === 'toss' ? 'loading' : 'ready';
+const payListeners = new Set<() => void>();
+/** 현금 상품을 화면에 둘지: 준비 중·실패여도 보이고, 미지원·꺼짐이면 숨김 */
+export const cashVisible = (s: PayState): boolean => s !== 'unsupported' && s !== 'off';
+export function setPayState(s: PayState): void {
+  if (PLATFORM !== 'toss' || PAY_STATE === s) return;
+  PAY_STATE = s;
+  CASH_SHOP = cashVisible(s);
+  for (const f of [...payListeners]) f();
+}
+/** 토스 결제 상태가 바뀌면(열린 화면을 다시 그리게). 반환값을 부르면 해제 */
+export const onPayState = (f: () => void): (() => void) => {
+  payListeners.add(f);
+  return () => payListeners.delete(f);
+};
+/** 토스에서 아직 결제를 못 할 때 누르면 보여 줄 말(결제 가능·토스 아님이면 null) */
+export function payWaitText(s: PayState = PAY_STATE, available = purchases.available): string | null {
+  if (PLATFORM !== 'toss' || available) return null;
+  if (s === 'loading') return '결제를 준비하고 있어요. 잠시 뒤 다시 눌러 주세요';
+  if (s === 'failed') return '연결이 안 됐어요. 다시 연결하고 있어요';
+  if (s === 'unsupported') return '토스 앱을 최신 버전으로 업데이트하면 살 수 있어요';
+  return '지금은 결제할 수 없어요';
+}
+/** 연결 실패 때 다시 로그인(Cloud가 채움 — 순환 import 피하려고 자리만) */
+let payRetry: () => void = () => {};
+export const setPayRetry = (f: () => void): void => {
+  payRetry = f;
+};
+export const retryPay = (): void => {
+  if (PLATFORM === 'toss' && PAY_STATE === 'failed') payRetry();
+};
 export const enableCashShop = (): void => {
   CASH_SHOP = true;
+  setPayState('ready');
 };
 import { DEALS, FREE_DAILY_GIFT, PACKAGES, RUBY_PRODUCTS, type PackageDef } from '../data/economy';
 import { iapProduct, krwFor, passSeasonOf, type IapGrant, type ServerGrant } from '../data/iap';
@@ -214,13 +254,20 @@ const emptyTotal = (): IapGrant => ({ rubies: 0, gold: 0, dragonTickets: 0, equi
 
 export type BuyResult =
   | { ok: true; delivered: Delivered }
-  | { ok: false; reason: 'unavailable' | 'busy' | 'cancelled' | 'pending' | 'limit' | 'owned' | 'product' | 'offline' | 'failed' | 'undelivered' | 'closed' | 'update' | 'tier' };
+  | { ok: false; reason: 'unavailable' | 'busy' | 'cancelled' | 'pending' | 'limit' | 'owned' | 'product' | 'offline' | 'failed' | 'undelivered' | 'closed' | 'update' | 'tier' | 'preparing' | 'connect' };
 
 let buying = false;
 
 /** 상점 버튼 하나로: 서버 확인 → 결제 → 서버 검증 → 지급. 결과에 따라 화면이 안내만 하면 된다. */
 export async function buyProduct(productId: string): Promise<BuyResult> {
-  if (!purchases.available) return { ok: false, reason: 'unavailable' };
+  if (!purchases.available) {
+    // 토스: 결제 준비 중·연결 실패면 그 안내(실패면 다시 연결도 시작)
+    if (PLATFORM === 'toss') {
+      retryPay();
+      return { ok: false, reason: PAY_STATE === 'loading' ? 'preparing' : PAY_STATE === 'failed' ? 'connect' : PAY_STATE === 'unsupported' ? 'update' : 'unavailable' };
+    }
+    return { ok: false, reason: 'unavailable' };
+  }
   if (buying) return { ok: false, reason: 'busy' };
   buying = true;
   try {
@@ -265,6 +312,10 @@ export function buyFailText(reason: Exclude<BuyResult, { ok: true }>['reason']):
       return null;
     case 'unavailable':
       return PLATFORM === 'toss' ? '지금은 결제할 수 없어요. 잠시 뒤 다시 시도해 주세요' : '결제는 App Store 앱에서 할 수 있어요';
+    case 'preparing':
+      return payWaitText('loading', false);
+    case 'connect':
+      return payWaitText('failed', false);
     case 'update':
       return '이 기능을 쓰려면 토스 앱을 최신 버전으로 업데이트해 주세요';
     case 'limit':

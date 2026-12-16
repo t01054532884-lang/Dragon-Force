@@ -6,7 +6,7 @@ import { loadout } from '../systems/Loadout';
 import { staminaNow } from '../systems/Mailbox';
 import { STAMINA, formatLeft, nextRegenIn } from '../systems/Stamina';
 import { ART_FILES, drawScreenBackdrop, makeArtPlaceholders } from './art';
-import { navBar, ribbon, text } from './kit';
+import { button, navBar, ribbon, text } from './kit';
 import { matRibbon } from './material';
 import { topBar } from './kit2';
 import { COLOR, TYPE } from './theme';
@@ -14,7 +14,8 @@ import { gameNow } from './widgets';
 import { playMusic } from '../systems/Music';
 import { openStaminaShop } from './staminaShop';
 import { playSfx } from '../systems/Sfx';
-import { CASH_SHOP } from '../systems/Purchases';
+import { CASH_SHOP, onPayState, PAY_STATE, purchases, retryPay } from '../systems/Purchases';
+import { PLATFORM } from '../platform';
 import { navAlerts } from './alerts';
 import { fullH, offY } from './layout';
 
@@ -211,4 +212,30 @@ export function popWord(scene: Phaser.Scene, word: string, y = 600): void {
   t.setScale(0.6);
   scene.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.Out' });
   scene.tweens.add({ targets: t, y: y - 30, alpha: 0, delay: 450, duration: 450, onComplete: () => t.destroy() });
+}
+
+/** 1.1.3(기획서 4-2): 토스 결제 상태가 바뀌면 이 화면을 다시 그림. busy()가 true면(결제·연출 중) 건너뜀 */
+export function redrawOnPay(scene: Phaser.Scene, data?: () => object, busy?: () => boolean): void {
+  if (PLATFORM !== 'toss' || purchases.available) return;
+  const off = onPayState(() => scene.time.delayedCall(0, () => scene.scene.isActive() && !busy?.() && scene.scene.restart(data?.())));
+  scene.events.once('shutdown', off);
+}
+
+/**
+ * 1.1.3(기획서 4-2): 토스 결제가 안 될 때 버튼 대신 보이는 한 줄. 결제 가능·토스 아님이면 아무것도 안 그리고 0.
+ * 미지원 = "토스 앱을 최신 버전으로…" · 연결 실패 = 안내 + "다시 연결하기" 버튼. 그린 높이를 돌려준다.
+ */
+export function payStateLine(scene: Phaser.Scene, y: number): { objs: Phaser.GameObjects.GameObject[]; h: number } {
+  const objs: Phaser.GameObjects.GameObject[] = [];
+  if (PLATFORM !== 'toss' || purchases.available) return { objs, h: 0 };
+  if (PAY_STATE === 'unsupported') {
+    objs.push(text(scene, 360, y + 24, '토스 앱을 최신 버전으로 업데이트하면 살 수 있어요', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
+    return { objs, h: 56 };
+  }
+  if (PAY_STATE === 'failed') {
+    objs.push(text(scene, 360, y + 20, '연결이 안 됐어요', TYPE.caption, COLOR.textSub, true, true).setOrigin(0.5));
+    objs.push(button(scene, 360, y + 74, 300, 58, '다시 연결하기', () => (retryPay(), toast(scene, '다시 연결하고 있어요', COLOR.textSub)), { kind: 'secondary', size: TYPE.caption }).root);
+    return { objs, h: 112 };
+  }
+  return { objs, h: 0 };
 }

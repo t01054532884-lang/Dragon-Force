@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { BOXES, DEALS, DRAGON_BOX, EQUIPMENT_BOX, ESSENCE, FREE_DAILY_GIFT, GOLD_OFFERS, PACKAGES, RARITIES, RUBY_PRODUCTS, type BoxId, type PackageDef } from '../data/economy';
-import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, priceKrw, purchases, restoreAll, type RubyProduct } from '../systems/Purchases';
+import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, payWaitText, priceKrw, purchases, restoreAll, retryPay, type RubyProduct } from '../systems/Purchases';
 import { rewardPopup } from '../ui/celebrate';
 import { gameNow } from '../ui/widgets';
 import { tabs } from '../ui/kit2';
@@ -29,7 +29,7 @@ import { CHEST_LAYER_KEYS, equipIcon, preloadArt, preloadKeys } from '../ui/art'
 import { badge, button, progressBar, text, type KitButton } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { matPlate } from '../ui/material';
-import { screenFrame, type ScreenFrame } from '../ui/screen';
+import { payStateLine, redrawOnPay, screenFrame, type ScreenFrame } from '../ui/screen';
 import { COLOR, css, TYPE } from '../ui/theme';
 import { fullH } from '../ui/layout';
 
@@ -97,6 +97,7 @@ export class ShopScene extends Phaser.Scene {
     // 화면을 떠나면 연출만 정리(보상은 개봉 순간 이미 저장됨)
     this.events.once('shutdown', () => this.opening?.destroy());
     this.frame = screenFrame(this, { title: '상점', nav: 'shop' });
+    redrawOnPay(this, () => ({ dealTab: this.dealTab, scrollY: this.content?.y ?? 0 }), () => this.busy || this.payBusy); // 1.1.3 토스 결제 상태
     this.scroller = null;
     const before = new Set(this.children.list);
 
@@ -160,6 +161,7 @@ export class ShopScene extends Phaser.Scene {
     // 앱인토스(CASH_SHOP false): 루비 구매·유료 패키지·구매 복원·결제 안내 없이 무료 일일 선물만
     if (CASH_SHOP) y = this.rubySection(y + SEC_GAP);
     y = CASH_SHOP ? this.packageSection(y + SEC_GAP) : this.freeGiftSection(y + SEC_GAP);
+    y += payStateLine(this, y + 16).h; // 1.1.3: 토스 결제 미지원·연결 실패 한 줄
     button(this, CASH_SHOP ? 200 : 360, y + 50, 300, 54, '확률 · 보장 안내', () => this.showRates(), { kind: 'secondary', size: TYPE.tiny });
     if (CASH_SHOP) button(this, 520, y + 50, 300, 54, '구매 복원', () => this.restorePurchases(), { kind: 'secondary', size: TYPE.tiny });
     // 앱인토스(toss-iap): 결제 내역을 사용자가 볼 수 있어야 함(게임 출시 체크리스트) → 구매 내역 버튼
@@ -451,7 +453,8 @@ export class ShopScene extends Phaser.Scene {
   private restorePurchases(): void {
     if (this.payBusy) return;
     if (!purchases.available) {
-      toast(this, '구매 복원은 App Store 앱에서 할 수 있어요', COLOR.textSub);
+      toast(this, payWaitText() ?? '구매 복원은 App Store 앱에서 할 수 있어요', COLOR.textSub);
+      retryPay();
       return;
     }
     this.payBusy = true;
