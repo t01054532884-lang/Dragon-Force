@@ -37,7 +37,8 @@ export const ND_PASS = {
  * 로비 진입 팝업(제작자 요청 11/30, 1.0.5): 패스 기간 안, 앱을 켜고 로비에 처음 들어올 때 한 번.
  * - "3일 동안 보지 않기": 누른 시각부터 hideDays일 동안 안 뜸(기기 설정 Settings.ndPopHideUntil)
  * - X(또는 바깥 누르기)·보러 가기: 이번 실행에서만 닫힘 — 같은 실행 안에서 로비로 돌아와도 다시 안 뜸, 앱을 다시 켜면 뜸
- * - 띄우지 않음: 패스(신규·바하무트)를 산 계정, 결제가 없는 빌드(웹·토스), 첫 전투 튜토리얼을 마치기 전(src/data/tutorial.ts tutorialDone)
+ * - 띄우지 않음: 패스(신규·바하무트)를 산 계정, 결제가 없는 빌드(웹), 첫 전투 튜토리얼을 마치기 전(src/data/tutorial.ts tutorialDone)
+ *   (1.1.3: 토스는 결제 상태와 상관없이 띄움 — 1.1.2까지 토스 결제가 준비 전이면 안 떠 "1레벨부터 안 보인다"는 제보, 제작자 방향·관리자팀 승인 2026-12-17)
  */
 export const ND_POPUP = { hideDays: 3 };
 export function ndPopupDue(o: { now: number; purchased: boolean; payments: boolean; tutorial: boolean; hideUntil: number; shownThisRun: boolean }): boolean {

@@ -489,7 +489,8 @@ export class LobbyScene extends Phaser.Scene {
     const due = !DEMO && ndPopupDue({
       now,
       purchased: mine && (p.ndPass.pass || p.ndPass.bahamut),
-      payments: purchases.available || devMode(),
+      // 1.1.3(제작자·관리자팀 2026-12-17 "1레벨부터 보여야"): 토스는 결제 상태와 상관없이 띄움(무료 줄 기어스 해금, 결제 준비 중이면 패스 화면이 안내). 웹은 그대로 안 띄움
+      payments: purchases.available || devMode() || PLATFORM === 'toss',
       tutorial: lobbyTutorialDue(p), // 로비 튜토리얼 중(쉬움 1단계 클리어·건너뛰기 전)이면 안 띄움(이 함수는 튜토리얼 중엔 불리지도 않음)
       hideUntil: loadSettings().ndPopHideUntil,
       shownThisRun: ndPopupShown,
@@ -511,7 +512,7 @@ export class LobbyScene extends Phaser.Scene {
     const left = Math.max(0, Math.ceil((ndEnd() - now) / 86_400_000));
     m.body(text(this, 0, 70, `새 드래곤 5종 등장! 남은 ${left}일`, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5));
     m.body(text(this, 0, 118, `${DRAGONS[ND_PASS.freeDragon].short} 무료 해금 · 영웅 1종 골라 해금 · 바하무트 즉시 해금`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
-    m.body(text(this, 0, 156, `최대 ${ndMaxValuePct().toLocaleString()}% 가치`, TYPE.caption, 0xffe14d, true, true).setOrigin(0.5));
+    if (CASH_SHOP) m.body(text(this, 0, 156, `최대 ${ndMaxValuePct().toLocaleString()}% 가치`, TYPE.caption, 0xffe14d, true, true).setOrigin(0.5)); // 토스 결제 미지원이면 유료 가치 문구 없음
     m.body(button(this, 0, 250, 360, 80, '보러 가기', go, { kind: 'cta', size: TYPE.caption }).root);
     m.body(button(this, 0, 350, 300, 60, '3일 동안 보지 않기', () => {
       saveSettings({ ...loadSettings(), ndPopHideUntil: ndPopupHideUntil(gameNow()) });
