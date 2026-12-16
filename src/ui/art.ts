@@ -21,6 +21,10 @@ export type ArtKey = (typeof ART_KEYS)[number];
 export const EQUIP_RARITIES = ['common', 'rare', 'epic', 'legendary'] as const;
 export const equipIcon = (slot: 'weapon' | 'armor' | 'necklace' | 'ring', rarity: string) =>
   `equip-${slot}-${(EQUIP_RARITIES as readonly string[]).includes(rarity) ? rarity : 'common'}`;
+/** 1.1.3 특화형 장비 8종: 종류마다 그림 1장(equip-item-<아이디>, 등급은 테두리·빛 색으로). 표준형은 부위 × 등급 그림 그대로 */
+export const EQUIP_ITEM_ART = ['frost_claw', 'storm_claw', 'obsidian_mail', 'gale_mail', 'star_pendant', 'abyss_pendant', 'frost_ring', 'life_ring'] as const;
+export const itemIcon = (itemId: string, slot: 'weapon' | 'armor' | 'necklace' | 'ring', rarity: string) =>
+  (EQUIP_ITEM_ART as readonly string[]).includes(itemId) ? `equip-item-${itemId}` : equipIcon(slot, rarity);
 
 /** 스킬 카드 아이콘(그림 요청서 3 ②). passive-greed는 아직 없음 → 그 자리는 도형 임시 그림 */
 export const SKILL_ICONS = [
@@ -43,9 +47,9 @@ export const SKILL_ICONS = [
  * 셋 다 크기가 커서 처음에 한꺼번에 읽지 않고 그 화면·그 단계에서만 읽는다(아이폰 메모리).
  */
 /** 31~35(1.0.9): 제작자 GPT 그림은 챕터 로비·바닥 1장씩(lobby-bg-31·floor-s31) → 32~35는 31 것을 씀 */
-export const STAGE_ART_ALIAS: Record<number, number> = { 32: 31, 33: 31, 34: 31, 35: 31 };
+export const STAGE_ART_ALIAS: Record<number, number> = { 32: 31, 33: 31, 34: 31, 35: 31, 37: 36, 38: 36, 39: 36, 40: 36 }; // 36~40(1.1.3): 챕터 로비·바닥 1장씩(lobby-bg-36·floor-s36) → 37~40은 36 것을 씀
 const artStage = (n: number) => STAGE_ART_ALIAS[n] ?? n;
-export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 35 }, (_, i) => i + 1), floor: Array.from({ length: 35 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 코드로 새로 그린 512 무늬(1~20과 겹치지 않게, 제작자 12/3). 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
+export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 40 }, (_, i) => i + 1), floor: Array.from({ length: 40 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 코드로 새로 그린 512 무늬(1~20과 겹치지 않게, 제작자 12/3). 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
   // 2~20단계 몬스터 전부(2026-11-25, Higgsfield GPT Image 2.6 · 기준 그림 art-graymane, 원본 art-src/enemies/hf/):
   // 보스 19(512px) · 엘리트 38(384px) · 일반·소환물 63(256px). 각 단계: [보스, 엘리트 2, 일반 3, 소환물] — 게임 데이터(생성표·소환)에서 뽑은 목록
   2: ['thornhorn_treant', 'thorn_boar', 'vine_hunter', 'thorn_bug', 'vine_sprite', 'forest_archer', 'vine_sprout'],
@@ -84,6 +88,12 @@ export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<
   33: ['arma', 'armory_chief', 'twin_blade_doll', 'windup_soldier', 'drill_mole', 'crossbow_doll'],
   34: ['tempolic', 'second_hand', 'bell_ringer', 'clock_bat', 'pendulum_knight', 'clock_mage'],
   35: ['brassbell', 'boiler_giant', 'second_hand', 'brass_guard', 'gear_roller', 'mortar_gunner'],
+  // 36~40 「봉인의 심연」(1.1.3, 2팀·기획팀 Higgsfield 그림 9d7af8a·74d8a71·f827bfc). 40은 같은 챕터 몹 재사용, 소환물은 뼈 병사·사슬 망령 그림
+  36: ['grimward', 'gate_statue', 'chain_hunter', 'chain_wraith', 'obsidian_beetle', 'seal_wisp'],
+  37: ['resonar', 'cave_weaver', 'stalagmite_brute', 'echo_bat', 'shard_crawler', 'lantern_shade'],
+  38: ['vespera', 'crypt_knight', 'bone_giant', 'bone_soldier', 'obsidian_golem', 'skull_caster'],
+  39: ['oblivia', 'mist_ferryman', 'drowned_titan', 'lethe_eel', 'mist_ghost', 'chain_reel'],
+  40: ['abyssor', 'gate_statue', 'crypt_knight', 'chain_wraith', 'bone_soldier', 'lantern_shade'],
 } };
 /**
  * 단계 테마 장애물 그림(2026-11-25, src/data/obstacleThemes.ts): 단계 → 받은 모양. `public/art/arena/obstacle-<pillar|rock>-s<단계>.webp`.
@@ -161,6 +171,7 @@ export const ART_FILES: Record<string, string> = {
   ...Object.fromEntries(
     (['weapon', 'armor', 'necklace', 'ring'] as const).flatMap((s) => EQUIP_RARITIES.map((r) => [`equip-${s}-${r}`, `equip/equip-${s}-${r}.webp`])),
   ),
+  ...Object.fromEntries(EQUIP_ITEM_ART.map((id) => [`equip-item-${id}`, `equip/equip-item-${id}.webp`])), // 1.1.3 특화형 8종(66a7c9e)
   // 탑다운 드래곤: 2차분 4종 + 3차분 4종(scripts/process_art_batch3.py, 보라 번개 = 블랙 — 제작자 확인 2026-11-19). 남은 것: 스톤·워터
   ...Object.fromEntries(['red', 'blue', 'wind', 'arcane', 'black', 'yellow', 'green', 'white', 'stone', 'water'].map((id) => [`top-${id}`, `top/top-${id}.webp`])),
   // 5차분(8단계 v2.0 묶음 2026-11-19, scripts/process_art_batch5.py): 선물함·행동력·탐욕, 로고, 타이틀 장식, 겨울 배너, 스톤·워터 탑다운, 상자 안쪽 빛

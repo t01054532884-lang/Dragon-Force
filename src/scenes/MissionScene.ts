@@ -135,7 +135,7 @@ export class MissionScene extends Phaser.Scene {
       // 1.1.0 문구(기획팀 12/10): '어려움 — 잠김' → '어려움' + 자물쇠 아이콘
       const title = this.A(this.add.text(40, y - 105, DIFFICULTY_LABEL[d], { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: open ? '#ffffff' : '#6f7a8c' }));
       if (!open && this.textures.exists('ic-lock')) this.A(this.add.image(40 + title.width + 22, y - 88, 'ic-lock').setDisplaySize(32, 32));
-      this.A(this.add.text(680, y - 100, `${clearedS1(p, d)}/${STAGE_COUNT}${maxStage(d) > STAGE_COUNT && clearedS1(p, d) >= STAGE_COUNT ? `, 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT && n <= 30).length}/10${dp.cleared.includes(30) ? `, 태엽 성채 ${dp.cleared.filter((n) => n > 30).length}/${maxStage(d) - 30}` : ''}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
+      this.A(this.add.text(680, y - 100, `${clearedS1(p, d)}/${STAGE_COUNT}${maxStage(d) > STAGE_COUNT && clearedS1(p, d) >= STAGE_COUNT ? `, 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT && n <= 30).length}/10${dp.cleared.includes(30) ? `, 태엽 성채 ${dp.cleared.filter((n) => n > 30 && n <= 35).length}/5` : ''}${dp.cleared.includes(35) ? `, 봉인의 심연 ${dp.cleared.filter((n) => n > 35).length}/${maxStage(d) - 35}` : ''}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
       this.A(progressBar(this, 360, y - 50, 636, 18, pct / 100, 0xffd34d).root); // 1.1.0 그림 막대
       if (!open) {
         const prev = d === 'hard' ? '쉬움' : '어려움';
@@ -237,7 +237,7 @@ export class MissionScene extends Phaser.Scene {
   private drawAchievements(p: PlayerProgress): void {
     const prog = achievementProgress(p);
     const cats: { title: string; ids: string[] }[] = [
-      { title: '전투', ids: ['first-run', 'first-elite', 'kills-1000', 'kills-10000', 'rift-easy', 'clock-easy'] },
+      { title: '전투', ids: ['first-run', 'first-elite', 'kills-1000', 'kills-10000', 'rift-easy', 'clock-easy', 'abyss-easy', 'part1-clear'] },
       { title: '수집', ids: ['collector-3'] },
     ];
     const doneN = prog.filter((a) => a.done).length;
@@ -486,7 +486,7 @@ const ATT_ART = ['att-path-board', 'att-stamp-paw', 'att-spot-empty'];
 
 type Tab = 'progress' | 'daily' | 'missions' | 'achievements' | 'attendance';
 /** 업적별 메달 등급(2026-11-26 AI 1차안: 첫 판 동 · 첫 엘리트·수집 은 · 1,000마리 금 · 10,000마리 다이아) */
-const ACH_MEDAL: Record<string, 'bronze' | 'silver' | 'gold' | 'diamond'> = { 'first-run': 'bronze', 'first-elite': 'silver', 'collector-3': 'silver', 'kills-1000': 'gold', 'kills-10000': 'diamond', 'rift-easy': 'diamond', 'clock-easy': 'diamond' };
+const ACH_MEDAL: Record<string, 'bronze' | 'silver' | 'gold' | 'diamond'> = { 'first-run': 'bronze', 'first-elite': 'silver', 'collector-3': 'silver', 'kills-1000': 'gold', 'kills-10000': 'diamond', 'rift-easy': 'diamond', 'clock-easy': 'diamond', 'abyss-easy': 'diamond', 'part1-clear': 'diamond' };
 type Only = 'mission' | 'progress' | 'achievements' | 'attendance';
 const ONLY_TITLE: Record<Only, string> = { mission: '미션', progress: '진행도', achievements: '업적', attendance: '출석' };
 

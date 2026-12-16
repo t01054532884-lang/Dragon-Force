@@ -23,7 +23,7 @@ App Store Connect의 게임센터 화면에서 리더보드 참여 수와 업적
 | dragonforce_best_power | 최고 전투력 | 가진 드래곤 중 가장 높은 전투력이에요 | 정수(Integer) | 성장 속도, 권장 전투력과 비교 |
 | dragonforce_account_level | 계정 레벨 | 전투와 처치로 오르는 계정 레벨이에요 | 정수(Integer) | 플레이 양 |
 
-## 업적 12개 (합계 450점, ASC 상한 1000점)
+## 업적 14개 (합계 600점, ASC 상한 1000점)
 
 진행률은 0~100%로 보낸다. 게임 업적이 있는 것은 게임 업적 진행률과 같다.
 
@@ -36,11 +36,15 @@ App Store Connect의 게임센터 화면에서 리더보드 참여 수와 업적
 | df_collector_3 | 드래곤 수집가 | 드래곤 3종을 모아요 | 30 | 아니오 | collector-3 |
 | df_rift_easy | 천공 균열 지대 정복 | 쉬움 21~30단계를 모두 깨요 | 50 | 아니오 | rift-easy |
 | df_clock_easy | 태엽 성채 정복 | 쉬움 31~35단계를 모두 깨요 | 50 | 아니오 | clock-easy |
+| df_abyss_easy | 봉인의 심연 정복 | 쉬움 36~40단계를 모두 깨요 | 50 | 아니오 | abyss-easy (1.1.3) |
+| df_part1_clear | 1부 완결 | 쉬움 40단계를 깨요 | 100 | 아니오 | part1-clear (1.1.3) |
 | df_dungeon_sky_s | 하늘길 S 등급 | 용의 하늘길에서 S 등급을 받아요 | 30 | 아니오 | dg-sky-s |
 | df_dungeon_forge5_s | 담금질 달인 | 대장간 담금질 5단계에서 S 등급을 받아요 | 40 | 아니오 | dg-forge5-s |
 | df_dungeon_rune_5 | 룬 감별사 | 룬 찾기 5번을 모두 맞혀요 | 40 | 아니오 | dg-rune-5 |
 | df_unlock_hard | 어려움 도전 | 쉬움 10단계를 깨서 어려움을 열어요 | 25 | 아니오 | 없음(분석용) |
 | df_unlock_extreme | 매우 어려움 도전 | 어려움 10단계를 깨서 매우 어려움을 열어요 | 50 | 아니오 | 없음(분석용) |
+
+1.1.3에 더한 두 개(df_abyss_easy, df_part1_clear)는 1.1.3 iOS 빌드를 내기 전에 ASC에 등록해야 한다. 그림은 아직 없음(기존 그림으로 만들 수 있음).
 
 분석용 두 개(난이도 해금)는 게임 안에서 보상이 없고, 쉬움 10단계와 어려움 10단계에서 얼마나 넘어가는지 보는 용도(난이도는 앞 난이도 10단계를 깨면 열림, economy.ts DIFFICULTY_UNLOCK_AT, 11/24 변경).
 

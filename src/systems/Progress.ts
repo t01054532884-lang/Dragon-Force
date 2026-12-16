@@ -743,6 +743,8 @@ export function settleRun(
 const riftCleared = (p: PlayerProgress) => p.difficulty.easy.cleared.filter((s) => s > STAGE_COUNT && s <= 30).length;
 /** 쉬움 31~35(태엽 성채) 클리어 수 */
 const clockCleared = (p: PlayerProgress) => p.difficulty.easy.cleared.filter((s) => s >= 31 && s <= 35).length;
+/** 쉬움 36~40(봉인의 심연, 1.1.3) 클리어 수 */
+const abyssCleared = (p: PlayerProgress) => p.difficulty.easy.cleared.filter((s) => s >= 36 && s <= 40).length;
 
 /** 업적 조건 확인 → 아직 안 받은 업적 지급(루비). 이미 받은 업적(예전 소환권 지급분)은 다시 주지 않는다. */
 export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress; rewards: Reward[] } {
@@ -755,6 +757,8 @@ export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress
     'collector-3': owned >= 3,
     'rift-easy': riftCleared(p) >= 10,
     'clock-easy': clockCleared(p) >= 5,
+    'abyss-easy': abyssCleared(p) >= 5,
+    'part1-clear': p.difficulty.easy.cleared.includes(40),
     // 1.0.9 던전 업적(기획서 v0.3 8절)
     'dg-sky-s': p.dungeon?.best.level === 'S',
     'dg-forge5-s': p.dungeon?.best.equip['5'] === 'S',
@@ -1098,15 +1102,17 @@ export function sellEquipBulk(p: PlayerProgress, rarities: readonly Rarity[]): R
   return { ok: true, gold, count: list.length, progress: { ...p, gold: p.gold + gold, equipment: { ...p.equipment, items: p.equipment.items.filter((i) => !ids.has(i.uid)) } } };
 }
 
-/** 합성 재료 후보: 같은 장비 ID·같은 등급, 잠금·장착 중인 장비는 제외 */
+/** 합성 재료 후보: 같은 부위·같은 등급(1.1.3 기획서 Q3: 종류가 달라도 됨), 잠금·장착 중인 장비는 제외 */
 export function fuseCandidates(p: PlayerProgress, uid: string): EquipmentItem[] {
   const it = findItem(p, uid);
   if (!it) return [];
-  return p.equipment.items.filter((i) => i.itemId === it.itemId && i.rarity === it.rarity && !i.locked && !isEquipped(p, i.uid));
+  const slot = equipDef(it.itemId)!.slot;
+  return p.equipment.items.filter((i) => equipDef(i.itemId)!.slot === slot && i.rarity === it.rarity && !i.locked && !isEquipped(p, i.uid));
 }
 
 /**
- * 합성: 같은 장비·같은 등급 3개(고른 장비 + 레벨 낮은 순 2개) → 한 등급 위 Lv.1 1개. 재료는 모두 삭제.
+ * 합성: 같은 부위·같은 등급 3개(고른 장비 + 레벨 낮은 순 2개, 같은 레벨이면 고른 것과 같은 종류를 먼저) → 한 등급 위 Lv.1 1개. 재료는 모두 삭제.
+ * 결과 종류 = 고른 장비 종류(1.1.3: 재료 중에서 고름 — 고른 장비가 기준).
  * 전설은 합성 불가, 잠금·장착 장비는 재료에서 제외. 한 번의 상태 갱신으로 처리(원자성).
  */
 export function fuseItem(p: PlayerProgress, uid: string): Result<{ item: EquipmentItem; used: string[] }> {
@@ -1117,7 +1123,7 @@ export function fuseItem(p: PlayerProgress, uid: string): Result<{ item: Equipme
   if (it.locked || isEquipped(p, uid)) return fail('locked');
   const others = fuseCandidates(p, uid)
     .filter((i) => i.uid !== uid)
-    .sort((a, b) => a.level - b.level || a.uid.localeCompare(b.uid));
+    .sort((a, b) => a.level - b.level || Number(b.itemId === it.itemId) - Number(a.itemId === it.itemId) || a.uid.localeCompare(b.uid));
   if (others.length < EQUIP_RULES.fuseCount - 1) return fail('count');
   const used = [uid, ...others.slice(0, EQUIP_RULES.fuseCount - 1).map((i) => i.uid)];
   const item: EquipmentItem = { uid: `e${p.equipment.nextUid}`, itemId: it.itemId, rarity: up, level: 1, locked: false };
@@ -1276,6 +1282,8 @@ export function achievementProgress(p: PlayerProgress): { id: string; cur: numbe
     'collector-3': [owned, 3],
     'rift-easy': [riftCleared(p), 10],
     'clock-easy': [clockCleared(p), 5],
+    'abyss-easy': [abyssCleared(p), 5],
+    'part1-clear': [p.difficulty.easy.cleared.includes(40) ? 1 : 0, 1],
   };
   return ACHIEVEMENTS.map((a) => {
     const [cur, goal] = val[a.id] ?? [0, 1];

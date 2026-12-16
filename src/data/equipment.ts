@@ -14,7 +14,13 @@ export interface EquipDef {
   id: string;
   name: string;
   slot: Slot;
+  /** 1.1.3 특화형: 부위 능력치 a·b 배율(0.8 또는 1)과 붙는 능력치(일반 Lv.1 값). 없으면 표준형(기존 8종) */
+  mods?: { a: number; b: number; extra: { stat: ExtraStat; value: number } };
 }
+/** 특화형 장비에 붙는 능력치(모두 이미 게임에 있는 능력치, Loadout이 더함) */
+export type ExtraStat = 'attack' | 'hp' | 'skillDamage' | 'cooldown' | 'crit' | 'damageReduce' | 'move';
+export const EXTRA_STAT_LABEL: Record<ExtraStat, string> = { attack: '공격력', hp: '최대 HP', skillDamage: '스킬 피해', cooldown: '쿨타임 감소', crit: '치명타', damageReduce: '피해 감소', move: '이동속도' };
+const sp = (a: number, b: number, stat: ExtraStat, value: number) => ({ a, b, extra: { stat, value } });
 export const EQUIPS: EquipDef[] = [
   { id: 'sword', name: '용린 발톱', slot: 'weapon' }, // 아이디(sword 등)는 저장 호환 때문에 그대로
   { id: 'spear', name: '화룡 발톱', slot: 'weapon' },
@@ -24,6 +30,15 @@ export const EQUIPS: EquipDef[] = [
   { id: 'rune', name: '룬 목걸이', slot: 'necklace' },
   { id: 'ember', name: '불씨 반지', slot: 'ring' },
   { id: 'gale', name: '돌풍 반지', slot: 'ring' },
+  // 1.1.3 특화형 8종(기획팀 1.1.1 업데이트 기획서 2-1, 수치 임시): 주 능력치 ×0.8 + 이미 있는 능력치 하나. 전투력은 표준형과 같게(Q4)
+  { id: 'frost_claw', name: '서리 발톱', slot: 'weapon', mods: sp(0.8, 1, 'cooldown', 1) },
+  { id: 'storm_claw', name: '뇌명 발톱', slot: 'weapon', mods: sp(0.8, 1, 'crit', 1) },
+  { id: 'obsidian_mail', name: '흑요석 갑주', slot: 'armor', mods: sp(0.8, 1, 'damageReduce', 1) },
+  { id: 'gale_mail', name: '바람깃 갑주', slot: 'armor', mods: sp(0.8, 1, 'move', 2) },
+  { id: 'star_pendant', name: '별빛 목걸이', slot: 'necklace', mods: sp(0.8, 1, 'attack', 1) },
+  { id: 'abyss_pendant', name: '심연 목걸이', slot: 'necklace', mods: sp(1, 0.8, 'hp', 2) },
+  { id: 'frost_ring', name: '서리 반지', slot: 'ring', mods: sp(0.8, 1, 'skillDamage', 2) },
+  { id: 'life_ring', name: '생명 반지', slot: 'ring', mods: sp(1, 0.8, 'hp', 2) },
 ];
 export const equipDef = (id: string) => EQUIPS.find((e) => e.id === id);
 
@@ -92,6 +107,21 @@ export function equipValue(slot: Slot, rarity: Rarity, level: number): [number, 
   const [a, b] = EQUIP_BASE[slot].values[rarity];
   const m = 1 + EQUIP_RULES.perLevel * (level - 1);
   return [round2(a * m), round2(b * m)];
+}
+
+/** 특화형 붙는 능력치의 등급 배율(주 능력치 4→7→11→16%와 같은 비율 ×1·×1.75·×2.75·×4, 기획서 2-1) */
+export const EXTRA_RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.75, epic: 2.75, legendary: 4 };
+
+/**
+ * 장비 한 개의 실제 값(1.1.3): 표준형은 equipValue 그대로, 특화형은 a·b에 배율을 곱하고(둘째 자리 반올림) 붙는 능력치를 더한다.
+ * 붙는 능력치 = 일반 Lv.1 값 × 등급 배율 × (1 + 5%×(Lv−1)).
+ */
+export function itemValues(itemId: string, rarity: Rarity, level: number): { a: number; b: number; extra: { stat: ExtraStat; value: number } | null } {
+  const d = equipDef(itemId)!;
+  const [a, b] = equipValue(d.slot, rarity, level);
+  if (!d.mods) return { a, b, extra: null };
+  const m = 1 + EQUIP_RULES.perLevel * (level - 1);
+  return { a: round2(a * d.mods.a), b: round2(b * d.mods.b), extra: { stat: d.mods.extra.stat, value: round2(d.mods.extra.value * EXTRA_RARITY_MULT[rarity] * m) } };
 }
 
 export const NEXT_RARITY: Record<Rarity, Rarity | null> = { common: 'rare', rare: 'epic', epic: 'legendary', legendary: null };

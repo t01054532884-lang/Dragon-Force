@@ -68,6 +68,8 @@ export interface EnemyDef {
   patterns3?: PatternSpec[];
   lifeMs?: number; // 분신: 시간이 지나면 보상 없이 사라짐
   noReward?: boolean; // 소환수·분신: 경험치·처치 보상 없음
+  /** 다시 일어남(1.1.3 뼈 병사): 처음 쓰러지면 뼈 더미 ms 동안 남고, 그동안 안 맞으면 체력 hp(비율)로 한 번 다시 일어남. 보상은 최종 처치 때 한 번 */
+  revive?: { hp: number; ms: number };
 }
 
 const STAGE1: Record<string, EnemyDef> = {

@@ -26,12 +26,12 @@ const STAGGER = 1200;
  * (문서 7절의 줄인 안 합계 5,700 기준 — 5·10·15단계 +300을 빼면 4,800)
  */
 const RUBY = 200;
-const MILESTONE: Record<number, number> = { 5: 300, 10: 300, 15: 300, 20: 800, 25: 300, 30: 800, 35: 300 };
+const MILESTONE: Record<number, number> = { 5: 300, 10: 300, 15: 300, 20: 800, 25: 300, 30: 800, 35: 300, 40: 500 }; // 40: 1부 마지막(1.1.3)
 /**
  * 보스 2마리 단계(어려움 5·10·14·17·19·20 + 8·12). 15단계(광폭화)·18단계(보스 연속 2회 공격)는 2마리로 두면
  * 체력 ×30 봇도 2~3번 쓰러지거나 시간 초과가 나서(자동 측정 2026-11-26) 어려움처럼 1마리.
  */
-const TWO_BOSSES = new Set([5, 8, 10, 12, 14, 17, 19, 20, 22, 23, 24, 26, 28, 32, 33, 34]); // 31~35: 31-35 기획서 3-3 // 21~30: 기획서 v0.3 4-4(25·30은 1마리)
+const TWO_BOSSES = new Set([5, 8, 10, 12, 14, 17, 19, 20, 22, 23, 24, 26, 28, 32, 33, 34, 37, 38, 39]); // 36~40: 1.1.3 기획서 1-5 // 31~35: 31-35 기획서 3-3 // 21~30: 기획서 v0.3 4-4(25·30은 1마리)
 
 /** 구간마다 어려움 같은 단계 기믹 위에 하나씩 더 얹는다(앞 구간 것도 유지) */
 function extraMechanics(stage: number): HardMechanics {
@@ -88,6 +88,12 @@ const ROWS: Row[] = [
   ['병기고 지옥', 2.52, 0.75, 1.465, 1.755],
   ['시계탑 지옥', 2.52, 0.75, 1.47, 1.76],
   ['멈춘 심장', 2.52, 0.75, 1.475, 1.765],
+  // 36~40 봉인의 심연(1.1.3)
+  ['풀려난 사슬 지옥', 2.52, 0.75, 1.485, 1.77],
+  ['메아리 지옥', 2.52, 0.75, 1.49, 1.775],
+  ['납골당 지옥', 2.52, 0.75, 1.495, 1.78],
+  ['망각의 강 지옥', 2.52, 0.75, 1.5, 1.785],
+  ['마지막 봉인 지옥', 2.52, 0.75, 1.505, 1.79],
 ];
 
 export const VERY_HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp, dmg], i) => {
@@ -114,14 +120,14 @@ export const VERY_HARD_STAGES: HardStageDef[] = ROWS.map(([title, rec, arena, hp
       ...h.specialMechanic,
       eliteStaggerMs: STAGGER,
       ...(two ? { bossKillHaste: h.specialMechanic.bossKillHaste ?? 0.1 } : { bossKillHaste: undefined, bossRoleSplit: undefined, finalEnrage: undefined }),
-      ...(id === 20 || id === 30 || id === 35 ? { finale: true } : {}),
+      ...(id === 20 || id === 30 || id === 35 || id === 40 ? { finale: true } : {}),
       // 매우 어려움 전용 규칙: 처치 시 작은 폭발(1~10단계 10%, 11~20단계 15%, 반지름 0.9m)
       deathBurst: { chance: id >= DEATH_BURST.lateFrom ? DEATH_BURST.chanceLate : DEATH_BURST.chanceEarly, r: DEATH_BURST.r, ms: DEATH_BURST.ms, dmgMult: DEATH_BURST.dmgMult },
     },
     // 15단계: 챕터 보스(체력 ×1.8)가 1마리라 보스전이 4~5분·시간 초과까지 나와(봇 측정 2026-11-26) 체력 75%
     ...(id === 15 ? { soloBossHpMultiplier: 0.75 } : {}),
     // 25단계: 챕터 보스 1마리(기획서 "보스 1마리 ×0.75")
-    ...(id === 25 || id === 35 ? { soloBossHpMultiplier: 0.75 } : {}), // 35: 25와 같은 이유(31-35 기획서 3-3)
+    ...(id === 25 || id === 35 || id === 40 ? { soloBossHpMultiplier: 0.75 } : {}), // 40: 35와 같은 이유(1.1.3 기획서 1-5) // 35: 25와 같은 이유(31-35 기획서 3-3)
     mechanicText: `${h.mechanicText} ${EXTRA_TEXT(id)}`,
     clearReward: { rubies: RUBY + (MILESTONE[id] ?? 0), milestone: !!MILESTONE[id] },
     pace: id > 20 ? { waveKills: VERY_HARD_PACE.waveKills, bossHp: VERY_HARD_PACE.bossHp * Math.min(S2_HARD_BOSS[id], S2_VH_BOSS_CAP) * (S2_VH_BOSS_EASE[id] ?? 1), eliteHp: VERY_HARD_PACE.eliteHp * S2_HARD_ELITE * (S2_ELITE_EASE[id] ?? 1) } : VERY_HARD_PACE,

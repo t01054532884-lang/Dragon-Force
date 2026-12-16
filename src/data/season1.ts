@@ -232,9 +232,11 @@ export const CHAPTERS = [
   { id: 8, name: '균열의 핵', floor: 0x261a3d, line: 0xea80fc, wall: 0x140d22, stone: 0x3a2a5a, color: '#ea80fc' },
   // 31~35 태엽 성채(1.0.9, 31-35 기획서 1절): 바닥 짙은 청동 · 선 구리 · 강조 청록 증기
   { id: 9, name: '태엽 성채', floor: 0x3b3026, line: 0xd08a3c, wall: 0x221b14, stone: 0x5a4a38, color: '#4dd0c4' },
+  // 36~40 봉인의 심연(1.1.3 기획서 1-0): 흑요석 바닥 · 은빛 사슬 선 · 연둣빛 유령 불꽃 강조
+  { id: 10, name: '봉인의 심연', floor: 0x16181f, line: 0xbfc8d6, wall: 0x0c0d12, stone: 0x2a2e3a, color: '#8ef07a' },
 ];
 export const chapterOf = (stageId: number) =>
-  CHAPTERS[stageId <= 20 ? Math.min(4, Math.floor((stageId - 1) / 4)) : stageId <= 24 ? 5 : stageId <= 28 ? 6 : stageId <= 30 ? 7 : 8]; // 31~35 = 챕터 9(4단계 묶음 예외)
+  CHAPTERS[stageId <= 20 ? Math.min(4, Math.floor((stageId - 1) / 4)) : stageId <= 24 ? 5 : stageId <= 28 ? 6 : stageId <= 30 ? 7 : stageId <= 35 ? 8 : 9]; // 31~35 = 챕터 9 · 36~40 = 챕터 10(4단계 묶음 예외)
 
 /** 2~20단계 구성: [단계, 이름, 일반 3종, 엘리트 1·2, 보스] — 일반 몬스터 비중은 첫째 55% · 둘째 28% · 셋째 17%(셋째는 1분부터) */
 type Row = [number, string, [string, string, string], [string, string], string];

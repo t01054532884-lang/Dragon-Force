@@ -182,7 +182,7 @@ export class LobbyScene extends Phaser.Scene {
           const r = regionOf(this.stageId);
           const n = p.difficulty[curDiff].cleared.filter((s) => s >= r.from && s <= r.to).length;
           const m = Math.min(maxStage(curDiff), r.to) - r.from + 1;
-          return r.from > 30 ? `${DIFFICULTY_LABEL[curDiff]} · 태엽 성채 ${n}/${m}` : `${DIFFICULTY_LABEL[curDiff]} · 천공 균열 지대 ${n}/${m}`;
+          return r.from > 35 ? `${DIFFICULTY_LABEL[curDiff]} · 봉인의 심연 ${n}/${m}` : r.from > 30 ? `${DIFFICULTY_LABEL[curDiff]} · 태엽 성채 ${n}/${m}` : `${DIFFICULTY_LABEL[curDiff]} · 천공 균열 지대 ${n}/${m}`;
         })()
         : `${DIFFICULTY_LABEL[curDiff]} · 왕국 정복 ${clearedS1(p, curDiff)}/${STAGE_COUNT} (${progressPct(p, curDiff)}%)`,
       // 어려움이면 배너 문장을 어려움 배지로(badge-hard, 요청서 6 ⑤)

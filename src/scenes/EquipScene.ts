@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { RARITIES } from '../data/economy';
-import { EQUIP_BASE, EQUIP_BONUS, EQUIP_RULES, equipAuraRarity, equipBonus, equipDef, equipValue, NEXT_RARITY, sellNeedsConfirm, sellPrice, SLOT_LABEL, SLOTS, type Slot } from '../data/equipment';
+import { EQUIP_BASE, EQUIP_BONUS, EQUIP_RULES, equipAuraRarity, equipBonus, equipDef, EXTRA_STAT_LABEL, itemValues, NEXT_RARITY, sellNeedsConfirm, sellPrice, SLOT_LABEL, SLOTS, type Slot } from '../data/equipment';
 import { bulkSellList, canSell, fuseCandidates, isEquipped, Progress, type EquipmentItem, type PlayerProgress } from '../systems/Progress';
 import type { Rarity } from '../data/economy';
 import { loadout } from '../systems/Loadout';
-import { ART_FILES, equipIcon, preloadArt } from '../ui/art';
+import { ART_FILES, equipIcon, itemIcon, preloadArt } from '../ui/art';
 import { badge, button, modal, slot as slotBox, text, type KitButton, glyph } from '../ui/kit';
 import { altar, plate, tabs } from '../ui/kit2';
 import { matPlate } from '../ui/material';
@@ -89,10 +89,12 @@ export class EquipScene extends Phaser.Scene {
   private statText(it: EquipmentItem): string {
     const slot = equipDef(it.itemId)!.slot;
     const B = EQUIP_BASE[slot];
-    const [a, b] = equipValue(slot, it.rarity, it.level);
+    const v = itemValues(it.itemId, it.rarity, it.level);
     const bonus = equipBonus(slot, it.rarity);
     const extra = bonus > 0 ? ` · ${EQUIP_BONUS[slot].name} ${bonus}${EQUIP_BONUS[slot].unit}` : '';
-    return `${B.a} +${a}${B.unitA}${B.b ? ` · ${B.b} ${b}${B.unitB}` : ''}${extra}`;
+    // 1.1.3 특화형: 붙는 능력치 한 줄(장비 카드)
+    const sp = v.extra ? ` · ${EXTRA_STAT_LABEL[v.extra.stat]} +${v.extra.value}%` : '';
+    return `${B.a} +${v.a}${B.unitA}${B.b ? ` · ${B.b} ${v.b}${B.unitB}` : ''}${sp}${extra}`;
   }
 
   /** 등급 오라: 드래곤 뒤에서 천천히 돌며 숨 쉬는 빛 */
@@ -169,7 +171,7 @@ export class EquipScene extends Phaser.Scene {
       const it = p.equipment.items.find((x2) => x2.uid === uid);
       const on = this.slot === s;
       if (on) A(this.add.rectangle(x, y, 132, 132, COLOR.cta, 0.9).setStrokeStyle(4, COLOR.outline));
-      const box = A(slotBox(this, x, y, 116, { icon: it ? equipIcon(s, it.rarity) : undefined, rarity: it ? RARITY_COLOR[it.rarity] : undefined }));
+      const box = A(slotBox(this, x, y, 116, { icon: it ? itemIcon(it.itemId, s, it.rarity) : undefined, rarity: it ? RARITY_COLOR[it.rarity] : undefined }));
       A(text(this, x, y - 76, SLOT_LABEL[s], TYPE.tiny, on ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5));
       if (it) box.add(text(this, 0, 44, `Lv.${it.level}`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
       if (it && it.level < EQUIP_RULES.maxLevel && p.gold >= EQUIP_RULES.upgradeCost(it.level)) box.add(text(this, 44, -42, '▲', 24, COLOR.ok, true, true).setOrigin(0.5));
@@ -227,7 +229,7 @@ export class EquipScene extends Phaser.Scene {
       const y = 762 + Math.floor(i / 5) * 124;
       const sel = this.selected === it.uid;
       if (sel) A(this.add.rectangle(x, y, 122, 122, COLOR.cta, 0.95).setStrokeStyle(4, COLOR.outline));
-      const box = A(slotBox(this, x, y, 106, { icon: equipIcon(this.slot, it.rarity), rarity: RARITY_COLOR[it.rarity] }));
+      const box = A(slotBox(this, x, y, 106, { icon: itemIcon(it.itemId, this.slot, it.rarity), rarity: RARITY_COLOR[it.rarity] }));
       box.add(text(this, 0, 40, `Lv.${it.level}`, 15, COLOR.text, true, true).setOrigin(0.5));
       if (isEquipped(p, it.uid)) box.add(badge(this, -30, -40, '장착', COLOR.teal));
       if (it.locked) box.add(glyph(this, 38, -38, 'ic-lock', 24));
@@ -290,7 +292,7 @@ export class EquipScene extends Phaser.Scene {
     m.body(text(this, 0, -60, `정말 팔까요?
 판매가 ${price.toLocaleString()}G`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setAlign('center'));
     const nextR = NEXT_RARITY[it.rarity];
-    if (fusable && nextR) m.body(text(this, 0, 20, `같은 장비 3개를 합성하면 ${RARITY_LABEL[nextR]}가 돼요`, 16, COLOR.gold, true).setOrigin(0.5));
+    if (fusable && nextR) m.body(text(this, 0, 20, `같은 부위 3개를 합성하면 ${RARITY_LABEL[nextR]}가 돼요`, 16, COLOR.gold, true).setOrigin(0.5));
     m.body(button(this, -120, 110, 200, 64, '취소', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
     m.body(button(this, 120, 110, 200, 64, '팔기', () => (m.close(), sell()), { kind: 'primary', size: TYPE.caption }).root);
   }
@@ -407,7 +409,7 @@ export class EquipScene extends Phaser.Scene {
   private act(r: { ok: boolean; reason?: string; cost?: number }, done?: string): void {
     if (!r.ok) {
       const m: Record<string, string> = {
-        gold: `골드가 부족해요(${r.cost?.toLocaleString()}G)`, max: '이미 최대예요', count: '같은 장비·같은 등급 재료가 모자라요(잠금·장착 제외)',
+        gold: `골드가 부족해요(${r.cost?.toLocaleString()}G)`, max: '이미 최대예요', count: '같은 부위 같은 등급 재료가 모자라요',
         locked: '잠금·장착 중인 장비는 합성·판매할 수 없어요', fragments: '조각이 부족해요',
       };
       toast(this, m[r.reason ?? ''] ?? '할 수 없어요', COLOR.danger);

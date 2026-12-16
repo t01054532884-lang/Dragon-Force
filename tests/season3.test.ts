@@ -19,7 +19,7 @@ const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i)
 
 describe('31~35단계 데이터', () => {
   it('5단계 · 챕터 9 · 모든 적·소환 대상 정의 · 35는 챕터 보스', () => {
-    expect(SEASON2_STAGE_ROWS.filter((r) => r[0] > 30).map((r) => r[0])).toEqual(range(31, 35));
+    expect(SEASON2_STAGE_ROWS.filter((r) => r[0] > 30 && r[0] <= 35).map((r) => r[0])).toEqual(range(31, 35)); // 36~40은 tests/season4.test.ts
     expect(range(31, 35).map((s) => chapterOf(s).id)).toEqual([9, 9, 9, 9, 9]);
     expect(chapterOf(30).id).toBe(8);
     expect(chapterOf(31).name).toBe('태엽 성채');
@@ -44,12 +44,12 @@ describe('31~35단계 데이터', () => {
     // 새 적 25종(일반 12 · 엘리트 8 · 보스 5) + 소환물
     const fresh = new Set(SEASON2_STAGE_ROWS.filter((r) => r[0] > 30 && r[0] < 35).flatMap((r) => [...r[2], ...r[3]]));
     expect(fresh.size).toBe(20);
-    expect(new Set(SEASON2_STAGE_ROWS.filter((r) => r[0] > 30).map((r) => r[4])).size).toBe(5);
+    expect(new Set(SEASON2_STAGE_ROWS.filter((r) => r[0] > 30 && r[0] <= 35).map((r) => r[4])).size).toBe(5);
     expect(ENEMIES.windup_minion.noReward).toBe(true);
   });
   it('곡사 포탄: 32·34·35 셋째 칸만, 1단계 기준 피해 5 · 5초(봇 측정)', () => {
     const lob = Object.entries(ENEMIES).filter(([, d]) => d.shot?.lob).map(([k]) => k).sort();
-    expect(lob).toEqual(['clock_mage', 'mortar_gunner']);
+    expect(lob).toEqual(['chain_reel', 'clock_mage', 'lantern_shade', 'mortar_gunner']); // 1.1.3: 37·39·40 유령 등불·사슬 물레도 같은 5 · 5초
     expect(ENEMIES.mortar_gunner.shot).toMatchObject({ every: 5000, damage: 5 }); // 기획서 3.6초·9 → 1.0.9 봇으로 5초·5
     expect(ENEMIES.crossbow_doll.shot!.damage).toBeLessThanOrEqual(ENEMIES.crossbow_doll.contactDamage + 1);
   });
@@ -120,7 +120,7 @@ describe('31~35 저장 호환·진행', () => {
     expect(p.difficulty.easy.unlocked).toContain(30);
     expect(p.difficulty.easy.unlocked).not.toContain(31);
   });
-  it.each(['easy', 'hard', 'extreme'] as Difficulty[])('%s: 31→35 차례로 열리고 36은 없음, 35 최초 보상, 저장 왕복 유지', (diff) => {
+  it.each(['easy', 'hard', 'extreme'] as Difficulty[])('%s: 31→35 차례로 열리고 35를 깨면 36이 열림(1.1.3), 35 최초 보상, 저장 왕복 유지', (diff) => {
     let p: PlayerProgress = save(range(1, 30));
     for (let s = 31; s <= 35; s++) {
       expect(p.difficulty[diff].unlocked).toContain(s);
@@ -129,7 +129,7 @@ describe('31~35 저장 호환·진행', () => {
       if (diff !== 'easy') expect(p.rubies - before).toBeGreaterThanOrEqual(stageRule(diff, s)!.clearReward.rubies);
     }
     expect(p.difficulty[diff].cleared).toContain(35);
-    expect(p.difficulty[diff].unlocked).not.toContain(36);
+    expect(p.difficulty[diff].unlocked).toContain(36);
     const again = sanitize(JSON.parse(JSON.stringify(p)));
     expect(again.difficulty[diff].cleared).toEqual(range(1, 35));
   });
@@ -141,6 +141,6 @@ describe('31~35 저장 호환·진행', () => {
     p = save(range(1, 35));
     const r = claimAchievements(p);
     expect(r.progress.claimed).toContain('clock-easy');
-    expect(maxStage('easy')).toBe(35);
+    expect(maxStage('easy')).toBe(40); // 1.1.3
   });
 });

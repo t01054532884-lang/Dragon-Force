@@ -95,6 +95,27 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   phase = 1; // 보스 페이즈(60%에서 2)
   /** 엘리트 1·2 구분(UI 슬롯·흡수 효과) */
   eliteSlot = 0;
+  /** 1.1.3 뼈 병사 다시 일어남: 뼈 더미로 남은 시간(ms, 0이면 아님) · 이미 한 번 일어났는지 */
+  pileLeft = 0;
+  revived = false;
+  /** 뼈 더미로 눕힘: 움직이지 않고 몸박치기 없음, 아무 공격 1번이면 진짜로 쓰러짐(체력 0.01) */
+  toPile(ms: number): void {
+    this.pileLeft = ms;
+    this.hp = 0.01;
+    this.queue = [];
+    this.moveLeft = -1;
+    (this.body as Phaser.Physics.Arcade.Body | null)?.setVelocity(0, 0);
+    this.setAlpha(0.55);
+    this.refreshTint();
+  }
+  /** 뼈 더미에서 체력 ratio로 다시 일어남(한 번만) */
+  rise(ratio: number): void {
+    this.pileLeft = 0;
+    this.revived = true;
+    this.hp = Math.max(1, this.maxHp * ratio);
+    this.setAlpha(1);
+    this.refreshTint();
+  }
   spawnedAtMs = 0;
   private hitFlash = 0;
   private slowLeft = 0;
@@ -326,6 +347,10 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   /** 매 프레임 이동·패턴. 행동이 있으면 돌려준다. */
   step(target: Phaser.Math.Vector2, delta: number, arena: Arena): EnemyAction[] {
     this.poseT += delta;
+    if (this.pileLeft > 0) {
+      (this.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+      return [];
+    }
     if (this.kick && (this.kick.left -= delta) <= 0) this.kick = undefined;
     const out: EnemyAction[] = [];
     this.lastTarget.set(target.x, target.y);
@@ -1035,6 +1060,7 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
 
   /** 상태 색: 빙결(하늘색) > 기절(회색) > 속박(연두) > 얼음(푸른색) > 화상(주황색) > 중독(보라) > 약화(모래색) > 원래 색 */
   private refreshTint(): void {
+    if (this.pileLeft > 0) return void this.setTint(0x8d8577); // 뼈 더미: 바랜 뼈색
     if (this.ccLeft > 0 && this.ccKind === 'freeze') this.setTint(0xc9f0ff);
     else if (this.stunned || this.ccLeft > 0) this.setTint(0x9e9e9e);
     else if (this.rootLeft > 0) this.setTint(0xb5e28a);

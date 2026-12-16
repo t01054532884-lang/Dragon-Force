@@ -307,14 +307,18 @@ describe('6-6 장비', () => {
     const p = { ...withItems([item('a', 'sword', 'rare', 10)]), gold: 1e6 };
     expect(upgradeItem(p, 'a')).toMatchObject({ ok: false, reason: 'max' });
   });
-  it('같은 장비·등급 3개 → 위 등급 Lv.1, 재료 삭제, 잠금·장착 제외, 전설은 불가', () => {
+  it('같은 부위·등급 3개(1.1.3: 종류 달라도 됨) → 고른 장비 종류로 위 등급 Lv.1, 레벨 낮은 재료부터, 재료 삭제, 잠금·장착 제외, 전설은 불가', () => {
     const p = withItems([item('a'), item('b', 'sword', 'rare', 7), item('c'), item('d', 'spear')]);
     const r = fuseItem(p, 'a');
     expect(r.ok && r.item).toMatchObject({ itemId: 'sword', rarity: 'epic', level: 1 });
-    expect(r.ok && r.progress.equipment.items.map((i) => i.uid).sort()).toEqual(['d', 'e100']);
-    const locked = toggleLock(p, 'b');
-    if (locked.ok) expect(fuseItem(locked.progress, 'a')).toMatchObject({ ok: false, reason: 'count' });
-    const eq = equipItem(p, 'c');
+    expect(r.ok && r.progress.equipment.items.map((i) => i.uid).sort()).toEqual(['b', 'e100']); // 같은 부위 spear(Lv.1)가 sword Lv.7보다 먼저 재료
+    const locked = toggleLock(p, 'd');
+    const locked2 = locked.ok ? toggleLock(locked.progress, 'b') : locked;
+    if (locked2.ok) expect(fuseItem(locked2.progress, 'a')).toMatchObject({ ok: false, reason: 'count' });
+    const other = fuseItem(withItems([item('m', 'spear'), item('n', 'sword'), item('o', 'frost_claw'), item('q', 'fang')]), 'm');
+    expect(other.ok && other.item.itemId).toBe('spear'); // 결과 = 고른 장비 종류
+    expect(other.ok && other.progress.equipment.items.map((i) => i.uid).sort()).toEqual(['e100', 'q']); // 목걸이는 다른 부위라 안 씀
+    const eq = equipItem(locked.ok ? locked.progress : p, 'c'); // d 잠금 + c 장착 → 재료 b 하나뿐
     if (eq.ok) expect(fuseItem(eq.progress, 'a')).toMatchObject({ ok: false, reason: 'count' });
     expect(fuseItem(withItems([item('x', 'sword', 'legendary'), item('y', 'sword', 'legendary'), item('z', 'sword', 'legendary')]), 'x')).toMatchObject({ ok: false, reason: 'max' });
   });

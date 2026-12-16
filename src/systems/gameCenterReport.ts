@@ -31,6 +31,9 @@ export const GC_ACHIEVEMENTS: GcAchievementDef[] = [
   { id: 'df_collector_3', game: 'collector-3' },
   { id: 'df_rift_easy', game: 'rift-easy' },
   { id: 'df_clock_easy', game: 'clock-easy' },
+  // 1.1.3 봉인의 심연(ASC에 먼저 등록해야 함 — docs/GAME_CENTER.md)
+  { id: 'df_abyss_easy', game: 'abyss-easy' },
+  { id: 'df_part1_clear', game: 'part1-clear' },
   // 던전 업적(dungeons.ts DUNGEON_ACHIEVEMENTS)
   { id: 'df_dungeon_sky_s', progress: (p) => (p.dungeon?.best.level === 'S' ? 100 : 0) },
   { id: 'df_dungeon_forge5_s', progress: (p) => (p.dungeon?.best.equip['5'] === 'S' ? 100 : 0) },

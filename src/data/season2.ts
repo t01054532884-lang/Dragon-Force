@@ -37,6 +37,8 @@ const pillars = (count = 4, damage = 20): PatternSpec => ({ t: 'area', count, at
 // 색
 const SEA = 0x1e88e5, FOAM = 0xe0f7fa, KELP = 0x2e7d32, CORAL = 0xff7f6e, PEARL = 0xfff3e0, STORM = 0x5c6bc0, BOLT = 0xffee58;
 const BRASS = 0xc9a24a, COPPER = 0xd08a3c, BRONZE = 0x6d5a3a, STEAM = 0x4dd0c4, IRON = 0x78756f;
+// 36~40 봉인의 심연: 흑요석·은빛 사슬·뼈 + 연둣빛 유령 불꽃(기획서 1-0)
+const OBSID = 0x16181f, CHAIN = 0xbfc8d6, STONE3 = 0x2a2e3a, GHOST = 0x8ef07a, BONE = 0xe8e0c8;
 const SAND = 0xd7b56d, GLASS = 0x80deea, DUNE = 0xa1887f, SUN = 0xffca28, TOMB = 0x6d4c41, RIFT = 0x7c4dff, DREAM = 0xea80fc, VOID = 0x1a1033;
 
 /** 21~30단계 적(아이디 → 정의). 텍스처 = e-<아이디> */
@@ -150,6 +152,42 @@ export const SEASON2_ENEMIES: Record<string, EnemyDef> = {
   arma: boss('병기 감독관 아르마', ['knight', IRON, 0xb0bec5], [P.sum('windup_minion', 3), N.pull(), P.line(3, 1, 11 * M, 20, { sequential: true })], [geyser(6, 20), N.pull(24), pillars(5), P.sum('windup_minion', 4)]),
   tempolic: boss('시계탑 파수꾼 템포릭', ['mage', STEAM, BRASS], [N.pendulum(4), sunburst(3), P.tp], [sunburst(3, 22), N.safe(22, 4.2 * M), N.pendulum(5, 22), sunburst(4)]),
   brassbell: boss('태엽 거룡 브라스벨', ['dragon', BRASS, 0xffd54f], [N.brand(), pylon(6), orbit(3, 10), P.breath()], [pylon(8, 22), N.safe(22, 4.2 * M), N.burrow(3, 22), pylon(8), sunburst(4)]),
+
+  // ═════════ 36~40 「봉인의 심연」(1.1.3, 기획팀 1.1.1 업데이트 기획서 v1.0 1장 — 수치 임시, 봇으로 맞춤) ═════════
+  // 일반 몹(공통 AI 프리셋). 접촉 피해는 31~35 구현값 범위 3~8. 뼈 병사만 새 코드 "다시 일어남"(revive, Enemy.ts·GameScene)
+  chain_wraith: chase('사슬 망령', ['spirit', CHAIN, GHOST], { contactDamage: 6 }),
+  obsidian_beetle: tank('흑요석 딱정벌레', ['insect', OBSID, CHAIN], { guard: 0.4, contactDamage: 4 }),
+  seal_wisp: fast('봉인 도깨비불', ['spirit', GHOST, 0xffffff], { contactDamage: 5 }),
+  echo_bat: fast('메아리 박쥐', ['flyer', STONE3, GHOST], { contactDamage: 5 }),
+  shard_crawler: charge('수정 가재', ['insect', 0x9fa8da, CHAIN], { contactDamage: 4 }),
+  lantern_shade: ranged('유령 등불', ['spirit', GHOST, OBSID], { shot: { every: 5000, speed: 0, damage: 5, count: 1, spread: 0, lob: true } }),
+  bone_soldier: charge('뼈 병사', ['knight', BONE, GHOST], { contactDamage: 4, revive: { hp: 0.3, ms: 1500 } }),
+  bone_minion: minion('뼈 병사', ['knight', BONE, GHOST], { hp: 12, speed: 120, contactDamage: 8, radius: 15 }), // 38 보스 소환물(다시 일어남 없음, 그림 bone_soldier)
+  obsidian_golem: tank('흑요석 골렘', ['golem', OBSID, GHOST], { contactDamage: 5 }),
+  skull_caster: ranged('저주 두개골', ['spirit', BONE, GHOST], { shot: { every: 3200, speed: 300, damage: 5, count: 1, spread: 0 } }),
+  lethe_eel: fast('망각 장어', ['beast', 0x37474f, GHOST], { contactDamage: 5 }),
+  mist_ghost: chase('안개 유령', ['spirit', 0xb0bec5, GHOST], { contactDamage: 6 }),
+  chain_reel: ranged('사슬 물레', ['golem', STONE3, CHAIN], { shot: { every: 5000, speed: 0, damage: 5, count: 1, spread: 0, lob: true } }),
+  chain_minion: minion('사슬 망령', ['spirit', CHAIN, GHOST], { hp: 12, speed: 120, contactDamage: 8, radius: 15 }), // 40 보스 소환물(그림 chain_wraith)
+  // 엘리트
+  gate_statue: heavyElite('문지기 석상', ['golem', STONE3, CHAIN], [P.shock(), pillars(3)]),
+  chain_hunter: elite('사슬 사냥꾼', ['humanoid', OBSID, CHAIN], [N.pull(18), P.fan(3, 0.3, 15)], { keep: 6 * M }),
+  cave_weaver: elite('동굴 직조자', ['insect', 0x5c6bc0, GHOST], [N.well(1), N.boomerang(2)], { keep: 6 * M }),
+  stalagmite_brute: heavyElite('석순 거인', ['golem', 0x546e7a, CHAIN], [pillars(4), P.dash(2)]),
+  crypt_knight: elite('납골당 기사', ['knight', OBSID, BONE], [N.pendulum(3, 20), P.claw()]),
+  bone_giant: heavyElite('뼈 거인', ['golem', BONE, GHOST], [P.area(3, 'scatter'), P.shock()]),
+  mist_ferryman: elite('안개 뱃사공', ['mage', 0x455a64, GHOST], [P.tp, orbit(2, 8)], { keep: 6 * M }),
+  drowned_titan: heavyElite('잠긴 거인', ['golem', 0x263238, GHOST], [tide, geyser(5)]),
+  // 보스(2페이즈 목록 맨 앞 = 전환 직후 전용 공격, bossPhase2.ts 이름)
+  grimward: boss('사슬 간수장 그림워드', ['knight', OBSID, CHAIN], [N.pull(), N.pendulum(3), P.dash(2)], [pillars(5), N.pull(24), N.pendulum(5, 22)]),
+  resonar: boss('메아리 군주 레조나르', ['mage', STONE3, GHOST], [sunburst(3), orbit(3, 10), P.tp], [orbit(4, 12), sunburst(4), P.radial(10)]),
+  vespera: boss('납골당 여왕 베스페라', ['mage', BONE, GHOST], [P.sum('bone_minion', 3), N.brand(), P.fan(3, 0.3, 15)], [P.line(3, 1, 11 * M, 20, { sequential: true }), P.sum('bone_minion', 4), geyser(6, 20), N.brand()]),
+  oblivia: boss('망각의 큰뱀 오블리비아', ['dragon', 0x263238, GHOST], [N.burrow(3), tide, N.boomerang(3)], [N.burrow(4, 22), N.safe(22, 4.2 * M), orbit(3, 10)]),
+  abyssor: boss('봉인의 군주 아비소르', ['mage', OBSID, GHOST],
+    // ① 끌어당김·사방 직선·고리·낙인 → 66% → ② 봉인 붕괴(회전 탄막 4)·기둥·잠행·분수 → 33% → ③ 마지막 봉인(안전 원)·사방 직선·진자·회전 탄막·사슬 망령
+    [N.pull(), pylon(6), sunburst(3), N.brand()],
+    [orbit(4, 12), pillars(5), N.burrow(3, 22), geyser(6)],
+    { hp: 2600, phaseAt: 0.66, phase3At: 0.33, patterns3: [N.safe(22, 4.2 * M), pylon(8, 22), N.pendulum(5, 22), orbit(3, 10), P.sum('chain_minion', 4)] }),
 };
 for (const [id, d] of Object.entries(SEASON2_ENEMIES)) {
   d.texture = `e-${id}`;
@@ -157,6 +195,8 @@ for (const [id, d] of Object.entries(SEASON2_ENEMIES)) {
   if (d.rank === 'normal' && !d.noReward) d.xp += 1;
 }
 SEASON2_ENEMIES.windup_minion.texture = 'e-windup_soldier'; // 소환물은 일반 몹 그림 그대로
+SEASON2_ENEMIES.bone_minion.texture = 'e-bone_soldier';
+SEASON2_ENEMIES.chain_minion.texture = 'e-chain_wraith';
 
 /** 21~30단계 구성: [단계, 이름, 일반 3종, 엘리트 1·2, 보스] */
 type Row = [number, string, [string, string, string], [string, string], string];
@@ -177,10 +217,16 @@ export const SEASON2_STAGE_ROWS: Row[] = [
   [33, '태엽 병기고', ['windup_soldier', 'drill_mole', 'crossbow_doll'], ['armory_chief', 'twin_blade_doll'], 'arma'],
   [34, '시계탑 회랑', ['clock_bat', 'pendulum_knight', 'clock_mage'], ['second_hand', 'bell_ringer'], 'tempolic'],
   [35, '성채의 심장', ['brass_guard', 'gear_roller', 'mortar_gunner'], ['boiler_giant', 'second_hand'], 'brassbell'],
+  // 36~40 「봉인의 심연」(1.1.3 기획서 1-1). 40은 36·38·37 몹과 36·38 엘리트 재사용
+  [36, '무너진 봉인문', ['chain_wraith', 'obsidian_beetle', 'seal_wisp'], ['gate_statue', 'chain_hunter'], 'grimward'],
+  [37, '메아리 동굴', ['echo_bat', 'shard_crawler', 'lantern_shade'], ['cave_weaver', 'stalagmite_brute'], 'resonar'],
+  [38, '흑요석 납골당', ['bone_soldier', 'obsidian_golem', 'skull_caster'], ['crypt_knight', 'bone_giant'], 'vespera'],
+  [39, '망각의 강', ['lethe_eel', 'mist_ghost', 'chain_reel'], ['mist_ferryman', 'drowned_titan'], 'oblivia'],
+  [40, '봉인의 핵', ['chain_wraith', 'bone_soldier', 'lantern_shade'], ['gate_statue', 'crypt_knight'], 'abyssor'],
 ];
-// 엘리트 체력: 2~20단계와 같은 틀(엘리트 1 = 520, 엘리트 2 = 850). 35는 재사용이라 원래 단계 값 그대로
+// 엘리트 체력: 2~20단계와 같은 틀(엘리트 1 = 520, 엘리트 2 = 850). 35·40은 재사용이라 원래 단계 값 그대로
 for (const [id, , , [e1, e2]] of SEASON2_STAGE_ROWS) {
-  if (id === 35) continue;
+  if (id === 35 || id === 40) continue;
   SEASON2_ENEMIES[e1].hp = 520;
   SEASON2_ENEMIES[e2].hp = 850;
 }
@@ -190,9 +236,18 @@ export const SEASON2_WAVES: Record<number, [number, number, number]> = {
   21: [50, 70, 85], 22: [50, 75, 95], 23: [55, 80, 100], 24: [60, 85, 110], 25: [65, 95, 115],
   26: [70, 100, 125], 27: [75, 105, 130], 28: [80, 115, 140], 29: [85, 120, 145], 30: [90, 125, 155],
   31: [95, 130, 160], 32: [100, 135, 165], 33: [105, 140, 170], 34: [110, 145, 175], 35: [115, 150, 180],
+  36: [120, 155, 185], 37: [125, 160, 190], 38: [130, 165, 195], 39: [135, 170, 200], 40: [140, 175, 205],
 };
 
 /** 솜니르 처치 메시지 */
 export const SEASON2_FINALE = '균열이 닫혔다. 꿈을 삼킨 용이 잠들자 하늘이 제자리로 돌아온다.';
 /** 브라스벨 처치 메시지(35단계, 36~40으로 이어짐) */
 export const SEASON3_FINALE = '성채의 심장이 멈췄다. 그러나 톱니 사이로 더 깊은 곳의 문이 보인다.';
+/** 아비소르 처치(40단계, 1부 마지막) — 1부 엔딩 화면 글 4줄 + 2부 예고 한 줄(기획서 1-7, 문구 규칙: 가운데 점·대시·괄호 없음) */
+export const PART1_ENDING = {
+  title: '1부 완결',
+  lines: ['마지막 봉인이 부서졌다', '하늘의 균열도, 태엽 성채도 모두 이 날을 위한 것이었다', '드래곤 특공대는 마침내 하늘을 되찾았다', '그런데 무너진 심연 너머로 처음 보는 바다가 펼쳐진다'],
+  next: '2부는 다음 업데이트에서 이어져요',
+} as const;
+/** 1부 엔딩은 40단계를 난이도마다 처음 깼을 때 한 번(피날레 → 엔딩 → 결과·보상) */
+export const shouldShowPart1Ending = (stageId: number, clearedBefore: readonly number[]) => stageId === 40 && !clearedBefore.includes(40);

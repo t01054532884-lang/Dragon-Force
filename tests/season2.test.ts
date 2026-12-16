@@ -11,7 +11,7 @@ import { leaderboardScore } from '../src/data/leaderboard';
 // 21~30단계(기획서 v0.3, 1.0.7 제작자 12/3: 쉬움 먼저 — 어려움·매우 어려움 21~30은 숨김)
 describe('21~30단계 데이터', () => {
   it('10단계, 챕터 6~8, 일반 3 · 엘리트 2 · 보스 1, 모든 적·소환 대상 정의', () => {
-    expect(SEASON2_STAGE_ROWS.map((r) => r[0])).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]);
+    expect(SEASON2_STAGE_ROWS.map((r) => r[0])).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
     for (const s of STAGES.filter((x) => x.id > 20 && x.id <= 30)) {
       expect(s.seasonId).toBe('s2');
       for (const k of [...s.enemyPool, ...s.eliteSpawns.map((e) => e.eliteId), s.bossId]) expect(ENEMIES[k], `${s.id} ${k}`).toBeDefined();
@@ -49,9 +49,9 @@ describe('21~30단계 데이터', () => {
     expect(recommendedCp(21, 'easy')).toBe(3096);
     expect(recommendedCp(25, 'easy')).toBe(3480);
     expect(recommendedCp(30, 'easy')).toBe(3960);
-    expect(maxStage('easy')).toBe(35); // 1.0.9: 31~35
-    expect(maxStage('hard')).toBe(35);
-    expect(maxStage('extreme')).toBe(35);
+    expect(maxStage('easy')).toBe(40); // 1.0.9: 31~35 · 1.1.3: 36~40
+    expect(maxStage('hard')).toBe(40);
+    expect(maxStage('extreme')).toBe(40);
     expect(recommendedCp(21, 'hard')).toBe(6060);
     expect(recommendedCp(25, 'hard')).toBe(6300);
     expect(recommendedCp(30, 'hard')).toBe(6600);

@@ -63,11 +63,12 @@ export const DIFFICULTY_MULT: Record<Difficulty, { hp: number; damage: number }>
 };
 export const STAGE_COUNT = 20; // 진행도 분모는 20 고정(미구현 단계도 분모에 포함). 21~30은 따로 센다(기획서 21~30 v0.3 4-5)
 /** 21~35단계(21~30 1.0.7 · 31~35 1.0.9): 쉬움·어려움·매우 어려움 모두 30단계까지(처음엔 쉬움만 → 같은 날 세 난이도로 확정) */
-export const MAX_STAGE = 35; // 1.0.9: 31~35 태엽 성채(연구소 60레벨에 맞춤, 제작자 12/7)
+export const MAX_STAGE = 40; // 1.0.9: 31~35 태엽 성채(연구소 60레벨에 맞춤, 제작자 12/7) · 1.1.3: 36~40 봉인의 심연(1부 끝)
 /** 21단계부터의 지역(진행도는 1~20과 따로 셈) */
 export const REGIONS = [
   { name: '천공 균열 지대', from: 21, to: 30 },
   { name: '태엽 성채', from: 31, to: 35 },
+  { name: '봉인의 심연', from: 36, to: 40 },
 ] as const;
 export const regionOf = (stageId: number) => REGIONS.find((r) => stageId >= r.from && stageId <= r.to) ?? REGIONS[0];
 export const maxStage = (_d: Difficulty): number => MAX_STAGE;
@@ -164,6 +165,9 @@ export const ACHIEVEMENTS = [
   { id: 'rift-easy', text: '쉬움 21~30단계 천공 균열 지대 정복', rubies: 500 },
   // 1.0.9 태엽 성채(31-35 기획서 4절): 쉬움 31~35 모두 클리어
   { id: 'clock-easy', text: '쉬움 31~35단계 태엽 성채 정복', rubies: 300 },
+  // 1.1.3 봉인의 심연(기획서 1-7): 쉬움 36~40 모두 클리어 300 · 1부 완결(쉬움 40 클리어) 500
+  { id: 'abyss-easy', text: '쉬움 36~40단계 봉인의 심연 정복', rubies: 300 },
+  { id: 'part1-clear', text: '쉬움 40단계 클리어 1부 완결', rubies: 500 },
 ];
 
 // ───────── 주기 보상 (원문 5장 예시 + AI 1차안 수량, 초기화는 제작자 임시: KST 자정·월요일·매월 1일) ─────────

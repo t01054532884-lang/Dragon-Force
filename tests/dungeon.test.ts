@@ -183,7 +183,7 @@ describe('보상', () => {
   it('장비: 고른 부위의 장비 1개', () => {
     const e = enterDungeon(rich(all()), 'equip', T0, { tier: 1, slot: 'necklace' });
     const f = finishDungeon(e.progress, (e as { run: { id: string } }).run.id, { grade: 'S' }, T0);
-    expect(f.ok && ['fang', 'rune'].includes(f.progress.equipment.items[0].itemId)).toBe(true);
+    expect(f.ok && ['fang', 'rune', 'star_pendant', 'abyss_pendant'].includes(f.progress.equipment.items[0].itemId)).toBe(true);
   });
   it('룬: Lv.10 룬은 빠짐(10만 번 균등 ±0.3%p), 맞힌 횟수 × 3 조각', () => {
     const p = all();

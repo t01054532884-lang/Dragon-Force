@@ -26,6 +26,8 @@ import { toast } from '../ui/screen';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
 import type { CombatHost } from '../systems/CombatHost';
 import { StageDirector } from '../systems/StageDirector';
+import { shouldPile } from '../systems/revive';
+import { shouldShowPart1Ending, showPart1Ending } from '../ui/part1Ending';
 import { computeRunGold, getUpgradeCost, PERMANENT_UPGRADES, UPGRADE_TYPES, type GoldBreakdown, type RunOutcome } from '../data/progression';
 import { cpVerdict, recommendedCp } from '../data/power';
 import { GROWTH } from '../data/dragons';
@@ -487,6 +489,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.enemies, this.enemies);
     this.physics.add.overlap(this.player, this.enemies, (_p, en) => {
       const e = en as Enemy;
+      if (e.pileLeft > 0) return; // 1.1.3 뼈 더미는 몸박치기 없음
       const hp0 = this.hp;
       this.damagePlayer(e.def.contactDamage * (e.dashing ? 1.5 : 1) * e.damageMult, e);
       // 1.0.8: 부딪혀 피해가 들어간 순간 적이 앞으로 무는 모션 + 맞은 자리 파편(보기만)
@@ -1470,6 +1473,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateEnemies(delta: number): void {
+    if (this.piles.size) this.tickPiles(delta);
     const target = new Phaser.Math.Vector2(this.player.x, this.player.y);
     // 떠돌이 판단용: 지금 전장의 일반 몬스터 수(src/objects/Enemy.ts ROAM)
     Enemy.crowd = this.enemies.getChildren().reduce((n, o) => n + ((o as Enemy).active && (o as Enemy).rank === 'normal' ? 1 : 0), 0);
@@ -1484,6 +1488,7 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       for (const act of e.step(target, delta, this.arena)) this.doEnemyAction(e, act);
+      if (e.pileLeft > 0) continue; // 1.1.3 뼈 더미: 제자리에 누워 있음
       if (this.swarms?.steer(e, delta, e.held)) {
         e.destroy(); // 화면 밖으로 지나간 돌진 떼: 보상 없이 정리
         continue;
@@ -2302,7 +2307,31 @@ export class GameScene extends Phaser.Scene {
     g.setTint(this.atk.warn).setVisible(true).setPosition(e.x, e.y).setDisplaySize(size, size).setAlpha(0.35 + 0.5 * w);
   }
 
+  /** 1.1.3 뼈 병사: 지금 누운 뼈 더미 */
+  private piles = new Set<Enemy>();
+  /** 뼈 더미 시간 줄이기 → 안 맞고 끝나면 다시 일어남 */
+  private tickPiles(delta: number): void {
+    for (const e of this.piles) {
+      if (!e.active || e.pileLeft <= 0) {
+        this.piles.delete(e);
+        continue;
+      }
+      e.pileLeft -= delta;
+      if (e.pileLeft > 0) continue;
+      this.piles.delete(e);
+      e.rise(e.def.revive?.hp ?? 0.3);
+      this.fx.burst(e.x, e.y, [0x8ef07a, 0xe8e0c8], 8, e.def.radius * 2, 12);
+    }
+  }
+
   private killEnemy(enemy: Enemy, tag = ''): void {
+    // 1.1.3 뼈 병사: 처음 쓰러지면 보상 없이 뼈 더미로(다시 맞으면 여기로 다시 와서 진짜 처치)
+    if (shouldPile({ rank: enemy.rank, revive: enemy.def.revive, revived: enemy.revived, pileLeft: enemy.pileLeft }, this.piles.size)) {
+      enemy.toPile(enemy.def.revive!.ms);
+      this.piles.add(enemy);
+      return;
+    }
+    this.piles.delete(enemy);
     this.kills++;
     this.swarms?.onKill(enemy); // 21~30 분열 몹 → 작은 2마리
     const mini = !!this.swarms?.isMini(enemy);
@@ -2945,7 +2974,7 @@ export class GameScene extends Phaser.Scene {
     // 5) 남은 경험치 자동 회수는 update의 pullGems(true)
     // 7) 2.5초 클리어 연출 + 8) 황금 탈출 포털
     this.banner(`${this.director.boss?.def.name ?? '보스'}${this.director.bosses.length > 1 ? ' 둘 다' : ''} 처치!`, '#ffd34d');
-    if (this.hard?.specialMechanic.finale) this.finaleFx(); // 어려움 20단계 전용 클리어 연출
+    if (this.hard?.specialMechanic.finale || this.stage.id === 40) this.finaleFx(); // 어려움 20단계 전용 클리어 연출 · 1.1.3: 40단계(1부 마지막)는 쉬움도
     this.cameras.main.flash(500, 255, 220, 120);
     const px = this.player.x;
     const py = this.player.y - 200;
@@ -2953,7 +2982,9 @@ export class GameScene extends Phaser.Scene {
     const ring = this.add.circle(px, py, 10).setStrokeStyle(8, 0xfff3c4, 1).setDepth(7);
     this.tweens.add({ targets: portal, radius: 70, duration: 1200, ease: 'Back.Out' });
     this.tweens.add({ targets: ring, radius: 95, alpha: 0.4, duration: 900, yoyo: true, repeat: -1 });
-    this.time.delayedCall(2500, () => this.showResult(true));
+    // 1.1.3 1부 엔딩: 40단계를 이 난이도에서 처음 깼으면 피날레 → 엔딩 → 결과(보상). 판정은 정산 전(결과 화면이 정산함)
+    const ending = shouldShowPart1Ending(this.stage.id, Progress.load().difficulty[this.difficulty]?.cleared ?? []);
+    this.time.delayedCall(2500, () => (ending ? showPart1Ending(this, UI_DEPTH + 120, offY(this), () => this.showResult(true)) : this.showResult(true)));
   }
 
   /** 어려움 20단계 전용 클리어 연출: 금빛 폭죽 고리 여러 번 + 큰 문구 */
@@ -3243,7 +3274,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       const el = d.eliteSlots.map((st, i) => (st === 'killed' ? secTxt(d.record.eliteKillMs[i]) : st === 'absorbed' ? '흡수' : '—')).join(' · ');
       T(360, 360, '전투 기록', 20, COLOR.gold);
-      T(360, 398, `엘리트 ${el} · 보스 ${secTxt(d.record.bossKillMs)}${this.stage.id === 20 && !this.hard ? '  ·  시즌 1 완료!' : this.stage.id === 30 && !this.hard ? '  ·  천공 균열 지대 완료!' : this.stage.id === 35 && !this.hard ? '  ·  태엽 성채 완료!' : ''}`, 18, COLOR.textSub);
+      T(360, 398, `엘리트 ${el} · 보스 ${secTxt(d.record.bossKillMs)}${this.stage.id === 20 && !this.hard ? '  ·  시즌 1 완료!' : this.stage.id === 30 && !this.hard ? '  ·  천공 균열 지대 완료!' : this.stage.id === 35 && !this.hard ? '  ·  태엽 성채 완료!' : this.stage.id === 40 && !this.hard ? '  ·  1부 완결!' : ''}`, 18, COLOR.textSub);
     }
 
     // 3) 피해 비중 상위 3(이름 + 비율)

@@ -1,6 +1,6 @@
 import { buildRunStats } from '../data/progression';
 import { DRAGONS, type DragonId } from '../data/dragons';
-import { equipBonus, equipDef, equipValue, SLOTS } from '../data/equipment';
+import { equipBonus, equipDef, equipValue, itemValues, SLOTS } from '../data/equipment';
 import { SPECIAL_IDS } from '../data/specials';
 import { RUNE_RULES, runeEffects } from '../data/runes';
 import { combatPower, CP_RULES } from '../data/power';
@@ -25,9 +25,28 @@ export function loadout(p: PlayerProgress, dragonId: DragonId = p.selectedDragon
   const equips = SLOTS.map((s) => p.equipment.items.find((i) => i.uid === p.equipment.equipped[s])).filter((i) => !!i);
   // 영웅·전설 장비 추가 능력(흡혈·가시는 전투 장면이 처리)
   const gear = { lifesteal: 0, thorns: 0 };
+  // 1.1.3 특화형: 전투력은 표준형 값으로 셈(기획서 Q4 "표준형과 같게") — 실제 능력치와 표준형의 공격력·HP·이동 차이를 모아 전투력에만 되돌림
+  const cpAdj = { attack: 0, hp: 0, speed: 0 };
   for (const it of equips) {
     const slot = equipDef(it.itemId)!.slot;
-    const [a, b] = equipValue(slot, it.rarity, it.level);
+    const v = itemValues(it.itemId, it.rarity, it.level);
+    const [a, b] = [v.a, v.b];
+    if (v.extra) {
+      const [sa, sb] = equipValue(slot, it.rarity, it.level);
+      if (slot === 'weapon') cpAdj.attack += def.baseAttack * ((sa - a) / 100);
+      if (slot === 'armor') cpAdj.hp += def.baseHp * ((sa - a) / 100);
+      if (slot === 'ring') cpAdj.speed += def.baseMoveSpeed * ((sb - b) / 100);
+      const x = v.extra.value / 100;
+      switch (v.extra.stat) {
+        case 'attack': stats.attack += def.baseAttack * x; cpAdj.attack -= def.baseAttack * x; break;
+        case 'hp': stats.maxHp += def.baseHp * x; cpAdj.hp -= def.baseHp * x; break;
+        case 'move': stats.speed += def.baseMoveSpeed * x; cpAdj.speed -= def.baseMoveSpeed * x; break;
+        case 'skillDamage': stats.skillDamageMult += x; break;
+        case 'crit': stats.critChance += x; break;
+        case 'damageReduce': stats.damageTaken -= x; break;
+        case 'cooldown': stats.cooldownMult *= 1 - x; signatureCdMult *= 1 - x; break;
+      }
+    }
     const bonus = equipBonus(slot, it.rarity);
     if (slot === 'weapon') gear.lifesteal += bonus / 100;
     if (slot === 'armor') gear.thorns += bonus / 100;
@@ -65,7 +84,7 @@ export function loadout(p: PlayerProgress, dragonId: DragonId = p.selectedDragon
 
   const tiers = permTiersReached(own.level);
   const S = tiers * CP_RULES.perTier + runes.totalLevels * RUNE_RULES.cpPerLevel;
-  const cp = combatPower(stats.attack, stats.maxHp, stats.speed, S);
+  const cp = combatPower(stats.attack + cpAdj.attack, stats.maxHp + cpAdj.hp, stats.speed + cpAdj.speed, S);
   return {
     def,
     own,

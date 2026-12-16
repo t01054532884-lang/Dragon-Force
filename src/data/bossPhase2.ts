@@ -41,6 +41,12 @@ export const BOSS_P2: Record<string, BossPhase2> = {
   arma: { aura: 0xb0bec5, name: '포격 행진(이어지는 폭격 6곳)' },
   tempolic: { aura: 0x4dd0c4, name: '종소리(연속 고리 3번)' },
   brassbell: { aura: 0xffd54f, name: '증기 팔방포(8방향 직선)' },
+  // 36~40(1.1.3 기획서 1-3): 오라는 강조색 연둣빛 계열
+  grimward: { aura: 0x8ef07a, name: '봉인 말뚝(흩어진 원 5)' },
+  resonar: { aura: 0x9cf58a, name: '메아리 소용돌이(회전 탄막 4)' },
+  vespera: { aura: 0xb9f6a8, name: '뼈 창 행렬(이어지는 직선 3)' },
+  oblivia: { aura: 0x76d275, name: '대잠행(솟구침 4번)' },
+  abyssor: { aura: 0x8ef07a, name: '봉인 붕괴(3페이즈)' },
   graymane_alpha: { aura: 0xd500f9, name: '피의 울부짖음(고리 충격파)' },
   thornhorn_treant: { aura: 0x9ccc65, name: '가시뿌리 폭발(6방향 직선)', move: lines(6) },
   moonshadow_devourer: { aura: 0xb388ff, name: '달그림자 소용돌이(회전 탄막 3번)', move: spiral(3, 8) },
