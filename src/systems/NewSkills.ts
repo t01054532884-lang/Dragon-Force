@@ -4,6 +4,7 @@ import { M } from '../data/stats';
 import { SKILL10, SKILL10_BOSS_MULT, SKILL10_CROWD_MULT } from '../data/skills10';
 import type { CombatHost } from './CombatHost';
 import { angleBetween, segDist } from './geom';
+import { relink } from './fxBudget';
 import { playSfx, SKILL10_CAST_VOL, SKILL10_SFX, SKILL_SFX } from './Sfx';
 
 /**
@@ -222,7 +223,10 @@ export class NewSkills {
     const p = this.h.player;
     const pool = enemies.filter((e) => this.dist(p, e) < this.area(S.range())).sort((a, b) => b.hp - a.hp);
     if (!pool.length) return false;
-    this.links = pool.slice(0, S.chains(l)).map((e) => ({ e, left: S.linkMs(l) }));
+    // 1.1.0: 예전 사슬 그림을 버리지 않으면 쿨감이 쌓였을 때(대기 < 유지 시간) 그 자리에 멈춘 채 남았음 → 같은 적은 이어 쓰고 나머지는 지움
+    const { links, drop } = relink(this.links, pool.slice(0, S.chains(l)), S.linkMs(l));
+    for (const ts of drop) ts.destroy();
+    this.links = links;
     return true;
   }
 

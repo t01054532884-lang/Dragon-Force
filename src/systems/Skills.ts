@@ -4,6 +4,7 @@ import { SKILL } from '../data/upgrades';
 import { RED_BASIC } from '../data/basicAttack';
 import type { CombatHost } from './CombatHost';
 import { playSfx, SKILL_SFX } from './Sfx';
+import { FxBudget, METEOR_FX } from './fxBudget';
 import { PALETTE } from '../fx/BattleFx';
 
 interface Shard {
@@ -48,6 +49,9 @@ export class Skills {
   private clouds: Cloud[] = [];
   private frags: Frag[] = [];
   private orbEraseCd: number[] = [];
+  /** 1.1.0: 메테오 예고·불바닥 그림 동시 개수 상한(쿨감이 쌓여도 화면을 덮지 않게, 피해는 그대로) */
+  private meteorMarks = new FxBudget(METEOR_FX.marks);
+  private meteorGrounds = new FxBudget(METEOR_FX.grounds);
 
   constructor(private h: CombatHost) {}
 
@@ -301,17 +305,44 @@ export class Skills {
     };
   }
 
+  /**
+   * 메테오 낙하 예고(1.1.0, 12/17 제보: 쿨감이 쌓이면 주황 원이 5~6개씩 화면을 덮음).
+   * 주황 원 + 굵은 테두리 대신 불바닥 그림을 옅게·작게(범위의 80%, 투명도 0.22), 동시에 3개까지. 넘으면 표시 없이 바위만 떨어짐.
+   * 돌려주는 함수로 지운다(착탄 때 한 번).
+   */
+  private meteorMark(mx: number, my: number, radius: number): () => void {
+    if (!this.meteorMarks.take()) return () => {};
+    const sc = this.h.scene;
+    const size = radius * 2 * METEOR_FX.markScale;
+    const mark = sc.textures.exists('fx-fire-ground')
+      ? sc.add.image(mx, my, 'fx-fire-ground').setDisplaySize(size, size).setAlpha(METEOR_FX.markAlpha).setDepth(4)
+      : sc.add.circle(mx, my, size / 2, 0xff6d00, 0.1).setDepth(4);
+    const a = mark.alpha;
+    const pulse = sc.tweens.add({ targets: mark, alpha: { from: a * 0.5, to: a }, duration: 180, yoyo: true, repeat: -1 });
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      pulse.remove();
+      mark.destroy();
+      this.meteorMarks.release();
+    };
+  }
+
   /** 메테오 착탄: 섬광 + 용암 바닥 그림이 퍼짐 + 파편 */
   private meteorImpact(mx: number, my: number, radius: number): void {
     const sc = this.h.scene;
     const flash = sc.add.circle(mx, my, radius * 0.6, 0xfff3c4, 0.95).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
     sc.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 200, onComplete: () => flash.destroy() });
     if (sc.textures.exists('fx-fire-ground')) {
-      const ground = sc.add.image(mx, my, 'fx-fire-ground').setDepth(4.5).setDisplaySize(radius * 2.3, radius * 2.3).setAlpha(0.95);
-      const s0 = ground.scale;
-      ground.setScale(s0 * 0.4);
-      sc.tweens.add({ targets: ground, scale: s0, duration: 180, ease: 'Back.Out' });
-      sc.tweens.add({ targets: ground, alpha: 0, delay: 350, duration: 450, onComplete: () => ground.destroy() });
+      // 1.1.0: 불바닥은 동시에 3개까지(넘으면 섬광·고리·파편만), 크기 2.3 → 2.0배
+      if (this.meteorGrounds.take()) {
+        const ground = sc.add.image(mx, my, 'fx-fire-ground').setDepth(4.5).setDisplaySize(radius * 2, radius * 2).setAlpha(0.9);
+        const s0 = ground.scale;
+        ground.setScale(s0 * 0.4);
+        sc.tweens.add({ targets: ground, scale: s0, duration: 180, ease: 'Back.Out' });
+        sc.tweens.add({ targets: ground, alpha: 0, delay: 300, duration: 400, onComplete: () => { ground.destroy(); this.meteorGrounds.release(); } });
+      }
     } else {
       const boom = sc.add.circle(mx, my, radius, 0xffb300, 0.75).setDepth(8);
       sc.tweens.add({ targets: boom, alpha: 0, scale: 1.25, duration: 350, onComplete: () => boom.destroy() });
@@ -457,13 +488,12 @@ export class Skills {
       }
       const mx = best.x;
       const my = best.y;
-      const warn = this.h.scene.add.circle(mx, my, radius, 0xff3d00, 0.18).setStrokeStyle(4, 0xff6d00, 0.9).setDepth(4);
-      this.h.scene.tweens.add({ targets: warn, alpha: { from: 0.5, to: 1 }, duration: 160, yoyo: true, repeat: -1 });
+      const warn = this.meteorMark(mx, my, radius);
       const stopFall = this.meteorFall(mx, my, SKILL.meteor.warnMs()); // 실제로 하늘에서 떨어지는 바위
       this.pending.push({
         left: SKILL.meteor.warnMs(),
         run: () => {
-          warn.destroy();
+          warn();
           stopFall();
           for (const e of this.h.enemies()) {
             if (e.active && Phaser.Math.Distance.Between(mx, my, e.x, e.y) < radius + e.def.radius) {
