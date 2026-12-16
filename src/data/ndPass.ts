@@ -46,7 +46,33 @@ export function ndPopupDue(o: { now: number; purchased: boolean; payments: boole
 }
 export const ndPopupHideUntil = (now: number) => now + ND_POPUP.hideDays * 86_400_000;
 
-export const ndEnd = () => ND_PASS.start + ND_PASS.days * 86_400_000;
+/** 패스 화면에 유료 줄(영웅 고르기·신규 패스 줄·구매 버튼)을 보일지: 결제가 있는 앱(웹 제외)에서 현금 칸이 켜져 있으면. 1.1.2까지 iOS 고정이라 토스에서 빠졌음 */
+export const ndPaidShown = (platform: string, cashShop: boolean, devAll = false): boolean => devAll || (platform !== 'web' && cashShop);
+
+/**
+ * 원격 종료일(1.1.3, 관리자팀 승인 2026-12-17): GitHub Pages의 version.json에 { "ndPassEnd": { "id": "nd1", "end": "2027-02-22T00:00:00+09:00" } }를
+ * 넣으면 앱(모든 플랫폼)과 서버 canBuy가 같은 값을 읽어 기간을 늘린다. 앱을 새로 내지 않고 연장하려고 — 1.1.2는 이 칸이 없어 12/22에 닫혔음.
+ * - 늦추기만: 앱 상수보다 이르면 무시, 상수 + ND_REMOTE_MAX_DAYS일보다 늦으면 거기서 자름(오타로 끝없이 열리지 않게)
+ * - 다른 패스 id(다음 회차)용 값이면 무시. 못 받거나(토스 CSP·네트워크) 값이 이상하면 앱 상수 그대로
+ */
+export const ND_REMOTE_MAX_DAYS = 62;
+const baseEnd = () => ND_PASS.start + ND_PASS.days * 86_400_000;
+let remoteEnd = 0;
+export function ndRemoteEnd(value: unknown): number {
+  const base = baseEnd();
+  if (!value || typeof value !== 'object') return base;
+  const v = value as { id?: unknown; end?: unknown };
+  if (v.id !== ND_PASS.id) return base;
+  const t = typeof v.end === 'string' ? Date.parse(v.end) : NaN;
+  if (!Number.isFinite(t) || t <= base) return base;
+  return Math.min(t, base + ND_REMOTE_MAX_DAYS * 86_400_000);
+}
+/** version.json의 ndPassEnd 값을 적용(앱 시작·서버 확인 때). 적용된 종료 시각을 돌려준다 */
+export function setNdRemoteEnd(value: unknown): number {
+  remoteEnd = ndRemoteEnd(value);
+  return ndEnd();
+}
+export const ndEnd = () => Math.max(baseEnd(), remoteEnd);
 /** 패스 기간 안인가(판매·보상 받기 모두 이 안에서만) */
 export const ndOpen = (now: number) => now >= ND_PASS.start && now < ndEnd();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ND_PASS, ND_REWARDS, ndEnd, ndOpen, ndValuePct } from '../src/data/ndPass';
+import { ND_PASS, ND_REMOTE_MAX_DAYS, ND_REWARDS, ndEnd, ndOpen, ndPaidShown, ndValuePct, setNdRemoteEnd } from '../src/data/ndPass';
 import { canBuy, iapPeriodKey, iapProduct } from '../src/data/iap';
 import { choosePick, claimNd, grantVerifiedNdPass, ndCellState, ndLevel, ndPointsTo, pickLocked, syncNd } from '../src/systems/NdPass';
 import { defaultProgress, sanitize, settleRun, type PlayerProgress } from '../src/systems/Progress';
@@ -27,6 +27,34 @@ describe('신규 드래곤 패스 데이터', () => {
     expect(ndOpen(end)).toBe(false);
     expect(canBuy(ND_PASS.productId.pass, [], end - 1)).toEqual({ ok: true });
     expect(canBuy(ND_PASS.productId.pass, [], end)).toEqual({ ok: false, reason: 'closed' });
+  });
+  it('원격 종료일(version.json ndPassEnd): 같은 패스 id면 늦추기만, 최대 62일, 이상한 값·다른 id·이른 날짜는 무시 — 앱과 서버 canBuy가 함께 따름', () => {
+    const base = Date.parse('2027-01-22T00:00:00+09:00');
+    const later = Date.parse('2027-02-22T00:00:00+09:00');
+    try {
+      expect(setNdRemoteEnd({ id: 'nd1', end: '2027-02-22T00:00:00+09:00' })).toBe(later);
+      expect(ndOpen(later - 1)).toBe(true);
+      expect(ndOpen(later)).toBe(false);
+      expect(canBuy(ND_PASS.productId.bahamut, [], later - 1)).toEqual({ ok: true });
+      expect(canBuy(ND_PASS.productId.bahamut, [], later)).toEqual({ ok: false, reason: 'closed' });
+      expect(setNdRemoteEnd({ id: 'nd1', end: '2026-12-01T00:00:00+09:00' })).toBe(base); // 줄이기 불가
+      expect(setNdRemoteEnd({ id: 'nd2', end: '2027-02-22T00:00:00+09:00' })).toBe(base); // 다음 회차 값
+      expect(setNdRemoteEnd({ id: 'nd1', end: 'not a date' })).toBe(base);
+      expect(setNdRemoteEnd('2027-02-22')).toBe(base);
+      expect(setNdRemoteEnd(undefined)).toBe(base); // 못 받음 = 앱 상수
+      expect(setNdRemoteEnd({ id: 'nd1', end: '2030-01-01T00:00:00+09:00' })).toBe(base + ND_REMOTE_MAX_DAYS * DAY);
+    } finally {
+      setNdRemoteEnd(null);
+    }
+    expect(ndEnd()).toBe(base);
+  });
+  it('유료 줄(영웅 고르기·신규 패스·구매 버튼): 결제 앱에서 현금 칸이 켜지면 — 토스도 보임(1.1.2는 iOS 고정이라 빠졌음), 웹은 무료 줄만', () => {
+    expect(ndPaidShown('ios', true)).toBe(true);
+    expect(ndPaidShown('toss', true)).toBe(true);
+    expect(ndPaidShown('toss', false)).toBe(false); // 토스 결제 미지원·꺼짐
+    expect(ndPaidShown('android', true)).toBe(true);
+    expect(ndPaidShown('web', true)).toBe(false);
+    expect(ndPaidShown('web', true, true)).toBe(true); // 개발 서버 ?dev=1
   });
   it('무료 줄 기어스 조각 60(희귀 해금량) · 신규 패스 줄 고른 영웅 조각 100(5·10·15·20레벨) · 루비 1,500', () => {
     const sum = (t: 'free' | 'pass', k: string) => ND_REWARDS[t].filter((i) => i.kind === k).reduce((s, i) => s + i.n, 0);

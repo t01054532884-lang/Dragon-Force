@@ -31,6 +31,8 @@ import {
   type ServerGrant,
 } from '../../src/data/iap';
 import { exchangeAnonCode, getOrderStatus, TossApiError, type MtlsCred } from './tossApi';
+import { setNdRemoteEnd } from '../../src/data/ndPass';
+import { VERSION_URL } from '../../src/data/remote';
 import { TOSS_LOGIN_GIFT_ID, TOSS_LOGIN_RUBIES, tossLoginRewardDecision, validTossAuthCode } from '../../src/systems/tossLoginGift';
 import { promoById, promoMayGrant, promoReady, promoStatusOf, type PromoStatus } from '../../src/data/promo';
 import { checkCodeDef, normalizeCode, type CodeDef, type RedeemGift, type RedeemResult } from '../../src/data/redeem';
@@ -68,8 +70,29 @@ function requireUid(auth: { uid: string } | undefined): string {
   return auth.uid;
 }
 
+/**
+ * 원격 설정(1.1.3): 앱과 같은 version.json의 ndPassEnd를 읽어 canBuy의 신규 드래곤 패스 기간을 앱과 맞춘다(src/data/ndPass.ts setNdRemoteEnd).
+ * 10분마다 한 번 받고, 실패하면 1분 뒤 다시(그동안 지난 값 또는 앱 상수). canBuy를 부르는 곳은 모두 ledgerOf를 먼저 부르므로 거기서 함께 맞춘다.
+ */
+let remoteAt = 0;
+async function syncRemoteConfig(): Promise<void> {
+  if (Date.now() - remoteAt < 10 * 60_000) return;
+  remoteAt = Date.now() - 9 * 60_000; // 실패하면 1분 뒤 다시
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 3000);
+    const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, { signal: ctl.signal });
+    clearTimeout(t);
+    if (!res.ok) return;
+    setNdRemoteEnd(((await res.json()) as { ndPassEnd?: unknown }).ndPassEnd);
+    remoteAt = Date.now();
+  } catch {
+    /* 지난 값 유지 */
+  }
+}
+
 async function ledgerOf(uid: string): Promise<(LedgerDoc & { id: string })[]> {
-  const snap = await db.collection(LEDGER).where('uid', '==', uid).get();
+  const [snap] = await Promise.all([db.collection(LEDGER).where('uid', '==', uid).get(), syncRemoteConfig()]);
   return snap.docs.map((d) => ({ id: d.id, ...(d.data() as LedgerDoc) }));
 }
 

@@ -215,6 +215,12 @@ export function popWord(scene: Phaser.Scene, word: string, y = 600): void {
 }
 
 /** 1.1.3(기획서 4-2): 토스 결제 상태가 바뀌면 이 화면을 다시 그림. busy()가 true면(결제·연출 중) 건너뜀 */
+/**
+ * 패스 화면용 redrawOnPay "건너뛰기" 조건: 현금 칸이 그대로이고 아직 결제가 안 되면 다시 그릴 것이 없다.
+ * 토스 결제 연결 실패 때 구매를 누르면 다시 연결(failed → loading)이 시작되는데, 그때 화면을 다시 그리면 방금 띄운 안내가 바로 지워졌음(2026-12-17).
+ */
+export const payLayoutSame = (cashAtDraw: boolean): boolean => CASH_SHOP === cashAtDraw && !purchases.available;
+
 export function redrawOnPay(scene: Phaser.Scene, data?: () => object, busy?: () => boolean): void {
   if (PLATFORM !== 'toss' || purchases.available) return;
   const off = onPayState(() => scene.time.delayedCall(0, () => scene.scene.isActive() && !busy?.() && scene.scene.restart(data?.())));

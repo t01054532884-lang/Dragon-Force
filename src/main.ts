@@ -34,6 +34,7 @@ import { ACCOUNT_KEY, account } from './systems/Account';
 import { cloud } from './systems/Cloud';
 import { CLOUD_KEY } from './systems/cloudSync';
 import { initOnboarding, ONBOARD_KEY } from './systems/Onboarding';
+import { initRemoteConfig, refreshRemoteConfig, REMOTE_KEY } from './systems/RemoteConfig';
 import { BASE_W, centerBase, gameHeightFor } from './ui/layout';
 
 /** 장면이 플랫폼 이벤트를 받고 싶으면 이 함수들을 가진다 */
@@ -46,7 +47,10 @@ export interface PlatformAware {
 
 async function boot(): Promise<void> {
   // 저장소·안전 영역·세로 고정을 먼저 맞춘 뒤 게임을 만든다(저장된 진행을 동기로 읽기 위해)
-  await initPlatform([...STORAGE_KEYS, SETTINGS_KEY, ACCOUNT_KEY, CLOUD_KEY, ONBOARD_KEY]);
+  await initPlatform([...STORAGE_KEYS, SETTINGS_KEY, ACCOUNT_KEY, CLOUD_KEY, ONBOARD_KEY, REMOTE_KEY]);
+  // 1.1.3 원격 설정(신규 드래곤 패스 종료일 늦추기): 지난 값을 바로 적용하고 새 값은 뒤에서 받음(기다리지 않음, 실패해도 시작)
+  initRemoteConfig();
+  void refreshRemoteConfig();
   initOnboarding(PLATFORM); // 1.1.3 첫 실행(언어·로그인 화면)은 저장을 읽은 직후, 다른 것이 저장을 만들기 전에 판단
   void initAds(devMode()); // 보상형 광고(부활·루비) — 기다리지 않는다(광고 준비가 늦어도 게임은 바로 시작)
   // 언어(2026-11-25): 저장된 설정(없으면 기기 언어) → 영어면 모든 글자를 그릴 때 영어 사전으로(src/i18n)

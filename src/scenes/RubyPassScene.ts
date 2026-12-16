@@ -9,7 +9,7 @@ import { preloadArt } from '../ui/art';
 import { rewardPopup } from '../ui/celebrate';
 import { badge, button, progressBar, text, glyph } from '../ui/kit';
 import { plate } from '../ui/kit2';
-import { CONTENT, redrawOnPay, screenFrame, toast, type ScreenFrame } from '../ui/screen';
+import { CONTENT, payLayoutSame, redrawOnPay, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { offY } from '../ui/layout';
 import { makeScroll, type Scroller } from '../ui/scroll';
 import { COLOR, TYPE } from '../ui/theme';
@@ -56,7 +56,8 @@ export class RubyPassScene extends Phaser.Scene {
     this.popup = false;
     const p = Progress.load();
     this.frame = screenFrame(this, { title: '루비 패스', nav: '', ribbonColor: 0xc62848, bg: 'scrbg-pass' });
-    redrawOnPay(this, undefined, () => this.buying); // 1.1.3: 토스 결제가 켜지거나 상태가 바뀌면 다시 그림
+    const cashAtDraw = CASH_SHOP;
+    redrawOnPay(this, undefined, () => this.buying || payLayoutSame(cashAtDraw)); // 1.1.3: 토스 결제가 켜지거나 현금 칸이 바뀌면 다시 그림(안내가 지워지지 않게)
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('lobby'));
     const before = new Set(this.children.list);
 

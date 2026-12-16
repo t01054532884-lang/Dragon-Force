@@ -1,32 +1,33 @@
 import Phaser from 'phaser';
 import { DRAGONS, RARITY_COLOR, type DragonId } from '../data/dragons';
-import { ND_PASS, ND_REWARDS, ndEnd, ndOpen, ndValuePct, type NdItem, type NdTrack } from '../data/ndPass';
+import { ND_PASS, ND_REWARDS, ndEnd, ndOpen, ndPaidShown, ndValuePct, type NdItem, type NdTrack } from '../data/ndPass';
 import { PASS_ITEM_ICON, PASS_ITEM_LABEL, type PassItem } from '../data/pass';
 import { ULT_NAMES } from '../data/signature';
 import { PLATFORM } from '../platform';
 import { gameNow } from '../ui/widgets';
 import { choosePick, claimNd, ndCellState, ndLevel, pickLocked, syncNd, type NdGot } from '../systems/NdPass';
 import { Progress, type PlayerProgress } from '../systems/Progress';
-import { buyFailText, buyProduct, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, modal, progressBar, text, glyph } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { offY } from '../ui/layout';
-import { CONTENT, redrawOnPay, screenFrame, toast, type ScreenFrame } from '../ui/screen';
+import { CONTENT, payLayoutSame, redrawOnPay, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { makeScroll, type Scroller } from '../ui/scroll';
 import { COLOR, TYPE } from '../ui/theme';
 
 /**
  * 신규 드래곤 패스 화면(1.0.5, 기획 docs/NEW_DRAGON_PASS.md): 53일(1.1.3 연장, 처음 22일) · 20레벨 · 무료 줄(기어스 해금) / 신규 패스 줄(영웅 1종 골라 해금).
  * 아래 고정 줄: 일괄 수령 · 신규 패스 ₩11,000 · 바하무트 패스 ₩33,000(바하무트 즉시 해금 + 신규 패스 줄).
- * 유료 줄은 iOS 앱에서만(웹·토스는 무료 줄만, 개발 서버 ?dev=1은 모두 보임).
+ * 유료 줄(영웅 고르기·신규 패스 줄·구매 버튼): 결제가 있는 앱(iOS·토스·안드로이드)에서 CASH_SHOP이 켜져 있으면 보임. 웹은 무료 줄만, 개발 서버 ?dev=1은 모두 보임.
+ * ⚠ 1.1.2까지는 PLATFORM === 'ios'로 고정돼 있어 토스에서 유료 줄·영웅 고르기·구매 버튼이 통째로 빠졌음(제작자 제보 2026-12-17).
+ *   토스는 로그인 뒤에 CASH_SHOP이 켜지므로 모듈 상수가 아니라 화면을 그릴 때마다 정함(redrawOnPay가 다시 그림). 결제 준비 중이면 버튼은 보이고 누르면 안내(기획서 4-2).
  */
-const PAID = PLATFORM === 'ios' || (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('dev') === '1');
-const COL: Record<NdTrack, { x: number; w: number; fill: number; head: string; headFill: number }> = PAID
-  ? { free: { x: 236, w: 290, fill: 0x22305a, head: '무료', headFill: 0x3a4a7a }, pass: { x: 540, w: 290, fill: 0x3a2a12, head: '신규 패스', headFill: 0xb8860b } }
-  : { free: { x: 390, w: 560, fill: 0x22305a, head: '무료', headFill: 0x3a4a7a }, pass: { x: -999, w: 0, fill: 0, head: '', headFill: 0 } };
-const TRACKS: NdTrack[] = PAID ? ['free', 'pass'] : ['free'];
+const DEV_ALL = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('dev') === '1';
+type Col = Record<NdTrack, { x: number; w: number; fill: number; head: string; headFill: number }>;
+const COL_PAID: Col = { free: { x: 236, w: 290, fill: 0x22305a, head: '무료', headFill: 0x3a4a7a }, pass: { x: 540, w: 290, fill: 0x3a2a12, head: '신규 패스', headFill: 0xb8860b } };
+const COL_FREE: Col = { free: { x: 390, w: 560, fill: 0x22305a, head: '무료', headFill: 0x3a4a7a }, pass: { x: -999, w: 0, fill: 0, head: '', headFill: 0 } };
 const LV_X = 48;
 const CELL_H = 104;
 const ROW_GAP = 120;
@@ -85,14 +86,22 @@ export class NdPassScene extends Phaser.Scene {
     preloadArt(this);
   }
 
+  private paid = false;
+  private col: Col = COL_FREE;
+  private tracks: NdTrack[] = ['free'];
+
   create(): void {
     this.popup = false;
+    this.paid = ndPaidShown(PLATFORM, CASH_SHOP, DEV_ALL);
+    this.col = this.paid ? COL_PAID : COL_FREE;
+    this.tracks = this.paid ? ['free', 'pass'] : ['free'];
     const now = gameNow();
     const p0 = Progress.load();
     const p = syncNd(p0, now);
     if (p !== p0) Progress.save(p);
     this.frame = screenFrame(this, { title: '신규 드래곤 패스', nav: '', ribbonColor: 0xb8860b, bg: 'scrbg-pass' });
-    redrawOnPay(this, undefined, () => this.buying); // 1.1.3: 토스 결제가 켜지거나 상태가 바뀌면 다시 그림
+    const cashAtDraw = CASH_SHOP;
+    redrawOnPay(this, undefined, () => this.buying || payLayoutSame(cashAtDraw)); // 1.1.3: 토스 결제가 켜지거나 현금 칸이 바뀌면 다시 그림(안내가 지워지지 않게)
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('lobby'));
     this.events.once('shutdown', () => {
       for (const k of this.cache.video.getKeys()) if (k.startsWith('ndprev-')) releasePreview(this, null, k);
@@ -124,10 +133,10 @@ export class NdPassScene extends Phaser.Scene {
     bar.add(text(this, 320, 0, lv.maxed ? '모두 달성!' : '전투하면\n포인트가 올라요', TYPE.tiny, COLOR.gold, true, true).setOrigin(1, 0.5).setAlign('right'));
 
     let y0 = 540;
-    if (PAID) y0 = this.heroPanel(p, y0);
+    if (this.paid) y0 = this.heroPanel(p, y0);
 
-    for (const t of TRACKS) {
-      const c = COL[t];
+    for (const t of this.tracks) {
+      const c = this.col[t];
       const h = plate(this, c.x, y0 + 32, c.w, 56, { r: 16, fill: c.headFill, gold: t === 'pass' });
       h.add(text(this, 0, 0, c.head, TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
     }
@@ -138,10 +147,10 @@ export class NdPassScene extends Phaser.Scene {
       const reached = lv.level >= n;
       this.add.circle(LV_X, y, 30, reached ? 0xc8901e : 0x3a3352).setStrokeStyle(4, reached ? 0xffe39a : 0x6b6488);
       text(this, LV_X, y, String(n), TYPE.caption, COLOR.text, true, true).setOrigin(0.5);
-      for (const t of TRACKS) this.cell(p, t, n, y, now);
+      for (const t of this.tracks) this.cell(p, t, n, y, now);
     }
     let y = row0 + ND_PASS.levels * ROW_GAP + 10;
-    const note = PAID
+    const note = this.paid
       ? `신규 패스·바하무트 패스는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.\n${PAY_NOTICE.replace(/\n/g, ' ')}`
       : '기간 안에 레벨을 올려 무료 보상을 받으세요. 기간이 끝나면 받지 않은 보상은 사라져요.';
     text(this, 360, y + 20, note, 13, COLOR.textSub, true).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(660).setLineSpacing(4);
@@ -215,9 +224,17 @@ export class NdPassScene extends Phaser.Scene {
     this.load.start();
   }
 
+  /**
+   * 칸을 눌렀을 때 안내: 화면 가운데(y 640)는 처음 열 때 레벨 1 칸 자리라, 잠긴 레벨 2 칸을 누르면 "패스 레벨 2에 열려요"가
+   * 레벨 1 칸(받기) 위에 겹쳐 레벨 1이 잠긴 것처럼 보였음(제작자 제보 2026-12-17) → 아래 고정 줄 바로 위에 띄움
+   */
+  private cellNote(msg: string): void {
+    toast(this, msg, COLOR.textSub, CONTENT.bottom + offY(this) - BAR_H - 40);
+  }
+
   /** 칸: 보상 그림 + 이름·수량 */
   private cell(p: PlayerProgress, t: NdTrack, n: number, y: number, now: number): void {
-    const c = COL[t];
+    const c = this.col[t];
     const st = ndCellState(p, t, n, now);
     const it = ND_REWARDS[t][n - 1];
     const { icon, label, amount } = this.look(p, it);
@@ -245,10 +262,10 @@ export class NdPassScene extends Phaser.Scene {
     box.setInteractive({ useHandCursor: true, hitArea: new Phaser.Geom.Rectangle(0, 0, c.w, CELL_H + 14), hitAreaCallback: Phaser.Geom.Rectangle.Contains });
     box.on('pointerup', () => {
       if (st === 'ready') this.claim({ t, lv: n });
-      else if (st === 'buy') toast(this, '신규 패스를 구매하면 받을 수 있어요', COLOR.textSub);
-      else if (st === 'pick') toast(this, '위에서 해금할 영웅을 먼저 골라 주세요', COLOR.textSub);
-      else if (st === 'locked') toast(this, `패스 레벨 ${n}에 열려요`, COLOR.textSub);
-      else if (st === 'ended') toast(this, '패스 기간이 끝났어요', COLOR.textSub);
+      else if (st === 'buy') this.cellNote('신규 패스를 구매하면 받을 수 있어요');
+      else if (st === 'pick') this.cellNote('위에서 해금할 영웅을 먼저 골라 주세요');
+      else if (st === 'locked') this.cellNote(`패스 레벨 ${n}에 열려요`);
+      else if (st === 'ended') this.cellNote('패스 기간이 끝났어요');
     });
   }
 
@@ -267,8 +284,8 @@ export class NdPassScene extends Phaser.Scene {
     const cy = CONTENT.bottom + offY(this) - BAR_H / 2 + 6;
     this.add.rectangle(360, cy, 720, BAR_H, 0x1a1430, 0.96).setDepth(35);
     this.add.rectangle(360, cy - BAR_H / 2, 720, 4, COLOR.gold, 0.9).setDepth(35);
-    const n = TRACKS.reduce((s, t) => s + ND_REWARDS[t].filter((_, i) => ndCellState(p, t, i + 1, now) === 'ready').length, 0);
-    if (!PAID) {
+    const n = this.tracks.reduce((s, t) => s + ND_REWARDS[t].filter((_, i) => ndCellState(p, t, i + 1, now) === 'ready').length, 0);
+    if (!this.paid) {
       const all = button(this, 360, cy + 10, 420, 78, n ? `일괄 수령 ${n}` : '받을 보상이 없어요', () => this.claim(), { kind: 'growth', size: TYPE.caption });
       all.setEnabled(n > 0);
       all.root.setDepth(36);

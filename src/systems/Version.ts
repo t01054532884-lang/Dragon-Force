@@ -7,7 +7,8 @@ import { PLATFORM } from '../platform';
  * - 웹은 열 때마다 최신이라 확인하지 않는다. 인터넷이 없거나 3초 안에 답이 없으면 그냥 시작(게임은 기기 안에 다 들어 있음).
  */
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
-export const VERSION_URL = 'https://t01054532884-lang.github.io/Dragon-Force/version.json';
+export { VERSION_URL } from '../data/remote';
+import { VERSION_URL } from '../data/remote';
 export const APP_STORE_URL = 'itms-apps://apps.apple.com/app/id6837190960';
 
 /** 'a.b.c' 비교: a < b면 음수 */
