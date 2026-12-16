@@ -14,7 +14,8 @@ import { COLOR, TYPE } from '../ui/theme';
 import { SKINS, skinDef, type SkinKind } from '../data/skins';
 import { equipSkin } from '../systems/Skins';
 import { capeKey, makeSkinTextures, skinIconKey, trailKey } from '../ui/skinArt';
-import { purchases } from '../systems/Purchases';
+import { CASH_SHOP, purchases } from '../systems/Purchases';
+import { PLATFORM } from '../platform';
 import { devMode } from '../ui/widgets';
 
 const PAGE = 10; // 보유 목록 한 쪽(5 × 2)
@@ -403,7 +404,7 @@ export class EquipScene extends Phaser.Scene {
     };
     row('cape', 720, '망토');
     row('trail', 872, '발자국');
-    if (purchases.available || devMode()) this.B(button(this, 360, 1094, 340, 52, '스킨 룰렛 가기', () => this.scene.start('skins'), { kind: 'magic', size: TYPE.caption }));
+    if (purchases.available || devMode() || (PLATFORM === 'toss' && CASH_SHOP)) this.B(button(this, 360, 1094, 340, 52, '스킨 룰렛 가기', () => this.scene.start('skins'), { kind: 'magic', size: TYPE.caption }));
   }
 
   private act(r: { ok: boolean; reason?: string; cost?: number }, done?: string): void {
