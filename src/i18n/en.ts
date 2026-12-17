@@ -870,6 +870,8 @@ export const EN: Record<string, string> = {
  "무료 개봉권 10회": "Free Chest Ticket x10",
  "무료 개봉권 1회": "Free Chest Ticket x1",
  "무료 개봉권 1회 · {0}장": "Free Chest Ticket x1 · {0} left",
+ "{0}장 모두 열기": "Open All {0}",
+ "{0}장 열었어요": "Opened {0}",
  "무료 개봉권 {0}장": "Free Chest Tickets x{0}",
  "무료 받기": "Claim Free",
  "무료 일일 선물": "Free Daily Gift",
