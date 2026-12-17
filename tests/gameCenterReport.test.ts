@@ -3,6 +3,8 @@ import { ACHIEVEMENTS } from '../src/data/economy';
 import { GC_LEADERBOARD_ID } from '../src/data/leaderboard';
 import { GC_ACHIEVEMENTS, GC_LEADERBOARDS, gcReport } from '../src/systems/gameCenterReport';
 import { defaultProgress } from '../src/systems/Progress';
+import { loadout } from '../src/systems/Loadout';
+import { shownValue } from '../src/data/shown';
 
 // 1.1.0 게임센터 업적·리더보드(ASC 등록 표: docs/GAME_CENTER.md)
 describe('게임센터 보고 값', () => {
@@ -30,5 +32,15 @@ describe('게임센터 보고 값', () => {
     expect(a.get('df_first_run')).toBe(100);
     expect(a.get('df_unlock_hard')).toBe(100);
     expect(a.get('df_unlock_extreme')).toBe(0);
+  });
+  it('최고 전투력은 게임 화면과 같은 ×10 값(새 계정 레드 12,170), 깬 단계·계정 레벨은 그대로', () => {
+    const p = defaultProgress(0);
+    const r = gcReport(p);
+    const power = r.leaderboards.find((l) => l.id === GC_LEADERBOARDS.power)!.score;
+    expect(power).toBe(shownValue(loadout(p, 'red').cp));
+    expect(power).toBe(Math.round(loadout(p, 'red').cp * 10));
+    expect(Number.isInteger(power)).toBe(true);
+    expect(r.leaderboards.find((l) => l.id === GC_LEADERBOARDS.clears)!.score).toBe(0);
+    expect(r.leaderboards.find((l) => l.id === GC_LEADERBOARDS.level)!.score).toBe(1);
   });
 });

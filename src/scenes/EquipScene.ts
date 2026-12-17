@@ -99,10 +99,11 @@ export class EquipScene extends Phaser.Scene {
     const B = EQUIP_BASE[slot];
     const v = itemValues(it.itemId, it.rarity, it.level);
     const bonus = equipBonus(slot, it.rarity);
-    const extra = bonus > 0 ? ` · ${EQUIP_BONUS[slot].name} ${bonus}${EQUIP_BONUS[slot].unit}` : '';
+    // 능력치 사이 구분은 가운데 점 대신 띄어쓰기(기획팀 문구 규칙 2026-12-18)
+    const extra = bonus > 0 ? `   ${EQUIP_BONUS[slot].name} ${bonus}${EQUIP_BONUS[slot].unit}` : '';
     // 1.1.3 특화형: 붙는 능력치 한 줄(장비 카드)
-    const sp = v.extra ? ` · ${EXTRA_STAT_LABEL[v.extra.stat]} +${v.extra.value}%` : '';
-    return [`${B.a} +${v.a}${B.unitA}`, `${B.b ? ` · ${B.b} ${v.b}${B.unitB}` : ''}${sp}${extra}`];
+    const sp = v.extra ? `   ${EXTRA_STAT_LABEL[v.extra.stat]} +${v.extra.value}%` : '';
+    return [`${B.a} +${v.a}${B.unitA}`, `${B.b ? `   ${B.b} ${v.b}${B.unitB}` : ''}${sp}${extra}`];
   }
 
   /** 등급 오라: 드래곤 뒤에서 천천히 돌며 숨 쉬는 빛 */

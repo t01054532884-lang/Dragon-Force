@@ -2,6 +2,7 @@ import { DRAGON_ORDER } from '../data/dragons';
 import { achievementProgress, type PlayerProgress } from './Progress';
 import { accountLevel } from './AccountLevel';
 import { loadout } from './Loadout';
+import { shownValue } from '../data/shown';
 
 /**
  * iOS 게임센터로 보내는 숫자(1.1.0 제작자 12/10 "게임센터 넣어서 데이터 분석 가능한 것들은 같이"):
@@ -53,7 +54,8 @@ export function gcReport(p: PlayerProgress): { leaderboards: { id: string; score
   });
   const clears = p.difficulty.easy.cleared.length + p.difficulty.hard.cleared.length + p.difficulty.extreme.cleared.length;
   let power = 0;
-  for (const id of DRAGON_ORDER) if (p.dragons[id]?.unlocked) power = Math.max(power, Math.round(loadout(p, id).cp));
+  // 1.1.3 표기 ×10(관리자팀 2026-12-18): 게임 안 전투력(12,170)과 같은 값으로 보냄. 최고 점수 방식이라 예전 값(1,217)은 새 값이 덮어씀. 깬 단계·계정 레벨은 그대로
+  for (const id of DRAGON_ORDER) if (p.dragons[id]?.unlocked) power = Math.max(power, shownValue(loadout(p, id).cp));
   return {
     leaderboards: [
       { id: GC_LEADERBOARDS.clears, score: clears },
