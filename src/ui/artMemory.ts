@@ -34,8 +34,9 @@ function battleUnused(key: string, dragonId: string): boolean {
  * - 필살기 영상·소리 캐시(드래곤을 바꿔 가며 싸우면 드래곤마다 쌓이던 것)
  */
 // 1.0.5: 전투 전용 스킬 그림·효과 그림과 해금 축하용 속성 문양도 로비로 돌아오면 내린다(메뉴 preload는 MENU_LAZY라 다시 안 읽음)
+// 1.1.3: 1부 엔딩 그림(1080×1920)은 엔딩이 닫힐 때 내리지만, 닫히기 전에 전투를 떠나면 로비에서 내림
 // 1.0.5: 단계별 바닥·공격 예고·장애물·위험 지대·적 탄 그림도(단계마다 약 2.5MB가 로비에 쌓이던 것 — 전투 preloadStageArt가 그 단계 것만 다시 읽음)
-const LOBBY_UNUSED = /^(art-|aura-enrage$|aura-elite$|zone-danger$|fx-(?!unlock-rays$)|ult-bg$|ult-fx-|ult-bloom-|ultx-|sigart-|sigfx-|sigil-|top-|floor-s\d+$|atk-s\d+$|obstacle-(pillar|rock)-s\d+$|zone-s\d+$|shot-(thorn|moon|fire|ice|ghost|gold)$)/;
+const LOBBY_UNUSED = /^(ending-part1$|art-|aura-enrage$|aura-elite$|zone-danger$|fx-(?!unlock-rays$)|ult-bg$|ult-fx-|ult-bloom-|ultx-|sigart-|sigfx-|sigil-|top-|floor-s\d+$|atk-s\d+$|obstacle-(pillar|rock)-s\d+$|zone-s\d+$|shot-(thorn|moon|fire|ice|ghost|gold)$)/;
 export function releaseBattleArt(scene: Phaser.Scene): number {
   let n = 0;
   for (const key of scene.textures.getTextureKeys()) {

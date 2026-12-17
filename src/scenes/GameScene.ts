@@ -329,6 +329,7 @@ export class GameScene extends Phaser.Scene {
     this.rng = new Phaser.Math.RandomDataGenerator([String(this.seed)]);
     this.popPool = []; // 떠오르는 글자 모음(이전 판 것은 장면이 끝날 때 이미 지워짐)
     this.popLive = 0;
+    this.piles.clear(); // 1.1.3 뼈 더미(재도전 때 지난 판 것)
     // 출격 드래곤 확인 → 연구소·드래곤 레벨·승급을 판 시작 때 한 번만 적용해 고정(전투 중에는 바뀌지 않음)
     const prog = Progress.load();
     const did = this.battleDragonId(prog);
@@ -686,9 +687,7 @@ export class GameScene extends Phaser.Scene {
     const floorKey = this.textures.exists(stageFloor) ? stageFloor : ch.id === 1 ? (this.textures.exists('floor-ash') ? 'floor-ash' : 'ground') : `ground-${ch.id}`;
     const floor = this.add.tileSprite(0, 0, WORLD_SIZE, WORLD_SIZE, floorKey).setOrigin(0);
     if (floorKey === 'floor-ash' || floorKey === stageFloor) floor.setTileScale(0.5).setTint(0x9a9aa8); // 캐릭터가 잘 보이게 조금 어둡게
-    const mg = this.make.graphics({}, false).fillStyle(0xffffff);
-    const mask = square ? mg.fillRect(x - r, y - r, r * 2, r * 2) : mg.fillCircle(x, y, r);
-    floor.setMask(mask.createGeometryMask());
+    // 1.1.3: 바닥 setMask 지움 — Phaser 4 WebGL은 지원 안 해 매 판 경고만 내고 마스크용 Graphics가 장면에 안 붙어 판마다 남았음(바깥은 아래 어둠이 덮음)
     // 벽 바깥은 어둠으로 덮는다(위 마스크가 Phaser 4에서 바닥을 자르지 못해 바깥에도 바닥이 보였음 — 2026-11-24, 전장 모양이 또렷하게)
     const dark = this.add.graphics().fillStyle(0x0d0f14, 1);
     if (square) {

@@ -20,6 +20,8 @@ interface PerfOpt {
   seed?: number;
   /** 전체 측정 시간(분): 단계 목록을 이 시간이 찰 때까지 반복 */
   totalMinutes?: number;
+  /** 고를 카드 id(1.1.3 개발 1팀): 진화 > 이 목록 > 첫 카드 — 예 ['meteor','clock'] 메테오+쿨감, ['chain'] 그림자 사슬 */
+  build?: string[];
 }
 
 interface Mark {
@@ -136,7 +138,10 @@ export function installPerf(game: Phaser.Game): void {
         if (!chooseSince) chooseSince = performance.now();
         else if (performance.now() - chooseSince > 400) {
           chooseSince = 0;
-          s.pickChoice(0);
+          const ch = (s.currentChoices ?? []) as Any[];
+          const ev = ch.findIndex((u) => u.kind === 'evolve');
+          const bi = opt.build ? ch.findIndex((u) => opt.build!.includes(u.id)) : -1;
+          s.pickChoice(ev >= 0 ? ev : bi >= 0 ? bi : 0);
         }
         return;
       }

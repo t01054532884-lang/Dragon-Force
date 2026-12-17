@@ -303,15 +303,26 @@ export function preloadArt(scene: Phaser.Scene): void {
 }
 
 /** 전투 preload: 이 단계의 바닥·적 그림만 읽는다(받은 것만) */
+/** 단계마다 다른 그림(적·2페이즈·바닥·공격 예고·장애물·위험 지대·적 탄) */
+const STAGE_ONLY = /^(art-e-|art-.+-p2$|floor-s\d+$|atk-s\d+$|obstacle-(pillar|rock)-s\d+$|zone-s\d+$|shot-(thorn|moon|fire|ice|ghost|gold)$)/;
+
 export function preloadStageArt(scene: Phaser.Scene, stageId: number): void {
-  preloadKeys(scene, [
+  const keys = [
     `floor-s${stageId}`,
     ...(STAGE_ART_READY.enemy[stageId] ?? []).map((id) => `art-e-${id}`),
     ...(OBSTACLE_ART_READY[stageId] ?? []).map((k) => obstacleArtKey(k, stageId)),
     ...(BOSS_P2_ART[stageId] ? [`art-${BOSS_P2_ART[stageId]}-p2`] : []),
     `atk-s${((stageId - 1) % 20) + 1}`,
     `shot-${attackTheme(stageId).shot}`,
-  ]);
+  ];
+  // 1.1.3 메모리: "다음 단계"·재도전은 로비를 거치지 않아(releaseBattleArt 안 탐) 지난 단계 적·바닥 그림이 단계마다 약 3~4MB씩 쌓였음.
+  // 이 단계에서 안 쓰는 단계 그림을 먼저 내린다(preload 때라 지난 판 오브젝트는 이미 없음, 파일 그림만).
+  const keep = new Set(keys);
+  for (const k of scene.textures.getTextureKeys()) {
+    if (!STAGE_ONLY.test(k) || keep.has(k) || !ART_FILES[k]) continue;
+    if (scene.textures.get(k).getSourceImage() instanceof HTMLImageElement) scene.textures.remove(k);
+  }
+  preloadKeys(scene, keys);
 }
 
 /** 실제 그림이 없는 키만 도형 임시 그림을 만든다 */

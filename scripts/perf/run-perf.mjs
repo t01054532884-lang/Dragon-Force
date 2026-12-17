@@ -116,7 +116,7 @@ async function main() {
     }
   }, 5000);
   const r = await send('Runtime.evaluate', {
-    expression: `__perf.run(${JSON.stringify({ stages: STAGES, difficulty: 'extreme', dragons: DRAGONS, minutes: MINUTES, ultEverySec: ULT, totalMinutes: TOTAL })})`,
+    expression: `__perf.run(${JSON.stringify({ stages: STAGES, difficulty: arg('difficulty', 'extreme'), dragons: DRAGONS, minutes: MINUTES, ultEverySec: ULT, totalMinutes: TOTAL, ...(arg('build') ? { build: String(arg('build')).split(',') } : {}) })})`,
     awaitPromise: true,
     returnByValue: true,
   });

@@ -22,6 +22,12 @@ export function showPart1Ending(scene: Phaser.Scene, depth: number, oy: number, 
     g.y += oy;
     return o;
   };
+  const ART = 'ending-part1';
+  // 1080×1920 한 번 쓰는 그림이라 바로 내림(아이폰 메모리). 닫힌 뒤 늦게 받아진 경우·페이드 중 장면이 꺼진 경우도
+  const freeArt = () => {
+    if (scene.textures.exists(ART)) scene.textures.remove(ART);
+  };
+  scene.events.once('shutdown', freeArt);
   let done = false;
   let ready = false;
   const close = () => {
@@ -29,17 +35,16 @@ export function showPart1Ending(scene: Phaser.Scene, depth: number, oy: number, 
     done = true;
     scene.tweens.add({ targets: layer, alpha: 0, duration: 300, onComplete: () => {
       layer.forEach((o) => o.destroy());
-      if (scene.textures.exists(ART)) scene.textures.remove(ART); // 1080×1920 한 번 쓰는 그림이라 바로 내림(아이폰 메모리)
+      freeArt();
     } });
     onDone();
   };
   playSfx(scene, 'sfx-reward-rare');
   // 엔딩 그림(66a7c9e, 새벽 절벽 · 부서진 사슬 · 바다로 나는 드래곤): 이때만 읽고, 먼저 그림만 보여 준 뒤 판을 띄움
-  const ART = 'ending-part1';
   const showArt = () => {
-    if (done || !scene.sys.isActive()) return;
+    if (done || !scene.sys.isActive()) return freeArt();
     const im = add(scene.add.image(360, 640, ART));
-    im.setScale(Math.max(720 / im.width, fullH(scene) / im.height)).setDepth(depth - 0.5).setAlpha(0);
+    im.setScale(Math.max(720 / im.width, fullH(scene) / im.height)).setDepth(depth - 0.5).setAlpha(0); // 어둠막(-1) 위, 판·글(0) 밑
     scene.tweens.add({ targets: im, alpha: 1, duration: 700 });
   };
   if (scene.textures.exists(ART)) showArt();
@@ -50,6 +55,7 @@ export function showPart1Ending(scene: Phaser.Scene, depth: number, oy: number, 
   }
   const D = 1400; // 그림만 보이는 시간
   const bg = add(scene.add.rectangle(360, 640, 720, fullH(scene), 0x05040a, 0).setInteractive());
+  bg.setDepth(depth - 1); // 어둠막은 그림 밑(그림이 오기 전·못 받으면 이 막이 배경)
   scene.tweens.add({ targets: bg, fillAlpha: 0.9, duration: 500 });
   bg.on('pointerdown', close);
   const W = 640;
