@@ -54,6 +54,7 @@ import { SKIN_ROULETTE } from '../data/skins';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
 import { offY } from '../ui/layout';
 import { takeDeepLink } from '../systems/DeepLink';
+import { shownPower } from '../data/shown';
 
 /** 처리방침·약관 공개 주소(GitHub Pages, public/*.html) */
 const LEGAL_BASE = 'https://t01054532884-lang.github.io/Dragon-Force/';
@@ -155,7 +156,7 @@ export class LobbyScene extends Phaser.Scene {
       portrait: `portrait-${d.id}`,
       level: accountLevel(p).level, // 계정 레벨(2026-11-23, 드래곤 레벨 아님)
       royalFrame: p.ndPass.bahamut, // 바하무트 패스 프로필 테두리(1.0.5)
-      cp: lo.cp.toLocaleString(),
+      cp: shownPower(lo.cp), // 1.1.3 표기 ×10
       currencies: [
         { icon: 'ui-energy', value: '', onPlus: () => (this.settingsUi = openStaminaShop(this, () => this.scene.restart())) },
         { icon: 'ui-gold', value: p.gold, onPlus: () => this.scene.start('shop', { focus: 'gold' }) },
@@ -327,7 +328,7 @@ export class LobbyScene extends Phaser.Scene {
     }
     const rec = recommendedCp(this.stageId, curDiff);
     const v = cpVerdict(lo.cp, rec);
-    cpLine.setText(`권장 전투력 ${rec.toLocaleString()} · 현재 ${lo.cp.toLocaleString()} — ${v.text}`).setColor(v.color);
+    cpLine.setText(`권장 전투력 ${shownPower(rec)} · 현재 ${shownPower(lo.cp)} — ${v.text}`).setColor(v.color);
     void cleared;
     void bestTxt;
     prev.setAlpha(this.stageId > 1 ? 1 : 0.3);
@@ -377,6 +378,7 @@ export class LobbyScene extends Phaser.Scene {
       const day = kstDay(gameNow());
       runLobbyPopups([
         ['unlock', (t) => this.maybeUnlockPopup(t)],
+        ['bigNum', (t) => this.maybeBigNumNotice(t)], // 1.1.3 숫자 ×10 안내(해금 다음, 권유보다 앞)
         ['runeGift', (t) => this.maybeRuneGiftPopup(t)],
         ['dungeon', (t) => this.maybeDungeonPopup(t)],
         ['levelPromo', (t) => this.maybeLevelPromo(t)],
@@ -416,6 +418,19 @@ export class LobbyScene extends Phaser.Scene {
    * 난이도 해금 연출(2026-11-24): 쉬움 10단계를 처음 깨고 로비에 오면 한 번. "도전하기"는 그 난이도 1단계를 고른 로비로.
    * 연출을 닫은 뒤에 출석 팝업이 이어서 뜬다.
    */
+  /** 1.1.3 "숫자가 커졌어요"(기획팀 ② 확정본): 기존 이용자에게 1번. 양피지 판, 나무 간판 제목, 금속 버튼 하나 */
+  private maybeBigNumNotice(then: () => void): void {
+    if (DEMO || loadSettings().bigNum !== 'pending') return then();
+    saveSettings({ ...loadSettings(), bigNum: 'done' });
+    const m = modal(this, 620, 420, '숫자가 커졌어요', { material: 'parch', ribbonArt: 'wood', depth: 900 });
+    // 영어는 첫 줄이 두 줄로 접혀서, 둘째 줄은 첫 줄 아래 끝에서 띄워 놓는다
+    const l1 = text(this, 0, -60, '공격력, 체력, 전투력을 10배 큰 숫자로 보여 줘요', TYPE.caption, 0x3b2a1a, true).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(540);
+    m.body(l1);
+    m.body(text(this, 0, -60 + l1.displayHeight + 18, '실제 강함과 밸런스는 그대로예요', TYPE.caption, 0x3b2a1a, true).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(540));
+    m.body(button(this, 0, 120, 240, 76, '확인', () => m.close(), { kind: 'metal', size: TYPE.caption }).root);
+    m.box.once('destroy', () => then());
+  }
+
   private maybeUnlockPopup(then: () => void): void {
     const d = DEMO ? null : pendingDifficultyUnlock(Progress.load());
     if (!d) return then();
@@ -425,7 +440,7 @@ export class LobbyScene extends Phaser.Scene {
     difficultyUnlock(this, {
       title: `${DIFFICULTY_LABEL[d]} 모드 해금!`,
       sub: `${DIFFICULTY_LABEL[prev]} ${n}단계 돌파! 이제 ${DIFFICULTY_LABEL[d]} 1단계에 도전할 수 있어요`,
-      detail: `${DIFFICULTY_LABEL[d]} 1단계 권장 전투력 ${recommendedCp(1, d).toLocaleString()}`, // 부가 설명 줄("단계마다 새로운 기믹 · 처음 깰 때 루비 보상")은 뺌(제작자 11/25)
+      detail: `${DIFFICULTY_LABEL[d]} 1단계 권장 전투력 ${shownPower(recommendedCp(1, d))}`, // 부가 설명 줄("단계마다 새로운 기믹 · 처음 깰 때 루비 보상")은 뺌(제작자 11/25)
       color: d === 'hard' ? 0xff5a4a : 0xb04aff,
       goLabel: '도전하기',
     }, () => {

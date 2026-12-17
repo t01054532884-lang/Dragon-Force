@@ -10,6 +10,13 @@ export const EN: Record<string, string> = {
   "오늘 도장 찍기": "Stamp Today",
   // 1.1.0 눈 덮인 마을 어드벤트(크리스마스 출석)
   "눈 덮인 마을 어드벤트": "Snowy Village Advent",
+  // 1.1.3 숫자 ×10 안내(기획팀 ② 확정본)
+  "숫자가 커졌어요": "Bigger Numbers",
+  "공격력, 체력, 전투력을 10배 큰 숫자로 보여 줘요": "Attack, HP and Power now show 10x bigger numbers.",
+  "실제 강함과 밸런스는 그대로예요": "Your real strength and game balance stay the same.",
+  "공격력 +{0}": "Attack +{0}",
+  "HP +{0}": "HP +{0}",
+  "전투력 +{0}": "Power +{0}",
   // 1.1.3 보스·엘리트 등장 연출
   "보스가 등장합니다!": "A boss is coming!",
   "강한 적이 나타났어요": "A strong enemy appeared",

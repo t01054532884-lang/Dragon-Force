@@ -22,8 +22,8 @@ import { DEMO, initPlatform, platform, PLATFORM } from './platform';
 import { installTossPerf } from './platform/tossPerf';
 import { patchFrameLimit } from './systems/frameLimit';
 import { Progress } from './systems/Progress';
-import { STORAGE_KEYS } from './systems/Progress';
-import { applySound, loadSettings, SETTINGS_KEY } from './systems/Settings';
+import { SAVE_KEY, STORAGE_KEYS } from './systems/Progress';
+import { applySound, initBigNumNotice, loadSettings, SETTINGS_KEY } from './systems/Settings';
 import { installTextFit, installTextTranslation, setLang } from './i18n';
 import { installDeepLinks } from './systems/DeepLink';
 import { initAds } from './systems/Ads';
@@ -50,6 +50,7 @@ async function boot(): Promise<void> {
   await initPlatform([...STORAGE_KEYS, SETTINGS_KEY, ACCOUNT_KEY, CLOUD_KEY, ONBOARD_KEY, REMOTE_KEY]);
   // 1.1.3 원격 설정(신규 드래곤 패스 종료일 늦추기): 지난 값을 바로 적용하고 새 값은 뒤에서 받음(기다리지 않음, 실패해도 시작)
   initRemoteConfig();
+  initBigNumNotice(SAVE_KEY); // 1.1.3 숫자 ×10 안내: 진행 저장을 만들기 전에 기존 이용자인지 판단
   void refreshRemoteConfig();
   initOnboarding(PLATFORM); // 1.1.3 첫 실행(언어·로그인 화면)은 저장을 읽은 직후, 다른 것이 저장을 만들기 전에 판단
   void initAds(devMode()); // 보상형 광고(부활·루비) — 기다리지 않는다(광고 준비가 늦어도 게임은 바로 시작)

@@ -12,6 +12,7 @@ import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { RUNE_RULES, RUNE_STAT, RUNES, runeText, runeUpgradeCost } from '../data/runes';
 import type { SpecialId } from '../data/specials';
+import { labGain } from '../systems/Loadout';
 
 type Tab = 'stats' | 'runes';
 
@@ -97,6 +98,12 @@ export class LabScene extends Phaser.Scene {
       box.add(text(this, -262, 0, def.icon, 54).setOrigin(0.5));
       box.add(text(this, -192, -44, def.name, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
       box.add(text(this, -192, -4, `Lv.${lv} / ${def.maxLevel}`, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
+      // 1.1.3 표기 ×10: 다음 레벨이 실제로 올려 주는 양(출격 드래곤 기준). 공격력·HP만, 비행·흡수는 %만
+      if (!max && (type === 'attack' || type === 'hp')) {
+        const g = labGain(p, type);
+        const v = type === 'attack' ? g.attack : g.hp;
+        if (v > 0) box.add(text(this, 0, -4, type === 'attack' ? `공격력 +${v.toLocaleString('en-US')}` : `HP +${v.toLocaleString('en-US')}`, 18, COLOR.ok, true, true).setOrigin(0, 0.5));
+      }
       box.add(text(this, -192, 34, max ? `${def.effect} ${pct(lv)} (최대)` : `${def.effect} ${pct(lv)} → ${pct(lv + 1)}`, 18, COLOR.textSub, true).setOrigin(0, 0.5));
       // 진행 막대(최대 레벨 기준)
       box.add(progressBar(this, -192 + 125, 56, 250, 14, lv / def.maxLevel, COLOR.gold).root); // 1.1.0 그림 막대

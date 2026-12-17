@@ -1,6 +1,7 @@
-import { buildRunStats } from '../data/progression';
+import { buildRunStats, type UpgradeType } from '../data/progression';
 import { DRAGONS, type DragonId } from '../data/dragons';
-import { equipBonus, equipDef, equipValue, itemValues, SLOTS } from '../data/equipment';
+import { equipBonus, equipDef, equipValue, itemValues, SLOTS, type Slot } from '../data/equipment';
+import { shownValue } from '../data/shown';
 import { SPECIAL_IDS } from '../data/specials';
 import { RUNE_RULES, runeEffects } from '../data/runes';
 import { combatPower, CP_RULES } from '../data/power';
@@ -102,3 +103,29 @@ export function loadout(p: PlayerProgress, dragonId: DragonId = p.selectedDragon
   };
 }
 export type Loadout = ReturnType<typeof loadout>;
+
+/**
+ * 1.1.3 표기 ×10: 장비 하나가 실제로 올려 주는 공격력·HP·전투력(화면 숫자 기준 = 낀 뒤 표시 − 뺀 뒤 표시).
+ * 그 부위를 비웠을 때와 이 장비를 꼈을 때의 출격 값을 비교한다(장비 화면 "공격력 +5").
+ */
+export function itemGain(p: PlayerProgress, dragonId: DragonId, slot: Slot, uid: string): { attack: number; hp: number; cp: number } {
+  const withSlot = (v: string | null): PlayerProgress => ({ ...p, equipment: { ...p.equipment, equipped: { ...p.equipment.equipped, [slot]: v } } });
+  const a = loadout(withSlot(null), dragonId);
+  const b = loadout(withSlot(uid), dragonId);
+  return {
+    attack: shownValue(b.stats.attack) - shownValue(a.stats.attack),
+    hp: shownValue(b.stats.maxHp) - shownValue(a.stats.maxHp),
+    cp: shownValue(b.cp) - shownValue(a.cp),
+  };
+}
+
+/** 1.1.3 표기 ×10: 연구소 한 레벨이 실제로 올려 주는 양(화면 숫자 기준) */
+export function labGain(p: PlayerProgress, type: UpgradeType, dragonId: DragonId = p.selectedDragonId): { attack: number; hp: number; cp: number } {
+  const a = loadout(p, dragonId);
+  const b = loadout({ ...p, upgrades: { ...p.upgrades, [type]: p.upgrades[type] + 1 } }, dragonId);
+  return {
+    attack: shownValue(b.stats.attack) - shownValue(a.stats.attack),
+    hp: shownValue(b.stats.maxHp) - shownValue(a.stats.maxHp),
+    cp: shownValue(b.cp) - shownValue(a.cp),
+  };
+}

@@ -4,7 +4,7 @@
  * - 첫 진입 팝업(출석·신규 드래곤 패스·레벨 축하 권유)은 하루(한국 시간)에 하나만
  * - 해금·보상 축하(난이도 해금·룬 상자 선물·던전 해금)는 그 일이 생겼을 때 알려야 해서 하루 제한 없이 한 번에 하나씩
  */
-export type LobbyPopup = 'unlock' | 'runeGift' | 'dungeon' | 'levelPromo' | 'ndPass' | 'attendance';
+export type LobbyPopup = 'unlock' | 'bigNum' | 'runeGift' | 'dungeon' | 'levelPromo' | 'ndPass' | 'attendance';
 
 /** 하루 하나 제한을 받는 첫 진입 팝업 */
 export const DAILY_POPUPS: readonly LobbyPopup[] = ['levelPromo', 'ndPass', 'attendance'];

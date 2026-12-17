@@ -17,6 +17,8 @@ import { capeKey, makeSkinTextures, skinIconKey, trailKey } from '../ui/skinArt'
 import { CASH_SHOP, purchases } from '../systems/Purchases';
 import { PLATFORM } from '../platform';
 import { devMode } from '../ui/widgets';
+import { shownPower } from '../data/shown';
+import { itemGain } from '../systems/Loadout';
 
 const PAGE = 10; // 보유 목록 한 쪽(5 × 2)
 
@@ -88,6 +90,11 @@ export class EquipScene extends Phaser.Scene {
   }
 
   private statText(it: EquipmentItem): string {
+    return this.statParts(it).join('');
+  }
+
+  /** 1.1.3: [첫 능력치 "공격력 +4%", 나머지 " · 흡혈 2%"] — 실제 오른 양 "+5"를 첫 능력치 바로 옆에 붙이려고 나눔 */
+  private statParts(it: EquipmentItem): [string, string] {
     const slot = equipDef(it.itemId)!.slot;
     const B = EQUIP_BASE[slot];
     const v = itemValues(it.itemId, it.rarity, it.level);
@@ -95,7 +102,7 @@ export class EquipScene extends Phaser.Scene {
     const extra = bonus > 0 ? ` · ${EQUIP_BONUS[slot].name} ${bonus}${EQUIP_BONUS[slot].unit}` : '';
     // 1.1.3 특화형: 붙는 능력치 한 줄(장비 카드)
     const sp = v.extra ? ` · ${EXTRA_STAT_LABEL[v.extra.stat]} +${v.extra.value}%` : '';
-    return `${B.a} +${v.a}${B.unitA}${B.b ? ` · ${B.b} ${v.b}${B.unitB}` : ''}${sp}${extra}`;
+    return [`${B.a} +${v.a}${B.unitA}`, `${B.b ? ` · ${B.b} ${v.b}${B.unitB}` : ''}${sp}${extra}`];
   }
 
   /** 등급 오라: 드래곤 뒤에서 천천히 돌며 숨 쉬는 빛 */
@@ -187,8 +194,8 @@ export class EquipScene extends Phaser.Scene {
     // 능력치 줄(장비·특수 스킬·연구소까지 들어간 실제 출격 값)
     const st = A(matPlate(this, 360, 624, 664, 64, 'stone')); // 1.1.0 돌 재질
     const stats: [string, string, string][] = [
-      ['ic-swords', '공격력', lo.stats.attack.toFixed(1)],
-      ['ic-heart', '최대 HP', `${Math.round(lo.stats.maxHp)}`],
+      ['ic-swords', '공격력', shownPower(lo.stats.attack)], // 1.1.3 표기 ×10
+      ['ic-heart', '최대 HP', shownPower(lo.stats.maxHp)],
       ['ic-shield', '피해 감소', `${Math.round((1 - lo.stats.damageTaken) * 100)}%`],
     ];
     stats.forEach(([ic, l, v], i) => {
@@ -258,7 +265,21 @@ export class EquipScene extends Phaser.Scene {
     const cost = EQUIP_RULES.upgradeCost(it.level);
     pl.add(text(this, -306, -58, `${equipDef(it.itemId)!.name}  ${RARITY_LABEL[it.rarity]} Lv.${it.level}/${EQUIP_RULES.maxLevel}`, TYPE.caption, RARITY_COLOR[it.rarity], true, true).setOrigin(0, 0.5));
     const nextLv = it.level < EQUIP_RULES.maxLevel ? `  →  Lv.${it.level + 1}: ${this.statText({ ...it, level: it.level + 1 })}` : '';
-    pl.add(text(this, -306, -24, `${this.statText(it)}${nextLv}`, 15, COLOR.text, true).setOrigin(0, 0.5));
+    // 1.1.3 표기 ×10(기획팀 점검표 2절): "공격력 +4%"는 그대로, 바로 옆에 지금 드래곤에게 실제로 오른 양 "+5"(초록). 공격력·HP가 없는 장비는 "전투력 +N"
+    const gain = itemGain(p, p.selectedDragonId, this.slot, it.uid);
+    const gv = gain.attack > 0 ? gain.attack : gain.hp > 0 ? gain.hp : 0;
+    const gainText = gv > 0 ? `+${gv.toLocaleString('en-US')}` : gain.cp > 0 ? `전투력 +${gain.cp.toLocaleString('en-US')}` : '';
+    const [first, rest] = this.statParts(it);
+    let x = -306;
+    const put = (str: string, color: number, gap = 0) => {
+      if (!str) return;
+      const t = text(this, x + gap, -24, str, 15, color, true, gap > 0).setOrigin(0, 0.5);
+      pl.add(t);
+      x += gap + t.displayWidth;
+    };
+    put(first, COLOR.text);
+    put(gainText, COLOR.ok, 8);
+    put(rest + nextLv, COLOR.text);
     const y = 1066;
     this.B(button(this, 112, y, 148, 66, eq ? '해제' : '장착', () => this.act(eq ? Progress.unequip(this.slot) : Progress.equip(it.uid)), { kind: 'growth', size: TYPE.caption }));
     const bUp = this.B(button(this, 276, y, 164, 66, it.level >= EQUIP_RULES.maxLevel ? '강화 MAX' : '강화', () => this.act(Progress.upgradeItem(it.uid), '강화!'), {

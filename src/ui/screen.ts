@@ -18,6 +18,7 @@ import { CASH_SHOP, onPayState, PAY_STATE, purchases, retryPay } from '../system
 import { PLATFORM } from '../platform';
 import { navAlerts } from './alerts';
 import { fullH, offY } from './layout';
+import { shownPower } from '../data/shown';
 
 /**
  * 화면 배경 그림(2026-11-25 Higgsfield, `public/art/bg/scrbg-<화면>.webp` 720×1280): 단색 바탕 위에 깔고
@@ -108,7 +109,7 @@ export function screenFrame(scene: Phaser.Scene, opts: { title: string; nav: str
       portrait: `portrait-${d.id}`,
       level: accountLevel(p).level, // 계정 레벨(2026-11-23)
       royalFrame: p.ndPass.bahamut, // 바하무트 패스 프로필 테두리(1.0.5)
-      cp: loadout(p, d.id).cp.toLocaleString(),
+      cp: shownPower(loadout(p, d.id).cp), // 1.1.3 표기 ×10
       currencies: [
         // 2026-11-26 제작자: 행동력 + = 행동력 구매 창, 골드·루비 + = 상점의 그 칸으로(상점 안이면 그 칸으로 스크롤)
         { icon: 'ui-energy', value: '', onPlus: () => openStaminaShop(scene, () => draw()) },

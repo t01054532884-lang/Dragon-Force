@@ -16,6 +16,7 @@ import { plate } from '../ui/kit2';
 import { matPlate } from '../ui/material';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, tint, TYPE } from '../ui/theme';
+import { shownPower } from '../data/shown';
 
 /**
  * 드래곤 선택 · 도감 · 상세 · 육성 (6단계 v1.2).
@@ -179,13 +180,13 @@ export class DragonsScene extends Phaser.Scene {
     T(214, top + 90, `${'★'.repeat(o.stars)}${'☆'.repeat(GROWTH.maxStars - o.stars)}  영구 Lv.${o.level}/${GROWTH.maxLevel}${o.unlocked ? '' : ' (미보유)'}`, TYPE.tiny, COLOR.gold, true, true);
     // 능력치·전투력: 장비·특수 스킬까지 포함한 실제 출격 값(로비와 같은 계산)
     const lo = loadout(p, d.id);
-    // 1.1.0: 공격력·HP·속도 = 아이콘 3개 + 숫자
-    [['ic-swords', lo.stats.attack.toFixed(1)], ['ic-heart', String(Math.round(lo.stats.maxHp))], ['passive-wings', String(Math.round(lo.stats.speed))]].forEach(([ic, v], i) => {
+    // 1.1.0: 공격력·HP·속도 = 아이콘 3개 + 숫자 (1.1.3 공격력·HP는 표기 ×10, 속도는 그대로)
+    [['ic-swords', shownPower(lo.stats.attack)], ['ic-heart', shownPower(lo.stats.maxHp)], ['passive-wings', String(Math.round(lo.stats.speed))]].forEach(([ic, v], i) => {
       const x = 214 + i * 140;
       if (this.textures.exists(ic)) this.A(this.add.image(x + 14, top + 122, ic).setDisplaySize(30, 30));
       T(x + 34, top + 122, v, 18);
     });
-    T(214, top + 148, `전투력 ${lo.cp.toLocaleString()}`, TYPE.caption, COLOR.gold, true, true);
+    T(214, top + 148, `전투력 ${shownPower(lo.cp)}`, TYPE.caption, COLOR.gold, true, true);
 
     this.A(text(this, 46, top + 206, traitLine(d.id, o.stars), 16, COLOR.ok, true).setOrigin(0, 0).setWordWrapWidth(628).setAlign('left'));
     // 전용 스킬: 지금 단계와 다음 성장(영구 Lv.10·20·30)에서 무엇이 바뀌는지 숫자로(2026-11-21 기획서 5.2)

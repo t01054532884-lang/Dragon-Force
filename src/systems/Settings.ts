@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { PLATFORM, store } from '../platform';
+import { decideBigNum, type BigNumState } from '../data/bigNumNotice';
 
 // 설정(8단계 v2.0 10.3, 제작자 결정 2026-11-20: 첫 제출은 "소리 켜기/끄기"만 → 같은 날 효과음·배경 음악을 따로 켜고 끔).
 // 전투 일시정지 화면 맨 아래에서 효과음·배경 음악을 따로 바꿀 수 있다(제작자 요청 2026-11-20).
@@ -18,6 +19,8 @@ export interface Settings {
   ndPopHideUntil: number;
   /** 첫 진입 팝업(출석·패스 권유)을 띄운 날(한국 시간 'YYYY-MM-DD', 1.1.0 하루 하나) — 기기 저장 */
   dailyPopDay?: string;
+  /** 1.1.3 "숫자가 커졌어요" 첫 로비 안내: pending = 띄울 차례, done = 봤거나 새 설치(src/data/bigNumNotice.ts) — 기기 저장 */
+  bigNum?: BigNumState;
 }
 
 /** 저장된 값이 없을 때: 기기 언어가 한국어면 한국어, 아니면 영어(토스 앱은 한국 전용이라 한국어) */
@@ -58,10 +61,18 @@ function parseSettings(raw: string | null): Settings {
       lang: PLATFORM === 'toss' ? 'ko' : j.lang === 'en' || j.lang === 'ko' ? j.lang : deviceLang(),
       ndPopHideUntil: typeof j.ndPopHideUntil === 'number' && Number.isFinite(j.ndPopHideUntil) ? j.ndPopHideUntil : 0,
       ...(typeof j.dailyPopDay === 'string' ? { dailyPopDay: j.dailyPopDay } : {}),
+      ...(j.bigNum === 'pending' || j.bigNum === 'done' ? { bigNum: j.bigNum } : {}),
     };
   } catch {
     return { ...DEFAULTS, tips: [], lang: deviceLang(), ndPopHideUntil: 0 };
   }
+}
+
+/** 1.1.3 첫 실행 때 한 번: 진행 저장이 이미 있었으면(기존 이용자) 안내를 띄울 차례로, 없으면(새 설치) 띄우지 않음으로 정한다 */
+export function initBigNumNotice(saveKey: string): void {
+  const s = loadSettings();
+  if (s.bigNum) return;
+  saveSettings({ ...s, bigNum: decideBigNum(undefined, !!store.getItem(saveKey)) });
 }
 
 export function saveSettings(s: Settings): void {

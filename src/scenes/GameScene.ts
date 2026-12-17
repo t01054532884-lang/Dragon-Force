@@ -63,6 +63,7 @@ import { getLang } from '../i18n';
 import { capeKey, makeSkinTextures, trailKey } from '../ui/skinArt';
 import { skinDef } from '../data/skins';
 import { setBattleActive } from '../systems/Cloud';
+import { shownCeil, shownPower } from '../data/shown';
 
 /** 적 투사체(직선탄·추적 구체) */
 interface EnemyShot {
@@ -553,7 +554,7 @@ export class GameScene extends Phaser.Scene {
         const amount = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * pct);
         if (amount <= 0) return;
         this.hp += amount;
-        this.popText(this.player.x, this.player.y - 50, `+${amount.toFixed(1)}`, '#fff3c4');
+        this.popText(this.player.x, this.player.y - 50, `+${shownPower(amount)}`, '#fff3c4');
       },
     };
     this.basic = new BasicAttack(host, this.dragon.basic, this.basicTraits, built.perm);
@@ -1033,7 +1034,7 @@ export class GameScene extends Phaser.Scene {
     this.levelText.setText(`Lv.${this.level}`);
     const sh = this.shieldUntil - this.elapsed;
     this.shieldText.setText(sh > 0 ? `수호막 ${Math.ceil(sh / 1000)}초` : '');
-    if (hudSlow) this.hpText.setText(`${Math.max(0, Math.ceil(this.hp))} / ${Math.ceil(this.stats.maxHp)}`);
+    if (hudSlow) this.hpText.setText(`${shownCeil(this.hp)} / ${shownCeil(this.stats.maxHp)}`); // 1.1.3 표기 ×10
     const icons = (kinds: string[]) =>
       UPGRADES.filter((u) => kinds.includes(u.kind) && (this.upgradeLevels.get(u.id) ?? 0) > 0)
         .map((u) => `${u.icon}${this.upgradeLevels.get(u.id)}`)
@@ -2430,7 +2431,7 @@ export class GameScene extends Phaser.Scene {
       // 엘리트 처치 보상(한 번만): 대형 경험치 결정 + 최대 HP 12% 회복
       this.dropGem(enemy.x, enemy.y, enemy.def.xp);
       this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * REWARD.eliteHeal);
-      this.popText(this.player.x, this.player.y - 50, `+${Math.round(this.stats.maxHp * REWARD.eliteHeal)} HP`, '#3ddc84');
+      this.popText(this.player.x, this.player.y - 50, `+${shownPower(this.stats.maxHp * REWARD.eliteHeal)} HP`, '#3ddc84');
       playSfx(this, 'sfx-heal');
     } else if (enemy.rank === 'normal' && !enemy.def.noReward && !mini) {
       // 21+: 보스전 잡몹·잡몹 패턴 몹은 보석을 일부만(S2_EXTRA_GEM_CHANCE) — 압박은 늘리고 성장은 그대로
@@ -2769,7 +2770,7 @@ export class GameScene extends Phaser.Scene {
       // 연구소·용의 심장이 반영된 실제 최대 HP의 25%, 최대 HP는 넘지 않음
       const heal = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * ITEM_RULES.potionHeal);
       this.hp += heal;
-      at(`회복 +${Math.round(heal)}`);
+      at(`회복 +${shownPower(heal)}`);
       playSfx(this, 'sfx-heal');
     } else if (id === 'magnet') {
       for (const g of this.gems.getChildren()) g.setData({ pulled: true, magnet: true });
@@ -3334,7 +3335,7 @@ export class GameScene extends Phaser.Scene {
       const rec = recommendedCp(this.stage.id, this.difficulty);
       const short = lo.cp < rec;
       T(360, 360, short ? '전투력 부족 → 강화 필요' : '도전 가능', 22, short ? COLOR.gold : COLOR.ok);
-      T(360, 398, `권장 ${rec.toLocaleString()} · 현재 ${lo.cp.toLocaleString()}`, 18, COLOR.textSub);
+      T(360, 398, `권장 ${shownPower(rec)} · 현재 ${shownPower(lo.cp)}`, 18, COLOR.textSub);
     } else {
       const el = d.eliteSlots.map((st, i) => (st === 'killed' ? secTxt(d.record.eliteKillMs[i]) : st === 'absorbed' ? '흡수' : '—')).join(' · ');
       T(360, 360, '전투 기록', 20, COLOR.gold);
@@ -3447,7 +3448,7 @@ export class GameScene extends Phaser.Scene {
     // 이 단계 권장 전투력
     const cp = loadout(p, this.dragon.id).cp;
     const rec = recommendedCp(this.stage.id, this.difficulty);
-    out.push(`권장 전투력 ${rec.toLocaleString()} · 현재 ${cp.toLocaleString()} — ${cpVerdict(cp, rec).text}`);
+    out.push(`권장 전투력 ${shownPower(rec)} · 현재 ${shownPower(cp)} — ${cpVerdict(cp, rec).text}`);
     return out;
   }
 

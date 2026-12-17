@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BattleFx } from './BattleFx';
+import { shownValue } from '../data/shown';
 
 /**
  * 1.0.10 제작자: 맞힐 때마다 데미지 숫자, 치명타는 색·크기 다르게.
@@ -84,7 +85,7 @@ export class DamageNumbers {
       this.release(this.live.splice(i, 1)[0].t);
     }
     this.spawned++;
-    const n = Math.max(1, Math.round(amount));
+    const n = Math.max(1, shownValue(amount)); // 1.1.3 표기 ×10(공격력과 같은 단위)
     const t = this.pool.pop() ?? this.scene.add.bitmapText(0, 0, FONT, '').setOrigin(0.5).setDepth(50);
     t.setText(crit ? `★${n}` : `${n}`);
     const base = crit ? 1.2 : 0.8;
