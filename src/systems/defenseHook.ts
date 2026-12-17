@@ -20,4 +20,6 @@ export interface DefenseMode {
   onKill(e: Enemy): void;
   /** 포기(일시정지 창 나가기)·실패: 결과 정산·저장 없이 시험 결과 화면 */
   end(clear: boolean, reason?: string): void;
+  /** 레벨업 카드 창을 디펜스가 직접 띄우면 true(챕터 2: 세 마리 기본 공격 강화) */
+  levelUp?(reached: number): boolean;
 }

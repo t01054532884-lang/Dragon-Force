@@ -123,6 +123,8 @@ export class BasicAttack {
   private cache = new Map<number, BasicLevel>();
   /** 전용 액티브(아케인 마력 폭주)가 잠시 바꾸는 공격 주기 배율 */
   hasteMult = 1;
+  /** 챕터 2 디펜스 시험: 레벨업 강화를 쌓아 만든 레벨 데이터(있으면 Lv.1~7 표 대신 이것). 챕터 1은 안 씀 */
+  override: BasicLevel | null = null;
 
   constructor(
     private h: CombatHost,
@@ -143,6 +145,7 @@ export class BasicAttack {
 
   /** 전투 중 레벨(Lv.1~7) 데이터 + 영구 성장 */
   private get L(): BasicLevel {
+    if (this.override) return this.override;
     const lv = this.lv;
     let L = this.cache.get(lv);
     if (!L) {

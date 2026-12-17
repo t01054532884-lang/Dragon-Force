@@ -2573,6 +2573,7 @@ export class GameScene extends Phaser.Scene {
 
   private openChoice(): void {
     const reached = this.level - this.pendingLevelUps + 1;
+    if (this.defense?.levelUp?.(reached)) return; // 챕터 2 디펜스 시험: 세 마리 기본 공격 강화 카드(개발 빌드만)
     const choices = rollOffer({ levels: this.upgradeLevels, playerLevel: reached, basicEverOffered: this.basicEverOffered }, () => this.rng.frac());
     if (choices.some((u) => u.kind === 'basic')) this.basicEverOffered = true;
     this.showCards(`레벨 업! Lv.${reached}`, '', choices, false);

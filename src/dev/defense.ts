@@ -29,6 +29,7 @@ import { PALETTE } from '../fx/BattleFx';
 import { combatPower, recommendedCp } from '../data/power';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
+import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { playSfx } from '../systems/Sfx';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -36,14 +37,20 @@ type Any = any;
 
 /** 조정값(콘솔 __defenseTune으로 바꿔 보기) */
 export const DEF_TUNE = {
-  /** 적 체력 배율(요청서 defenseHpMult) */
+  /** [보충] 난이도 손잡이 3개: 적 체력 배율(defenseHpMult) */
   defenseHpMult: 1.0,
+  /** [보충] 적 수 배율(defenseCountMult): 웨이브 표의 수에 곱함(엘리트 제외) */
+  defenseCountMult: 1.5,
+  /** [보충] 방어선 피해 배율(defenseWallDmgMult): 접촉·원거리 탄 모두 */
+  defenseWallDmgMult: 2.0,
+  /** [변경 4] 필살기 버튼(대표님 12/18 확정: 없음 → 전술 카드로만, 보조 자동 필살기도 없음) */
+  ultButton: false,
   /** 보조 드래곤 피해 = 보조 공격력 × 0.4 */
   subDmg: 0.4,
   /** 보조 필살기 쿨타임 ×2 */
   subUltCd: 2,
-  /** 방어선 HP = 세 드래곤 최대 HP 합 × 2 */
-  lineHpMult: 2,
+  /** [보충] 방어선 HP = 세 드래곤 최대 HP 합 × 1(대표님 12/18 확정) */
+  lineHpMult: 1,
   /** 광폭화: 공격 간격 × 0.5(공속 2배), 5초 */
   berserkMs: 5000,
   berserkHaste: 0.5,
@@ -59,15 +66,30 @@ export const DEF_TUNE = {
   itemMax: 3,
 };
 
-const STAGE_IDS = [21, 22, 23, 24];
+/** 그림을 읽을 단계(21~24 잡몹·앞을 막는 적·원거리 + 26 양탄자 주술사) */
+const STAGE_IDS = [21, 22, 23, 24, 26];
 /** 장면은 24단계로 연다(쉬움 체력·피해 배율 = 범위 중 가장 높은 값) */
 const SCENE_STAGE = 24;
-const WAVES = [
-  { n: 30 },
-  { n: 45 },
-  { n: 50, rush: 2 },
-  { n: 80, burst: true },
-  { n: 60, elite: true },
+/**
+ * [보충] 웨이브(요청서 3-3) — 새 적 없음, 21~26단계 기존 적 그대로(행동·수치·그림), 목표만 방어선.
+ * n = 적 수 배율 곱하기 전. role: chase 잡몹 · rush 돌진 묶음 · tank 앞줄 · ranged 뒷줄 · charge 돌진형 · mage 마법
+ */
+type Role = 'chase' | 'rush' | 'tank' | 'ranged' | 'charge' | 'mage';
+interface Group { role: Role; n: number; at?: number[]; burst?: boolean }
+const ROLE_KINDS: Record<Role, EnemyKind[]> = {
+  chase: ['drift_jelly', 'volt_eel', 'coral_lump', 'storm_gull'] as EnemyKind[],
+  rush: ['drift_jelly', 'storm_gull'] as EnemyKind[], // 요청서 "돌진: 떠돌이 해파리·폭풍 갈매기" — 지금 행동은 chase라 돌진 떼(SWARM.rush 속도)로 보냄
+  tank: ['barnacle_golem', 'rod_soldier'] as EnemyKind[],
+  ranged: ['harpoon_pirate', 'spray_spirit'] as EnemyKind[],
+  charge: ['lantern_angler'] as EnemyKind[],
+  mage: ['carpet_shaman'] as EnemyKind[],
+};
+const WAVES: { groups: Group[]; elite?: boolean }[] = [
+  { groups: [{ role: 'chase', n: 30 }] },
+  { groups: [{ role: 'chase', n: 35 }, { role: 'rush', n: 10, at: [8000, 18000] }] },
+  { groups: [{ role: 'tank', n: 6, at: [3000, 15000] }, { role: 'ranged', n: 6, at: [4500, 16500] }, { role: 'chase', n: 30 }] },
+  { groups: [{ role: 'chase', n: 80, burst: true }, { role: 'charge', n: 6, at: [9000, 19000] }, { role: 'mage', n: 2, at: [5000, 17000] }] },
+  { groups: [{ role: 'chase', n: 40 }, { role: 'tank', n: 4, at: [4000] }, { role: 'ranged', n: 4, at: [5500] }], elite: true },
 ];
 const LINE_Y = 0.8; // 화면 아래에서 20% 위
 const SUB_X = [0.2, 0.8];
@@ -108,6 +130,14 @@ export interface DefenseResult {
   powerK: number;
   depth: boolean;
   cards: CardBar['log'];
+  /** 남은 방어선 % */
+  linePct: number;
+  /** 방어선 피해 출처(원거리 비중 %) */
+  wall: { contact: number; ranged: number; elite: number; rangedPct: number };
+  ult: number;
+  levelUps: LevelUps['log'];
+  build: ReturnType<LevelUps['summary']>;
+  tune: Record<string, number | boolean>;
   minFps?: number;
 }
 
@@ -121,10 +151,14 @@ export class Defense implements DefenseMode, CardOwner {
   private depth: Depth | null = null;
   cards!: CardBar;
   private berserkLeft = 0;
+  private ultUsed = 0;
   private wave = 0;
   private waveT = 0;
   private spawned = 0;
-  private queue: { at: number; kind: EnemyKind; x: number; rush?: boolean; elite?: boolean }[] = [];
+  private queue: { at: number; kind: EnemyKind | '__warn__'; x: number; rush?: boolean; elite?: boolean }[] = [];
+  /** 방어선이 받은 피해(출처별, 배율 곱한 뒤) */
+  readonly wallLog = { contact: 0, ranged: 0, elite: 0 };
+  lv!: LevelUps;
   private lineHp = 0;
   private lineMax = 0;
   private leaked = 0;
@@ -233,6 +267,11 @@ export class Defense implements DefenseMode, CardOwner {
       this.depth.setup(this.view.x);
     }
     this.makeUi();
+    const ultCard = DEF_CARDS.find((c) => c.id === 'ult');
+    if (ultCard) ultCard.icon = `sig-${this.opts.ids[0]}`;
+    // [변경 4] 레벨업 카드 = 세 마리 기본 공격 강화
+    this.lv = new LevelUps(s, [{ id: this.opts.ids[0], ba: s.basic }, ...this.subs.map((b) => ({ id: b.id, ba: b.basic }))]);
+    if (!DEF_TUNE.ultButton) for (const o of [s.sigBtn, s.sigGlow, s.sigIcon, s.sigText]) o?.setVisible(false).disableInteractive?.();
     this.startWave(0);
     // 모래시계 얼음빛: 적이 자기 갱신(맞은 빛 등)에서 색을 되돌리므로 그 뒤(postupdate)에 칠함 + 2.5D 원근·그림자·정렬·탄 높이
     const post = () => {
@@ -353,27 +392,42 @@ export class Defense implements DefenseMode, CardOwner {
     const w = WAVES[i];
     const rnd = () => s.rng.frac() as number;
     const x = () => this.view.x + 40 + rnd() * (this.view.width - 80);
-    const kind = () => this.kinds[Math.floor(rnd() * this.kinds.length)];
+    const pick = (role: Role) => ROLE_KINDS[role][Math.floor(rnd() * ROLE_KINDS[role].length)];
+    const cnt = (n: number) => Math.max(1, Math.round(n * DEF_TUNE.defenseCountMult));
     const q: typeof this.queue = [];
-    if (w.burst) {
-      s.banner('대량 습격!', '#ff8a65');
-      playSfx(s, 'sfx-warn');
-      for (let k = 0; k < w.n; k++) q.push({ at: 1500 + (k / w.n) * 1500, kind: kind(), x: x() });
-    } else {
-      s.banner(`${i + 1}웨이브`, '#ffd54f');
-      const span = DEF_TUNE.waveMs * 0.85;
-      for (let k = 0; k < w.n; k++) q.push({ at: (k / w.n) * span + rnd() * 300, kind: kind(), x: x() });
+    const span = DEF_TUNE.waveMs * 0.85;
+    for (const g of w.groups) {
+      const n = cnt(g.n);
+      if (g.role === 'chase') {
+        if (g.burst) {
+          s.banner('대량 습격!', '#ff8a65');
+          playSfx(s, 'sfx-warn');
+          for (let k = 0; k < n; k++) q.push({ at: 1500 + (k / n) * 1500, kind: pick('chase'), x: x() });
+        } else for (let k = 0; k < n; k++) q.push({ at: (k / n) * span + rnd() * 300, kind: pick('chase'), x: x() });
+        continue;
+      }
+      const at = g.at ?? [span / 2];
+      const per = Math.ceil(n / at.length);
+      at.forEach((t, bi) => {
+        const m = Math.min(per, n - bi * per);
+        if (m <= 0) return;
+        if (g.role === 'rush') {
+          // 돌진 떼: 붉은 띠 경고 → 한 줄로 빠르게(지금 판의 돌진 떼 규칙)
+          const cx = x();
+          q.push({ at: t - SWARM.rush.warnMs, kind: '__warn__', x: cx });
+          for (let k = 0; k < m; k++) q.push({ at: t, kind: pick('rush'), x: cx + (k - (m - 1) / 2) * 34, rush: true });
+        } else if (g.role === 'tank' || g.role === 'ranged') {
+          // 앞을 막는 적은 가로 한 줄(앞), 원거리는 1.5초 뒤 같은 자리 뒤에서
+          for (let k = 0; k < m; k++) q.push({ at: t, kind: pick(g.role), x: this.view.x + 90 + (k + 0.5) * ((this.view.width - 180) / m) });
+        } else {
+          for (let k = 0; k < m; k++) q.push({ at: t + k * 250, kind: pick(g.role), x: x() });
+        }
+      });
     }
-    for (let r = 0; r < (w.rush ?? 0); r++) {
-      const at = 8000 + r * 10000;
-      const fast = this.kinds.slice().sort((a, b) => (ENEMIES[b]?.speed ?? 0) - (ENEMIES[a]?.speed ?? 0))[0];
-      const cx = x();
-      q.push({ at: at - SWARM.rush.warnMs, kind: '__warn__', x: cx });
-      const n = 5 + Math.floor(rnd() * 4);
-      for (let k = 0; k < n; k++) q.push({ at, kind: fast, x: cx + (k - (n - 1) / 2) * 34, rush: true });
-    }
+    if (i > 0 && !w.groups.some((g) => g.burst)) s.banner(`${i + 1}웨이브`, '#ffd54f');
+    else if (i === 0) s.banner('1웨이브', '#ffd54f');
     if (w.elite) q.push({ at: 2000, kind: STAGES.find((x2) => x2.id === SCENE_STAGE)!.eliteSpawns[1].eliteId, x: this.view.centerX, elite: true });
-    q.sort((a, b) => a.at - b.at);
+    q.sort((a2, b2) => a2.at - b2.at);
     this.queue = q;
   }
 
@@ -394,7 +448,7 @@ export class Defense implements DefenseMode, CardOwner {
         this.rushWarn(q.x);
         continue;
       }
-      this.spawn(q);
+      this.spawn(q as { kind: EnemyKind; x: number; rush?: boolean; elite?: boolean });
     }
     // 웨이브 넘기기(약 30초마다 이어서)
     if (this.wave < 4 && this.waveT >= DEF_TUNE.waveMs) {
@@ -405,6 +459,10 @@ export class Defense implements DefenseMode, CardOwner {
     if (this.berserkLeft > 0 && (this.berserkLeft -= delta) <= 0) this.setHaste(1);
     this.cards.update(delta, delta / (s.timeScale || 1));
     if (this.ended || s.mode !== 'play') return;
+    this.shotsToWall();
+    if (this.ended) return;
+    // 필살기 버튼 없음: 카드로 쓴 순간 말고는 늘 쿨타임(버튼·스페이스·자동 모두 막음)
+    if (!DEF_TUNE.ultButton && s.signature && (s.signature as Any).cd < 1e11) (s.signature as Any).cd = 1e12;
     // 방어선 닿음
     const hitY = this.lineY;
     for (const e of [...(s.enemies.getChildren() as Enemy[])]) {
@@ -437,8 +495,10 @@ export class Defense implements DefenseMode, CardOwner {
     // 보조 드래곤
     for (const b of this.subs) {
       b.basic.update(delta);
-      b.sig.update(delta);
-      if (b.sig.ready && this.visible() >= 15) b.sig.cast();
+      if (DEF_TUNE.ultButton) {
+        b.sig.update(delta);
+        if (b.sig.ready && this.visible() >= 15) b.sig.cast();
+      }
     }
     this.drawUi();
   }
@@ -478,19 +538,48 @@ export class Defense implements DefenseMode, CardOwner {
     s.tweens.add({ targets: warn, alpha: { from: 0.2, to: 1 }, duration: 150, yoyo: true, repeat: 1, onComplete: () => warn.destroy() });
   }
 
+  /**
+   * [보충] 목표만 드래곤 → 방어선(공격 방식·수치는 그대로):
+   * 원거리·마법(keep 거리 유지)은 바로 아래 방어선 점을 목표로 → keep(5m)에서 멈춰 방어선을 쏨.
+   * 돌진형(charge)·엘리트는 방어선 점, 잡몹·앞을 막는 적은 바로 아래로 쭉.
+   */
   target(e: Enemy, _def: Phaser.Math.Vector2): Phaser.Math.Vector2 {
-    // 바로 아래로(멀리 둬서 원거리 몹도 거리 유지 없이 내려옴)
+    const b = e.def.behavior as string;
+    // 원거리는 목표와 거리가 keep + 80 안이면 멈춤(Enemy.step) → 목표를 방어선 80px 아래에 둬서 방어선 위 keep(5m)에서 멈추게
+    if (b === 'ranged' || b === 'summoner') return this.tgt.set(e.x, this.lineY + 80);
+    if (e.def.rank !== 'normal') return this.tgt.set(e.x, this.lineY);
+    if (b === 'charger' || b === 'charge') return this.tgt.set(e.x, this.lineY + 200);
     return this.tgt.set(e.x, e.y + 2000);
   }
 
-  private damageLine(e: Enemy): void {
+  /** 원거리 적 탄: 드래곤 줄을 지나 방어선에 닿으면 방어선 피해(탄 피해 × 방어선 피해 배율) */
+  private shotsToWall(): void {
     const s = this.s;
-    const dmg = (e.def.contactDamage ?? 8) * (e.damageMult ?? 1);
+    const ys = this.lineY - 6;
+    if (!s.enemyShots?.length) return;
+    s.enemyShots = (s.enemyShots as Any[]).filter((sh) => {
+      if (sh.img.y < ys) return true;
+      const dmg = sh.damage * (sh.src ? sh.src.damageMult : 1) * DEF_TUNE.defenseWallDmgMult;
+      this.hurtWall(dmg, 'ranged', sh.img.x);
+      s.fx.burst(sh.img.x, this.lineY, [0xffffff, 0x9be7ff], 4, 20, 8);
+      sh.img.destroy();
+      return !this.ended && false;
+    });
+  }
+
+  private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite', x: number): void {
+    const s = this.s;
     this.lineHp -= dmg;
-    s.dmgNums?.add?.(e.x, this.lineY - 16, dmg, false);
-    this.depth?.debris(e.x, this.lineY - 10);
-    s.cameras.main.shake(80, 0.002);
+    this.wallLog[kind] += dmg;
+    s.dmgNums?.add?.(x, this.lineY - 16, dmg, false);
+    this.depth?.debris(x, this.lineY - 10);
+    if (kind !== 'ranged') s.cameras.main.shake(80, 0.002);
     if (this.lineHp <= 0) this.end(false, 'line');
+  }
+
+  private damageLine(e: Enemy): void {
+    const dmg = (e.def.contactDamage ?? 8) * (e.damageMult ?? 1) * DEF_TUNE.defenseWallDmgMult;
+    this.hurtWall(dmg, e.def.rank === 'normal' ? 'contact' : 'elite', e.x);
   }
 
   onKill(e: Enemy): void {
@@ -499,9 +588,22 @@ export class Defense implements DefenseMode, CardOwner {
     if (e === this.elite && !this.ended) this.s.time.delayedCall(400, () => this.end(true));
   }
 
+  levelUp(reached: number): boolean {
+    if (this.ended) return false;
+    this.lv.open(reached);
+    return true;
+  }
+
   // ───────── 전술 카드 효과 ─────────
   applyCard(c: CardDef, x?: number, y?: number): void {
     const s = this.s as Phaser.Scene & Any;
+    if (c.id === 'ult') {
+      // [변경 4] 메인 드래곤의 지금 필살기 1번(컷신 포함, 버튼과 같은 길)
+      (s.signature as Any).cd = 0;
+      s.castSignature();
+      this.ultUsed++;
+      return;
+    }
     this.cardPop(c.icon);
     if (c.id === 'berserk') {
       this.berserkLeft = DEF_TUNE.berserkMs;
@@ -600,6 +702,12 @@ export class Defense implements DefenseMode, CardOwner {
       powerK: +this.powerK.toFixed(3),
       depth: this.depthOn,
       cards: this.cards.log,
+      linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
+      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10 },
+      ult: this.ultUsed,
+      levelUps: this.lv.log,
+      build: this.lv.summary(),
+      tune: { count: DEF_TUNE.defenseCountMult, wallDmg: DEF_TUNE.defenseWallDmgMult, hp: DEF_TUNE.defenseHpMult, line: DEF_TUNE.lineHpMult, shotCap: LEVEL_RULES.shotCap, ultButton: DEF_TUNE.ultButton },
     };
   }
 
@@ -609,6 +717,7 @@ export class Defense implements DefenseMode, CardOwner {
     const s = this.s;
     const r = this.result(clear, reason);
     this.cards.destroy();
+    this.lv?.destroy();
     if (s.timeScale !== 1) this.setAimSlow(false);
     s.mode = 'result';
     s.physics.pause();
@@ -625,7 +734,7 @@ export class Defense implements DefenseMode, CardOwner {
     const top = H / 2 - 360;
     add(ktext(s, 360, top, r.clear ? '방어 성공!' : '방어선이 무너졌어요', 46, r.clear ? COLOR.gold : 0xff8a80, true, true).setOrigin(0.5));
     add(ktext(s, 360, top + 70, `${r.wave}웨이브  ${r.sec}초  처치 ${r.kills}`, TYPE.body, COLOR.text, true, true).setOrigin(0.5));
-    add(ktext(s, 360, top + 112, `방어선 ${shownValue(Math.max(0, this.lineHp)).toLocaleString()} / ${shownValue(this.lineMax).toLocaleString()}`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
+    add(ktext(s, 360, top + 112, `방어선 ${r.linePct}% 남음  원거리 피해 ${r.wall.rangedPct}%`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
     add(ktext(s, 360, top + 170, '드래곤별 피해 비중', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
     r.share.forEach((d, i) => {
       const y = top + 230 + i * 74;
@@ -749,6 +858,7 @@ function botCards(d: Defense): void {
     if (id === 'firestrike') return d.densest().n >= 10;
     if (id === 'berserk') return d.visible() >= 25 || ((d as Any).elite?.active ?? false);
     if (id === 'healcrystal') return (d as Any).lineHp < (d as Any).lineMax * 0.7;
+    if (id === 'ult') return d.visible() >= 20 || ((d as Any).elite?.active ?? false);
     return false;
   };
   const all: (number | 'wait')[] = [...c.hand.map((_, i) => i), ...(c.wait ? ['wait' as const] : [])];
@@ -781,7 +891,15 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
       const frames: number[] = [];
       const chunk = () => {
         for (let i = 0; i < 600 && !res; i++) {
-          if (s.mode === 'choose') {
+          if (s.mode === 'choose' && d.lv?.current) {
+            // 레벨업(디펜스): 발사 수 > 고유 > 공속 > 피해 > 나머지, 패시브는 마지막
+            const pr: Record<string, number> = { shots: 9, 'red-blast': 8, 'yellow-chain': 8, 'bahamut-breath': 8, interval: 7, damage: 6, split: 5, pierce: 5, range: 4 };
+            const sc = (o: Any) => (o.kind === 'basic' ? pr[o.up.id] ?? 3 : 1);
+            const ch = d.lv.current;
+            const best = Math.max(...ch.map(sc));
+            d.lv.pick(ch.findIndex((o) => sc(o) === best));
+          }
+          if (s.mode === 'choose' && !d.lv?.current) {
             const ch = s.currentChoices as Any[];
             const sc = (u: Any) => (u.kind === 'evolve' ? 6 : u.kind === 'basic' ? 5 : u.kind === 'active' ? 4 : u.kind === 'passive' ? 1.5 : 0);
             const best = Math.max(...ch.map(sc));
@@ -796,7 +914,7 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
             const dx = low ? low.x - s.player.x : 0;
             s.stickVec.set(Math.abs(dx) < 20 ? 0 : Math.sign(dx), 0);
             if (o.items !== false) botCards(d);
-            if (s.signature?.ready && d.visible() >= 12) s.castSignature?.();
+
           }
           if (res) break;
           const t0 = performance.now();
@@ -826,6 +944,8 @@ export function installDefense(game: Phaser.Game): void {
   w.__defenseTune = DEF_TUNE;
   w.__defenseCards = DEF_CARDS;
   w.__cardRules = CARD_RULES;
+  w.__levelRules = LEVEL_RULES;
+  w.__shapeTable = shapeTable;
   w.defenseRun = (o: Parameters<typeof botRun>[1]) => botRun(game, o);
   w.defenseStart = (ids: [DragonId, DragonId, DragonId], extra: Partial<DefenseOpts> = {}) => startDefense(game, ids, extra);
   w.__defense = () => (game.scene.getScene('game') as Any)?.defense ?? null;
