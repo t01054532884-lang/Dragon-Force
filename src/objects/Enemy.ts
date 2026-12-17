@@ -196,6 +196,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   nearAng: number | null = null;
   private poseT = 0;
   private poseScaled = false;
+  /** 챕터 2 디펜스 2.5D 원근 배율(그림 층만, 기본 1 — 챕터 1은 안 씀) */
+  viewScale = 1;
   /** 패턴 예고(hold) 진행도 0~1 — 예고 중이 아니면 −1 */
   get windup(): number {
     const m = this.queue[0];
@@ -231,10 +233,11 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
       dy -= Math.sin(this.nearAng) * 3;
     }
     s.setPosition(this.x + dx, this.y + dy).setFlipX(this.faceLeft).setAlpha(this.alpha);
-    if (k !== 1 || this.poseScaled) {
+    const kv = k * this.viewScale;
+    if (kv !== 1 || this.poseScaled) {
       const bs = s.getData('bs') as number | undefined;
-      if (bs) s.setScale(bs * k);
-      this.poseScaled = k !== 1;
+      if (bs) s.setScale(bs * kv);
+      this.poseScaled = kv !== 1;
     }
     s.setTint(this.tintTopLeft);
     this.aura?.setPosition(this.x, this.y + this.def.radius * 0.75);

@@ -27,6 +27,8 @@ import { button as kbutton, text as ktext } from '../ui/kit';
 import { COLOR, TYPE } from '../ui/theme';
 import { PALETTE } from '../fx/BattleFx';
 import { combatPower, recommendedCp } from '../data/power';
+import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
+import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { playSfx } from '../systems/Sfx';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,6 +44,11 @@ export const DEF_TUNE = {
   subUltCd: 2,
   /** 방어선 HP = 세 드래곤 최대 HP 합 × 2 */
   lineHpMult: 2,
+  /** 광폭화: 공격 간격 × 0.5(공속 2배), 5초 */
+  berserkMs: 5000,
+  berserkHaste: 0.5,
+  /** 회복의 수정: 방어선 최대 HP의 15% */
+  healPct: 0.15,
   /** 엘리트가 붙어 있으면 2초마다 접촉 피해 */
   eliteTickMs: 2000,
   waveMs: 30_000,
@@ -57,9 +64,9 @@ const STAGE_IDS = [21, 22, 23, 24];
 const SCENE_STAGE = 24;
 const WAVES = [
   { n: 30 },
-  { n: 45, reward: 'hourglass' as const },
-  { n: 50, rush: 2, reward: 'bomb' as const },
-  { n: 80, burst: true, reward: 'hourglass' as const },
+  { n: 45 },
+  { n: 50, rush: 2 },
+  { n: 80, burst: true },
   { n: 60, elite: true },
 ];
 const LINE_Y = 0.8; // 화면 아래에서 20% 위
@@ -82,6 +89,8 @@ export interface DefenseOpts {
   powerK?: number;
   /** 메인 전투력을 이 값에 맞춤(같은 배율을 보조에도). 'rec' = 24단계 쉬움 권장 전투력 */
   cp?: number | 'rec';
+  /** 2.5D 깊이감(기본: 주소 ?flat=1·?depth=0이 아니면 켬) */
+  depth?: boolean;
 }
 
 export interface DefenseResult {
@@ -97,16 +106,21 @@ export interface DefenseResult {
   bombDmg: number;
   level: number;
   powerK: number;
-  items: { hourglassUsed: number; bombUsed: number };
+  depth: boolean;
+  cards: CardBar['log'];
   minFps?: number;
 }
 
-export class Defense implements DefenseMode {
-  private s!: Any;
+export class Defense implements DefenseMode, CardOwner {
+  s!: Any;
   private subs: Sub[] = [];
   private laneY = 0;
-  private lineY = 0;
-  private view = new Phaser.Geom.Rectangle();
+  lineY = 0;
+  readonly view = new Phaser.Geom.Rectangle();
+  readonly depthOn: boolean;
+  private depth: Depth | null = null;
+  cards!: CardBar;
+  private berserkLeft = 0;
   private wave = 0;
   private waveT = 0;
   private spawned = 0;
@@ -118,10 +132,7 @@ export class Defense implements DefenseMode {
   private baseSpeed = new WeakMap<Enemy, number>();
   private elite: Enemy | null = null;
   private eliteSpawned = false;
-  private items = { hourglass: 0, bomb: 1 };
-  private used = { hourglass: 0, bomb: 0 };
   private slowLeft = 0;
-  private arming = false;
   private ended = false;
   private extraArt: string[] = [];
   private ui: Any = {};
@@ -132,7 +143,9 @@ export class Defense implements DefenseMode {
   private dmgMult = 1;
   private readonly tgt = new Phaser.Math.Vector2();
 
-  constructor(readonly opts: DefenseOpts) {}
+  constructor(readonly opts: DefenseOpts) {
+    this.depthOn = opts.depth ?? depthFromUrl();
+  }
 
   arenaR(): number {
     return 1300;
@@ -145,6 +158,14 @@ export class Defense implements DefenseMode {
     for (const k of ['passive-clock', 'skill-meteor', 'fx-fire-ground', 'ui-bar-frame', 'ui-bar-fill']) keys.add(k);
     this.extraArt = [...keys].filter((k) => ART_FILES[k] && !scene.textures.exists(k));
     preloadKeys(scene, [...keys]);
+    // 2팀 챕터 2 그림(public/art/ch2): 카드 칸·아이콘·정보 창·조준 + 깊이감(배경·성벽·그림자)
+    const ch2: Record<string, string> = Object.fromEntries(ALL_CARD_ART.map((k) => [k, `art/ch2/${k}.webp`]));
+    if (this.depthOn) Object.assign(ch2, DEPTH_ART);
+    for (const [k, file] of Object.entries(ch2)) {
+      if (scene.textures.exists(k)) continue;
+      scene.load.image(k, file);
+      this.extraArt.push(k);
+    }
   }
 
   setup(scene: Phaser.Scene): void {
@@ -201,16 +222,29 @@ export class Defense implements DefenseMode {
     }
     s.waveText?.setVisible(false);
     s.timeText?.setVisible(false);
+    // 조작 안내(화면을 드래그해서 이동해요)가 성벽 위 드래곤을 가려서 디펜스에선 바로 닫음
+    // (hideMoveTip은 안내 본 것으로 저장하므로 안 쓰고 직접 지움 — 디펜스는 저장 없음)
+    if (s.moveTip?.length) {
+      for (const o of s.moveTip) o.destroy();
+      s.moveTip = [];
+    }
+    if (this.depthOn) {
+      this.depth = new Depth(s, this.view.y, this.lineY, this.laneY);
+      this.depth.setup(this.view.x);
+    }
     this.makeUi();
     this.startWave(0);
-    // 모래시계 얼음빛: 적이 자기 갱신(맞은 빛 등)에서 색을 되돌리므로 그 뒤(postupdate)에 칠함
-    const tint = () => {
-      if (this.slowLeft <= 0) return;
-      for (const e of s.enemies.getChildren() as Enemy[]) if (e.active) e.setTint(0x9be7ff);
+    // 모래시계 얼음빛: 적이 자기 갱신(맞은 빛 등)에서 색을 되돌리므로 그 뒤(postupdate)에 칠함 + 2.5D 원근·그림자·정렬·탄 높이
+    const post = () => {
+      if (this.slowLeft > 0) for (const e of s.enemies.getChildren() as Enemy[]) if (e.active) e.setTint(0x9be7ff);
+      this.depth?.post([s.skin, ...this.subs.map((b) => b.img)], [s.basic, ...this.subs.map((b) => b.basic)]);
     };
-    scene.events.on('postupdate', tint);
+    const pre = () => this.depth?.pre();
+    scene.events.on('postupdate', post);
+    scene.events.on('preupdate', pre);
     scene.events.once('shutdown', () => {
-      scene.events.off('postupdate', tint);
+      scene.events.off('postupdate', post);
+      scene.events.off('preupdate', pre);
       this.release();
     });
   }
@@ -274,59 +308,40 @@ export class Defense implements DefenseMode {
   private makeUi(): void {
     const s = this.s;
     const D = 900;
-    // 방어선: 기존 UI 막대 그림(ui-bar-frame)을 가로로 길게
-    if (s.textures.exists('ui-bar-frame')) {
+    // 방어선: 깊이감 켜면 2팀 성벽 그림, 끄면 기존 UI 막대 그림(ui-bar-frame)을 가로로 길게
+    if (this.depth?.hasWall) {
+      // 성벽이 방어선
+    } else if (s.textures.exists('ui-bar-frame')) {
       this.ui.line = s.add.image(this.view.centerX, this.lineY, 'ui-bar-frame').setDisplaySize(740, 26).setDepth(3).setTint(0xffd08a);
-    } else {
-      this.ui.line = s.add.rectangle(this.view.centerX, this.lineY, 740, 10, 0xffd08a, 0.9).setDepth(3);
     }
     // 위쪽 방어선 HP 막대 + 숫자(×10 표기)
     const by = 196;
     if (s.textures.exists('ui-bar-frame') && s.textures.exists('ui-bar-fill')) {
-      this.ui.hpFill = s.add.image(160, by, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(400, 22).setScrollFactor(0).setDepth(D).setTint(0xff7043);
-      this.ui.hpFrame = s.add.image(360, by, 'ui-bar-frame').setDisplaySize(420, 34).setScrollFactor(0).setDepth(D + 1);
+      this.ui.hpFill = s.add.image(150, by, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(310, 22).setScrollFactor(0).setDepth(D).setTint(0xff7043);
+      this.ui.hpFrame = s.add.image(305, by, 'ui-bar-frame').setDisplaySize(330, 34).setScrollFactor(0).setDepth(D + 1);
     } else {
       this.ui.hpG = s.add.graphics().setScrollFactor(0).setDepth(D);
     }
-    this.ui.hpText = ktext(s, 360, by, '', 18, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
-    this.ui.hpLabel = ktext(s, 150, by, '방어선', TYPE.tiny, COLOR.gold, true, true).setOrigin(1, 0.5).setScrollFactor(0).setDepth(D + 2);
-    this.ui.wave = ktext(s, 360, 236, '', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
-    // 아이템 두 칸(아래)
-    const H = s.scale.height;
-    const iy = H - 70;
-    const slot = (x: number, key: string, onTap: () => void) => {
-      const icon = s.add.image(x, iy, s.textures.exists(key) ? key : 'item-box').setDisplaySize(84, 84).setScrollFactor(0).setDepth(D + 1);
-      icon.setInteractive({ useHandCursor: true }).on('pointerdown', (_p: Any, _x: number, _y: number, ev: Any) => {
-        ev?.stopPropagation?.();
-        onTap();
-      });
-      const n = ktext(s, x + 34, iy + 30, '', TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
-      return { icon, n };
-    };
-    this.ui.hg = slot(250, 'passive-clock', () => this.useHourglass());
-    this.ui.bomb = slot(470, 'skill-meteor', () => this.armBomb());
-    // 폭격 조준: 화면 전체 터치 받기(조이스틱보다 위)
-    this.ui.aim = s.add.zone(360, H / 2, 720, H).setScrollFactor(0).setDepth(D - 1).setInteractive().setVisible(false);
-    this.ui.aim.disableInteractive();
-    this.ui.aim.on('pointerdown', (p: Phaser.Input.Pointer) => this.dropBomb(p.worldX, p.worldY));
-    this.ui.aimText = ktext(s, 360, 300, '터치한 곳에 폭격', TYPE.body, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2).setVisible(false);
+    this.ui.hpText = ktext(s, 305, by, '', 18, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
+    this.ui.hpLabel = ktext(s, 140, by, '방어선', TYPE.tiny, COLOR.gold, true, true).setOrigin(1, 0.5).setScrollFactor(0).setDepth(D + 2);
+    // 웨이브 글자는 위쪽 가운데 시간 알약 자리(원래 시간 글자는 숨김)
+    this.ui.wave = ktext(s, 360, 104, '', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
+    // 전술 카드 칸 4개 + 대기 칸(요청서 3-4·3-4-1)
+    this.cards = new CardBar(this);
     this.drawUi();
   }
 
   private drawUi(): void {
     const r = Math.max(0, this.lineHp / this.lineMax);
-    if (this.ui.hpFill) this.ui.hpFill.setDisplaySize(Math.max(1, 400 * r), 22);
+    if (this.ui.hpFill) this.ui.hpFill.setDisplaySize(Math.max(1, 310 * r), 22);
     else {
       const g = this.ui.hpG as Phaser.GameObjects.Graphics;
-      g.clear().fillStyle(0x000000, 0.6).fillRoundedRect(160, 185, 400, 22, 8).fillStyle(0xff7043, 1).fillRoundedRect(160, 185, Math.max(1, 400 * r), 22, 8);
+      g.clear().fillStyle(0x000000, 0.6).fillRoundedRect(150, 185, 310, 22, 8).fillStyle(0xff7043, 1).fillRoundedRect(150, 185, Math.max(1, 310 * r), 22, 8);
     }
     this.ui.hpText.setText(`${shownValue(Math.max(0, this.lineHp)).toLocaleString()} / ${shownValue(this.lineMax).toLocaleString()}`);
     const left = Math.max(0, Math.ceil((DEF_TUNE.waveMs - this.waveT) / 1000));
-    this.ui.wave.setText(this.wave >= 4 ? (this.elite?.active ? '5웨이브 · 엘리트를 쓰러뜨려요' : '5웨이브') : `${this.wave + 1}웨이브 · ${left}초`);
-    this.ui.hg.n.setText(`${this.items.hourglass}`);
-    this.ui.bomb.n.setText(`${this.items.bomb}`);
-    this.ui.hg.icon.setAlpha(this.items.hourglass > 0 ? 1 : 0.35);
-    this.ui.bomb.icon.setAlpha(this.items.bomb > 0 ? 1 : 0.35);
+    this.ui.wave.setText(this.wave >= 4 ? (this.elite?.active ? '5웨이브 엘리트' : '5웨이브') : `${this.wave + 1}웨이브  ${left}초`);
+    this.depth?.wallState(r);
   }
 
   // ───────── 웨이브 ─────────
@@ -383,19 +398,19 @@ export class Defense implements DefenseMode {
     }
     // 웨이브 넘기기(약 30초마다 이어서)
     if (this.wave < 4 && this.waveT >= DEF_TUNE.waveMs) {
-      const r = WAVES[this.wave].reward;
-      if (r) this.give(r);
       this.startWave(this.wave + 1);
     }
-    // 모래시계
-    if (this.slowLeft > 0) {
-      this.slowLeft -= delta;
-      if (this.slowLeft <= 0) this.setSlow(false);
-    }
+    // 모래시계·광폭화·카드(대기 타이머·조준 자동)
+    if (this.slowLeft > 0 && (this.slowLeft -= delta) <= 0) for (const e of s.enemies.getChildren() as Enemy[]) e.clearTint();
+    if (this.berserkLeft > 0 && (this.berserkLeft -= delta) <= 0) this.setHaste(1);
+    this.cards.update(delta, delta / (s.timeScale || 1));
+    if (this.ended || s.mode !== 'play') return;
     // 방어선 닿음
     const hitY = this.lineY;
     for (const e of [...(s.enemies.getChildren() as Enemy[])]) {
       if (!e.active) continue;
+      // 이동 속도 = 기본(돌진 2.5배) × 모래시계 × 2.5D 원근(화면상 속도 = 실제 × 크기 배율)
+      e.speedMult = (this.baseSpeed.get(e) ?? 1) * (this.slowLeft > 0 ? DEF_TUNE.hourglassSlow : 1) * (this.depth ? this.depth.k(e.y) : 1);
       const at = this.attached.get(e);
       if (at) {
         e.setPosition(at.x, at.y);
@@ -448,7 +463,7 @@ export class Defense implements DefenseMode {
     e.damageMult = q.elite ? s.director.eliteDmg : this.dmgMult;
     const base = q.rush ? SWARM.rush.speed : 1;
     this.baseSpeed.set(e, base);
-    e.speedMult = base * (this.slowLeft > 0 ? DEF_TUNE.hourglassSlow : 1);
+    e.speedMult = base * (this.slowLeft > 0 ? DEF_TUNE.hourglassSlow : 1) * (this.depth ? this.depth.k(y) : 1);
     if (q.elite) {
       this.elite = e;
       this.eliteSpawned = true;
@@ -473,76 +488,76 @@ export class Defense implements DefenseMode {
     const dmg = (e.def.contactDamage ?? 8) * (e.damageMult ?? 1);
     this.lineHp -= dmg;
     s.dmgNums?.add?.(e.x, this.lineY - 16, dmg, false);
+    this.depth?.debris(e.x, this.lineY - 10);
     s.cameras.main.shake(80, 0.002);
     if (this.lineHp <= 0) this.end(false, 'line');
   }
 
   onKill(e: Enemy): void {
     this.attached.delete(e);
+    if (!this.ended) this.cards.onKill(e.def.rank, e.x, e.y);
     if (e === this.elite && !this.ended) this.s.time.delayedCall(400, () => this.end(true));
   }
 
-  // ───────── 아이템 ─────────
-  private give(kind: 'hourglass' | 'bomb'): void {
-    this.items[kind] = Math.min(DEF_TUNE.itemMax, this.items[kind] + 1);
-    this.s.banner(kind === 'hourglass' ? '시간의 모래시계 +1' : '화염 폭격 +1', '#9be7ff');
+  // ───────── 전술 카드 효과 ─────────
+  applyCard(c: CardDef, x?: number, y?: number): void {
+    const s = this.s as Phaser.Scene & Any;
+    this.cardPop(c.icon);
+    if (c.id === 'berserk') {
+      this.berserkLeft = DEF_TUNE.berserkMs;
+      this.setHaste(DEF_TUNE.berserkHaste);
+      s.banner('광폭화! 공격 속도 2배', '#ff8a65');
+    } else if (c.id === 'firestrike') {
+      const d = x == null || y == null ? this.densest() : { x, y };
+      this.dropBomb(d.x, d.y);
+    } else if (c.id === 'hourglass') {
+      this.slowLeft = DEF_TUNE.hourglassMs;
+      playSfx(s, 'sfx-warn', { pitch: 1.6 });
+    } else if (c.id === 'healcrystal') {
+      const add = Math.min(this.lineMax - this.lineHp, this.lineMax * DEF_TUNE.healPct);
+      this.lineHp += add;
+      s.popText?.(this.view.centerX, this.lineY - 60, `방어선 +${shownValue(add).toLocaleString()}`, '#9be7ff', 28);
+    }
   }
 
-  useHourglass(): boolean {
-    if (this.ended || this.s.mode !== 'play' || this.items.hourglass <= 0) return false;
-    this.items.hourglass--;
-    this.used.hourglass++;
-    this.slowLeft = DEF_TUNE.hourglassMs;
-    this.setSlow(true);
-    // 시계 아이콘 그림이 화면 가운데서 크게 퍼지며 사라짐(효과 예산과 상관없이 한 장)
+  /** 카드 그림이 화면 가운데서 크게 퍼지며 사라짐(효과 예산과 상관없이 한 장) */
+  private cardPop(key: string): void {
     const sc = this.s as Phaser.Scene;
-    if (sc.textures.exists('passive-clock')) {
-      const im = sc.add.image(360, sc.scale.height / 2, 'passive-clock').setScrollFactor(0).setDepth(60).setAlpha(0.85).setDisplaySize(160, 160);
-      const k = im.scale;
-      sc.tweens.add({ targets: im, scale: k * 2.6, alpha: 0, duration: 1400, ease: 'Cubic.Out', onComplete: () => im.destroy() });
-    }
-    playSfx(sc, 'sfx-warn', { pitch: 1.6 });
-    return true;
+    if (!sc.textures.exists(key)) return;
+    const im = sc.add.image(360, sc.scale.height / 2 - 80, key).setScrollFactor(0).setDepth(60).setAlpha(0.85).setDisplaySize(160, 160);
+    const k = im.scale;
+    sc.tweens.add({ targets: im, scale: k * 2.4, alpha: 0, duration: 1100, ease: 'Cubic.Out', onComplete: () => im.destroy() });
   }
 
-  private setSlow(on: boolean): void {
-    for (const e of this.s.enemies.getChildren() as Enemy[]) {
-      const base = this.baseSpeed.get(e) ?? 1;
-      e.speedMult = on ? base * DEF_TUNE.hourglassSlow : base;
-      if (!on) e.clearTint();
-    }
+  /** 세 드래곤 공격 간격 배율(광폭화 0.5 = 공속 2배) */
+  private setHaste(m: number): void {
+    this.s.basic.hasteMult = m;
+    for (const b of this.subs) b.basic.hasteMult = m;
   }
 
-  private armBomb(): void {
-    if (this.ended || this.s.mode !== 'play' || this.items.bomb <= 0) return;
-    this.arming = !this.arming;
-    this.ui.aim.setVisible(this.arming);
-    if (this.arming) this.ui.aim.setInteractive();
-    else this.ui.aim.disableInteractive();
-    this.ui.aimText.setVisible(this.arming);
-  }
-
-  dropBomb(x: number, y: number): boolean {
+  /** 조준 중 게임 30% 속도 */
+  setAimSlow(on: boolean): void {
     const s = this.s;
-    if (this.arming) {
-      this.arming = false;
-      this.ui.aim.disableInteractive().setVisible(false);
-      this.ui.aimText.setVisible(false);
-    }
-    if (this.ended || s.mode !== 'play' || this.items.bomb <= 0) return false;
-    this.items.bomb--;
-    this.used.bomb++;
+    const k = on ? CARD_RULES.aimSlow : 1;
+    s.timeScale = k;
+    s.physics.world.timeScale = 1 / k;
+    s.tweens.timeScale = k;
+    s.time.timeScale = k;
+  }
+
+  dropBomb(x: number, y: number): void {
+    const s = this.s;
     const r = DEF_TUNE.bombR;
+    const v = this.depth ? this.depth.k(y) : 1; // 2.5D: 폭발 그림도 원근 배율
     // 메테오 착탄 그림 재사용: 불바닥 + 폭발 고리
-    s.fx.pop('fx-fire-ground', x, y, r * 0.5, r * 2, 520, { depth: 4.5, alpha: 0.95 });
-    s.fx.explode(x, y, r, 0xff7a1a);
+    s.fx.pop('fx-fire-ground', x, y, r * 0.5 * v, r * 2 * v, 520, { depth: 4.95, alpha: 0.95 });
+    s.fx.explode(x, y, r * v, 0xff7a1a);
     playSfx(s, 'sfx-explode');
     const amt = s.stats.attack * DEF_TUNE.bombMult;
     for (const e of [...(s.enemies.getChildren() as Enemy[])]) {
       if (!e.active) continue;
       if (Math.hypot(e.x - x, e.y - y) <= r + e.def.radius) s.hitEnemy(e, { source: 'active', coef: 0, flat: amt, tag: 'bomb' });
     }
-    return true;
   }
 
   /** 봇: 가장 빽빽한 곳 */
@@ -583,7 +598,8 @@ export class Defense implements DefenseMode {
       bombDmg: Math.round(bomb),
       level: s.level,
       powerK: +this.powerK.toFixed(3),
-      items: { hourglassUsed: this.used.hourglass, bombUsed: this.used.bomb },
+      depth: this.depthOn,
+      cards: this.cards.log,
     };
   }
 
@@ -592,6 +608,8 @@ export class Defense implements DefenseMode {
     this.ended = true;
     const s = this.s;
     const r = this.result(clear, reason);
+    this.cards.destroy();
+    if (s.timeScale !== 1) this.setAimSlow(false);
     s.mode = 'result';
     s.physics.pause();
     this.opts.onEnd?.(r);
@@ -606,7 +624,7 @@ export class Defense implements DefenseMode {
     add(s.add.rectangle(360, H / 2, 720, H, 0x000000, 0.72));
     const top = H / 2 - 360;
     add(ktext(s, 360, top, r.clear ? '방어 성공!' : '방어선이 무너졌어요', 46, r.clear ? COLOR.gold : 0xff8a80, true, true).setOrigin(0.5));
-    add(ktext(s, 360, top + 70, `${r.wave}웨이브 · ${r.sec}초 · 처치 ${r.kills}`, TYPE.body, COLOR.text, true, true).setOrigin(0.5));
+    add(ktext(s, 360, top + 70, `${r.wave}웨이브  ${r.sec}초  처치 ${r.kills}`, TYPE.body, COLOR.text, true, true).setOrigin(0.5));
     add(ktext(s, 360, top + 112, `방어선 ${shownValue(Math.max(0, this.lineHp)).toLocaleString()} / ${shownValue(this.lineMax).toLocaleString()}`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
     add(ktext(s, 360, top + 170, '드래곤별 피해 비중', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
     r.share.forEach((d, i) => {
@@ -619,7 +637,7 @@ export class Defense implements DefenseMode {
       add(ktext(s, 560, y, `${d.pct}%`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
       add(ktext(s, 160, y - 28, `${DRAGONS[d.id].name}${i === 0 ? ' (메인)' : ''}`, TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
     });
-    add(ktext(s, 360, top + 470, `화염 폭격 피해 ${shownValue(r.bombDmg).toLocaleString()} · 새는 적 ${r.leaked}`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
+    add(ktext(s, 360, top + 470, `화염 폭격 피해 ${shownValue(r.bombDmg).toLocaleString()}  새는 적 ${r.leaked}  카드 ${Object.values(r.cards.used).reduce((a, b) => a + b, 0)}장 사용`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
     const again = kbutton(s, 220, top + 580, 240, 84, '다시', () => startDefense(s.game, this.opts.ids));
     const pick = kbutton(s, 500, top + 580, 240, 84, '드래곤 고르기', () => s.scene.start('defense-pick'));
     for (const b of [again, pick]) b.root.setScrollFactor(0).setDepth(D + 1);
@@ -632,6 +650,7 @@ export class Defense implements DefenseMode {
       if (k === `top-${s.dragon?.id}`) continue;
       if (s.textures.exists(k)) s.textures.remove(k);
     }
+    this.depth?.destroy();
     this.subs = [];
     this.attached.clear();
   }
@@ -716,10 +735,36 @@ class DefensePickScene extends Phaser.Scene {
 }
 
 // ───────── 봇(자동 플레이) ─────────
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; items?: boolean; maxSec?: number }): Promise<DefenseResult> {
+/** 봇의 카드 쓰기: 칸 왼쪽부터 보고 쓸 때가 된 카드 하나 */
+function botCards(d: Defense): void {
+  const c = d.cards;
+  const s = (d as Any).s;
+  if (c.aiming) {
+    const t = d.densest();
+    if (t.n >= 6) c.fire(t.x, t.y); // 아니면 3초 자동에 맡김
+    return;
+  }
+  const want = (id: string): boolean => {
+    if (id === 'hourglass') return s.enemies.countActive() > 50 || ((d as Any).elite?.active ?? false);
+    if (id === 'firestrike') return d.densest().n >= 10;
+    if (id === 'berserk') return d.visible() >= 25 || ((d as Any).elite?.active ?? false);
+    if (id === 'healcrystal') return (d as Any).lineHp < (d as Any).lineMax * 0.7;
+    return false;
+  };
+  const all: (number | 'wait')[] = [...c.hand.map((_, i) => i), ...(c.wait ? ['wait' as const] : [])];
+  for (const w of all) {
+    const card = w === 'wait' ? c.wait!.card : c.hand[w];
+    if (want(card.id) || (w === 'wait' && c.wait!.left < 800)) {
+      c.tap(w);
+      return;
+    }
+  }
+}
+
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; items?: boolean; maxSec?: number; depth?: boolean }): Promise<DefenseResult> {
   return new Promise((resolve) => {
     let res: DefenseResult | null = null;
-    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, onEnd: (r) => (res = r) });
+    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, depth: o.depth, onEnd: (r) => (res = r) });
     const g = game as Any;
     g.loop.wake();
     const wait = () => {
@@ -750,14 +795,7 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
             for (const e of s.enemies.getChildren() as Enemy[]) if (e.active && (!low || e.y > low.y)) low = e;
             const dx = low ? low.x - s.player.x : 0;
             s.stickVec.set(Math.abs(dx) < 20 ? 0 : Math.sign(dx), 0);
-            if (o.items !== false) {
-              const w = (d as Any).wave as number;
-              if (w >= 3 && (d as Any).items.hourglass > 0 && s.enemies.countActive() > 50) d.useHourglass();
-              if ((d as Any).items.bomb > 0) {
-                const c = d.densest();
-                if (c.n >= 10) d.dropBomb(c.x, c.y);
-              }
-            }
+            if (o.items !== false) botCards(d);
             if (s.signature?.ready && d.visible() >= 12) s.castSignature?.();
           }
           if (res) break;
@@ -786,6 +824,8 @@ export function installDefense(game: Phaser.Game): void {
   game.scene.add('defense-pick', DefensePickScene, false);
   const w = window as Any;
   w.__defenseTune = DEF_TUNE;
+  w.__defenseCards = DEF_CARDS;
+  w.__cardRules = CARD_RULES;
   w.defenseRun = (o: Parameters<typeof botRun>[1]) => botRun(game, o);
   w.defenseStart = (ids: [DragonId, DragonId, DragonId], extra: Partial<DefenseOpts> = {}) => startDefense(game, ids, extra);
   w.__defense = () => (game.scene.getScene('game') as Any)?.defense ?? null;
