@@ -122,6 +122,10 @@ async function boot(): Promise<void> {
     (window as unknown as { __game: Phaser.Game }).__game = game;
     void import('./dev/perf').then((m) => m.installPerf(game));
   }
+  // 챕터 2 디펜스 시험 맵(?dev=1&defense=1, 개발 1팀 12/18): 개발 서버 또는 VITE_DEFENSE=1 시험 빌드만 — 출시 빌드에서는 상수 false라 묶음에서 빠짐
+  if ((import.meta.env.DEV || import.meta.env.VITE_DEFENSE === '1') && new URLSearchParams(location.search).get('dev') === '1') {
+    void import('./dev/defense').then((m) => m.installDefense(game));
+  }
   if (import.meta.env.DEV) {
     (window as unknown as { __game: Phaser.Game }).__game = game;
     void import('./dev/bot').then((m) => m.installBot(game)); // 자동 전투 측정 봇(개발 전용)

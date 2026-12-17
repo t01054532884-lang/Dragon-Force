@@ -26,6 +26,7 @@ import { COLOR, TYPE } from '../ui/theme';
 import { toast } from '../ui/screen';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
 import type { CombatHost } from '../systems/CombatHost';
+import type { DefenseMode } from '../systems/defenseHook';
 import { StageDirector } from '../systems/StageDirector';
 import { shouldPile } from '../systems/revive';
 import { shouldShowPart1Ending, showPart1Ending } from '../ui/part1Ending';
@@ -46,7 +47,7 @@ import { DIFFICULTY_LABEL, DIFFICULTY_MULT, DIFFICULTY_REWARD, maxStage, type Di
 import { decideDrop, ITEM_RULES, ITEMS, newDropState, type DropState, type ItemId } from '../data/items';
 import { GEM_MERGE, gemTier, mergeGroups } from '../systems/GemMerge';
 import { chapterOf, SEASON1_FINALE } from '../data/season1';
-import { arenaLayout, clampToArena, hitsObstacle, makeArena, outsideArena, type ArenaGeom, type Obstacle } from '../data/arenas';
+import { ARENA_LAYOUTS, arenaLayout, clampToArena, hitsObstacle, makeArena, outsideArena, type ArenaGeom, type Obstacle } from '../data/arenas';
 import { AURA_EVERY_MS, AURA_PAD, HAZARD_FROM_STAGE, HAZARD_RANGE, HAZARD_WARN_MS, obstacleTheme, type ObstacleHazard } from '../data/obstacleThemes';
 import { enterBattle } from '../ui/entry';
 import { createEntryGate, nextStageData, retryData, type BattleRun } from '../systems/battleEntry';
@@ -295,6 +296,7 @@ export class GameScene extends Phaser.Scene {
     preloadSfx(this, BATTLE_SFX_FILES); // 전투 효과음(실제 실행 경로에서만 읽음 — 기획 13.2)
     preloadMusic(this, ['bgm-battle', 'bgm-boss']);
     preloadUlt(this, did); // 필살기 영상(받은 드래곤만)·공통 배경
+    this.defense?.preload(this);
   }
 
   /** 이번 판에 출격하는 드래곤: 지정한 드래곤이 있고 보유(또는 개발 측정)면 그것, 아니면 선택 드래곤 */
@@ -308,10 +310,13 @@ export class GameScene extends Phaser.Scene {
   private free = false;
   /** 결과 화면에서 입장은 한 번만(재도전·다음 단계 두 번 눌림·R 키 겹침으로 행동력이 두 번 빠지지 않게) */
   private entryGate = createEntryGate();
+  /** 챕터 2 디펜스 시험 맵(개발 전용, src/dev/defense.ts). 출시 빌드에서는 늘 null */
+  defense: DefenseMode | null = null;
 
-  init(data: { stageId?: number; seed?: number; dragonId?: DragonId; difficulty?: Difficulty; anyDragon?: boolean; free?: boolean }): void {
+  init(data: { stageId?: number; seed?: number; dragonId?: DragonId; difficulty?: Difficulty; anyDragon?: boolean; free?: boolean; defense?: DefenseMode }): void {
     this.forcedDragon = data?.dragonId;
-    this.anyDragon = (import.meta.env.DEV || import.meta.env.VITE_PERF === '1') && !!data?.anyDragon; // 측정 빌드(VITE_PERF)도 — 출시 빌드는 상수 false
+    this.defense = import.meta.env.DEV || import.meta.env.VITE_DEFENSE === '1' ? (data?.defense ?? null) : null;
+    this.anyDragon = (import.meta.env.DEV || import.meta.env.VITE_PERF === '1' || !!this.defense) && !!data?.anyDragon; // 측정 빌드(VITE_PERF)도 — 출시 빌드는 상수 false
     this.free = !!data?.free;
     this.entryGate = createEntryGate();
     this.difficulty = data?.difficulty ?? Progress.load().selectedDifficulty;
@@ -355,7 +360,9 @@ export class GameScene extends Phaser.Scene {
     // 어려움: 단계별 설정(전장 크기·적 배율·엘리트/보스 수·기믹). 쉬움은 기존 그대로
     this.hard = stageRule(this.difficulty, this.stage.id); // 어려움·매우 어려움(2026-11-26)은 단계 표, 쉬움은 null
     // 전장 모양(2026-11-24): 단계마다 원형/정사각형 + 장애물(src/data/arenas.ts)
-    this.arena = makeArena(WORLD_SIZE / 2, WORLD_SIZE / 2, ARENA_R * (this.hard?.arenaSizeMultiplier ?? 1), arenaLayout(this.stage.id));
+    this.arena = this.defense
+      ? makeArena(WORLD_SIZE / 2, WORLD_SIZE / 2, this.defense.arenaR(this), ARENA_LAYOUTS.square)
+      : makeArena(WORLD_SIZE / 2, WORLD_SIZE / 2, ARENA_R * (this.hard?.arenaSizeMultiplier ?? 1), arenaLayout(this.stage.id));
     this.dangerZones = [];
     this.bursts = [];
     this.burstStats = { spawned: 0, skipped: 0, maxActive: 0 };
@@ -645,6 +652,7 @@ export class GameScene extends Phaser.Scene {
       for (let k = 0; k < this.hard.startingSkillChoices; k++) this.choiceQueue.push('start');
       this.openNext();
     }
+    this.defense?.setup(this);
   }
 
   /** 투기장: 단계마다 원형/정사각형 + 장애물(src/data/arenas.ts). 챕터마다 바닥·벽 색(7단계 5개 챕터 테마). 1단계 잿빛 숲은 기존 그대로 */
@@ -1442,9 +1450,10 @@ export class GameScene extends Phaser.Scene {
     this.elapsed += delta;
 
     this.movePlayer();
-    this.director.update(this.elapsed, delta);
+    if (this.defense) this.defense.update(delta);
+    else this.director.update(this.elapsed, delta);
     if (this.mode !== 'play') return; // 시간 초과 실패 등
-    this.swarms?.update(this.elapsed);
+    if (!this.defense) this.swarms?.update(this.elapsed);
     // 1.0.8 버그 수정: run()이 새 예고를 만들면(어려움 16·18 2차 공격 echo) filter 도중 옛 배열에 들어가 사라졌다 —
     // 예고 도형이 화면에 영영 남고 2차 공격은 판정이 없었음. 끝난 것을 모았다가 filter 뒤에 실행한다
     const due: typeof this.hazards = [];
@@ -1475,6 +1484,7 @@ export class GameScene extends Phaser.Scene {
     );
     if (dir.lengthSq() > 0) dir.normalize();
     else dir.copy(this.stickVec);
+    if (this.defense) dir.y = 0; // 디펜스: 메인은 가로로만(조이스틱 가로 성분)
     const slow = this.playerSlow.until > this.elapsed ? this.playerSlow.ratio : 0;
     const speed = this.stats.speed * (1 + (this.signature?.moveBoost ?? 0)) * (1 - slow);
     this.player.setVelocity(dir.x * speed, dir.y * speed);
@@ -1548,7 +1558,7 @@ export class GameScene extends Phaser.Scene {
         e.destroy();
         continue;
       }
-      for (const act of e.step(target, delta, this.arena)) this.doEnemyAction(e, act);
+      for (const act of e.step(this.defense ? this.defense.target(e, target) : target, delta, this.arena)) this.doEnemyAction(e, act);
       if (e.pileLeft > 0) continue; // 1.1.3 뼈 더미: 제자리에 누워 있음
       if (this.swarms?.steer(e, delta, e.held)) {
         e.destroy(); // 화면 밖으로 지나간 돌진 떼: 보상 없이 정리
@@ -2396,6 +2406,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.piles.delete(enemy);
+    this.defense?.onKill(enemy);
     this.kills++;
     this.swarms?.onKill(enemy); // 21~30 분열 몹 → 작은 2마리
     const mini = !!this.swarms?.isMini(enemy);
@@ -2449,6 +2460,7 @@ export class GameScene extends Phaser.Scene {
         this.dropState.sinceMagnet = 0;
         this.popText(enemy.x, enemy.y - 40, '경험치 자석! 주우면 보석이 모두 날아와요', '#4fc3f7', 22);
       }
+      if (this.defense) drop = null; // 디펜스: 줍는 아이템 없음(방어선 위 줄에서 못 주움)
       if (drop === 'coin') this.dropCoin(enemy.x, enemy.y);
       else if (drop) this.spawnItem(drop, enemy.x, enemy.y, false);
     }
@@ -2463,7 +2475,11 @@ export class GameScene extends Phaser.Scene {
    * 경험치 보석: 양에 따라 색·크기·빛이 다르다(소량 파랑 · 중량 보라 · 대량 금빛 + 빛).
    * 공격 예고(깊이 3~4)보다 아래(깊이 2)에 그려 예고를 가리지 않는다.
    */
-  private dropGem(x: number, y: number, value: number): Phaser.Physics.Arcade.Image {
+  private dropGem(x: number, y: number, value: number): Phaser.Physics.Arcade.Image | null {
+    if (this.defense) {
+      this.gainXp(value); // 디펜스: 보석 줍기 없이 처치 순간 경험치
+      return null;
+    }
     const tier = gemTier(value);
     const gem = this.physics.add.image(x, y, `gem-${tier}`).setDepth(2);
     this.gems.add(gem);
@@ -2520,11 +2536,17 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const big = gem.getData('tier') === 'large';
-    this.xp += (gem.getData('value') as number) * this.stats.xpMult * (this.hard?.xpMult ?? 1);
+    const value = gem.getData('value') as number;
     gem.destroy();
     this.fx.pickup(this.player.x, this.player.y);
     playSfx(this, big ? 'sfx-gem-big' : 'sfx-gem');
     if (big) this.popText(this.player.x, this.player.y - 46, '큰 경험치!', '#ffd54f', 22);
+    this.gainXp(value);
+  }
+
+  /** 경험치 더하기 → 레벨업 카드(보석 줍기·디펜스 처치 공용) */
+  private gainXp(value: number): void {
+    this.xp += value * this.stats.xpMult * (this.hard?.xpMult ?? 1);
     if (this.mode === 'clearing') return; // 클리어 중 회수한 경험치는 레벨업 카드를 띄우지 않는다
     const before = this.level;
     while (this.xp >= xpToNext(this.level)) {
@@ -2840,7 +2862,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private damagePlayer(amount: number, src?: Enemy, pattern = false, mapKind?: 'aura' | 'trap'): void {
-    if (this.mode !== 'play' || this.invulnerable) return;
+    if (this.mode !== 'play' || this.invulnerable || this.defense) return; // 디펜스: 드래곤은 맞지 않음(방어선이 맞음)
     if (!pattern && this.time.now < this.invincibleUntil) return;
     // 용의 수호막: 피해 계산보다 먼저. 한 번 막고 사라지며, 막은 뒤에도 평소처럼 0.5초 무적
     if (this.shieldUntil > this.elapsed) {
@@ -3084,6 +3106,7 @@ export class GameScene extends Phaser.Scene {
 
   private fail(reason: 'dead' | 'timeout' | 'quit'): void {
     if (this.mode === 'result' || this.mode === 'clearing') return;
+    if (this.defense) return this.defense.end(false, reason); // 디펜스 시험: 정산·저장 없이
     this.hp = Math.max(0, this.hp);
     this.stageLog.push({ name: 'stage:fail', at: Math.round(this.elapsed), data: { reason } });
     this.director.phase = 'FAIL';

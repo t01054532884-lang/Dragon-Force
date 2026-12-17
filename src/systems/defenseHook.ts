@@ -1,0 +1,23 @@
+import type Phaser from 'phaser';
+import type { Enemy } from '../objects/Enemy';
+
+/**
+ * 챕터 2 디펜스 시험 맵(개발 1팀, 2026-12-18)이 GameScene에 끼어드는 자리. 타입만 — 실제 규칙은 src/dev/defense.ts.
+ * GameScene은 init 데이터로 받은 이 객체가 있을 때만 부른다(개발 서버·VITE_DEFENSE=1 빌드에서만 만들어짐 → 출시 빌드는 늘 null).
+ */
+export interface DefenseMode {
+  /** 투기장 반지름(정사각, 장애물 없음): 화면을 다 덮는 크기 */
+  arenaR(scene: Phaser.Scene): number;
+  /** preload 끝: 21~24단계 적 그림·보조 드래곤 그림 */
+  preload(scene: Phaser.Scene): void;
+  /** create 끝: 카메라 고정·보조 드래곤·방어선·아이템 칸 */
+  setup(scene: Phaser.Scene): void;
+  /** 웨이브 진행(StageDirector·잡몹 패턴 대신). 일시정지·카드 고르기 중에는 불리지 않음 */
+  update(delta: number): void;
+  /** 적이 쫓아갈 곳: 자기 바로 아래(방어선 너머) */
+  target(e: Enemy, def: Phaser.Math.Vector2): Phaser.Math.Vector2;
+  /** 적 처치 순간(보상 처리 전) */
+  onKill(e: Enemy): void;
+  /** 포기(일시정지 창 나가기)·실패: 결과 정산·저장 없이 시험 결과 화면 */
+  end(clear: boolean, reason?: string): void;
+}
