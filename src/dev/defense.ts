@@ -23,6 +23,7 @@ import type { CombatHost } from '../systems/CombatHost';
 import type { DefenseMode } from '../systems/defenseHook';
 import type { Enemy } from '../objects/Enemy';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
+import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
 import { COLOR, TYPE } from '../ui/theme';
 import { PALETTE } from '../fx/BattleFx';
@@ -113,6 +114,8 @@ export interface DefenseOpts {
   cp?: number | 'rec';
   /** 2.5D 깊이감(기본: 주소 ?flat=1·?depth=0이 아니면 켬) */
   depth?: boolean;
+  /** Tripo 3D 렌더 스프라이트(기본 켬, ?art3d=0 끄기) */
+  art3d?: boolean;
 }
 
 export interface DefenseResult {
@@ -148,6 +151,8 @@ export class Defense implements DefenseMode, CardOwner {
   lineY = 0;
   readonly view = new Phaser.Geom.Rectangle();
   readonly depthOn: boolean;
+  readonly art3dOn: boolean;
+  private art3d: Art3d | null = null;
   private depth: Depth | null = null;
   cards!: CardBar;
   private berserkLeft = 0;
@@ -179,6 +184,7 @@ export class Defense implements DefenseMode, CardOwner {
 
   constructor(readonly opts: DefenseOpts) {
     this.depthOn = opts.depth ?? depthFromUrl();
+    this.art3dOn = opts.art3d ?? art3dFromUrl();
   }
 
   arenaR(): number {
@@ -195,6 +201,7 @@ export class Defense implements DefenseMode, CardOwner {
     // 2팀 챕터 2 그림(public/art/ch2): 카드 칸·아이콘·정보 창·조준 + 깊이감(배경·성벽·그림자)
     const ch2: Record<string, string> = Object.fromEntries(ALL_CARD_ART.map((k) => [k, `art/ch2/${k}.webp`]));
     if (this.depthOn) Object.assign(ch2, DEPTH_ART);
+    if (this.art3dOn) Object.assign(ch2, ART3D);
     for (const [k, file] of Object.entries(ch2)) {
       if (scene.textures.exists(k)) continue;
       scene.load.image(k, file);
@@ -276,8 +283,11 @@ export class Defense implements DefenseMode, CardOwner {
     // 모래시계 얼음빛: 적이 자기 갱신(맞은 빛 등)에서 색을 되돌리므로 그 뒤(postupdate)에 칠함 + 2.5D 원근·그림자·정렬·탄 높이
     const post = () => {
       if (this.slowLeft > 0) for (const e of s.enemies.getChildren() as Enemy[]) if (e.active) e.setTint(0x9be7ff);
+      this.art3d?.post([{ id: this.opts.ids[0], img: s.skin, size: 96 }, ...this.subs.map((b) => ({ id: b.id, img: b.img, size: 96 * 0.85 }))]);
       this.depth?.post([s.skin, ...this.subs.map((b) => b.img)], [s.basic, ...this.subs.map((b) => b.basic)]);
     };
+    // Tripo 3D 렌더 스프라이트(기본 켬, ?art3d=0 끄기)
+    if (this.art3dOn) this.art3d = new Art3d(s);
     const pre = () => this.depth?.pre();
     scene.events.on('postupdate', post);
     scene.events.on('preupdate', pre);
