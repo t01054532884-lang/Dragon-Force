@@ -76,11 +76,14 @@ workflows:
         script: npm test
       - name: 게임 빌드(안드로이드용) + Capacitor 동기화
         script: npm run build:android
-      - name: 빌드 번호(versionCode) = Codemagic 빌드 번호 + 100
+      # 빌드 번호(versionCode): 기본은 android/app/build.gradle 값 그대로(첫 출시 1, 2026-12-19 관리자팀).
+      # 다음 업로드부터는 build.gradle 숫자를 올리거나, 빌드 시작 때 환경 변수 ANDROID_VERSION_CODE로 덮어쓴다(Play는 같은 번호를 두 번 못 올림)
+      - name: 빌드 번호(versionCode)
         script: |
-          NEXT=$((BUILD_NUMBER + 100))
-          sed -i "s/versionCode [0-9]*/versionCode $NEXT/" android/app/build.gradle
-          echo "versionCode $NEXT"
+          if [ -n "$ANDROID_VERSION_CODE" ]; then
+            sed -i "s/versionCode [0-9]*/versionCode $ANDROID_VERSION_CODE/" android/app/build.gradle
+          fi
+          grep -E "versionCode|versionName" android/app/build.gradle
       - name: 서명된 AAB 빌드
         script: |
           cd android
