@@ -153,6 +153,8 @@ export class Defense implements DefenseMode, CardOwner {
   readonly depthOn: boolean;
   readonly art3dOn: boolean;
   private art3d: Art3d | null = null;
+  /** 기획 10절 ④ 대량 몬스터 성능 시험 A~F: 동시 적 수를 이 값으로 유지(0 = 보통 웨이브), 보조 2마리 공격 켬/끔 */
+  stress = { n: 0, subs: true };
   private depth: Depth | null = null;
   cards!: CardBar;
   private berserkLeft = 0;
@@ -314,7 +316,7 @@ export class Defense implements DefenseMode, CardOwner {
       const sub = { id, img, stats, facing } as Sub;
       const hit = (e: Enemy, spec: HitSpec): boolean => {
         const amt = spec.flat != null ? spec.flat : resolveDamage(stats, { ...spec, bonus: 1 }).amount * DEF_TUNE.subDmg;
-        return s.hitEnemy(e, { ...spec, flat: amt, tag: tag + (spec.tag ?? spec.source) });
+        return s.hitEnemy(e, { ...spec, flat: amt, tag: tag + (spec.tag ?? spec.source), colors: PALETTE[id] });
       };
       const host: CombatHost = {
         scene: s,
@@ -328,7 +330,8 @@ export class Defense implements DefenseMode, CardOwner {
           if (!e.active || s.mode !== 'play') return;
           s.dmgLog[tag + t] = (s.dmgLog[tag + t] ?? 0) + Math.max(0, e.hp);
           s.fx.hit(e.x, e.y, false, PALETTE[id]);
-          if (e.hurt(e.hp + 1)) s.killEnemy(e, tag + t);
+          e.lastHitColors = PALETTE[id];
+          if (e.hurt(e.hp + 1, PALETTE[id]?.[PALETTE[id].length - 1])) s.killEnemy(e, tag + t);
         },
         fx: s.fx,
         onFire: (angle: number) => {
@@ -450,6 +453,15 @@ export class Defense implements DefenseMode, CardOwner {
     const p = s.player;
     p.y = this.laneY;
     p.x = Phaser.Math.Clamp(p.x, this.view.x + 36, this.view.right - 36);
+    // 성능 시험 A~F: 웨이브 대신 잡몹을 화면 위 전체에 계속 채워 동시 적 수 유지(프레임당 최대 6마리, 생성 분산)
+    if (this.stress.n > 0) {
+      this.queue.length = 0;
+      this.waveT = 0;
+      const kinds = ROLE_KINDS.chase;
+      for (let i = 0, need = this.stress.n - s.enemies.countActive(); i < Math.min(6, need); i++) {
+        this.spawn({ kind: kinds[(this.spawned + i) % kinds.length], x: this.view.x + 30 + Math.random() * (this.view.width - 60) });
+      }
+    }
     // 생성
     while (this.queue.length && this.queue[0].at <= this.waveT) {
       if (s.enemies.countActive() >= SWARM.maxEnemies && !this.queue[0].elite) break; // 170 넘으면 다음 프레임으로 미룸
@@ -504,6 +516,7 @@ export class Defense implements DefenseMode, CardOwner {
     }
     // 보조 드래곤
     for (const b of this.subs) {
+      if (!this.stress.subs) continue;
       b.basic.update(delta);
       if (DEF_TUNE.ultButton) {
         b.sig.update(delta);

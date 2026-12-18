@@ -16,6 +16,8 @@ export interface HitSpec {
   bonus?: number;
   /** 고정 피해(전용 액티브: 이미 DPS로 계산된 값). 있으면 공격력·배율·치명타를 다시 곱하지 않는다 */
   flat?: number;
+  /** 타격감 P0: 공격한 드래곤 속성색(번쩍임·불꽃·사망 파편). 없으면 메인 드래곤 색 */
+  colors?: readonly number[];
 }
 
 export interface HitResult {

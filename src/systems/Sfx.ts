@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { soundOn } from './Settings';
+import { HIT_FEEL } from '../fx/hitFeel';
 
 // 효과음(8단계 v2.0 10장): public/sfx/<키>.mp3가 있으면 그 파일, 없으면 짧은 합성음.
 // - 채널별 기본 음량(10.2): UI 0.45 · 전투 0.35 · 보상 0.6
@@ -185,8 +186,9 @@ export function playSfx(scene: Phaser.Scene, key: string, opts: { pitch?: number
   if (!soundOn()) return; // 설정에서 소리 끔
   const r = RECIPES[key];
   const now = performance.now();
-  if (r && now - (lastAt.get(key) ?? -1e9) < r.gap) return;
+  if (now - (lastAt.get(key) ?? -1e9) < Math.max(r?.gap ?? 0, HIT_FEEL.sfxMinGap)) return; // 타격감 P0: 같은 소리 간격 50ms 이상
   if (playing >= MAX_CONCURRENT) return;
+  if ((playingKey.get(key) ?? 0) >= HIT_FEEL.sfxSameMax) return; // 타격감 P0: 같은 소리 동시 최대 4개
   lastAt.set(key, now);
   const vol = CHANNEL_VOL[opts.channel ?? r?.ch ?? 'ui'];
   try {
@@ -218,10 +220,10 @@ export function playSfx(scene: Phaser.Scene, key: string, opts: { pitch?: number
         snd.play();
         fadeTw = scene.tweens.add({ targets: snd, volume: 0, delay: maxMs - 80, duration: 80, onComplete: done });
         scene.events.once('shutdown', done); // 화면이 바뀌면 같이 정리
-        hold(maxMs);
+        hold(maxMs, key);
       } else {
         scene.sound.play(key, { volume: v });
-        hold(r?.ms ?? 300);
+        hold(r?.ms ?? 300, key);
       }
       return;
     }
@@ -255,13 +257,19 @@ export function playSfx(scene: Phaser.Scene, key: string, opts: { pitch?: number
       n.connect(ng).connect(out);
       n.start(t);
     }
-    hold(r.ms);
+    hold(r.ms, key);
   } catch {
     /* 소리를 못 내는 환경이면 건너뜀 */
   }
 }
 
-function hold(ms: number): void {
+const playingKey = new Map<string, number>();
+
+function hold(ms: number, key: string): void {
   playing++;
-  setTimeout(() => (playing = Math.max(0, playing - 1)), ms + 20);
+  playingKey.set(key, (playingKey.get(key) ?? 0) + 1);
+  setTimeout(() => {
+    playing = Math.max(0, playing - 1);
+    playingKey.set(key, Math.max(0, (playingKey.get(key) ?? 1) - 1));
+  }, ms + 20);
 }

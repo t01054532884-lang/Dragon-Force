@@ -4,6 +4,7 @@ import { M } from '../data/stats';
 import { BOSS_P2 } from '../data/bossPhase2';
 import { clampToArena, randomPointIn, steerAround, touchingWall, type ArenaGeom } from '../data/arenas';
 import { vulnValue } from '../data/skills10';
+import { HIT_FEEL } from '../fx/hitFeel';
 
 /** 7단계 공통 패턴 예고시간(ms) — 모든 난이도에서 같다(원문 6장) */
 export const TELEGRAPH = { projectile: 800, charge: 1000, area: 1200, shockwave: 1300, breath: 1500, claw: 900, line: 1000 };
@@ -351,6 +352,11 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   step(target: Phaser.Math.Vector2, delta: number, arena: Arena): EnemyAction[] {
     this.poseT += delta;
     if (this.pileLeft > 0) {
+      (this.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+      return [];
+    }
+    if (this.stopLeft > 0) {
+      this.stopLeft -= delta;
       (this.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
       return [];
     }
@@ -889,12 +895,28 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     this.refreshTint();
   }
 
-  /** 피해를 받는다. 죽으면 true. */
-  hurt(amount: number): boolean {
+  /** 피해를 받는다. 죽으면 true. flash = 번쩍임 색(타격감 P0: 공격한 드래곤 속성색, 없으면 기존 붉은색) */
+  hurt(amount: number, flash?: number): boolean {
     this.hp -= amount;
-    this.setTint(0xff6b6b);
-    this.hitFlash = 80;
+    this.setTint(flash ?? 0xff6b6b);
+    this.hitFlash = HIT_FEEL.flashMs;
     return this.hp <= 0;
+  }
+
+  /** 타격감 P0 히트스톱: 이 적만 ms 동안 멈춤(이동·패턴 진행 없음) */
+  stopLeft = 0;
+  freeze(ms: number): void {
+    this.stopLeft = Math.max(this.stopLeft, ms);
+  }
+
+  /** 마지막으로 때린 드래곤의 색(사망 파편 색) */
+  lastHitColors?: readonly number[];
+
+  /** 타격감 P0 밀려남: 그림 층만 ang 방향으로 px 밀렸다 돌아옴(몸체·충돌·이동은 그대로). 공격 모션 중이면 건너뜀 */
+  nudge(ang: number, px: number, ms: number): void {
+    const k = HIT_FEEL.nudgeRank[this.def.rank] ?? 1;
+    if (k <= 0 || px <= 0 || (this.kick && this.kick.dist > px * k)) return;
+    this.kick = { ang, dist: px * k, left: ms, ms };
   }
 
   /** 얼음의 심장(장착형 특수 스킬): 드래곤이 거는 모든 둔화 세기 배율. 판 시작 때 게임 장면이 정한다. */

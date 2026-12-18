@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BattleFx } from './BattleFx';
 import { shownValue } from '../data/shown';
+import { HIT_FEEL } from './hitFeel';
 
 /**
  * 1.0.10 제작자: 맞힐 때마다 데미지 숫자, 치명타는 색·크기 다르게.
@@ -18,7 +19,7 @@ const CW = 30;
 const CH = 40;
 
 export class DamageNumbers {
-  static readonly MAX_LIVE = 32;
+  static readonly MAX_LIVE = HIT_FEEL.maxNumbers; // 타격감 P0: 한 화면 최대 30개(32 → 30)
   static readonly PER_FRAME = 5;
   private pool: Phaser.GameObjects.BitmapText[] = [];
   private live: { t: Phaser.GameObjects.BitmapText; age: number; life: number; y0: number; rise: number; crit: boolean; base: number }[] = [];
@@ -88,7 +89,7 @@ export class DamageNumbers {
     const n = Math.max(1, shownValue(amount)); // 1.1.3 표기 ×10(공격력과 같은 단위)
     const t = this.pool.pop() ?? this.scene.add.bitmapText(0, 0, FONT, '').setOrigin(0.5).setDepth(50);
     t.setText(crit ? `★${n}` : `${n}`);
-    const base = crit ? 1.2 : 0.8;
+    const base = crit ? 0.8 * HIT_FEEL.critScale : 0.8; // 타격감 P0: 치명타만 1.4배(1.2 → 1.12)
     const jx = (Math.random() - 0.5) * 22;
     t.setPosition(x + jx, y - 18).setTint(crit ? 0xffb02e : 0xffffff).setScale(crit ? base * 1.5 : base).setAlpha(1).setVisible(true).setActive(true);
     t.setDepth(crit ? 51 : 50);

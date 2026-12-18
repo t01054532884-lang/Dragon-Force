@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { DEBRIS_FALLBACK, DEBRIS_KEYS, HIT_FEEL } from './hitFeel';
 
 // 전투 연출(8단계 v2.0 7장 "레드 드래곤 전투 연출"). 보이기만 하는 층 — 판정·좌표·피해는 건드리지 않는다.
 // 시간 값은 기획서 7.2·7.4 표의 초기 제안 값, 개수 상한은 13.1 Standard(장식 파티클 160 · 충격 링 12).
@@ -229,7 +230,70 @@ export class BattleFx {
   }
 
   /** 일반 적 처치: 같은 그림이 줄어들며 사라짐 + 잔광 파편 */
-  die(e: Phaser.GameObjects.Image, color = 0xffd8a8): void {
+  /** 타격감 P0: 같은 프레임 처치 수(묶음 연출) */
+  private dieFrame = -1;
+  private dieCount = 0;
+  private dieSum = { x: 0, y: 0 };
+
+  /** 처치 연출. 같은 프레임 massKill마리째에 한 번 큰 연출을 내면 'mass'(부른 쪽이 대량 처치 소리) */
+  die(e: Phaser.GameObjects.Image, color = 0xffd8a8, colors?: readonly number[]): 'mass' | void {
+    const frame = this.scene.game.loop.frame;
+    if (frame !== this.dieFrame) {
+      this.dieFrame = frame;
+      this.dieCount = 0;
+      this.dieSum.x = 0;
+      this.dieSum.y = 0;
+    }
+    this.dieCount++;
+    this.dieSum.x += e.x;
+    this.dieSum.y += e.y;
+    let out: 'mass' | void = undefined;
+    if (this.dieCount <= HIT_FEEL.debrisPerFrame) this.debris(e.x, e.y, colors ?? [color]);
+    else if (this.dieCount === HIT_FEEL.massKill) {
+      // 동시 처치: 따로따로 대신 처치 자리들의 가운데에서 한 번 크게
+      const cx = this.dieSum.x / this.dieCount;
+      const cy = this.dieSum.y / this.dieCount;
+      this.debris(cx, cy, colors ?? [color], 2.2);
+      this.pop('fx-breath-nova', cx, cy, 30, 150, 360, { tint: (colors ?? [color])[0], add: true, depth: DEPTH_OVER });
+      out = 'mass';
+    }
+    if (this.dieCount > HIT_FEEL.debrisPerFrame) {
+      // 묶음 구간: 흰 잔상만(장식 상한 보호)
+      this.dieGhost(e);
+      return out;
+    }
+    this.dieGhost(e);
+    this.sparks(e.x, e.y, FX.dieSparks, 30, FX.dieMs + 40, [color, 0xffffff], 12);
+    return out;
+  }
+
+  /** 속성색 파편 그림(조각이 튀었다가 떨어지며 사라짐). 그림이 없으면 건너뜀 */
+  private debris(x: number, y: number, colors: readonly number[], k = 1): void {
+    const tex = this.scene.textures;
+    const keys = DEBRIS_KEYS.filter((t) => tex.exists(t));
+    const pool = keys.length ? keys : DEBRIS_FALLBACK.filter((t) => tex.exists(t));
+    if (!pool.length) return;
+    const n = Math.round((HIT_FEEL.debrisMin + Math.random() * (HIT_FEEL.debrisMax - HIT_FEEL.debrisMin)) * Math.min(1.5, k));
+    for (let i = 0; i < n; i++) {
+      if (this.parts >= FX.maxParts * BattleFx.quality) return;
+      this.parts++;
+      const a = Math.random() * Math.PI * 2;
+      const d = (22 + Math.random() * 26) * k;
+      const sz = (12 + Math.random() * 10) * Math.min(1.6, k);
+      const im = this.scene.add.image(x, y, pool[i % pool.length]).setDepth(DEPTH_OVER).setRotation(a).setDisplaySize(sz, sz).setTint(colors[i % colors.length]);
+      this.scene.tweens.add({ targets: im, x: x + Math.cos(a) * d, duration: 380, ease: 'Quad.Out' });
+      this.scene.tweens.add({ targets: im, y: y + Math.sin(a) * d * 0.6 + 14, rotation: a + (Math.random() - 0.5) * 6, duration: 380, ease: 'Quad.In' });
+      this.scene.tweens.add({
+        targets: im, alpha: 0, delay: 220, duration: 160,
+        onComplete: () => {
+          im.destroy();
+          this.parts--;
+        },
+      });
+    }
+  }
+
+  private dieGhost(e: Phaser.GameObjects.Image): void {
     if (this.parts < FX.maxParts * BattleFx.quality) {
       this.parts++;
       const g = this.scene.add.image(e.x, e.y, e.texture.key).setRotation(e.rotation).setScale(e.scaleX, e.scaleY).setDepth(6).setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
@@ -242,7 +306,6 @@ export class BattleFx {
         },
       });
     }
-    this.sparks(e.x, e.y, FX.dieSparks, 30, FX.dieMs + 40, [color, 0xffffff], 12);
   }
 
   /** 보스 처치: 중심 소멸 + 충격파 3겹(700~1000ms) */

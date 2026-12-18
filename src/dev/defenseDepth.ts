@@ -26,6 +26,8 @@ export const DEPTH_RULES = {
   shadowDrop: 0.75,
   /** 깊이 정렬 범위: 5(화면 위) ~ 6(화면 아래) — 기존 탄(9)·UI보다 아래 */
   sortBase: 5,
+  /** 깊이 정렬 칸 수(화면 높이를 이 수로 나눔 — 약 20px마다 한 칸) */
+  sortBands: 64,
   /** 탄 포물선 최고 높이(px, 방어선 기준 — 위로 갈수록 원근 배율만큼 작게) */
   arcPx: 26,
 };
@@ -72,7 +74,9 @@ export class Depth {
 
   private sort(y: number): number {
     const H = this.s.scale.height as number;
-    return DEPTH_RULES.sortBase + Math.min(1, Math.max(0, (y - this.top) / H));
+    // 대량 몬스터 성능(시험 A~F): 깊이를 sortBands 칸으로 끊어서, 칸이 바뀔 때만 다시 정렬되게(매 프레임 전체 정렬 방지)
+    const t = Math.min(1, Math.max(0, (y - this.top) / H));
+    return DEPTH_RULES.sortBase + Math.round(t * DEPTH_RULES.sortBands) / DEPTH_RULES.sortBands;
   }
 
   /** 배경·성벽(장면 만들 때 한 번) */
@@ -151,11 +155,13 @@ export class Depth {
       const k = this.k(e.y);
       e.viewScale = k;
       const top = (e.skin ?? e) as Phaser.GameObjects.Image;
-      top.setDepth(this.sort(e.y));
+      const dz = this.sort(e.y);
+      if (top.depth !== dz) top.setDepth(dz);
       this.shadow(e, e.x, e.y, e.def.radius, k);
     }
     for (const d of dragons) if (d?.active) {
-      d.setDepth(this.sort(d.y) + 0.001);
+      const dz = this.sort(d.y) + 0.001;
+      if (d.depth !== dz) d.setDepth(dz);
       this.shadow(d, d.x, d.y, 34, this.k(d.y));
     }
     // 안 보이는 것의 그림자 정리

@@ -65,6 +65,7 @@ import { capeKey, makeSkinTextures, trailKey } from '../ui/skinArt';
 import { skinDef } from '../data/skins';
 import { setBattleActive } from '../systems/Cloud';
 import { shownCeil, shownPower } from '../data/shown';
+import { HIT_FEEL } from '../fx/hitFeel';
 
 /** 적 투사체(직선탄·추적 구체) */
 interface EnemyShot {
@@ -540,8 +541,10 @@ export class GameScene extends Phaser.Scene {
       kill: (e, tag) => {
         if (!e.active || this.mode !== 'play') return;
         this.dmgLog[tag] = (this.dmgLog[tag] ?? 0) + Math.max(0, e.hp);
-        this.fx.hit(e.x, e.y, false, PALETTE[this.dragon.id]);
-        if (e.hurt(e.hp + 1)) this.killEnemy(e, tag);
+        const colors = PALETTE[this.dragon.id];
+        this.fx.hit(e.x, e.y, false, colors);
+        e.lastHitColors = colors;
+        if (e.hurt(e.hp + 1, colors?.[colors.length - 1])) this.killEnemy(e, tag);
       },
       fx: this.fx,
       onFire: (angle) => this.onFire(angle),
@@ -2246,13 +2249,19 @@ export class GameScene extends Phaser.Scene {
       const cv = enemy.exposeFrom('chain');
       if (cv > 0) this.bossDmgLog['chain-vuln'] = (this.bossDmgLog['chain-vuln'] ?? 0) + (amount * cv) / (1 + cv);
     }
+    const colors = spec.colors ?? PALETTE[this.dragon.id];
     if (spec.source !== 'dot') {
-      this.fx.hit(enemy.x, enemy.y, crit, PALETTE[this.dragon.id]);
+      this.fx.hit(enemy.x, enemy.y, crit, colors);
       playSfx(this, crit ? 'sfx-crit' : 'sfx-hit', { pitch: 0.9 + Math.random() * 0.2 });
+      // 타격감 P0: 그림만 살짝 밀림(필살기는 크게 + 그 적만 히트스톱)
+      const ult = tag === 'signature';
+      enemy.nudge(Math.atan2(enemy.y - this.player.y, enemy.x - this.player.x), ult ? HIT_FEEL.nudgeUltPx : HIT_FEEL.nudgePx, ult ? HIT_FEEL.nudgeUltMs : HIT_FEEL.nudgeMs);
+      if (ult) enemy.freeze(HIT_FEEL.stopUltMs);
     }
+    enemy.lastHitColors = colors;
     if (spec.source !== 'dot') this.dmgNums.add(enemy.x, enemy.y - 20, amount, crit, enemy); // 1.0.10: 일반·치명타 모두(치명타는 ★·주황·크게)
     if (spec.source === 'basic' && this.gear.lifesteal > 0) this.gearLifesteal(amount);
-    if (enemy.hurt(amount)) {
+    if (enemy.hurt(amount, spec.source === 'dot' ? undefined : colors?.[colors.length - 1])) {
       this.killEnemy(enemy, tag);
       return true;
     }
@@ -2464,8 +2473,10 @@ export class GameScene extends Phaser.Scene {
       if (drop === 'coin') this.dropCoin(enemy.x, enemy.y);
       else if (drop) this.spawnItem(drop, enemy.x, enemy.y, false);
     }
-    this.fx.die(enemy.skin ?? enemy);
-    playSfx(this, 'sfx-enemy-die', { pitch: 0.9 + Math.random() * 0.25 });
+    // 타격감 P0: 속성색 파편, 같은 프레임 동시 처치는 한 번의 큰 연출 + 대량 처치 소리
+    const colors = enemy.lastHitColors ?? PALETTE[this.dragon.id];
+    if (this.fx.die(enemy.skin ?? enemy, colors?.[0], colors) === 'mass') playSfx(this, 'sfx-explode', { pitch: 0.8 });
+    else playSfx(this, 'sfx-enemy-die', { pitch: 0.9 + Math.random() * 0.25 });
     enemy.destroy();
   }
 
