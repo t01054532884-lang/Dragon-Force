@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { PLATFORM, store } from '../platform';
 import { decideBigNum, type BigNumState } from '../data/bigNumNotice';
+import { assetLang, isLang, langFromLocale, type Lang } from '../i18n/langs';
 
 // 설정(8단계 v2.0 10.3, 제작자 결정 2026-11-20: 첫 제출은 "소리 켜기/끄기"만 → 같은 날 효과음·배경 음악을 따로 켜고 끔).
 // 전투 일시정지 화면 맨 아래에서 효과음·배경 음악을 따로 바꿀 수 있다(제작자 요청 2026-11-20).
@@ -13,8 +14,8 @@ export interface Settings {
   music: boolean; // 배경 음악
   /** 이미 본 첫 플레이 안내(기획자 요청 6: 한 번 확인하면 다시 안 보임) */
   tips: string[];
-  /** 언어(2026-11-25): 한국어 / English — 게임 글자 전체(src/i18n)와 필살기 외침 목소리. 처음엔 기기 언어를 따른다(토스는 늘 한국어) */
-  lang: 'ko' | 'en';
+  /** 언어(2026-11-25): 한국어 / English, 2026-12-19 번체 중국어 — 게임 글자 전체(src/i18n)와 필살기 외침 목소리. 처음엔 기기 언어를 따른다(토스는 늘 한국어) */
+  lang: Lang;
   /** 신규 드래곤 패스 로비 팝업 "3일 동안 보지 않기"를 누른 시각 + 3일(ms, 0 = 없음) — 기기 저장 */
   ndPopHideUntil: number;
   /** 첫 진입 팝업(출석·패스 권유)을 띄운 날(한국 시간 'YYYY-MM-DD', 1.1.0 하루 하나) — 기기 저장 */
@@ -23,11 +24,11 @@ export interface Settings {
   bigNum?: BigNumState;
 }
 
-/** 저장된 값이 없을 때: 기기 언어가 한국어면 한국어, 아니면 영어(토스 앱은 한국 전용이라 한국어) */
-function deviceLang(): 'ko' | 'en' {
+/** 저장된 값이 없을 때: 기기 언어가 한국어면 한국어, 번체 중국어(대만·홍콩)면 번체, 그 밖은 영어(토스 앱은 한국 전용이라 한국어) */
+function deviceLang(): Lang {
   if (PLATFORM === 'toss') return 'ko';
   const l = typeof navigator !== 'undefined' ? (navigator.languages?.[0] ?? navigator.language ?? 'ko') : 'ko';
-  return l.toLowerCase().startsWith('ko') ? 'ko' : 'en';
+  return langFromLocale(l);
 }
 
 const DEFAULTS: Settings = { sound: true, music: true, tips: [], lang: 'ko', ndPopHideUntil: 0 };
@@ -58,7 +59,7 @@ function parseSettings(raw: string | null): Settings {
       // 예전 저장(소리 하나)은 배경 음악도 같은 값으로 이어받는다
       music: typeof j.music === 'boolean' ? j.music : typeof j.sound === 'boolean' ? j.sound : DEFAULTS.music,
       tips: Array.isArray(j.tips) ? j.tips.filter((t: unknown): t is string => typeof t === 'string') : [],
-      lang: PLATFORM === 'toss' ? 'ko' : j.lang === 'en' || j.lang === 'ko' ? j.lang : deviceLang(),
+      lang: PLATFORM === 'toss' ? 'ko' : isLang(j.lang) ? j.lang : deviceLang(),
       ndPopHideUntil: typeof j.ndPopHideUntil === 'number' && Number.isFinite(j.ndPopHideUntil) ? j.ndPopHideUntil : 0,
       ...(typeof j.dailyPopDay === 'string' ? { dailyPopDay: j.dailyPopDay } : {}),
       ...(j.bigNum === 'pending' || j.bigNum === 'done' ? { bigNum: j.bigNum } : {}),
@@ -89,8 +90,8 @@ export function markTip(id: TipId): void {
 
 /** 지금 효과음을 내도 되는지(파일·합성음 모두 playSfx 등에서 직접 확인) */
 export const soundOn = (): boolean => current().sound;
-/** 언어(글자·필살기 외침) */
-export const voiceLang = (): 'ko' | 'en' => current().lang;
+/** 필살기 외침 목소리 언어(소리 파일은 한국어·영어 두 벌 → 그 밖의 언어는 영어) */
+export const voiceLang = (): 'ko' | 'en' => assetLang(current().lang);
 /** 배경 음악을 틀어도 되는지(Music.ts가 확인) */
 export const musicOn = (): boolean => current().music;
 

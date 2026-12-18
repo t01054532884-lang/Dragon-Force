@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { setLang, tr } from '../src/i18n';
+import { registerDict, setLang, tr, type Lang } from '../src/i18n';
+import { ZH_TW } from '../src/i18n/zh-TW';
 
 /**
  * 영어 모드에서 화면에 한글이 남지 않게(2026-11-26 제작자 제보 뒤 추가).
@@ -100,9 +101,12 @@ function literals(src: string): string[] {
 
 afterAll(() => setLang('ko'));
 
-describe('영어 모드: 소스의 한국어 문장이 모두 번역된다', () => {
+// 2026-12-19: 번체 중국어(zh-TW)도 같은 검사 — 번체 사전에 없는 문장은 영어 사전으로 채워지므로 한글은 남지 않아야 한다
+registerDict('zh-TW', ZH_TW);
+for (const L of ['en', 'zh-TW'] as Lang[]) {
+describe(`${L} 모드: 소스의 한국어 문장이 모두 번역된다`, () => {
   it('src 안 화면 문장(주석 제외)에 한글이 남지 않는다', () => {
-    setLang('en');
+    setLang(L);
     const miss: string[] = [];
     let count = 0;
     for (const f of walk(ROOT)) {
@@ -117,3 +121,4 @@ describe('영어 모드: 소스의 한국어 문장이 모두 번역된다', () 
     expect(miss).toEqual([]);
   });
 });
+}

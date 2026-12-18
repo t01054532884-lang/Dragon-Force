@@ -220,8 +220,8 @@ function fmtDate(ms: number): string {
 
 /** 긴 제목·내용 자르기. 영어 모드는 번역한 뒤에 자른다(자른 한국어는 사전에 없어 한글이 남았음, 2026-11-26) — 영어는 글자가 좁아 1.8배까지 */
 function clip(s: string, n: number): string {
-  const en = getLang() === 'en';
-  const t = en ? tr(s) : s;
-  const max = en ? Math.round(n * 1.8) : n;
+  const l = getLang();
+  const t = l === 'ko' ? s : tr(s);
+  const max = l === 'en' ? Math.round(n * 1.8) : n; // 한자는 한글과 폭이 비슷해 그대로
   return t.length > max ? `${t.slice(0, max)}…` : t;
 }

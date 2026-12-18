@@ -3,6 +3,7 @@ import { PLATFORM } from '../platform';
 import { account } from '../systems/Account';
 import { finishOnboarding, markLangChosen, type OnboardStep } from '../systems/Onboarding';
 import { loadSettings, saveSettings } from '../systems/Settings';
+import { LANGS, LANG_LABEL, type Lang } from '../i18n/langs';
 import { tossLoginShown } from '../systems/tossLoginGift';
 import { button, text } from './kit';
 import { fullH } from './layout';
@@ -45,10 +46,10 @@ type Adder = <T extends Phaser.GameObjects.GameObject>(o: T) => T;
 function langStep(scene: Phaser.Scene, A: Adder, next: () => void): void {
   const st = loadSettings();
   const y = 760;
-  A(matPanel(scene, 360, y, 600, 500, 'parch'));
+  A(matPanel(scene, 360, y + 30, 600, 620, 'parch'));
   A(text(scene, 360, y - 170, '언어를 골라 주세요', TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
   A(text(scene, 360, y - 124, 'Choose your language', TYPE.caption, COLOR.textSub, true, true).setOrigin(0.5));
-  const pick = (lang: 'ko' | 'en') => {
+  const pick = (lang: Lang) => {
     markLangChosen();
     if (lang !== st.lang) {
       saveSettings({ ...st, lang });
@@ -57,9 +58,11 @@ function langStep(scene: Phaser.Scene, A: Adder, next: () => void): void {
     }
     next();
   };
-  A(button(scene, 360, y - 30, 440, 92, '한국어', () => pick('ko'), { kind: st.lang === 'ko' ? 'metal' : 'secondary', size: TYPE.heading }).root);
-  A(button(scene, 360, y + 80, 440, 92, 'English', () => pick('en'), { kind: st.lang === 'en' ? 'metal' : 'secondary', size: TYPE.heading }).root);
-  A(text(scene, 360, y + 180, '설정에서 언제든 바꿀 수 있어요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5));
+  // 언어 버튼은 그 언어 글자 그대로(LANG_LABEL). 2026-12-19 번체 중국어 추가 → 세 개, 간격 100
+  LANGS.forEach((l, i) => {
+    A(button(scene, 360, y - 40 + i * 100, 440, 86, LANG_LABEL[l], () => pick(l), { kind: st.lang === l ? 'metal' : 'secondary', size: TYPE.heading }).root);
+  });
+  A(text(scene, 360, y + 250, '설정에서 언제든 바꿀 수 있어요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5));
 }
 
 /** 로그인: 강제하지 않음(제작자) — 어느 쪽을 골라도 게임은 같음 */

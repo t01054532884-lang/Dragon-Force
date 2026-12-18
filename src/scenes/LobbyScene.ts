@@ -15,6 +15,7 @@ import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { releaseBattleArt } from '../ui/artMemory';
 import { button, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
 import { applySound, loadSettings, markTip, saveSettings, tipSeen } from '../systems/Settings';
+import { LANG_LABEL, nextLang } from '../i18n/langs';
 import { kstDay, runLobbyPopups } from '../data/lobbyPopups';
 import { PACKAGES } from '../data/economy';
 import { RUNE_MILESTONES, runeGiftId, runeMilestoneTickets } from '../systems/Mailbox';
@@ -766,10 +767,10 @@ export class LobbyScene extends Phaser.Scene {
     if (PLATFORM !== 'toss') {
       m.body(text(this, -240, -190, '언어 / Language', TYPE.body, COLOR.text, true, true).setOrigin(0, 0.5));
       // 밑줄은 두 언어 이름을 그대로(번역 안 됨) — 어느 언어로 보고 있어도 여기서 바꿀 수 있다는 걸 알게(제작자 2026-11-25)
-      m.body(text(this, -240, -152, 'Korean / English', TYPE.tiny, COLOR.gold, true).setOrigin(0, 0.5));
+      m.body(text(this, -240, -152, 'Korean / English / 繁體中文', TYPE.tiny, COLOR.gold, true).setOrigin(0, 0.5));
       m.body(
-        button(this, 170, -178, 170, 70, st.lang === 'en' ? 'English' : '한국어', () => {
-          saveSettings({ ...st, lang: st.lang === 'en' ? 'ko' : 'en' });
+        button(this, 170, -178, 170, 70, LANG_LABEL[st.lang], () => {
+          saveSettings({ ...st, lang: nextLang(st.lang) });
           setTimeout(() => location.reload(), 150);
         }, { kind: 'primary', size: TYPE.caption }).root,
       );
@@ -805,7 +806,7 @@ export class LobbyScene extends Phaser.Scene {
     } else m.body(button(this, 0, 140, 300, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
     // 처리방침·약관(애플 심사 5.1.1(i): 앱 안에서 처리방침을 열 수 있어야 함). 영어 모드면 -en 페이지. 토스는 외부 링크 금지라 뺌
     if (PLATFORM !== 'toss') {
-      const legal = (page: string) => () => window.open(`${LEGAL_BASE}${page}${st.lang === 'en' ? '-en' : ''}.html`, '_system');
+      const legal = (page: string) => () => window.open(`${LEGAL_BASE}${page}${st.lang === 'ko' ? '' : '-en'}.html`, '_system');
       m.body(button(this, -135, 220, 250, 56, '개인정보처리방침', legal('privacy'), { kind: 'secondary', size: TYPE.tiny }).root);
       m.body(button(this, 135, 220, 250, 56, '이용약관', legal('terms'), { kind: 'secondary', size: TYPE.tiny }).root);
     }

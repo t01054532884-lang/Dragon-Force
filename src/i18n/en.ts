@@ -1,6 +1,7 @@
 // 영어 사전(scripts/i18n_build.py가 만든다 — 손으로 고쳐도 됨). 한국어 원문 → 영어. {0},{1}… = 실행 중 들어가는 값
 /* eslint-disable */
 export const EN: Record<string, string> = {
+ "상자": "Chest",
   // 1.1.0 용의 둥지 도장판(출석)
   "{0}주차 도장판": "Week {0} Stamp Board",
   "빠져도 괜찮아요. 받은 날만큼 길을 나아가요": "Missed a day? No worries. Every check-in moves you along",
