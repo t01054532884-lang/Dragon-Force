@@ -75,6 +75,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   projBonus = 0;
   /** 보스 2마리 역할 분리: 근거리 패턴만 / 원거리 패턴만 */
   patternFilter: 'melee' | 'ranged' | null = null;
+  /** 챕터 2 디펜스 중간 보스: 앞의 몇 개 패턴만 씀(0 = 전부) */
+  patternMax = 0;
   /** 원형·직선 공격 뒤 짧은 지연 2차 공격 */
   echo = false;
   /** 원형 공격 뒤 위험 지대가 남음 */
@@ -622,7 +624,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     const f = this.patternFilter;
     const melee = (s: PatternSpec) => s.t === 'charge' || s.t === 'cone' || s.t === 'shockwave' || s.t === 'ring' || s.t === 'teleport' || s.t === 'shield' || s.t === 'lineRadial' || s.t === 'ringWaves' || (s.t === 'area' && s.at === 'self');
     const picked = f ? full.filter((s) => s.t === 'summon' || (f === 'melee' ? melee(s) : !melee(s))) : full;
-    const list = picked.length ? picked : full;
+    const list0 = picked.length ? picked : full;
+    const list = this.patternMax > 0 ? list0.slice(0, this.patternMax) : list0;
     if (list.length === 0) {
       this.patternCd = 99999;
       return [];

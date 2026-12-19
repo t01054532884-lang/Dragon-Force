@@ -21,7 +21,7 @@ import { Progress } from '../systems/Progress';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
 import type { CombatHost } from '../systems/CombatHost';
 import type { DefenseMode } from '../systems/defenseHook';
-import type { Enemy } from '../objects/Enemy';
+import type { Enemy, EnemyAction } from '../objects/Enemy';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
@@ -76,9 +76,19 @@ export const DEF_TUNE = {
   hitCap: 0.12,
   bossHitCap: 0.15,
   secCap: 0.17,
-  /** 변경 6: 디펜스에서 엘리트·보스 keep은 4m 이하, 나온 뒤 40초가 지나면 방어선까지 내려옴(일반 원거리는 5m 그대로) */
+  /**
+   * 변경 6(14-5, 기획 12/20): 엘리트·보스는 방어선 위 4m 줄에서 멈추고 패턴으로만 때림(붙어서 계속 접촉 피해 없음).
+   * 돌진이 방어선에 닿으면 접촉 피해 한 번(dashGapMs 안에 다시 안 줌)
+   */
   bossKeep: 4 * M,
-  bossDescendMs: 40_000,
+  dashGapMs: 1500,
+  /** 끌어당기기·우물 → 그 자리 방어선 지속 피해 원: 초당 접촉 피해 × 이 값, 반지름 */
+  zoneDps: 0.5,
+  zoneR: 1.6 * M,
+  /** 중간 보스는 페이즈 1 패턴 중 앞의 2개만 */
+  midBossPatterns: 2,
+  /** 보스 체력 손잡이(마지막 웨이브 목표 60~90초): 1.0은 112~128초 → 0.75 [임시] 67~112초 */
+  defenseBossHpMult: 0.75,
 };
 
 /** 그림을 읽을 단계(21~24 잡몹·앞을 막는 적·원거리 + 26 양탄자 주술사) */
@@ -142,6 +152,10 @@ export interface DefenseResult {
   bossesLeft: string[];
   /** 봇 검사(변경 6): 마지막 웨이브 시작 뒤 120초 넘게 걸렸으면 그 초 */
   lastWaveSlow: number;
+  /** 마지막 웨이브에 걸린 초(목표 60~90초) */
+  lastWaveSec: number;
+  /** 보스 범위 패턴·장판이 낸 방어선 피해(최대 HP 대비 %) */
+  wallPattern: number;
   /** 방어선 피해를 낸 적 상위 6(최대 HP 대비 %) */
   wallBy: Record<string, number>;
   reason?: string;
@@ -188,7 +202,10 @@ export class Defense implements DefenseMode, CardOwner {
   private spawned = 0;
   private queue: { at: number; kind: EnemyKind | '__warn__'; x: number; rush?: boolean; elite?: boolean; boss?: Ch2Boss }[] = [];
   /** 방어선이 받은 피해(출처별, 배율 곱한 뒤) */
-  readonly wallLog = { contact: 0, ranged: 0, elite: 0 };
+  readonly wallLog = { contact: 0, ranged: 0, elite: 0, pattern: 0 };
+  /** 방어선 지속 피해 원(끌어당기기·우물 대신) */
+  private zones: { x: number; r: number; left: number; dps: number; tick: number; src: Enemy; img: Phaser.GameObjects.Image | Phaser.GameObjects.Ellipse }[] = [];
+  private dashHitAt = new WeakMap<Enemy, number>();
   /** 웨이브별 방어선 피해(최대 HP 대비 %, noFail 측정) */
   readonly waveWall: number[] = [];
   /** 1초 합 상한용: 최근 1초 피해 기록 */
@@ -207,7 +224,7 @@ export class Defense implements DefenseMode, CardOwner {
   /** 이 판 웨이브·역할별 적(챕터 2 단계표 또는 시험 맵) */
   readonly plan: { waves: Ch2Wave[]; kinds: Record<Role, EnemyKind[]>; sceneStage: number; label: string; stageIds: number[] };
   /** 엘리트·보스(웨이브 표의 bosses) — 머리 위 체력 막대·페이즈 관리 */
-  readonly bosses: { e: Enemy; b: Ch2Boss; wave: number; bar?: { bg: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; fill: Phaser.GameObjects.Rectangle; pct: Phaser.GameObjects.Text } }[] = [];
+  readonly bosses: { e: Enemy; b: Ch2Boss; wave: number; at: number; bar?: { bg: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; fill: Phaser.GameObjects.Rectangle; pct: Phaser.GameObjects.Text } }[] = [];
   /** 최종 보스(잡으면 클리어). 시험 맵은 웨이브 5 엘리트 */
   private finalBoss: Enemy | null = null;
   /** 단계 상자 칸(25·50·100%)을 연 웨이브 */
@@ -218,6 +235,10 @@ export class Defense implements DefenseMode, CardOwner {
   private ui: Any = {};
   private kinds: EnemyKind[] = [];
   private t = 0;
+  /** 판 시작 뒤 ms(봇: 엘리트가 20초 넘게 살아 있는지) */
+  get now(): number {
+    return this.t;
+  }
   private hpMult = 1;
   powerK = 1;
   private dmgMult = 1;
@@ -564,7 +585,14 @@ export class Defense implements DefenseMode, CardOwner {
         s.hitBars?.release?.(e);
         e.destroy();
       } else {
-        this.attached.set(e, { x: e.x, y: hitY - e.def.radius * 0.5, t: 0 });
+        // 엘리트·보스: 붙지 않음. 돌진으로 방어선에 닿으면 접촉 피해 한 번 → 4m 줄로 밀려 돌아감
+        const last = this.dashHitAt.get(e) ?? -1e9;
+        if (this.t - last >= DEF_TUNE.dashGapMs) {
+          this.dashHitAt.set(e, this.t);
+          this.damageLine(e);
+        }
+        e.setPosition(e.x, hitY - DEF_TUNE.bossKeep);
+        (e.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
       }
       if (this.ended) return;
     }
@@ -577,8 +605,71 @@ export class Defense implements DefenseMode, CardOwner {
         if (b.sig.ready && this.visible() >= 15) b.sig.cast();
       }
     }
+    this.updateZones(delta);
+    if (this.ended) return;
     this.updateBosses();
     this.drawUi();
+  }
+
+  // ───────── 변경 6(14-5): 패턴을 방어선용으로 ─────────
+  adaptAction(e: Enemy, act: EnemyAction): EnemyAction | null {
+    const ly = this.lineY;
+    const clampX = (x: number) => Phaser.Math.Clamp(x, this.view.x + 40, this.view.right - 40);
+    switch (act.kind) {
+      case 'circleHit': return { ...act, x: clampX(act.x), y: ly };
+      case 'ringHit': return { ...act, x: clampX(act.x), y: ly };
+      case 'coneHit':
+      case 'lineHit': {
+        // 시작점(적)은 그대로, 방향은 원래 끝점의 x를 유지한 채 방어선 쪽으로
+        const reach = act.kind === 'coneHit' ? act.r : act.length;
+        const tx = act.x + Math.cos(act.angle) * reach;
+        return { ...act, angle: Math.atan2(ly - act.y, tx - act.x) };
+      }
+      case 'mark': return { kind: 'circleHit', x: clampX(e.x), y: ly, r: act.r, ms: act.ms + 1000, damage: act.damage };
+      case 'pull': {
+        this.addZone(clampX(act.x), act.ms, e);
+        return null;
+      }
+      case 'slowZone': return null; // 드래곤 둔화 장판: 디펜스에서는 의미 없음
+      default: return act;
+    }
+  }
+
+  patternHit(act: EnemyAction, e: Enemy, dmg: number): void {
+    if (this.ended) return;
+    const ly = this.lineY;
+    let hit = false;
+    let x = e.x;
+    if (act.kind === 'circleHit') { hit = Math.abs(act.y - ly) < act.r; x = act.x; }
+    else if (act.kind === 'ringHit') { hit = Math.abs(act.y - ly) < act.outer; x = act.x; }
+    else if (act.kind === 'coneHit') { hit = ly - act.y <= act.r && Math.sin(act.angle) > 0; x = act.x + Math.cos(act.angle) * (ly - act.y) / Math.max(0.2, Math.sin(act.angle)); }
+    else if (act.kind === 'lineHit') { hit = ly - act.y <= act.length && Math.sin(act.angle) > 0; x = act.x + Math.cos(act.angle) * (ly - act.y) / Math.max(0.2, Math.sin(act.angle)); }
+    if (hit) this.hurtWall(dmg * DEF_TUNE.defenseWallDmgMult, e.def.rank === 'normal' ? 'ranged' : 'pattern', Phaser.Math.Clamp(x, this.view.x, this.view.right), e);
+  }
+
+  private addZone(x: number, ms: number, src: Enemy): void {
+    const s = this.s;
+    const r = DEF_TUNE.zoneR;
+    const img = s.textures.exists('zone-danger')
+      ? s.add.image(x, this.lineY, 'zone-danger').setDisplaySize(r * 2.3, r * 1.2).setDepth(3.5).setAlpha(0.9)
+      : s.add.ellipse(x, this.lineY, r * 2, r, 0xff6d00, 0.25).setDepth(3.5);
+    this.zones.push({ x, r, left: ms, dps: (src.def.contactDamage ?? 10) * (src.damageMult ?? 1) * DEF_TUNE.zoneDps, tick: 500, src, img });
+  }
+
+  private updateZones(delta: number): void {
+    this.zones = this.zones.filter((z) => {
+      z.left -= delta;
+      if (z.left <= 0 || !z.src.active) {
+        z.img.destroy();
+        return false;
+      }
+      // 0.5초마다 한 번(숫자가 매 프레임 뜨지 않게)
+      if ((z.tick -= delta) <= 0) {
+        z.tick += 500;
+        this.hurtWall(z.dps * 0.5 * DEF_TUNE.defenseWallDmgMult, 'pattern', z.x, z.src);
+      }
+      return !this.ended;
+    });
   }
 
   /** 변경 5 13-4 d: 엘리트·보스 머리 위 체력 막대 + 남은 % (일반 적은 없음) */
@@ -634,7 +725,7 @@ export class Defense implements DefenseMode, CardOwner {
     const b = q.boss;
     if (b) {
       const st = STAGES.find((x) => x.id === b.stageId)!;
-      hp = this.hpMult * rankHpMult(st, b.rank) * (b.rank === 'boss' ? pace(st.id).bossHp : pace(st.id).eliteHp) * (b.hpMult ?? 1);
+      hp = this.hpMult * rankHpMult(st, b.rank) * (b.rank === 'boss' ? pace(st.id).bossHp * DEF_TUNE.defenseBossHpMult : pace(st.id).eliteHp) * (b.hpMult ?? 1);
       s.banner(b.rank === 'boss' ? (b.phase1Only ? '중간 보스 등장!' : '보스 등장!') : '엘리트 등장!', '#ff5252');
       playSfx(s, b.rank === 'boss' ? 'sfx-boss-appear' : 'sfx-warn');
     }
@@ -646,7 +737,8 @@ export class Defense implements DefenseMode, CardOwner {
     if (b) {
       this.elite = e;
       this.eliteSpawned = true;
-      this.bosses.push({ e, b, wave: this.wave, bar: this.makeBar(e) });
+      this.bosses.push({ e, b, wave: this.wave, at: this.t, bar: this.makeBar(e) });
+      if (b.phase1Only) e.patternMax = DEF_TUNE.midBossPatterns;
       const final = this.opts.stage ? b.rank === 'boss' && !b.phase1Only : true;
       if (final) this.finalBoss = e;
     }
@@ -671,13 +763,9 @@ export class Defense implements DefenseMode, CardOwner {
     if (b === 'ranged' || b === 'summoner') return this.tgt.set(e.x, this.lineY + 80);
     if (e.def.rank !== 'normal') {
       // 변경 6: keep(거리 유지) 엘리트·보스는 방어선 위 4m에서 멈추고, 40초가 지나면 방어선까지 내려와 붙음
+      // 변경 6(14-5): 모두 4m 줄에서 멈춤. keep이 있으면 keep + 80 거리에서 멈추므로 그만큼 목표를 내려 4m에 서게
       const keep = e.def.keep ?? 0;
-      if (keep > 0) {
-        if (!this.bornAt.has(e)) this.bornAt.set(e, this.t);
-        const late = this.t - this.bornAt.get(e)! >= DEF_TUNE.bossDescendMs;
-        return this.tgt.set(e.x, this.lineY + (late ? keep + 120 : Math.max(0, keep - DEF_TUNE.bossKeep)));
-      }
-      return this.tgt.set(e.x, this.lineY);
+      return this.tgt.set(e.x, keep > 0 ? this.lineY - DEF_TUNE.bossKeep + keep + 80 : this.lineY - DEF_TUNE.bossKeep);
     }
     if (b === 'charger' || b === 'charge') return this.tgt.set(e.x, this.lineY + 200);
     return this.tgt.set(e.x, e.y + 2000);
@@ -698,7 +786,7 @@ export class Defense implements DefenseMode, CardOwner {
     });
   }
 
-  private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite', x: number, src?: Enemy | null): void {
+  private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern', x: number, src?: Enemy | null): void {
     const s = this.s;
     // 안전장치(변경 6): 한 방 12%(최종 보스 15%) · 최근 1초 합 17%
     dmg = Math.min(dmg, this.lineMax * (src && src === this.finalBoss ? DEF_TUNE.bossHitCap : DEF_TUNE.hitCap));
@@ -850,6 +938,8 @@ export class Defense implements DefenseMode, CardOwner {
       waveWall: this.waveWall.map((v) => Math.round(((v ?? 0) / this.lineMax) * 1000) / 10),
       chest: { ...this.chest },
       wallBy: Object.fromEntries([...this.wallBy].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => [k, Math.round((v / this.lineMax) * 100)])),
+      lastWaveSec: this.wave >= this.lastWave ? Math.round(this.waveT / 1000) : 0,
+      wallPattern: Math.round((this.wallLog.pattern / this.lineMax) * 100),
       lastWaveSlow: this.wave >= this.lastWave && this.waveT > 120_000 ? Math.round(this.waveT / 1000) : 0,
       bossesLeft: this.bosses.filter((x) => x.e.active).map((x) => `${x.e.kind}@w${x.wave + 1} ${Math.round((x.e.hp / x.e.maxHp) * 100)}%`),
       sec: Math.round(this.t / 1000),
@@ -876,7 +966,9 @@ export class Defense implements DefenseMode, CardOwner {
     if (this.ended) return;
     this.ended = true;
     const s = this.s;
+    // 14-6: 최종 보스를 잡으면 남은 적(엘리트 포함)은 처치 연출과 함께 사라짐. 보상(전술 카드·경험치)은 없음
     const r = this.result(clear, reason);
+    if (clear) this.sweep();
     this.cards.destroy();
     this.lv?.destroy();
     if (s.timeScale !== 1) this.setAimSlow(false);
@@ -884,6 +976,27 @@ export class Defense implements DefenseMode, CardOwner {
     s.physics.pause();
     this.opts.onEnd?.(r);
     this.showResult(r);
+  }
+
+  /** 클리어 순간 남은 적을 모두 터뜨려 지움(보상 없이) */
+  private sweep(): void {
+    const s = this.s;
+    for (const e of [...(s.enemies.getChildren() as Enemy[])]) {
+      if (!e.active) continue;
+      s.fx.burst(e.x, e.y, [0xffffff, 0xffd08a, 0xff8a65], e.def.rank === 'normal' ? 6 : 14, e.def.rank === 'normal' ? 30 : 60, 10);
+      const i = this.bosses.findIndex((x) => x.e === e);
+      if (i >= 0) {
+        const bar = this.bosses[i].bar;
+        if (bar) for (const o of [bar.bg, bar.fill, bar.pct]) o.destroy();
+        this.bosses.splice(i, 1);
+      }
+      s.hitBars?.release?.(e);
+      e.destroy();
+    }
+    for (const sh of (s.enemyShots ?? []) as Any[]) sh.img.destroy();
+    s.enemyShots = [];
+    for (const z of this.zones) z.img.destroy();
+    this.zones = [];
   }
 
   private showResult(r: DefenseResult): void {
@@ -1071,9 +1184,11 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
           if (s.mode === 'paused') s.closePause();
           if (s.mode === 'tut') s.tutDone();
           if (s.mode === 'play') {
-            // 메인: 가장 아래(방어선에 가까운) 적 쪽으로
+            // 메인: 가장 아래(방어선에 가까운) 적 쪽으로. 14-6(봇만): 엘리트·보스가 20초 넘게 살아 있으면 그 아래로(사람이 옮기듯)
             let low: Enemy | null = null;
-            for (const e of s.enemies.getChildren() as Enemy[]) if (e.active && (!low || e.y > low.y)) low = e;
+            const old = d.bosses.find((x) => x.e.active && d.now - x.at > 20_000);
+            if (old) low = old.e;
+            else for (const e of s.enemies.getChildren() as Enemy[]) if (e.active && (!low || e.y > low.y)) low = e;
             const dx = low ? low.x - s.player.x : 0;
             s.stickVec.set(Math.abs(dx) < 20 ? 0 : Math.sign(dx), 0);
             if (o.items !== false) botCards(d);

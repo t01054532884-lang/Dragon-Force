@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { Enemy } from '../objects/Enemy';
+import type { Enemy, EnemyAction } from '../objects/Enemy';
 
 /**
  * 챕터 2 디펜스 시험 맵(개발 1팀, 2026-12-18)이 GameScene에 끼어드는 자리. 타입만 — 실제 규칙은 src/dev/defense.ts.
@@ -22,4 +22,8 @@ export interface DefenseMode {
   end(clear: boolean, reason?: string): void;
   /** 레벨업 카드 창을 디펜스가 직접 띄우면 true(챕터 2: 세 마리 기본 공격 강화) */
   levelUp?(reached: number): boolean;
+  /** 변경 6(14-5): 적 패턴을 방어선용으로 바꿈(범위 패턴은 방어선 줄 위로, 끌어당기기·낙인은 방어선 장판으로). null이면 그 동작은 안 함 */
+  adaptAction?(e: Enemy, act: EnemyAction): EnemyAction | null;
+  /** 변경 6: 범위 패턴 판정 순간(드래곤 대신 방어선과 겹치는지) */
+  patternHit?(act: EnemyAction, e: Enemy, dmg: number): void;
 }

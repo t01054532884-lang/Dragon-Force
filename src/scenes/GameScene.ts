@@ -1953,7 +1953,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 적의 행동을 그림과 판정으로 바꾼다. 위험 공격은 붉은 바닥 예고 → 시간이 지나면 판정. */
-  private doEnemyAction(e: Enemy, act0: EnemyAction): void {
+  private doEnemyAction(e: Enemy, actIn: EnemyAction): void {
+    // 챕터 2 디펜스(변경 6): 패턴 목표를 방어선으로 바꿈(개발·디펜스 빌드에서만 defense가 있음)
+    const act0 = this.defense?.adaptAction ? this.defense.adaptAction(e, actIn) : actIn;
+    if (!act0) return;
     const h0 = this.hazards.length;
     const z0 = this.slowZones.length;
     const p0 = this.pulls.length;
@@ -2050,7 +2053,8 @@ export class GameScene extends Phaser.Scene {
             extra.forEach((o) => o.destroy());
             this.stampFx(act.x, act.y, act.r, 520, 7);
             if (!act.lob) this.cameras.main.shake(150, 0.008); // 31~35 곡사 포탄은 자주 떨어져 흔들지 않음
-            if (Phaser.Math.Distance.Between(act.x, act.y, this.player.x, this.player.y) < act.r + 18) {
+            if (this.defense?.patternHit) this.defense.patternHit(act, e, dmg);
+            else if (Phaser.Math.Distance.Between(act.x, act.y, this.player.x, this.player.y) < act.r + 18) {
               this.damagePlayer(dmg, e, true);
               if (act.slowPlayer) this.slowPlayerFor(1500, 0.35);
             }
@@ -2094,7 +2098,8 @@ export class GameScene extends Phaser.Scene {
             }
             const d = Phaser.Math.Distance.Between(act.x, act.y, this.player.x, this.player.y);
             const a = Phaser.Math.Angle.Between(act.x, act.y, this.player.x, this.player.y);
-            if (d < act.r + 18 && Math.abs(Phaser.Math.Angle.Wrap(a - act.angle)) <= act.half) {
+            if (this.defense?.patternHit) this.defense.patternHit(act, e, dmg);
+            else if (d < act.r + 18 && Math.abs(Phaser.Math.Angle.Wrap(a - act.angle)) <= act.half) {
               this.damagePlayer(dmg, e, true);
               if (act.slowPlayer) this.slowPlayerFor(1500, 0.35);
             }
@@ -2168,7 +2173,8 @@ export class GameScene extends Phaser.Scene {
             const dy = this.player.y - act.y;
             const along = dx * Math.cos(act.angle) + dy * Math.sin(act.angle);
             const side = Math.abs(-dx * Math.sin(act.angle) + dy * Math.cos(act.angle));
-            if (along > -18 && along < act.length + 18 && side < act.width / 2 + 18) this.damagePlayer(dmg, e, true);
+            if (this.defense?.patternHit) this.defense.patternHit(act, e, dmg);
+            else if (along > -18 && along < act.length + 18 && side < act.width / 2 + 18) this.damagePlayer(dmg, e, true);
           },
         });
         break;
@@ -2205,7 +2211,8 @@ export class GameScene extends Phaser.Scene {
               this.stampFx(act.x + Math.cos(a) * mid, act.y + Math.sin(a) * mid, band * 0.55, 420, 1);
             }
             const d = Phaser.Math.Distance.Between(act.x, act.y, this.player.x, this.player.y);
-            if (d > act.inner - 18 && d < act.outer + 18) this.damagePlayer(dmg, e, true);
+            if (this.defense?.patternHit) this.defense.patternHit(act, e, dmg);
+            else if (d > act.inner - 18 && d < act.outer + 18) this.damagePlayer(dmg, e, true);
           },
         });
         break;
