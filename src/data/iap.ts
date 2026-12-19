@@ -188,6 +188,77 @@ export interface ServerGrant {
   purchasedAt: number;
   grant: IapGrant;
   season?: number; // 패스: 구매한 시즌
+  /** 비소모품 계정 이전(2026-12-20): true면 지급이 아니라 "이 계정에서 빼기"(다른 계정이 같은 거래를 복원해 권한을 가져감) */
+  revoke?: true;
+}
+
+// ───────── 비소모품 계정 이전(관리자팀 2026-12-20, Apple 3.1.1 "구매 복원") ─────────
+// 같은 Apple ID·구글 계정으로 산 영구 상품을 새 게스트 계정에서 복원하면, 장부 한 줄의 주인(uid)을 복원한 계정으로 옮기고
+// 원래 계정에서는 뺀다(이전 방식 — 두 계정이 동시에 가지지 않음). 루비 같은 재화는 다시 주지 않는다: 소모품·기간제는 옮기지 않음.
+
+/** 옮길 수 있는 상품 종류: 영구 광고 생략권 · 루비 패스(둘 다 비소모품) */
+export const TRANSFERABLE_KINDS: ReadonlySet<IapKind> = new Set<IapKind>(['adskip', 'rubypass']);
+export const isTransferable = (productId: string): boolean => {
+  const d = iapProduct(productId);
+  return !!d && TRANSFERABLE_KINDS.has(d.kind);
+};
+
+/** 장부 한 줄에 남기는 이전 기록 */
+export interface TransferLog {
+  from: string;
+  to: string;
+  at: number;
+}
+
+/** 이미 다른 계정 장부에 있는 거래를 복원한 계정(toUid)으로 옮길지 */
+export function decideTransfer(
+  doc: { uid: string; productId: string; refunded?: boolean },
+  toUid: string,
+): { ok: true } | { ok: false; reason: 'same' | 'kind' | 'refunded' } {
+  if (doc.uid === toUid) return { ok: false, reason: 'same' };
+  if (!isTransferable(doc.productId)) return { ok: false, reason: 'kind' };
+  if (doc.refunded) return { ok: false, reason: 'refunded' };
+  return { ok: true };
+}
+
+/** 이전 뒤 장부 한 줄: 주인을 바꾸고 아직 지급 안 함으로(새 계정이 받게), 이전 기록을 덧붙인다. 지급 내용·금액은 그대로 */
+export function applyTransfer<T extends { uid: string; delivered: boolean; transfers?: TransferLog[] }>(doc: T, toUid: string, at: number): T {
+  return { ...doc, uid: toUid, delivered: false, transfers: [...(doc.transfers ?? []), { from: doc.uid, to: toUid, at }] };
+}
+
+/** 앱에 보내는 거래 번호: 이전마다 다른 번호(같은 계정으로 다시 옮겨 와도 앱의 거래 기록 withTx가 "이미 받음"으로 막지 않게) */
+export const transferTxId = (transactionId: string, transfers = 0): string => (transfers > 0 ? `${transactionId}#t${transfers}` : transactionId);
+
+/** 원래 계정에 보낼 "빼기" 알림 한 건(iapTransfers 문서) */
+export interface TransferRec {
+  id: string;
+  ledgerId: string;
+  productId: string;
+  transactionId: string;
+  from: string;
+  to: string;
+  at: number;
+  revokeDone: boolean;
+}
+
+const zeroGrant: IapGrant = { rubies: 0, gold: 0, dragonTickets: 0, equipTickets: 0, runeTickets: 0 };
+
+/**
+ * uid에 보낼 빼기 알림: 이 계정에서 옮겨 간 기록 중 아직 처리 안 한 것.
+ * 그 계정 장부에 같은 상품의 살아 있는 거래가 아직 있으면(직접 다시 샀거나, 다시 옮겨 왔음) 빼지 않고 처리 끝(drop).
+ */
+export function pendingRevokes(uid: string, recs: TransferRec[], ledger: LedgerLite[]): { send: ServerGrant[]; drop: string[] } {
+  const send: ServerGrant[] = [];
+  const drop: string[] = [];
+  for (const r of recs) {
+    if (r.from !== uid || r.revokeDone) continue;
+    if (ledger.some((e) => e.productId === r.productId && !e.refunded)) {
+      drop.push(r.id);
+      continue;
+    }
+    send.push({ id: `xfer:${r.id}`, productId: r.productId, transactionId: r.transactionId, purchasedAt: r.at, grant: zeroGrant, revoke: true });
+  }
+  return { send, drop };
 }
 
 /** 장부 문서 ID: 스토어 + 거래 ID(같은 거래는 한 번만 기록·지급) */

@@ -113,7 +113,7 @@ import { DEALS, FREE_DAILY_GIFT, PACKAGES, RUBY_PRODUCTS, STARTER_PACK, type Pac
 import { iapProduct, krwFor, passSeasonOf, type IapGrant, type ServerGrant } from '../data/iap';
 import { grantVerifiedPass } from './Pass';
 import { grantVerifiedRubyPass } from './RubyPass';
-import { grantVerifiedAdSkip } from './AdSkip';
+import { grantVerifiedAdSkip, revokeTransferred } from './AdSkip';
 import { grantVerifiedNdPass } from './NdPass';
 import { grantVerifiedSkinKeys } from './Skins';
 import { dealPeriodKey, Progress, withTx, type PlayerProgress, type Result } from './Progress';
@@ -258,6 +258,7 @@ function addGrant(p: PlayerProgress, g: IapGrant): PlayerProgress {
 export function applyServerGrant(p: PlayerProgress, g: ServerGrant, now: number): Result {
   const def = iapProduct(g.productId);
   if (!def) return { ok: false, reason: 'product' };
+  if (g.revoke) return revokeTransferred(p, def.kind); // 다른 계정으로 옮겨 간 비소모품: 권한만 뺌
   if (def.kind === 'ruby') return grantVerifiedRubies(p, g.transactionId, g.grant.rubies);
   if (def.kind === 'package') return grantVerifiedPackage(p, g.transactionId, g.productId, now, false, g.purchasedAt);
   if (def.kind === 'skinkey') return grantVerifiedSkinKeys(p, g.transactionId, g.grant.skinKeys ?? def.grant.skinKeys ?? 1, g.purchasedAt);
@@ -303,7 +304,8 @@ export function deliverPending(now = Date.now()): Promise<Delivered> {
       const done: string[] = [];
       for (const g of list) {
         const r = applyServerGrant(Progress.load(), g, now);
-        if (r.ok) {
+        if (r.ok && g.revoke) Progress.save(r.progress); // 빼기는 저장만(받은 것·복원 완료 안내에 넣지 않음)
+        else if (r.ok) {
           Progress.save(r.progress);
           applied.push(g);
           appliedLog = [...appliedLog, { seq: ++appliedSeq, g }].slice(-50);
