@@ -258,6 +258,7 @@ function addGrant(p: PlayerProgress, g: IapGrant): PlayerProgress {
 export function applyServerGrant(p: PlayerProgress, g: ServerGrant, now: number): Result {
   const def = iapProduct(g.productId);
   if (!def) return { ok: false, reason: 'product' };
+  if (g.blocked || g.id.startsWith('xferlimit:')) return { ok: false, reason: 'blocked' }; // 이전 상한 안내: 아무것도 주지 않음
   if (g.revoke) return revokeTransferred(p, def.kind); // 다른 계정으로 옮겨 간 비소모품: 권한만 뺌
   if (def.kind === 'ruby') return grantVerifiedRubies(p, g.transactionId, g.grant.rubies);
   if (def.kind === 'package') return grantVerifiedPackage(p, g.transactionId, g.productId, now, false, g.purchasedAt);
@@ -275,7 +276,12 @@ export interface Delivered {
   applied: ServerGrant[];
   /** 지급 합계(화면 안내용) */
   total: IapGrant;
+  /** 이전 횟수 상한에 걸려 복원하지 못한 상품 ID(2026-12-20) → "고객센터 문의" 안내 */
+  blocked?: string[];
 }
+
+/** 복원 상한 안내(구매 복원 버튼에서) */
+export const TRANSFER_LIMIT_TEXT = '이 구매는 여러 계정으로 옮겨져 더 복원할 수 없어요. 고객센터로 문의해 주세요';
 
 let delivering: Promise<Delivered> | null = null;
 /**
@@ -302,7 +308,12 @@ export function deliverPending(now = Date.now()): Promise<Delivered> {
       const list = await purchases.pending();
       const applied: ServerGrant[] = [];
       const done: string[] = [];
+      const blocked: string[] = [];
       for (const g of list) {
+        if (g.blocked) {
+          blocked.push(g.productId); // 지급·확인 없이 안내만
+          continue;
+        }
         const r = applyServerGrant(Progress.load(), g, now);
         if (r.ok && g.revoke) Progress.save(r.progress); // 빼기는 저장만(받은 것·복원 완료 안내에 넣지 않음)
         else if (r.ok) {
@@ -314,7 +325,7 @@ export function deliverPending(now = Date.now()): Promise<Delivered> {
         if (r.ok || r.reason !== 'product') done.push(g.id);
       }
       if (done.length) await purchases.ack(done).catch((e) => console.warn('지급 확인 알림 실패(다음에 다시)', e));
-      return { applied, total: totalOf(applied) };
+      return { applied, total: totalOf(applied), ...(blocked.length ? { blocked } : {}) };
     } finally {
       delivering = null;
     }

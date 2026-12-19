@@ -1,17 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyTransfer,
   decideTransfer,
   iapProduct,
   isTransferable,
+  MAX_TRANSFERS,
   pendingRevokes,
+  transferBlockedNotice,
   transferTxId,
   type ServerGrant,
   type TransferLog,
   type TransferRec,
 } from '../src/data/iap';
 import { defaultProgress, type PlayerProgress } from '../src/systems/Progress';
-import { applyServerGrant } from '../src/systems/Purchases';
+import { applyServerGrant, NoPurchases, restoreAll, setPurchaseProvider, TRANSFER_LIMIT_TEXT, type PurchaseProvider } from '../src/systems/Purchases';
 
 /**
  * 비소모품 계정 이전(관리자팀 2026-12-20): 같은 Apple ID로 산 영구 상품을 새 게스트 계정에서 복원하면 그 계정으로 옮기고 원래 계정에서 뺀다.
@@ -36,10 +38,12 @@ function server() {
   const ledger = new Map<string, Doc>();
   const recs: TransferRec[] = [];
   let clock = T0;
+  let lastRefusal = '';
   const ledgerOf = (uid: string) => [...ledger.values()].filter((d) => d.uid === uid);
   return {
     ledger,
     recs,
+    refusal: () => lastRefusal,
     buy(uid: string, productId: string, tx: string) {
       ledger.set(`app_store_${tx}`, { id: `app_store_${tx}`, uid, productId, transactionId: tx, purchasedAt: clock, periodKey: 'once', delivered: false });
     },
@@ -48,7 +52,10 @@ function server() {
       const id = `app_store_${tx}`;
       const cur = ledger.get(id)!;
       const d = decideTransfer(cur, uid);
-      if (!d.ok) return false;
+      if (!d.ok) {
+        lastRefusal = d.reason;
+        return false;
+      }
       clock += 60_000;
       const next = applyTransfer(cur, uid, clock);
       ledger.set(id, next);
@@ -188,4 +195,43 @@ describe('비소모품 계정 이전', () => {
     expect(transferTxId('tx1', 1)).toBe('tx1#t1');
     expect(transferTxId('tx1', 2)).toBe('tx1#t2');
   });
+
+  it('거래 하나당 이전은 최대 3번: 4번째 복원은 거부되고 지금 계정이 그대로 가짐, 앱은 지급 없이 고객센터 안내', async () => {
+    expect(MAX_TRANSFERS).toBe(3);
+    const s = server();
+    let a = deliver((s.buy('A', 'ad_skip_forever', 'tx1'), s), 'A', defaultProgress());
+    let b = defaultProgress();
+    expect(s.restore('B', 'tx1')).toBe(true); // 1
+    expect(s.restore('A', 'tx1')).toBe(true); // 2
+    expect(s.restore('B', 'tx1')).toBe(true); // 3
+    b = deliver(s, 'B', b);
+    a = deliver(s, 'A', a);
+    expect([a.adSkip, b.adSkip]).toEqual([false, true]);
+    expect(s.restore('A', 'tx1')).toBe(false); // 4번째 거부
+    expect(s.refusal()).toBe('limit');
+    expect(s.ledger.get('app_store_tx1')!.uid).toBe('B');
+    expect(s.ledger.get('app_store_tx1')!.transfers).toHaveLength(3);
+
+    // 앱: 서버가 보낸 상한 안내는 지급·확인 없이 blocked로만 돌려줌 → 구매 복원 버튼이 TRANSFER_LIMIT_TEXT를 띄움
+    const acked: string[] = [];
+    const notice = transferBlockedNotice('app_store_tx1', 'ad_skip_forever', T0);
+    const p: PurchaseProvider = {
+      available: true,
+      products: async () => [],
+      check: async () => ({ ok: true }),
+      purchase: async () => 'done',
+      restore: async () => {},
+      pending: async () => [notice],
+      ack: async (ids) => void acked.push(...ids),
+    };
+    setPurchaseProvider(p);
+    const d = await restoreAll();
+    expect(d).toMatchObject({ applied: [], blocked: ['ad_skip_forever'] });
+    expect(acked).toEqual([]);
+    expect(applyServerGrant(defaultProgress(), notice, T0).ok).toBe(false); // 혹시 지급 함수에 들어가도 아무것도 주지 않음
+    expect(applyServerGrant(defaultProgress(), { ...notice, blocked: undefined }, T0).ok).toBe(false);
+    expect(TRANSFER_LIMIT_TEXT).toContain('고객센터');
+  });
 });
+
+afterEach(() => setPurchaseProvider(NoPurchases));

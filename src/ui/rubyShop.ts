@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { RUBY_PRODUCTS } from '../data/economy';
-import { buyFailText, buyProduct, grantLine, PAY_NOTICE, purchases, restoreAll, type RubyProduct } from '../systems/Purchases';
+import { buyFailText, buyProduct, grantLine, PAY_NOTICE, purchases, restoreAll, TRANSFER_LIMIT_TEXT, type RubyProduct } from '../systems/Purchases';
 import { button, modal, text } from './kit';
 import { plate } from './kit2';
 import { popPurchase, toast } from './screen';
@@ -55,6 +55,7 @@ export function openRubyShop(scene: Phaser.Scene, onChanged?: () => void): { clo
       busy = true;
       restoreAll()
         .then((d) => {
+          if (d?.blocked?.length && !d.applied.length) return toast(scene, TRANSFER_LIMIT_TEXT, COLOR.danger); // 이전 상한(2026-12-20)
           const line = d ? grantLine(d.total) : '';
           toast(scene, line ? `복원 완료 · ${line}` : d?.applied.length ? '복원 완료' : '복원할 결제가 없어요', d?.applied.length ? COLOR.ok : COLOR.textSub);
           if (d?.applied.length) onChanged?.();

@@ -34,6 +34,7 @@ import {
   type ServerGrant,
   type TransferLog,
   type TransferRec,
+  transferBlockedNotice,
   transferTxId,
 } from '../../src/data/iap';
 import { exchangeAnonCode, getOrderStatus, TossApiError, type MtlsCred } from './tossApi';
@@ -128,6 +129,7 @@ export const iapSync = onCall({ secrets: [RC_SECRET] }, async (req): Promise<Ser
   const txs = readRcTransactions(await res.json());
   const ledger = await ledgerOf(uid);
   const known = new Set(ledger.map((e) => e.id));
+  const blocked: ServerGrant[] = []; // 이전 횟수 상한에 걸린 복원(새 앱에만 알림)
 
   for (const t of txs.sort((a, b) => a.purchasedAt - b.purchasedAt)) {
     const id = ledgerId(t.store, t.transactionId);
@@ -159,7 +161,8 @@ export const iapSync = onCall({ secrets: [RC_SECRET] }, async (req): Promise<Ser
       if ((e as { code?: number }).code !== 6) throw e; // 6 = ALREADY_EXISTS
       // 비소모품(영구 광고 생략권·루비 패스)은 복원한 이 계정으로 옮긴다(원래 계정에서는 뺌). 소모품·기간제는 지금처럼 다시 지급하지 않음
       const moved = await transferToMe(uid, id);
-      if (moved) {
+      if (moved === 'limit') blocked.push(transferBlockedNotice(id, t.productId, Date.now()));
+      else if (moved) {
         ledger.push(moved);
         known.add(id);
       }
@@ -167,21 +170,32 @@ export const iapSync = onCall({ secrets: [RC_SECRET] }, async (req): Promise<Ser
   }
 
   // 새 앱({ revokes: true })에만: 이 계정에서 다른 계정으로 옮겨 간 비소모품 "빼기" 알림(옛 앱은 모르는 알림이라 보내지 않고 남겨 둠)
-  const revokes = (req.data as { revokes?: unknown } | undefined)?.revokes === true ? await revokesFor(uid, ledger) : [];
-  return [...revokes, ...undelivered(ledger)];
+  const v2 = (req.data as { revokes?: unknown } | undefined)?.revokes === true;
+  const revokes = v2 ? await revokesFor(uid, ledger) : [];
+  return [...revokes, ...(v2 ? blocked : []), ...undelivered(ledger)];
 });
 
 /**
  * 이미 다른 계정 장부에 있는 거래를 uid로 옮긴다(트랜잭션 한 번): 주인 변경 · 아직 지급 안 함 · 이전 기록 덧붙임 + 이전 기록 문서.
  * 이 계정으로 다시 옮겨 오는 경우, 이 계정에 아직 안 보낸 같은 거래의 "빼기"는 취소한다. 옮기지 않으면 null.
  */
-async function transferToMe(uid: string, id: string): Promise<(LedgerDoc & { id: string }) | null> {
+async function transferToMe(uid: string, id: string): Promise<(LedgerDoc & { id: string }) | 'limit' | null> {
   const ref = db.collection(LEDGER).doc(id);
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return null;
     const cur = snap.data() as LedgerDoc;
     const d = decideTransfer(cur, uid);
+    if (!d.ok && d.reason === 'limit') {
+      // 상한 초과: 옮기지 않고 거부 기록만(분석팀이 iapTransfers에서 이상 패턴 확인). 같은 계정의 거듭된 시도는 한 문서에 횟수로
+      tx.set(
+        db.collection(TRANSFERS).doc(`${id}_blocked_${uid}`),
+        { ledgerId: id, productId: cur.productId, transactionId: cur.transactionId, from: cur.uid, to: uid, blocked: true, revokeDone: true, attempts: FieldValue.increment(1), lastAt: Date.now() },
+        { merge: true },
+      );
+      console.warn('비소모품 이전 상한 초과(거부)', id, cur.uid, '→', uid);
+      return 'limit';
+    }
     if (!d.ok) return null;
     const back = await tx.get(db.collection(TRANSFERS).where('ledgerId', '==', id));
     const at = Date.now();

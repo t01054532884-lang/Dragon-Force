@@ -190,11 +190,15 @@ export interface ServerGrant {
   season?: number; // 패스: 구매한 시즌
   /** 비소모품 계정 이전(2026-12-20): true면 지급이 아니라 "이 계정에서 빼기"(다른 계정이 같은 거래를 복원해 권한을 가져감) */
   revoke?: true;
+  /** 이전 횟수 상한에 걸려 복원하지 못함(2026-12-20) → 앱은 지급·확인 없이 "고객센터 문의" 안내만 */
+  blocked?: true;
 }
 
 // ───────── 비소모품 계정 이전(관리자팀 2026-12-20, Apple 3.1.1 "구매 복원") ─────────
 // 같은 Apple ID·구글 계정으로 산 영구 상품을 새 게스트 계정에서 복원하면, 장부 한 줄의 주인(uid)을 복원한 계정으로 옮기고
 // 원래 계정에서는 뺀다(이전 방식 — 두 계정이 동시에 가지지 않음). 루비 같은 재화는 다시 주지 않는다: 소모품·기간제는 옮기지 않음.
+
+const zeroGrant: IapGrant = { rubies: 0, gold: 0, dragonTickets: 0, equipTickets: 0, runeTickets: 0 };
 
 /** 옮길 수 있는 상품 종류: 영구 광고 생략권 · 루비 패스(둘 다 비소모품) */
 export const TRANSFERABLE_KINDS: ReadonlySet<IapKind> = new Set<IapKind>(['adskip', 'rubypass']);
@@ -210,16 +214,30 @@ export interface TransferLog {
   at: number;
 }
 
+/** 거래 하나당 이전 최대 횟수(관리자팀 2026-12-20: 루비 패스 칸 다시 받기 남용 방지). 넘으면 거부 → 고객센터 문의 */
+export const MAX_TRANSFERS = 3;
+
 /** 이미 다른 계정 장부에 있는 거래를 복원한 계정(toUid)으로 옮길지 */
 export function decideTransfer(
-  doc: { uid: string; productId: string; refunded?: boolean },
+  doc: { uid: string; productId: string; refunded?: boolean; transfers?: TransferLog[] },
   toUid: string,
-): { ok: true } | { ok: false; reason: 'same' | 'kind' | 'refunded' } {
+): { ok: true } | { ok: false; reason: 'same' | 'kind' | 'refunded' | 'limit' } {
   if (doc.uid === toUid) return { ok: false, reason: 'same' };
   if (!isTransferable(doc.productId)) return { ok: false, reason: 'kind' };
   if (doc.refunded) return { ok: false, reason: 'refunded' };
+  if ((doc.transfers?.length ?? 0) >= MAX_TRANSFERS) return { ok: false, reason: 'limit' };
   return { ok: true };
 }
+
+/** 상한에 걸린 복원을 앱에 알리는 항목(지급 없음, 확인 안 함) */
+export const transferBlockedNotice = (ledgerDocId: string, productId: string, at: number): ServerGrant => ({
+  id: `xferlimit:${ledgerDocId}`,
+  productId,
+  transactionId: '',
+  purchasedAt: at,
+  grant: zeroGrant,
+  blocked: true,
+});
 
 /** 이전 뒤 장부 한 줄: 주인을 바꾸고 아직 지급 안 함으로(새 계정이 받게), 이전 기록을 덧붙인다. 지급 내용·금액은 그대로 */
 export function applyTransfer<T extends { uid: string; delivered: boolean; transfers?: TransferLog[] }>(doc: T, toUid: string, at: number): T {
@@ -240,8 +258,6 @@ export interface TransferRec {
   at: number;
   revokeDone: boolean;
 }
-
-const zeroGrant: IapGrant = { rubies: 0, gold: 0, dragonTickets: 0, equipTickets: 0, runeTickets: 0 };
 
 /**
  * uid에 보낼 빼기 알림: 이 계정에서 옮겨 간 기록 중 아직 처리 안 한 것.

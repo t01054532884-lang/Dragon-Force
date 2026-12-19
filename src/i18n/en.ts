@@ -63,6 +63,7 @@ export const EN: Record<string, string> = {
  "광고 없이 무료": "Free, no ad",
  "적용 중": "Active",
  "광고 생략권 적용": "Ad Skip active",
+ "이 구매는 여러 계정으로 옮겨져 더 복원할 수 없어요. 고객센터로 문의해 주세요": "This purchase has moved between too many accounts to restore again. Please contact support",
  "광고 없이 체력을 가득 채워\n이 자리에서 다시 싸울 수 있어요": "Get back up with full HP\nright here, no ad needed",
   "새 판이 오면 다시 첫 번째 가격부터예요": "A new board resets the price",
   "열쇠 9개면 이 판의 9칸을 모두 받아요": "9 keys win all 9 slots",

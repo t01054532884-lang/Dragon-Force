@@ -3,7 +3,7 @@ import { makeTextures } from '../textures';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { BOXES, DEALS, DRAGON_BOX, EQUIPMENT_BOX, ESSENCE, FREE_DAILY_GIFT, GOLD_OFFERS, LAUNCH_FEATURED_PACK, PACKAGES, RARITIES, RUBY_PRODUCTS, STARTER_PACK, type BoxId, type PackageDef } from '../data/economy';
 import { tossSkuMissing } from '../data/iap';
-import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, onStorePrices, payWaitText, priceKrw, priceLocked, priceText, purchases, rememberStorePrices, restoreAll, retryPay, type RubyProduct } from '../systems/Purchases';
+import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, onStorePrices, payWaitText, priceKrw, priceLocked, priceText, purchases, rememberStorePrices, restoreAll, retryPay, TRANSFER_LIMIT_TEXT, type RubyProduct } from '../systems/Purchases';
 import { rewardPopup } from '../ui/celebrate';
 import { gameNow } from '../ui/widgets';
 import { tabs } from '../ui/kit2';
@@ -559,6 +559,7 @@ export class ShopScene extends Phaser.Scene {
     restoreAll()
       .then((d) => {
         if (!this.sys.isActive()) return;
+        if (d?.blocked?.length && !d.applied.length) return toast(this, TRANSFER_LIMIT_TEXT, COLOR.danger); // 이전 상한(2026-12-20)
         const line = d ? grantLine(d.total) : '';
         toast(this, line ? `복원 완료 · ${line}` : d?.applied.length ? '복원 완료' : '복원할 결제가 없어요', d?.applied.length ? COLOR.ok : COLOR.textSub);
         if (d?.applied.length) this.time.delayedCall(1400, () => this.scene.restart({ dealTab: this.dealTab, scrollY: this.content?.y ?? 0 }));
