@@ -24,7 +24,7 @@ import { patchFrameLimit } from './systems/frameLimit';
 import { Progress } from './systems/Progress';
 import { SAVE_KEY, STORAGE_KEYS } from './systems/Progress';
 import { applySound, initBigNumNotice, loadSettings, SETTINGS_KEY } from './systems/Settings';
-import { installTextFit, installTextTranslation, setLang } from './i18n';
+import { installTextFit, installTextTranslation, loadLang, setLang } from './i18n';
 import { installDeepLinks } from './systems/DeepLink';
 import { initAds } from './systems/Ads';
 import { audioHeld, setAudioControl } from './systems/audioHold';
@@ -55,6 +55,8 @@ async function boot(): Promise<void> {
   initOnboarding(PLATFORM); // 1.1.3 첫 실행(언어·로그인 화면)은 저장을 읽은 직후, 다른 것이 저장을 만들기 전에 판단
   void initAds(devMode()); // 보상형 광고(부활·루비) — 기다리지 않는다(광고 준비가 늦어도 게임은 바로 시작)
   // 언어(2026-11-25): 저장된 설정(없으면 기기 언어) → 영어면 모든 글자를 그릴 때 영어 사전으로(src/i18n)
+  // 2026-12-19: 영어가 아닌 언어(번체 등)는 사전을 따로 내려받은 뒤 시작(한국어·영어 이용자는 받지 않음)
+  await loadLang(loadSettings().lang);
   setLang(loadSettings().lang);
   installTextTranslation(Phaser);
   account.current(); // 첫 실행이면 게스트 계정 만들기

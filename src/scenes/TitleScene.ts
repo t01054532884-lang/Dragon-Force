@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { getLang } from '../i18n';
+import { LANG_LABEL, nextLang } from '../i18n/langs';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { text } from '../ui/kit';
 import { COLOR, TYPE } from '../ui/theme';
@@ -63,7 +64,7 @@ export class TitleScene extends Phaser.Scene {
       this.tweens.add({ targets: deco, y: 690, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
     // 영어 모드: 영어 로고 그림(logo-en, 2026-11-25). 그림이 없으면 글자 로고
-    const logoKey = getLang() === 'en' ? 'logo-en' : 'logo-ko';
+    const logoKey = getLang() === 'ko' ? 'logo-ko' : 'logo-en';
     if (this.textures.exists(logoKey)) {
       const logo = this.add.image(360, 230, logoKey);
       const base = 620 / logo.width;
@@ -82,8 +83,8 @@ export class TitleScene extends Phaser.Scene {
     // 1.1.3: 첫 실행 언어 고르기가 따로 있으면 여기 언어 버튼은 숨김
     if (PLATFORM !== 'toss' && pendingOnboard() !== 'lang') {
       const st = loadSettings();
-      button(this, 360, 1010, 340, 64, `${st.lang === 'en' ? 'English' : '한국어'}  ·  Korean / English`, () => {
-        saveSettings({ ...st, lang: st.lang === 'en' ? 'ko' : 'en' });
+      button(this, 360, 1010, 400, 64, `${LANG_LABEL[st.lang]}  ·  Language`, () => {
+        saveSettings({ ...st, lang: nextLang(st.lang) });
         setTimeout(() => location.reload(), 150);
       }, { kind: 'secondary', size: TYPE.tiny });
     }

@@ -19,7 +19,8 @@ import { iapProduct, type IapHistoryItem } from '../data/iap';
 import { PLATFORM } from '../platform';
 import { equipDef, EQUIPS, SLOT_ICON, SLOT_LABEL } from '../data/equipment';
 import { specialDef } from '../data/specials';
-import { poolOf, Progress, type BoxResult, type Reward } from '../systems/Progress';
+import { openAllCount, poolOf, Progress, ticketsOf, type BoxResult, type Reward } from '../systems/Progress';
+import { groupResults } from '../data/boxGroups';
 import { devMode } from '../ui/widgets';
 import { getLang, tr } from '../i18n';
 import { ChestOpening } from '../ui/ChestOpening';
@@ -45,6 +46,8 @@ export class ShopScene extends Phaser.Scene {
   private pityRoot: Phaser.GameObjects.Container | null = null;
   private ticketText!: Phaser.GameObjects.Text;
   private boxTicketButtons: { btn: KitButton; box: BoxId; desc: Phaser.GameObjects.Text }[] = [];
+  /** 1.1.4 드래곤 상자 무료 개봉권: 1회 + 모두 열기(2장 이상일 때만) */
+  private dragonTicket: { one: KitButton; all: KitButton } | null = null;
   private layer: Phaser.GameObjects.GameObject[] = [];
   private busy = false;
   private tx = 0;
@@ -90,6 +93,7 @@ export class ShopScene extends Phaser.Scene {
     this.layer = [];
     this.buttons = [];
     this.boxTicketButtons = [];
+    this.dragonTicket = null;
     this.goldButtons = [];
     this.busy = false;
     this.opening = null;
@@ -127,8 +131,11 @@ export class ShopScene extends Phaser.Scene {
     this.boxButtons('dragon', 600, 300, 88, TYPE.heading);
     // 무료 개봉권(기존 소환권) — 드래곤·스킬 상자 전용
     const t1 = button(this, 205, 692, 300, 58, '무료 개봉권 1회', () => this.open('dragon', 1, 'ticket'), { kind: 'secondary', icon: 'ui-ticket', size: TYPE.caption });
-    const t10 = button(this, 515, 692, 300, 58, '무료 개봉권 10회', () => this.open('dragon', 10, 'ticket'), { kind: 'secondary', icon: 'ui-ticket', size: TYPE.caption });
-    this.buttons.push({ btn: t1, box: 'dragon', count: 1, pay: 'ticket' }, { btn: t10, box: 'dragon', count: 10, pay: 'ticket' });
+    // 1.1.4: 10회 → 모두 열기(가진 개봉권을 한 번에, 대표님 피드백 "5개 있는데 한 개씩 까기 힘들다")
+    // 처음부터 실제 글자로 만들어야 아이콘 자리가 맞음(setLabel은 글자만 바꿈)
+    const tAll = button(this, 515, 692, 300, 58, `${Math.max(2, openAllCount(Progress.load(), 'dragon'))}장 모두 열기`, () => this.openAll('dragon'), { kind: 'secondary', icon: 'ui-ticket', size: TYPE.caption });
+    this.buttons.push({ btn: t1, box: 'dragon', count: 1, pay: 'ticket' });
+    this.dragonTicket = { one: t1, all: tAll };
 
     // ── 장비 상자 · 룬 상자 카드(v1.2: 골드 상자 자리에 룬 상자 — 룬 조각은 연구소 "룬"에서 해금·강화)
     // 칸마다 제목 줄 + 넓은 간격으로 구분(제작자 2026-11-26: 드래곤·스킬 상자 / 장비·룬 상자 / 골드 / 루비 / 패키지가 붙어 보임)
@@ -151,7 +158,8 @@ export class ShopScene extends Phaser.Scene {
       this.boxButtons(box, EQ + 56, 142, 58, TYPE.caption, x);
       // 무료 개봉권(출석·활동 보상, 2026-11-21): 가진 만큼 1회씩
       // 개봉권이 있으면 설명 자리에 버튼(설명은 숨김)
-      const tb = button(this, x + 46, EQ - 16, 196, 50, '무료 1회', () => this.open(box, 1, 'ticket'), { kind: 'growth', size: TYPE.tiny });
+      // 1.1.4: 2장 이상이면 같은 버튼이 "N장 모두 열기"
+      const tb = button(this, x + 46, EQ - 16, 196, 50, '무료 1회', () => (ticketsOf(Progress.load(), box) >= 2 ? this.openAll(box) : this.open(box, 1, 'ticket')), { kind: 'growth', size: TYPE.tiny });
       this.buttons.push({ btn: tb, box, count: 1, pay: 'ticket' });
       this.boxTicketButtons.push({ btn: tb, box, desc });
     });
@@ -482,7 +490,7 @@ export class ShopScene extends Phaser.Scene {
     pity.add(text(this, 306, 0, `전설 정수 ${p.summon.legendaryPity}/${DRAGON_BOX.legendaryGuarantee}`, TYPE.tiny, RARITY_COLOR.legendary, true, true).setOrigin(1, 0.5));
     this.pityRoot = pity;
     this.content?.add(pity); // 스크롤 판 안으로(위치는 판 기준 그대로)
-    const tickets = (box: BoxId) => (box === 'dragon' ? p.summon.legacyTickets : box === 'equipment' ? p.summon.equipTickets ?? 0 : p.summon.runeTickets ?? 0);
+    const tickets = (box: BoxId) => ticketsOf(p, box);
     for (const b of this.buttons) {
       const price = b.count === 10 ? BOXES[b.box].price10 : BOXES[b.box].price1;
       const can = b.pay === 'ticket' ? tickets(b.box) >= b.count : p.rubies >= price;
@@ -492,7 +500,17 @@ export class ShopScene extends Phaser.Scene {
       const n = tickets(t.box);
       t.btn.root.setVisible(n > 0);
       t.desc.setVisible(n === 0);
-      t.btn.setLabel(`무료 개봉권 1회 · ${n}장`);
+      t.btn.setLabel(n >= 2 ? `${openAllCount(p, t.box)}장 모두 열기` : `무료 개봉권 1회 · ${n}장`);
+      t.btn.setEnabled(!this.busy && n > 0);
+    }
+    if (this.dragonTicket) {
+      // 1장 이하: 1회 버튼만 가운데 / 2장 이상: 1회 + 모두 열기 N장
+      const n = tickets('dragon');
+      const { one, all } = this.dragonTicket;
+      all.root.setVisible(n >= 2);
+      all.setLabel(`${openAllCount(p, 'dragon')}장 모두 열기`);
+      all.setEnabled(!this.busy && n >= 2);
+      one.root.x = n >= 2 ? 205 : 360;
     }
     for (const g of this.goldButtons) g.btn.setEnabled(!this.busy && p.rubies >= g.rubies);
   }
@@ -504,9 +522,16 @@ export class ShopScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private open(box: BoxId, count: 1 | 10, pay: 'ruby' | 'ticket'): void {
+  /** 1.1.4 무료 개봉권 모두 열기: 한 번 누르면 가진 만큼(최대 100장) 열고 결과를 한 화면에 */
+  private openAll(box: BoxId): void {
+    this.open(box, 0, 'ticket');
+  }
+
+  /** count 0 = 개봉권 모두 열기 */
+  private open(box: BoxId, count: 0 | 1 | 10, pay: 'ruby' | 'ticket'): void {
     if (this.busy) return; // 연출 중 연속 클릭 방지(저장소 쪽에서도 거래 ID로 한 번만 반영)
-    const r = Progress.openBox(box, count, pay, `shop-${Date.now()}-${this.tx++}`);
+    const tx = `shop-${Date.now()}-${this.tx++}`;
+    const r = count === 0 ? Progress.openAll(box, tx) : Progress.openBox(box, count, pay, tx);
     if (!r.ok) {
       this.cameras.main.shake(120, 0.004);
       return;
@@ -516,7 +541,7 @@ export class ShopScene extends Phaser.Scene {
     this.refresh();
     this.opening = new ChestOpening(this, box, r.results, () => {
       this.showResults(r.results, r.rewards);
-      this.time.delayedCall(400 + r.results.length * 90, () => {
+      this.time.delayedCall(400 + Math.min(r.results.length, 20) * 90, () => {
         this.busy = false;
         this.refresh();
       });
@@ -544,11 +569,20 @@ export class ShopScene extends Phaser.Scene {
 
   private showResults(results: BoxResult[], rewards: Reward[]): void {
     const add = this.overlay('개봉 결과');
-    const n = results.length;
-    results.forEach((res, i) => {
-      const x = n === 1 ? 360 : 92 + (i % 5) * 134;
-      const y = n === 1 ? 600 : 470 + Math.floor(i / 5) * 270;
-      const big = n === 1 ? 1.6 : 1;
+    // 1.1.4 모두 열기: 10장이 넘으면 같은 보상을 한 칸으로 묶고(×N) 칸을 줄여 한 화면에
+    const many = results.length > 10;
+    const groups = many ? groupResults(results) : results.map((res) => ({ res, times: 1 }));
+    const n = groups.length;
+    const cols = many ? 6 : 5;
+    const rows = Math.ceil(n / cols);
+    // 판 안쪽 세로 칸(위 340 ~ 아래 1040)에 맞춤: 10장 이하는 기존 크기 그대로
+    const fit = many ? Math.min(0.9, 700 / (rows * 250)) : 1;
+    if (many) add(text(this, 360, 300, `${results.length}장 열었어요`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
+    groups.forEach(({ res, times }, i) => {
+      const cw = many ? 112 : 134;
+      const x = n === 1 ? 360 : many ? 360 + ((i % cols) - (cols - 1) / 2) * cw : 92 + (i % 5) * 134;
+      const y = n === 1 ? 600 : many ? 340 + (Math.floor(i / cols) + 0.5) * 250 * fit : 470 + Math.floor(i / 5) * 270;
+      const big = n === 1 ? 1.6 : fit;
       const { color, title, sub, portrait, image, icon } = describe(res);
       const card = add(this.add.container(x, y));
       card.add(plate(this, 0, 0, 124 * big, 230 * big, { r: 18, fill: 0x221a33 }));
@@ -560,6 +594,7 @@ export class ShopScene extends Phaser.Scene {
       else card.add(text(this, 0, -40 * big, icon, 50 * big, color).setOrigin(0.5));
       card.add(text(this, 0, 30 * big, title, 17 * big, COLOR.text, true, true).setOrigin(0.5, 0).setWordWrapWidth(116 * big).setAlign('center'));
       card.add(text(this, 0, 76 * big, sub, 16 * big, color, true, true).setOrigin(0.5, 0));
+      if (times > 1 && res.kind === 'equipment') card.add(badge(this, 0, -118 * big, `×${times}`, color));
       // 드래곤 정수: 일반 보상보다 강한 빛(속성 색 고리가 숨 쉬듯) + "정수" 배지 + 정수 소리(2026-11-21 기획서 4.4)
       if (res.kind === 'essence') {
         const dc = DRAGONS[res.dragonId].color;
@@ -567,15 +602,15 @@ export class ShopScene extends Phaser.Scene {
         card.addAt(glow, 1);
         this.tweens.add({ targets: glow, scale: 1.3, alpha: 0.08, duration: 650, yoyo: true, repeat: -1 });
         card.add(badge(this, 0, -118 * big, res.isNew ? 'NEW 정수' : '정수', res.isNew ? COLOR.ruby : 0x7a4fd0));
-        this.time.delayedCall(i * 90 + 120, () => playSfx(this, 'sfx-essence'));
+        this.time.delayedCall(Math.min(i, 20) * 90 + 120, () => playSfx(this, 'sfx-essence'));
       }
       card.setScale(0.01, 1);
-      this.tweens.add({ targets: card, scaleX: 1, duration: 180, delay: i * 90 });
+      this.tweens.add({ targets: card, scaleX: 1, duration: 180, delay: Math.min(i, 20) * 90 });
     });
     if (rewards.length) add(text(this, 360, 268, rewards.map((w) => `${w.text}: 루비 +${w.rubies}`).join('\n'), TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setAlign('center'));
     // 새로 해금한 드래곤: 결과를 잠깐 보여 준 뒤 해금 축하(건너뛰기 가능, 여러 마리면 차례로)
     const fresh = results.flatMap((r) => (r.kind === 'essence' && r.isNew ? [r.dragonId] : []));
-    if (fresh.length) this.time.delayedCall(700 + n * 90, () => dragonUnlock(this, fresh));
+    if (fresh.length) this.time.delayedCall(700 + Math.min(n, 20) * 90, () => dragonUnlock(this, fresh));
   }
 
   /** 확률 공개(원문: 희귀도별 확률과 천장 조건을 정확히 고지) */
@@ -586,7 +621,7 @@ export class ShopScene extends Phaser.Scene {
     const rTotal = Object.values(B.essenceRarity).reduce((a, b) => a + b, 0);
     const pct = (v: number) => `${(v * 100).toFixed(v * 100 < 1 ? 3 : 2).replace(/\.?0+$/, '')}%`;
     const lines: string[] = [];
-    if (getLang() === 'en') {
+    if (getLang() !== 'ko') {
       // 확률 공개는 심사에서 꼭 보는 화면이라 영어 문장을 조각 번역 대신 직접 쓴다(2026-11-26)
       const RL: Record<string, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
       lines.push(`[Dragon & Skill Chest] Step 1: Cards ${B.kind.card}% · Shards ${B.kind.fragment}% · Essence ${B.kind.essence}%`);

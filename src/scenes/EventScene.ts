@@ -101,7 +101,7 @@ export class EventScene extends Phaser.Scene {
       this.fx = null;
       [...ADVENT_ART, ...RL_ART, 'rl-face'].forEach((k) => this.textures.exists(k) && this.textures.remove(k)); // 화면을 나가면 내림(메뉴 메모리)
     });
-    this.frame = screenFrame(this, { title: '겨울 축제', nav: '', ribbonColor: 0x3b82c4, banner: getLang() === 'en' ? 'event-winter-en' : 'event-winter' }); // 배너 그림에 글자가 박혀 있어 영어판 따로
+    this.frame = screenFrame(this, { title: '겨울 축제', nav: '', ribbonColor: 0x3b82c4, banner: getLang() === 'ko' ? 'event-winter' : 'event-winter-en' }); // 배너 그림에 글자가 박혀 있어 영어판 따로
     this.add.rectangle(360, 640, 720, fullH(this), 0x0e2a4a, 0.45); // 겨울 빛(공통 배경 위에 푸른 막)
     // 눈송이 배경
     for (let i = 0; i < 40; i++) {
