@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CH2_STAGES, CH2_RULES, ch2Stage, roleOf } from '../src/data/chapter2';
+import { CH2_STAGES, CH2_RULES, ch2Stage, roleOf, DEFENSE_STAGE_TUNE } from '../src/data/chapter2';
 import { ENEMIES, type EnemyKind } from '../src/data/enemies';
 import { shownValue } from '../src/data/shown';
 
@@ -56,4 +56,13 @@ describe('챕터 2 단계표(2-1~2-20)', () => {
     expect(ch2Stage(3).saveKey).toBe('ch2:easy:3');
     expect(ch2Stage(3).clearGiftKey).toBe('clear:ch2:easy:3');
   });
+});
+
+it('2-10 단계 보정(14-8): 일반 생성에 균열 새끼 없음, 꿈 나방이 잡몹 자리', () => {
+  const k = ch2Stage(10).kinds;
+  const all = Object.values(k).flat();
+  expect(all).not.toContain('rift_spawn');
+  expect(all).toContain('dream_moth');
+  expect(DEFENSE_STAGE_TUNE[10]?.dropPatterns?.urban).toEqual(['spiral']);
+  for (let n = 1; n <= 20; n++) if (n !== 10) expect(DEFENSE_STAGE_TUNE[n]).toBeUndefined();
 });

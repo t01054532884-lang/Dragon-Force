@@ -124,6 +124,32 @@ export interface Ch2Stage {
   clearGiftKey: string;
 }
 
+/**
+ * 단계별 디펜스 보정(기획 v0.4 14-7, 12/20 [임시]). 원칙은 보정 없음, 꼭 필요한 단계만 여기 한 곳에.
+ * summon: 그 적이 소환하는 수를 이 값으로 · hp: 그 적(엘리트·보스) 체력 배율 · countMult: 잡몹 수 배율
+ * swap: 일반 생성에서 그 적을 다른 적으로 바꿈(소환으로는 그대로 나옴) · dropPatterns: 그 적이 안 쓰는 패턴 종류
+ */
+export interface Ch2StageTune {
+  swap?: Partial<Record<EnemyKind, EnemyKind>>;
+  dropPatterns?: Partial<Record<EnemyKind, string[]>>;
+  summon?: Partial<Record<EnemyKind, number>>;
+  hp?: Partial<Record<EnemyKind, number>>;
+  countMult?: number;
+}
+export const DEFENSE_STAGE_TUNE: Partial<Record<number, Ch2StageTune>> = {
+  // 2-10: rift_spawn이 일반 생성·균열 사도 소환 3·솜니르 소환 4로 세 군데서 나와 0/10 → 소환 2, 중간 보스 우르반 체력 ×0.45
+  // 14-8: 손잡이 대신 구성 변경 — 일반 생성의 균열 새끼는 꿈 나방으로(균열 새끼는 소환으로만), 우르반은 궤도 탄막(spiral) 없이 기둥·우물만
+  10: { summon: { rift_apostle: 2, somnir: 2 }, hp: { urban: 0.45 }, swap: { rift_spawn: 'dream_moth' }, dropPatterns: { urban: ['spiral'] } },
+};
+
+/** 단계 보정 swap: 역할별 목록에서 적을 바꾸고 겹치면 하나로 */
+function swapKinds(k: Record<Ch2Role, EnemyKind[]>, swap?: Partial<Record<EnemyKind, EnemyKind>>): Record<Ch2Role, EnemyKind[]> {
+  if (!swap) return k;
+  const out = {} as Record<Ch2Role, EnemyKind[]>;
+  for (const r of Object.keys(k) as Ch2Role[]) out[r] = [...new Set(k[r].map((e) => swap[e] ?? e))];
+  return out;
+}
+
 export function ch2Stage(n: number): Ch2Stage {
   if (!Number.isInteger(n) || n < 1 || n > CH2_STAGE_COUNT) throw new Error(`챕터 2 단계 ${n} 없음`);
   const stageId = 20 + n;
@@ -147,7 +173,7 @@ export function ch2Stage(n: number): Ch2Stage {
     n,
     stageId,
     label: `2-${n}`,
-    kinds: roleKinds(stageId),
+    kinds: swapKinds(roleKinds(stageId), DEFENSE_STAGE_TUNE[n]?.swap),
     waves,
     recCp: recommendedCp(19 + n, 'easy') * CH2_RULES.formationMult,
     chestWaves: [CH2_RULES.eliteWave[0], CH2_RULES.midBossWave, CH2_RULES.bossWave],
@@ -157,18 +183,3 @@ export function ch2Stage(n: number): Ch2Stage {
 }
 
 export const CH2_STAGES: Ch2Stage[] = Array.from({ length: CH2_STAGE_COUNT }, (_, i) => ch2Stage(i + 1));
-
-/**
- * 단계별 디펜스 보정(기획 v0.4 14-7, 12/20 [임시]). 원칙은 보정 없음, 꼭 필요한 단계만 여기 한 곳에.
- * summon: 그 적이 소환하는 수를 이 값으로 · hp: 그 적(엘리트·보스) 체력 배율 · countMult: 잡몹 수 배율
- */
-export interface Ch2StageTune {
-  summon?: Partial<Record<EnemyKind, number>>;
-  hp?: Partial<Record<EnemyKind, number>>;
-  countMult?: number;
-}
-export const DEFENSE_STAGE_TUNE: Partial<Record<number, Ch2StageTune>> = {
-  // 2-10: rift_spawn이 일반 생성·균열 사도 소환 3·솜니르 소환 4로 세 군데서 나와 0/10 → 소환 2, 중간 보스 우르반 체력 ×0.45
-  // 소환·체력 보정 뒤에도 1/10(웨이브 6~10 잡몹에 짐) → 14-7대로 잡몹 수 ×0.8 추가
-  10: { summon: { rift_apostle: 2, somnir: 2 }, hp: { urban: 0.45 }, countMult: 0.8 },
-};

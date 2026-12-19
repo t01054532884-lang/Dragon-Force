@@ -751,6 +751,8 @@ export class Defense implements DefenseMode, CardOwner {
       this.eliteSpawned = true;
       this.bosses.push({ e, b, wave: this.wave, at: this.t, bar: this.makeBar(e) });
       if (b.phase1Only) e.patternMax = DEF_TUNE.midBossPatterns;
+      const skip = this.stageTune?.dropPatterns?.[b.kind];
+      if (skip) e.patternSkip = skip;
       const final = this.opts.stage ? b.rank === 'boss' && !b.phase1Only : true;
       if (final) this.finalBoss = e;
     }
