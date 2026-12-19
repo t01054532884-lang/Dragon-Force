@@ -4,7 +4,7 @@ import { RUBY_PASS, rubyPassPaidTotal, rubyPassValuePct } from '../data/rubyPass
 import { accountLevel } from '../systems/AccountLevel';
 import { claimRubyPass, rubyCellState, rubyPassLevel, type RubyTrack } from '../systems/RubyPass';
 import { Progress } from '../systems/Progress';
-import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, PAY_STATE, priceKrw, priceText, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, PAY_STATE, priceKrw, priceLocked, priceText, purchases, rememberStorePrices } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup } from '../ui/celebrate';
 import { badge, button, progressBar, text, glyph } from '../ui/kit';
@@ -152,14 +152,18 @@ export class RubyPassScene extends Phaser.Scene {
     if (!CASH_SHOP) return; // 앱인토스: 구매 버튼·가치 리본 없음
     const owned = p.rubyPass.owned;
     const b = button(this, 520, cy + 10, 300, 78, owned ? '구매함 ✔' : priceText(RUBY_PASS.productId, 'won'), () => this.buy(), { kind: 'cta', size: TYPE.body });
-    b.setEnabled(!owned);
+    b.setEnabled(!owned && !priceLocked(RUBY_PASS.productId)); // 해외: 현지 가격 받기 전엔 잠금
     b.root.setDepth(36);
     const tag = badge(this, 520, cy - 42, `${rubyPassValuePct(priceKrw(RUBY_PASS.productId)).toLocaleString()}% 가치`, COLOR.ruby).setDepth(37);
     if (!owned) this.tweens.add({ targets: tag, scale: 1.08, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     if (!owned && purchases.available)
       void purchases.products().then((list) => {
+        rememberStorePrices(list);
         const sp = list.find((x) => x.productId === RUBY_PASS.productId);
-        if (sp && b.root.active) b.setLabel(sp.priceLabel);
+        if (sp && b.root.active) {
+          b.setLabel(sp.priceLabel);
+          b.setEnabled(true);
+        }
       }).catch(() => {});
   }
 

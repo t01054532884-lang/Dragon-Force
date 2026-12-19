@@ -1,4 +1,4 @@
-import { DEALS, PACKAGES, RUBY_PRODUCTS, type PackageDef } from './economy';
+import { DEALS, PACKAGES, RUBY_PRODUCTS, STARTER_PACK, type PackageDef } from './economy';
 import { ND_PASS, ndOpen } from './ndPass';
 import { PASS } from './pass';
 import { RUBY_PASS } from './rubyPass';
@@ -71,6 +71,7 @@ export const IAP_PRODUCTS: IapProduct[] = [
     limit: Infinity,
   })),
   ...PACKAGES.map(pkg),
+  pkg(STARTER_PACK), // 신규 지휘관 특가(2026-12-20)
   ...DEALS.map(pkg),
   { productId: PASS.productId.premium, kind: 'pass', name: '드래곤 패스 프리미엄', krw: PASS.price.premium, grant: { ...emptyGrant, pass: 'premium' }, period: 'season', limit: 1 },
   { productId: PASS.productId.royal, kind: 'pass', name: '드래곤 패스 로열', krw: PASS.price.royal, grant: { ...emptyGrant, pass: 'royal' }, period: 'season', limit: 1 },
@@ -216,6 +217,8 @@ export const TOSS_SKU: Record<string, string> = {
   skin_key_1900: 'ait.0000107708.b17ba7d8.9f9e42eaf6.6924231653',
   newdragon_pass_1: 'ait.0000107708.7286757c.861e0a5aac.6206432022',
   newdragon_bahamut_1: 'ait.0000107708.7fab1a67.c549fba8fa.6206376931',
+  // 신규 지휘관 특가(2026-12-20): 관리자팀이 콘솔에 등록하면 채움. 빈 칸이면 토스 상점에서 그 카드만 숨김(TOSS_SKU_OPTIONAL)
+  starter_commander_1: '',
 };
 
 /**
@@ -227,6 +230,7 @@ export const TOSS_SKU: Record<string, string> = {
 export const TOSS_KRW: Record<string, number> = {
   ruby_100: 1_100,
   deal_daily_ruby: 1_100,
+  starter_commander_1: 1_100,
   ...Object.fromEntries(SKIN_ROULETTE.keyTiers.map((t) => [t.productId, t.tossKrw])), // 열쇠 990(공급가 900) · 1,980(1,800) · 4,400(4,000)
   ruby_550: 5_500,
   pkg_growth_1: 5_500,
@@ -239,7 +243,8 @@ export const TOSS_KRW: Record<string, number> = {
 export const krwFor = (productId: string, toss: boolean): number => (toss ? TOSS_KRW[productId] : undefined) ?? iapProduct(productId)?.krw ?? 0;
 
 /** 콘솔 등록 전이어도 토스 상점 전체를 끄지 않는 상품. 지금은 없음: 열쇠 단계 900·1,900도 12/11 sku 등록(841694d)이라 모든 상품이 sku가 있어야 상점이 켜짐 */
-export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set<string>();
+// 2026-12-20: 신규 지휘관 특가는 관리자팀이 콘솔에 등록할 때까지 빈 칸 → 상점 전체는 켜고 그 상품만 숨김(ShopScene)
+export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set<string>(['starter_commander_1']);
 /** 토스에서 이 상품 sku가 아직 비었나(빈 단계는 살 수 없음 → '준비 중') */
 export const tossSkuMissing = (productId: string, table: Record<string, string> = TOSS_SKU): boolean => !table[productId];
 

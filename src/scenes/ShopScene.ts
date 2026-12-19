@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
-import { BOXES, DEALS, DRAGON_BOX, EQUIPMENT_BOX, ESSENCE, FREE_DAILY_GIFT, GOLD_OFFERS, PACKAGES, RARITIES, RUBY_PRODUCTS, type BoxId, type PackageDef } from '../data/economy';
-import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, payWaitText, priceKrw, priceText, purchases, rememberStorePrices, restoreAll, retryPay, type RubyProduct } from '../systems/Purchases';
+import { BOXES, DEALS, DRAGON_BOX, EQUIPMENT_BOX, ESSENCE, FREE_DAILY_GIFT, GOLD_OFFERS, LAUNCH_FEATURED_PACK, PACKAGES, RARITIES, RUBY_PRODUCTS, STARTER_PACK, type BoxId, type PackageDef } from '../data/economy';
+import { tossSkuMissing } from '../data/iap';
+import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, onStorePrices, payWaitText, priceKrw, priceLocked, priceText, purchases, rememberStorePrices, restoreAll, retryPay, type RubyProduct } from '../systems/Purchases';
 import { rewardPopup } from '../ui/celebrate';
 import { gameNow } from '../ui/widgets';
 import { tabs } from '../ui/kit2';
@@ -44,6 +45,8 @@ export class ShopScene extends Phaser.Scene {
   private buttons: { btn: KitButton; box: BoxId; count: 1 | 10; pay: 'ruby' | 'ticket' }[] = [];
   private goldButtons: { btn: KitButton; rubies: number }[] = [];
   private pityRoot: Phaser.GameObjects.Container | null = null;
+  /** 맨 앞 특가 카드만큼 위 내용을 내린 거리(refresh가 다시 그리는 보장 막대도 같이 내림) */
+  private topShift = 0;
   private ticketText!: Phaser.GameObjects.Text;
   private boxTicketButtons: { btn: KitButton; box: BoxId; desc: Phaser.GameObjects.Text }[] = [];
   /** 1.1.4 드래곤 상자 무료 개봉권: 1회 + 모두 열기(2장 이상일 때만) */
@@ -98,10 +101,14 @@ export class ShopScene extends Phaser.Scene {
     this.busy = false;
     this.opening = null;
     this.pityRoot = null;
+    this.topShift = 0;
     // 화면을 떠나면 연출만 정리(보상은 개봉 순간 이미 저장됨)
     this.events.once('shutdown', () => this.opening?.destroy());
     this.frame = screenFrame(this, { title: '상점', nav: 'shop' });
     redrawOnPay(this, () => ({ dealTab: this.dealTab, scrollY: this.content?.y ?? 0 }), () => this.busy || this.payBusy); // 1.1.3 토스 결제 상태
+    // 스토어 현지 가격이 도착·실패하면 가격 글자를 다시 그림(2026-12-20, 해외는 '…' → 현지 가격)
+    const offPrices = onStorePrices(() => this.time.delayedCall(0, () => this.sys.isActive() && !this.busy && !this.payBusy && !this.opening && !this.layer.length && this.scene.restart({ dealTab: this.dealTab, scrollY: this.content?.y ?? 0 })));
+    this.events.once('shutdown', offPrices);
     this.scroller = null;
     const before = new Set(this.children.list);
 
@@ -179,6 +186,17 @@ export class ShopScene extends Phaser.Scene {
     }
     text(this, 360, y + 92, CASH_SHOP ? PAY_NOTICE : '', 15, COLOR.textSub, true) // 1.1.0: 줄바꿈으로 5줄 → 위에서부터
       .setOrigin(0.5, 0).setAlign('center').setLineSpacing(6);
+    // 맨 앞 특가 카드(2026-12-20): 신규 지휘관 특가(계정당 1회) · 해외는 성장 지원 패키지 "출시 기념". 위 내용을 그만큼 아래로 민다
+    const top = this.featuredPacks();
+    if (top.length) {
+      const H = 196;
+      const shift = top.length * H + 24;
+      this.topShift = shift;
+      for (const o of this.children.list) if (!before.has(o) && 'y' in o) (o as unknown as { y: number }).y += shift;
+      for (const k of Object.keys(this.sectionY) as (keyof typeof this.sectionY)[]) this.sectionY[k]! += shift;
+      top.forEach((f, i) => this.featuredCard(f.pk, f.badge, 252 + i * H + H / 2 - 8));
+      y += shift;
+    }
     this.makeScroll(before, y + 235);
     const minY = Math.min(0, CONTENT.bottom + offY(this) - (y + 235));
     if (this.keepScroll && this.content) this.content.y = Math.max(this.keepScroll, minY);
@@ -275,7 +293,7 @@ export class ShopScene extends Phaser.Scene {
       card.add(text(this, 0, 14, (def.rubies + def.bonus).toLocaleString(), TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
       card.add(text(this, 0, 46, def.bonus ? `보너스 +${def.bonus.toLocaleString()}` : '루비', TYPE.tiny, def.bonus ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5));
       const price = () => this.storeProducts.find((x) => x.productId === def.productId)?.priceLabel ?? priceText(def.productId);
-      button(this, x, cy + 88, 180, 58, price(), () => this.buyRuby(def.productId), { kind: 'cta', size: TYPE.caption });
+      button(this, x, cy + 88, 180, 58, price(), () => this.buyRuby(def.productId), { kind: 'cta', size: TYPE.caption }).setEnabled(!priceLocked(def.productId));
     });
     return y0 + 160 + 250 + 120;
   }
@@ -357,9 +375,42 @@ export class ShopScene extends Phaser.Scene {
       });
       const price = this.storeProducts.find((x) => x.productId === pk.productId)?.priceLabel ?? priceText(pk.productId);
       const b = button(this, 360 + 236, cy + 62, 160, 56, left ? price : '구매 완료', () => this.buyPackage(pk), { kind: 'cta', size: TYPE.caption });
-      b.setEnabled(left > 0);
+      b.setEnabled(left > 0 && !priceLocked(pk.productId));
     });
     return y + 100 + (list.length - 1) * 220 + 110;
+  }
+
+  /** 상점 맨 앞 카드 목록: 현금 상품을 팔 수 있고 아직 안 샀고(토스는 sku 등록됨) */
+  private featuredPacks(): { pk: PackageDef; badge: string }[] {
+    if (!CASH_SHOP) return [];
+    const p = Progress.load();
+    const now = gameNow();
+    const can = (pk: PackageDef) => packageBought(p, pk.productId, now) < pk.limit && !(PLATFORM === 'toss' && tossSkuMissing(pk.productId));
+    const out: { pk: PackageDef; badge: string }[] = [];
+    if (can(STARTER_PACK)) out.push({ pk: STARTER_PACK, badge: '계정당 1회' });
+    const launch = PACKAGES.find((x) => x.productId === LAUNCH_FEATURED_PACK);
+    if (launch && getLang() !== 'ko' && can(launch)) out.push({ pk: launch, badge: '출시 기념' });
+    return out;
+  }
+
+  /** 맨 앞 특가 카드 한 장(구성 아이콘 + 가격). 사면 다음에 그릴 때 사라진다 */
+  private featuredCard(pk: PackageDef, tag: string, cy: number): void {
+    const card = plate(this, 360, cy, 680, 180, { r: 24, fill: 0x5a2410, gold: true });
+    const glow = this.add.circle(-236, -4, 78, COLOR.gold, 0.22);
+    card.add(glow);
+    this.tweens.add({ targets: glow, scale: 1.15, alpha: 0.08, yoyo: true, repeat: -1, duration: 1000 });
+    card.add(this.add.image(-236, -4, this.packageArt(pk)).setDisplaySize(140, 140));
+    card.add(badge(this, -250, -70, tag, COLOR.ruby));
+    card.add(text(this, -130, -52, pk.name, TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
+    this.packageItems(pk).forEach((it, k) => {
+      const cell = plate(this, -96 + k * 84, 16, 74, 74, { r: 14, fill: 0x15102a });
+      if (this.textures.exists(it.icon)) cell.add(this.add.image(0, -8, it.icon).setDisplaySize(46, 46));
+      cell.add(text(this, 0, 24, it.amount, 14, COLOR.text, true, true).setOrigin(0.5));
+      card.add(cell);
+    });
+    const price = this.storeProducts.find((x) => x.productId === pk.productId)?.priceLabel ?? priceText(pk.productId);
+    const b = button(this, 360 + 236, cy + 42, 160, 56, price, () => this.buyPackage(pk), { kind: 'cta', size: TYPE.caption });
+    b.setEnabled(!priceLocked(pk.productId));
   }
 
   /** 패키지 대표 그림: 드래곤 개봉권 → 드래곤 상자, 장비 → 장비 상자, 룬 → 룬 상자, 그 밖엔 금 상자 */
@@ -486,7 +537,7 @@ export class ShopScene extends Phaser.Scene {
     this.ticketText.setText(`무료 개봉권 ${p.summon.legacyTickets}장`);
     // 보장 진행: 희귀 이상(10회) 막대 + 전설(90회) 숫자
     this.pityRoot?.destroy();
-    const pity = matPlate(this, 360, 770, 664, 68, 'wood'); // 1.1.0 나무 재질
+    const pity = matPlate(this, 360, 770 + this.topShift, 664, 68, 'wood'); // 1.1.0 나무 재질
     pity.add(text(this, -306, 0, '희귀 이상 보장', TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
     const r10 = p.summon.tenPity / DRAGON_BOX.rareGuarantee;
     pity.add(progressBar(this, 10, 0, 250, 22, r10, COLOR.violet, `${p.summon.tenPity}/${DRAGON_BOX.rareGuarantee}`).root);
