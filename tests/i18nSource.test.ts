@@ -114,7 +114,8 @@ describe(`${L} 모드: 소스의 한국어 문장이 모두 번역된다`, () =>
         if (!KO.test(k) || ALLOW.has(k)) continue;
         count++;
         const out = tr(k.replace(/\{\d+\}/g, '12'));
-        if (KO.test(out)) miss.push(`${path.relative(ROOT, f).replace(/\\/g, '/')}: ${k} => ${out}`);
+        // 토스 환불 메뉴 이름 「환불받기」는 한국 토스 앱 표기 그대로 둠(관리자팀 2026-12-20, 토스 빌드에서만 보임)
+        if (KO.test(out.replace(/「환불받기」/g, ''))) miss.push(`${path.relative(ROOT, f).replace(/\\/g, '/')}: ${k} => ${out}`);
       }
     }
     expect(count).toBeGreaterThan(1000);

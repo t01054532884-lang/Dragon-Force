@@ -25,7 +25,8 @@ describe('zh-TW 사전', () => {
   it('영어 사전과 같은 키, 한글 없음, 자리 {n} 같음', () => {
     expect(Object.keys(ZH_TW).sort()).toEqual(Object.keys(EN).sort());
     for (const [k, v] of Object.entries(ZH_TW)) {
-      expect(KO.test(v), k).toBe(false);
+      // 예외 하나: 토스 환불 메뉴 이름은 한국 토스 앱 표기 그대로(관리자팀 2026-12-20, 토스 빌드에서만 보임)
+      expect(KO.test(v.replace(/「환불받기」/g, '')), k).toBe(false);
       const ph = (s: string) => (s.match(/\{\d+\}/g) ?? []).sort().join();
       expect(ph(v), k).toBe(ph(k));
     }
