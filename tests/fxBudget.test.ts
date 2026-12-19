@@ -37,6 +37,47 @@ describe('전투 그림 개수 상한', () => {
     expect(maxGrounds).toBeLessThanOrEqual(METEOR_FX.grounds);
   });
 
+  it('12/20 제보: 쿨감 0.05배(0.135초마다 2개)를 1분 돌려도 운석 4·착탄 연출 4·파편 그림 12를 넘지 않고, 넘는 파편도 모두 날아감', () => {
+    const rocks = new FxBudget(METEOR_FX.rocks);
+    const impacts = new FxBudget(METEOR_FX.impacts);
+    const shards = new FxBudget(METEOR_FX.shards);
+    const events: { at: number; run: () => void }[] = [];
+    let maxR = 0;
+    let maxI = 0;
+    let maxS = 0;
+    let flying = 0;
+    let made = 0;
+    const step = 135;
+    for (let t = 0; t < 60_000; t += step) {
+      for (let i = 0; i < 2; i++) {
+        const r = rocks.take();
+        events.push({ at: t + 700, run: () => {
+          if (r) rocks.release();
+          if (impacts.take()) events.push({ at: t + 700 + 640, run: () => impacts.release() });
+          for (let k = 0; k < 6; k++) {
+            made++;
+            flying++;
+            const shown = shards.take();
+            events.push({ at: t + 700 + 520, run: () => {
+              flying--;
+              if (shown) shards.release();
+            } });
+          }
+        } });
+      }
+      events.sort((a, b) => a.at - b.at);
+      while (events.length && events[0].at <= t + step) events.shift()!.run();
+      maxR = Math.max(maxR, rocks.count);
+      maxI = Math.max(maxI, impacts.count);
+      maxS = Math.max(maxS, shards.count);
+    }
+    expect(maxR).toBeLessThanOrEqual(METEOR_FX.rocks);
+    expect(maxI).toBeLessThanOrEqual(METEOR_FX.impacts);
+    expect(maxS).toBeLessThanOrEqual(METEOR_FX.shards);
+    expect(made).toBeGreaterThan(5000); // 그림을 줄여도 파편 수(판정)는 그대로
+    expect(flying).toBeGreaterThan(METEOR_FX.shards); // 끝난 시점에도 그림보다 많은 파편이 날고 있음
+  });
+
   it('예고 표시는 옅고 범위보다 작음', () => {
     expect(METEOR_FX.markAlpha).toBeLessThanOrEqual(0.25);
     expect(METEOR_FX.markScale).toBeLessThan(1);

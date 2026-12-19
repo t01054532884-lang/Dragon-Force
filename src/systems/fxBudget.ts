@@ -20,8 +20,16 @@ export class FxBudget {
   }
 }
 
-/** 메테오 그림 상한: 예고 표시 3개, 착탄 불바닥 3개까지 */
-export const METEOR_FX = { marks: 3, grounds: 3, markAlpha: 0.22, markScale: 0.8 } as const;
+/**
+ * 메테오 그림 상한: 예고 표시 3개, 착탄 불바닥 3개까지.
+ * 12/20 제보(토스 1.1.3, 35단계): 쿨감이 아주 낮으면(장비·룬 곱하기 + 고대의 시계 빼기 → 0.05배) 0.14초마다 2개씩 떨어져
+ * 하늘의 운석 12개·착탄 고리 16개 이상이 겹침 → 떨어지는 운석 4개, 착탄 연출(섬광·고리·흙 조각) 4개, 진화 파편 그림 12개,
+ * 착탄 화면 흔들림 0.3초에 한 번까지. 넘는 것은 그림만 안 그림(피해·판정·파편 이동은 그대로).
+ */
+/** 12/20 같은 시험: 화염 브레스 불덩이 연출은 동시에 3번, 잔불 불바닥 그림은 3번까지(판정 부채꼴은 전부 유지) */
+export const BREATH_FX = { bursts: 3, fields: 3 } as const;
+
+export const METEOR_FX = { marks: 3, grounds: 3, rocks: 4, impacts: 4, shards: 12, shakeGapMs: 300, markAlpha: 0.22, markScale: 0.8 } as const;
 
 /**
  * 사슬 다시 걸기: 새 대상 목록으로 바꿀 때 예전 사슬 그림을 버리지 않으면 그 자리에 멈춘 채 남는다

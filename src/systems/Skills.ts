@@ -4,7 +4,7 @@ import { SKILL } from '../data/upgrades';
 import { RED_BASIC } from '../data/basicAttack';
 import type { CombatHost } from './CombatHost';
 import { playSfx, SKILL_SFX } from './Sfx';
-import { FxBudget, METEOR_FX } from './fxBudget';
+import { BREATH_FX, FxBudget, METEOR_FX } from './fxBudget';
 import { PALETTE } from '../fx/BattleFx';
 
 interface Shard {
@@ -20,7 +20,7 @@ interface Shard {
 }
 
 /** 1.0.5 진화 효과(기존 6종): 잔불 부채 불바닥 · 뇌운 · 유성 파편 */
-interface Field { x: number; y: number; dir: number; half: number; range: number; left: number; tick: number; g: Phaser.GameObjects.Graphics; fire: Phaser.GameObjects.Image[]; puff: number }
+interface Field { x: number; y: number; dir: number; half: number; range: number; left: number; tick: number; g: Phaser.GameObjects.Graphics; fire: Phaser.GameObjects.Image[]; puff: number; shown: boolean }
 interface Cloud { x: number; y: number; left: number; next: number; o: Phaser.GameObjects.Ellipse | Phaser.GameObjects.Image }
 interface Frag { o: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; vx: number; vy: number; left: number; stop?: () => void }
 
@@ -52,6 +52,12 @@ export class Skills {
   /** 1.1.0: 메테오 예고·불바닥 그림 동시 개수 상한(쿨감이 쌓여도 화면을 덮지 않게, 피해는 그대로) */
   private meteorMarks = new FxBudget(METEOR_FX.marks);
   private meteorGrounds = new FxBudget(METEOR_FX.grounds);
+  private meteorRocks = new FxBudget(METEOR_FX.rocks);
+  private meteorImpacts = new FxBudget(METEOR_FX.impacts);
+  private meteorShards = new FxBudget(METEOR_FX.shards);
+  private meteorShakeAt = -1e9;
+  private breathBursts = new FxBudget(BREATH_FX.bursts);
+  private breathFields = new FxBudget(BREATH_FX.fields);
 
   constructor(private h: CombatHost) {}
 
@@ -114,7 +120,7 @@ export class Skills {
         im.setScale(k * (1 + 0.07 * Math.sin(t * 9 + i * 1.7))).setRotation(im.getData('r0') + 0.08 * Math.sin(t * 3 + i)).setAlpha(0.7 * fade);
       });
       f.puff -= delta;
-      if (f.puff <= 0 && f.left > 300) {
+      if (f.shown && f.puff <= 0 && f.left > 300) {
         f.puff += 90;
         const a = f.dir + (Math.random() * 2 - 1) * f.half * 0.9;
         const d = f.range * (0.2 + Math.random() * 0.75);
@@ -122,6 +128,7 @@ export class Skills {
       }
       if (f.left > 0) return true;
       f.g.destroy();
+      if (f.shown) this.breathFields.release();
       for (const im of f.fire) {
         // 꺼지며 회색 연기 한 줌
         this.h.fx?.burst(im.x, im.y - 6, [0x6d6d6d, 0x9e9e9e], 3, 26, 14);
@@ -223,7 +230,9 @@ export class Skills {
       const g = sc.add.graphics({ x, y }).setDepth(3.8);
       g.fillStyle(0xff7043, 0.04).slice(0, 0, range, dir - half, dir + half).fillPath();
       const fire: Phaser.GameObjects.Image[] = [];
-      if (sc.textures.exists('fx-fire-ground')) {
+      const shown = this.breathFields.take(); // 12/20: 넘으면 판정만(그림 없음)
+      if (!shown) g.setVisible(false);
+      if (shown && sc.textures.exists('fx-fire-ground')) {
         // 부채꼴 안 3줄(가까이·가운데·멀리)에 작은 불길 조각을 고르게 — 큰 덩어리 하나가 아니라 "바닥이 타는" 느낌
         const spots: [number, number][] = [];
         for (const [k, n] of [[0.3, 1], [0.55, 2], [0.8, 3]] as const) {
@@ -241,7 +250,7 @@ export class Skills {
           fire.push(im);
         });
       }
-      this.fields.push({ x, y, dir, half, range, left: 2000, tick: 250, g, fire, puff: 0 });
+      this.fields.push({ x, y, dir, half, range, left: 2000, tick: 250, g, fire, puff: 0, shown });
     }
     return true;
   }
@@ -251,7 +260,9 @@ export class Skills {
    * 커지며 사라진다(가산 혼합으로 빛나게). 아래에 아주 옅은 부채꼴만 깔아 범위를 알려 준다. 판정은 위와 같음.
    */
   private breathFx(x: number, y: number, dir: number, half: number, range: number): void {
+    if (!this.breathBursts.take()) return; // 12/20: 불덩이 연출은 동시에 3번까지
     const sc = this.h.scene;
+    sc.time.delayedCall(700, () => this.breathBursts.release());
     const base = sc.add.graphics({ x, y }).setDepth(3.8);
     base.fillStyle(0xff6d00, 0.04).slice(0, 0, range, dir - half, dir + half).fillPath();
     sc.tweens.add({ targets: base, alpha: 0, duration: 420, onComplete: () => base.destroy() });
@@ -277,6 +288,7 @@ export class Skills {
 
   /** 드래곤 메테오 연출: 하늘에서 비스듬히 떨어지는 불타는 바위(경고 시간 동안) */
   private meteorFall(mx: number, my: number, ms: number): () => void {
+    if (!this.meteorRocks.take()) return () => {}; // 12/20: 하늘의 운석 그림은 4개까지(넘으면 착탄만)
     const sc = this.h.scene;
     const sx = mx - 220;
     const sy = my - 520;
@@ -299,9 +311,13 @@ export class Skills {
       const t = sc.add.circle(rock.x, rock.y, 10 * rock.scale, 0xff8a1f, 0.7).setDepth(8.8).setBlendMode(Phaser.BlendModes.ADD);
       sc.tweens.add({ targets: t, scale: 0.2, alpha: 0, duration: 260, onComplete: () => t.destroy() });
     } });
+    let done = false;
     return () => {
+      if (done) return;
+      done = true;
       trail.remove();
       rock.destroy();
+      this.meteorRocks.release();
     };
   }
 
@@ -332,8 +348,17 @@ export class Skills {
   /** 메테오 착탄: 섬광 + 용암 바닥 그림이 퍼짐 + 파편 */
   private meteorImpact(mx: number, my: number, radius: number): void {
     const sc = this.h.scene;
-    const flash = sc.add.circle(mx, my, radius * 0.6, 0xfff3c4, 0.95).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
-    sc.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 200, onComplete: () => flash.destroy() });
+    if (sc.time.now - this.meteorShakeAt >= METEOR_FX.shakeGapMs) {
+      this.meteorShakeAt = sc.time.now;
+      sc.cameras.main.shake(140, 0.006);
+    }
+    // 12/20: 섬광·고리·흙 조각은 동시에 4번까지(넘으면 불바닥 상한 안에서만 보임)
+    const full = this.meteorImpacts.take();
+    if (full) sc.time.delayedCall(640, () => this.meteorImpacts.release());
+    if (full) {
+      const flash = sc.add.circle(mx, my, radius * 0.6, 0xfff3c4, 0.95).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
+      sc.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 200, onComplete: () => flash.destroy() });
+    }
     if (sc.textures.exists('fx-fire-ground')) {
       // 1.1.0: 불바닥은 동시에 3개까지(넘으면 섬광·고리·파편만), 크기 2.3 → 2.0배
       if (this.meteorGrounds.take()) {
@@ -343,10 +368,11 @@ export class Skills {
         sc.tweens.add({ targets: ground, scale: s0, duration: 180, ease: 'Back.Out' });
         sc.tweens.add({ targets: ground, alpha: 0, delay: 300, duration: 400, onComplete: () => { ground.destroy(); this.meteorGrounds.release(); } });
       }
-    } else {
+    } else if (full) {
       const boom = sc.add.circle(mx, my, radius, 0xffb300, 0.75).setDepth(8);
       sc.tweens.add({ targets: boom, alpha: 0, scale: 1.25, duration: 350, onComplete: () => boom.destroy() });
     }
+    if (!full) return;
     const ring = sc.add.circle(mx, my, radius * 0.3).setStrokeStyle(8, 0xffb347, 0.9).setDepth(8.5);
     sc.tweens.add({ targets: ring, radius: radius * 1.15, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
     for (let i = 0; i < 10; i++) {
@@ -510,11 +536,14 @@ export class Skills {
               const o = sc.textures.exists('fx-meteor-rock')
                 ? sc.add.image(mx, my, 'fx-meteor-rock').setDepth(9).setDisplaySize(26, 26).setRotation(a + Math.PI * 0.75)
                 : sc.add.circle(mx, my, 6, 0xff8a3d, 1).setDepth(9).setStrokeStyle(2, 0x4e342e, 1);
-              const stop = o instanceof Phaser.GameObjects.Image ? this.h.fx?.trail(o) : undefined;
+              // 12/20: 파편 그림은 12개까지 보임. 넘는 파편도 똑같이 날아가 맞힘(위치만 쓰고 안 그림)
+              const shown = this.meteorShards.take();
+              if (!shown) o.setVisible(false);
+              const trail = shown && o instanceof Phaser.GameObjects.Image ? this.h.fx?.trail(o) : undefined;
+              const stop = shown ? () => { trail?.(); this.meteorShards.release(); } : undefined;
               this.frags.push({ o, vx: Math.cos(a) * 460, vy: Math.sin(a) * 460, left: 520, stop });
             }
           }
-          this.h.scene.cameras.main.shake(140, 0.006);
         },
       });
     }
