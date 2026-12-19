@@ -770,7 +770,7 @@ export class LobbyScene extends Phaser.Scene {
       m.body(text(this, -240, -152, 'Korean / English / 繁體中文', TYPE.tiny, COLOR.gold, true).setOrigin(0, 0.5));
       m.body(
         button(this, 170, -178, 170, 70, LANG_LABEL[st.lang], () => {
-          saveSettings({ ...st, lang: nextLang(st.lang) });
+          saveSettings({ ...st, lang: nextLang(st.lang, devQuery()) }); // 초안 언어(일본어)는 ?dev=1에서만
           setTimeout(() => location.reload(), 150);
         }, { kind: 'primary', size: TYPE.caption }).root,
       );

@@ -3,13 +3,14 @@ import { PLATFORM } from '../platform';
 import { account } from '../systems/Account';
 import { finishOnboarding, markLangChosen, type OnboardStep } from '../systems/Onboarding';
 import { loadSettings, saveSettings } from '../systems/Settings';
-import { LANGS, LANG_LABEL, type Lang } from '../i18n/langs';
+import { LANG_LABEL, pickableLangs, type Lang } from '../i18n/langs';
 import { tossLoginShown } from '../systems/tossLoginGift';
 import { button, text } from './kit';
 import { fullH } from './layout';
 import { matPanel } from './material';
 import { toast } from './screen';
 import { COLOR, TYPE } from './theme';
+import { devQuery } from './widgets';
 
 // 1.1.3 첫 실행 화면(기획서 3장): 시작 화면 위에 판을 띄운다 — 1.1.0 재질(양피지 판·금속 버튼), 그림 추가 없음.
 // 언어(iOS·웹·안드로이드) → 로그인(iOS: Apple/게스트, 토스: 바로 시작/토스 로그인). 끝나면 done()(→ 튜토리얼·로비).
@@ -59,8 +60,11 @@ function langStep(scene: Phaser.Scene, A: Adder, next: () => void): void {
     next();
   };
   // 언어 버튼은 그 언어 글자 그대로(LANG_LABEL). 2026-12-19 번체 중국어 추가 → 세 개, 간격 100
-  LANGS.forEach((l, i) => {
-    A(button(scene, 360, y - 40 + i * 100, 440, 86, LANG_LABEL[l], () => pick(l), { kind: st.lang === l ? 'metal' : 'secondary', size: TYPE.heading }).root);
+  // 네 개(2026-12-20 일본어 초안, 지금은 ?dev=1에서만)면 간격·높이를 줄여 아래 안내 글과 겹치지 않게. 세 개일 때 배치는 그대로
+  const langs = pickableLangs(devQuery());
+  const four = langs.length > 3;
+  langs.forEach((l, i) => {
+    A(button(scene, 360, y - (four ? 60 : 40) + i * (four ? 84 : 100), 440, four ? 74 : 86, LANG_LABEL[l], () => pick(l), { kind: st.lang === l ? 'metal' : 'secondary', size: TYPE.heading }).root);
   });
   A(text(scene, 360, y + 250, '설정에서 언제든 바꿀 수 있어요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5));
 }

@@ -12,6 +12,7 @@ import { APP_STORE_URL, APP_VERSION, checkVersion, type VersionCheck } from '../
 import { button, modal } from '../ui/kit';
 import { pendingOnboard } from '../systems/Onboarding';
 import { showOnboarding } from '../ui/onboarding';
+import { devQuery } from '../ui/widgets';
 
 /**
  * 시작 화면(8단계 HANDOFF 5번): 기획자 그림 한글 로고(logo-ko) + 타이틀 장식(title-deco).
@@ -84,7 +85,7 @@ export class TitleScene extends Phaser.Scene {
     if (PLATFORM !== 'toss' && pendingOnboard() !== 'lang') {
       const st = loadSettings();
       button(this, 360, 1010, 400, 64, `${LANG_LABEL[st.lang]}  ·  Language`, () => {
-        saveSettings({ ...st, lang: nextLang(st.lang) });
+        saveSettings({ ...st, lang: nextLang(st.lang, devQuery()) }); // 초안 언어(일본어)는 ?dev=1에서만
         setTimeout(() => location.reload(), 150);
       }, { kind: 'secondary', size: TYPE.tiny });
     }
