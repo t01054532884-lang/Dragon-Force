@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { EN } from '../src/i18n/en';
-import { setLang, tr } from '../src/i18n';
+import { LANG_LABEL, setLang, tr } from '../src/i18n';
 
 // 영어 버전(2026-11-25): 한국어 문장이 영어 모드에서 한국어 없이 나오는지
 const KO = /[가-힣]/;
@@ -15,6 +15,7 @@ describe('영어 사전', () => {
     setLang('en');
     const left: string[] = [];
     for (const k of Object.keys(EN)) {
+      if (Object.values(LANG_LABEL).includes(k)) continue; // 언어 이름(한국어)은 일부러 번역하지 않음(2026-12-19, 언어 고르기)
       const s = k.replace(/\{\d+\}/g, '12');
       const out = tr(s);
       if (KO.test(out)) left.push(`${s} => ${out}`);

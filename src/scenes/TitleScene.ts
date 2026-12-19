@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { getLang } from '../i18n';
+import { LANG_LABEL, nextLang } from '../i18n/langs';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { text } from '../ui/kit';
 import { COLOR, TYPE } from '../ui/theme';
@@ -11,6 +12,7 @@ import { APP_STORE_URL, APP_VERSION, checkVersion, type VersionCheck } from '../
 import { button, modal } from '../ui/kit';
 import { pendingOnboard } from '../systems/Onboarding';
 import { showOnboarding } from '../ui/onboarding';
+import { devQuery } from '../ui/widgets';
 
 /**
  * 시작 화면(8단계 HANDOFF 5번): 기획자 그림 한글 로고(logo-ko) + 타이틀 장식(title-deco).
@@ -63,7 +65,9 @@ export class TitleScene extends Phaser.Scene {
       this.tweens.add({ targets: deco, y: 690, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
     // 영어 모드: 영어 로고 그림(logo-en, 2026-11-25). 그림이 없으면 글자 로고
-    const logoKey = getLang() === 'en' ? 'logo-en' : 'logo-ko';
+    // 해외판(2026-12-20): 번체·일본어는 현지 로고(logo-zh-TW·logo-ja), 그림이 없으면 영어 로고
+    const lang = getLang();
+    const logoKey = lang === 'ko' ? 'logo-ko' : this.textures.exists(`logo-${lang}`) ? `logo-${lang}` : 'logo-en';
     if (this.textures.exists(logoKey)) {
       const logo = this.add.image(360, 230, logoKey);
       const base = 620 / logo.width;
@@ -82,12 +86,14 @@ export class TitleScene extends Phaser.Scene {
     // 1.1.3: 첫 실행 언어 고르기가 따로 있으면 여기 언어 버튼은 숨김
     if (PLATFORM !== 'toss' && pendingOnboard() !== 'lang') {
       const st = loadSettings();
-      button(this, 360, 1010, 340, 64, `${st.lang === 'en' ? 'English' : '한국어'}  ·  Korean / English`, () => {
-        saveSettings({ ...st, lang: st.lang === 'en' ? 'ko' : 'en' });
+      button(this, 360, 1010, 400, 64, `${LANG_LABEL[st.lang]}  ·  Language`, () => {
+        saveSettings({ ...st, lang: nextLang(st.lang, devQuery()) }); // 초안 언어(일본어)는 ?dev=1에서만
         setTimeout(() => location.reload(), 150);
       }, { kind: 'secondary', size: TYPE.tiny });
     }
-    text(this, 360, 1236, `Dragon Force · v${APP_VERSION}`, TYPE.tiny, COLOR.textDim, true).setOrigin(0.5);
+    // 아래 게임 이름: 번체·일본어는 현지 이름(용어집), 그 밖에는 Dragon Force
+    const gameName = ({ 'zh-TW': '巨龍特攻隊', ja: 'ドラゴン遊撃隊' } as Partial<Record<string, string>>)[lang] ?? 'Dragon Force';
+    text(this, 360, 1236, `${gameName} · v${APP_VERSION}`, TYPE.tiny, COLOR.textDim, true).setOrigin(0.5);
     if (DEMO) text(this, 360, 1060, 'DEMO · 시험용 저장(실제 진행과 따로)', TYPE.caption, 0xffb74d, true, true).setOrigin(0.5);
 
     let going = false;

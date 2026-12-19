@@ -712,7 +712,7 @@ export class ShopScene extends Phaser.Scene {
     const rTotal = Object.values(B.essenceRarity).reduce((a, b) => a + b, 0);
     const pct = (v: number) => `${(v * 100).toFixed(v * 100 < 1 ? 3 : 2).replace(/\.?0+$/, '')}%`;
     const lines: string[] = [];
-    if (getLang() === 'en') {
+    if (getLang() !== 'ko') {
       // 확률 공개는 심사에서 꼭 보는 화면이라 영어 문장을 조각 번역 대신 직접 쓴다(2026-11-26)
       const RL: Record<string, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
       lines.push(`[Dragon & Skill Chest] Step 1: Cards ${B.kind.card}% · Shards ${B.kind.fragment}% · Essence ${B.kind.essence}%`);

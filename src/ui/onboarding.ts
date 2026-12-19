@@ -3,12 +3,14 @@ import { PLATFORM } from '../platform';
 import { account } from '../systems/Account';
 import { finishOnboarding, markLangChosen, type OnboardStep } from '../systems/Onboarding';
 import { loadSettings, saveSettings } from '../systems/Settings';
+import { LANG_LABEL, pickableLangs, type Lang } from '../i18n/langs';
 import { tossLoginShown } from '../systems/tossLoginGift';
 import { button, text } from './kit';
 import { fullH } from './layout';
 import { matPanel } from './material';
 import { toast } from './screen';
 import { COLOR, TYPE } from './theme';
+import { devQuery } from './widgets';
 
 // 1.1.3 첫 실행 화면(기획서 3장): 시작 화면 위에 판을 띄운다 — 1.1.0 재질(양피지 판·금속 버튼), 그림 추가 없음.
 // 언어(iOS·웹·안드로이드) → 로그인(iOS: Apple/게스트, 토스: 바로 시작/토스 로그인). 끝나면 done()(→ 튜토리얼·로비).
@@ -45,10 +47,10 @@ type Adder = <T extends Phaser.GameObjects.GameObject>(o: T) => T;
 function langStep(scene: Phaser.Scene, A: Adder, next: () => void): void {
   const st = loadSettings();
   const y = 760;
-  A(matPanel(scene, 360, y, 600, 500, 'parch'));
+  A(matPanel(scene, 360, y + 30, 600, 620, 'parch'));
   A(text(scene, 360, y - 170, '언어를 골라 주세요', TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
   A(text(scene, 360, y - 124, 'Choose your language', TYPE.caption, COLOR.textSub, true, true).setOrigin(0.5));
-  const pick = (lang: 'ko' | 'en') => {
+  const pick = (lang: Lang) => {
     markLangChosen();
     if (lang !== st.lang) {
       saveSettings({ ...st, lang });
@@ -57,9 +59,14 @@ function langStep(scene: Phaser.Scene, A: Adder, next: () => void): void {
     }
     next();
   };
-  A(button(scene, 360, y - 30, 440, 92, '한국어', () => pick('ko'), { kind: st.lang === 'ko' ? 'metal' : 'secondary', size: TYPE.heading }).root);
-  A(button(scene, 360, y + 80, 440, 92, 'English', () => pick('en'), { kind: st.lang === 'en' ? 'metal' : 'secondary', size: TYPE.heading }).root);
-  A(text(scene, 360, y + 180, '설정에서 언제든 바꿀 수 있어요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5));
+  // 언어 버튼은 그 언어 글자 그대로(LANG_LABEL). 2026-12-19 번체 중국어 추가 → 세 개, 간격 100
+  // 네 개(2026-12-20 일본어 초안, 지금은 ?dev=1에서만)면 간격·높이를 줄여 아래 안내 글과 겹치지 않게. 세 개일 때 배치는 그대로
+  const langs = pickableLangs(devQuery());
+  const four = langs.length > 3;
+  langs.forEach((l, i) => {
+    A(button(scene, 360, y - (four ? 60 : 40) + i * (four ? 84 : 100), 440, four ? 74 : 86, LANG_LABEL[l], () => pick(l), { kind: st.lang === l ? 'metal' : 'secondary', size: TYPE.heading }).root);
+  });
+  A(text(scene, 360, y + 250, '설정에서 언제든 바꿀 수 있어요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5));
 }
 
 /** 로그인: 강제하지 않음(제작자) — 어느 쪽을 골라도 게임은 같음 */
