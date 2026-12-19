@@ -84,6 +84,8 @@ export const DEF_TUNE = {
   bossKeep: 4 * M,
   /** 14-7: 거리 유지(keep) 엘리트·보스는 3m 줄(크림슨 3.6m·하울 3.8m도 닿게), 거리 유지 엘리트만 체력 ×0.7 */
   keepLine: 3 * M,
+  /** 14-10: 사방 탄막(궤도·방사·나선) 탄이 방어선에 맞으면 피해 × 이 값. 그림·탄 수·겨눈 탄·범위 패턴은 그대로 */
+  barrageWallMult: 0.4,
   keepEliteHp: 0.7,
   dashGapMs: 1500,
   /** 끌어당기기·우물 → 그 자리 방어선 지속 피해 원: 초당 접촉 피해 × 이 값, 반지름 */
@@ -793,7 +795,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (!s.enemyShots?.length) return;
     s.enemyShots = (s.enemyShots as Any[]).filter((sh) => {
       if (sh.img.y < ys) return true;
-      const dmg = sh.damage * (sh.src ? sh.src.damageMult : 1) * DEF_TUNE.defenseWallDmgMult;
+      const dmg = sh.damage * (sh.src ? sh.src.damageMult : 1) * DEF_TUNE.defenseWallDmgMult * (sh.barrage ? DEF_TUNE.barrageWallMult : 1);
       this.hurtWall(dmg, 'ranged', sh.img.x, sh.src);
       s.fx.burst(sh.img.x, this.lineY, [0xffffff, 0x9be7ff], 4, 20, 8);
       sh.img.destroy();

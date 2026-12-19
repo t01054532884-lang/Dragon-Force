@@ -16,7 +16,7 @@ export type EnemyAction =
   | { kind: 'coneHit'; x: number; y: number; angle: number; half: number; r: number; ms: number; damage: number; slowPlayer?: boolean; breath?: boolean } // 부채꼴 예고 → 판정
   | { kind: 'summon'; enemy: EnemyKind; count: number; x: number; y: number }
   // ── 7단계 공통 패턴 ──
-  | { kind: 'shot'; x: number; y: number; angle: number; speed: number; damage: number; size: number } // 직선 투사체(예고선 뒤 발사)
+  | { kind: 'shot'; x: number; y: number; angle: number; speed: number; damage: number; size: number; barrage?: boolean } // 직선 투사체(예고선 뒤 발사). barrage = 사방 탄막(궤도·방사, 챕터 2 디펜스 방어선 피해 배율)
   | { kind: 'orb'; x: number; y: number; angle: number; speed: number; damage: number; lifeMs: number } // 느린 추적 구체
   | { kind: 'lineHit'; x: number; y: number; angle: number; length: number; width: number; ms: number; damage: number } // 직선 범위 예고 → 판정
   | { kind: 'ringHit'; x: number; y: number; inner: number; outer: number; ms: number; damage: number; band?: boolean } // 고리(안쪽 안전) 예고 → 판정. band = 2페이즈 연속 고리(그 띠만 위험)
@@ -752,7 +752,7 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
       case 'spiral': {
         // 회전 탄막: 첫 번째 사방 탄은 예고선 뒤, 이후 0.38초마다 조금씩 돌려 다시
         const ring = (w: number): EnemyAction[] => Array.from({ length: spec.count }, (_, i) => ({
-          kind: 'shot' as const, x: this.x, y: this.y, angle: toT + (i * Math.PI * 2) / spec.count + w * spec.turn, speed: spec.speed, damage: spec.damage, size: 1.2,
+          kind: 'shot' as const, x: this.x, y: this.y, angle: toT + (i * Math.PI * 2) / spec.count + w * spec.turn, speed: spec.speed, damage: spec.damage, size: 1.2, barrage: true,
         }));
         this.queue.push({ kind: 'hold', ms: TELEGRAPH.projectile, onEnd: () => ring(0) });
         for (let w = 1; w < spec.waves; w++) this.queue.push({ kind: 'hold', ms: 380, onEnd: () => ring(w) });
@@ -870,7 +870,7 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
           const s = count > 1 ? Math.max(spread, FAN_MIN_GAP * (count - 1)) : 0;
           return Array.from({ length: count }, (_, i) => (count > 1 ? toT - s / 2 + (s * i) / (count - 1) : toT));
         })();
-    const shots = (): EnemyAction[] => angles.map((angle) => ({ kind: 'shot', x: this.x, y: this.y, angle, speed, damage, size }));
+    const shots = (): EnemyAction[] => angles.map((angle) => ({ kind: 'shot', x: this.x, y: this.y, angle, speed, damage, size, barrage: radial || undefined }));
     this.queue.push({ kind: 'hold', ms: TELEGRAPH.projectile, onEnd: shots });
     for (let r = 1; r < repeat; r++) this.queue.push({ kind: 'hold', ms: 450, onEnd: shots });
     return angles.map((a) => this.warnLine(a, 4 * M, TELEGRAPH.projectile, 10 * size));

@@ -8,6 +8,7 @@
 import Phaser from 'phaser';
 import { DRAGONS, type BasicLevel, type BasicSpec, type DragonId } from '../data/dragons';
 import { RED_BASIC } from '../data/basicAttack';
+import { M } from '../data/stats';
 import { UPGRADES, type Upgrade } from '../data/upgrades';
 import type { BasicAttack } from '../systems/BasicAttack';
 import { ribbon, text as ktext, badge } from '../ui/kit';
@@ -19,6 +20,9 @@ type Any = any;
 
 /** 대표님 확인 중이던 값(12/18 확정) — 상수 하나씩 */
 export const LEVEL_RULES = {
+  /** 14-10: 기본 공격 사거리가 이보다 짧으면 디펜스에서 × shortReachMult */
+  shortReach: 5 * M,
+  shortReachMult: 1.5,
   /** 종류 비중: 기본 공격 강화 · 공용 패시브 · 공용 액티브(디펜스에서 뺌) */
   weights: { basic: 75, passive: 25, active: 0 },
   /** 발사 수 상한(Q25: 7, 5로 바꿀 수 있게) */
@@ -125,6 +129,14 @@ export class LevelUps {
       // 지금 기본 공격 Lv.1 + 영구 성장 = 시작값. spec은 판마다 복사해서 고침(DRAGONS 원본은 그대로)
       const base = clone(b.L) as BasicLevel;
       const baseSpec = { ...ba.spec, levels: ba.spec.levels };
+      // 14-10 짧은 사거리 규칙: 기본 공격 사거리가 5m 미만이면 디펜스에서 ×1.5(크림슨 3.6 → 5.4m, 하울 3.8 → 5.7m)
+      if (baseSpec.range < LEVEL_RULES.shortReach) {
+        baseSpec.range *= LEVEL_RULES.shortReachMult;
+        baseSpec.life *= LEVEL_RULES.shortReachMult;
+        if (base.melee) base.melee = { ...base.melee, range: base.melee.range * LEVEL_RULES.shortReachMult };
+        if (base.pulse) base.pulse = { ...base.pulse, radius: base.pulse.radius * LEVEL_RULES.shortReachMult };
+        b.override = base;
+      }
       b.spec = { ...baseSpec };
       return { id, name: DRAGONS[id].short, ba, base, baseSpec, baseTraits: { ...b.traits }, shape: shapeOf(base), n: {} };
     });

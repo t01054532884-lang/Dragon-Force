@@ -71,6 +71,8 @@ import { HIT_FEEL } from '../fx/hitFeel';
 /** 적 투사체(직선탄·추적 구체) */
 interface EnemyShot {
   img: Phaser.GameObjects.Image;
+  /** 사방 탄막(궤도·방사) 탄 — 챕터 2 디펜스 방어선 피해 배율용 */
+  barrage?: boolean;
   vx: number;
   vy: number;
   speed: number;
@@ -2145,6 +2147,7 @@ export class GameScene extends Phaser.Scene {
         this.enemyShots.push({
           img, homing, speed: act.speed, vx: Math.cos(act.angle) * act.speed, vy: Math.sin(act.angle) * act.speed,
           life: act.kind === 'orb' ? act.lifeMs : 4000, damage: act.damage, r: homing ? 14 : 8 * (act.kind === 'shot' ? act.size : 1), src: e,
+          barrage: act.kind === 'shot' && act.barrage,
         });
         break;
       }
