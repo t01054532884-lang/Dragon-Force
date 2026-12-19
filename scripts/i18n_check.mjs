@@ -87,7 +87,7 @@ const show = (arr) => (ALL ? arr : arr.slice(0, 30)).map((s) => `    ${JSON.stri
 const en = readDict(path.join(I18N, 'en.ts'));
 const langs = fs.readdirSync(I18N).filter((f) => /^[a-z]{2}(-[A-Z]{2})?\.ts$/.test(f) && f !== 'en.ts').map((f) => f.replace(/\.ts$/, ''));
 const src = new Set();
-for (const f of walk(path.join(ROOT, 'src'))) for (const k of literals(fs.readFileSync(f, 'utf8'))) if (KO.test(k)) src.add(k);
+for (const f of walk(path.join(ROOT, 'src'))) for (const k of literals(fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'))) if (KO.test(k)) src.add(k);
 
 let fail = 0;
 console.log(`소스의 한국어 문장 ${src.size}개, 영어 사전 ${en.size}개`);
