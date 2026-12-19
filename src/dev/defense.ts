@@ -32,7 +32,7 @@ import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOw
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { playSfx } from '../systems/Sfx';
-import { CH2_RULES, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_RULES, DEFENSE_STAGE_TUNE, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -46,9 +46,10 @@ export const DEF_TUNE = {
   /**
    * [보충] 방어선 피해 배율(defenseWallDmgMult): 접촉·원거리 탄 모두.
    * 12/20 변경 6(기획 v0.4 14절): 2.0이면 권장 전투력으로 1웨이브 20초에 짐(지지 않게 두면 피해 합 = 방어선 40~106배) →
-   * 봇(권장 편대, 단계 1·5·10·15·20 × 3판): 0.03 클리어 13/15(남은 방어선 약 75%) · 0.05 11/15 · 0.07 8/15 → 0.06 [임시]
+   * 봇(권장 편대, 단계 1·5·10·15·20 × 3판): 0.03 클리어 13/15(남은 방어선 약 75%) · 0.05 11/15 · 0.07 8/15 → 0.06
+   * 14-5~14-7 반영 뒤(단계마다 10판, 보스 체력 0.6, 2-10 제외): 0.07 31/40(78%) · 0.09 25/40(63%, 남은 방어선 22~73%) → 0.09 [임시]
    */
-  defenseWallDmgMult: 0.06,
+  defenseWallDmgMult: 0.09,
   /** [변경 4] 필살기 버튼(대표님 12/18 확정: 없음 → 전술 카드로만, 보조 자동 필살기도 없음) */
   ultButton: false,
   /** 보조 드래곤 피해 = 보조 공격력 × 0.4 */
@@ -81,14 +82,17 @@ export const DEF_TUNE = {
    * 돌진이 방어선에 닿으면 접촉 피해 한 번(dashGapMs 안에 다시 안 줌)
    */
   bossKeep: 4 * M,
+  /** 14-7: 거리 유지(keep) 엘리트·보스는 3m 줄(크림슨 3.6m·하울 3.8m도 닿게), 거리 유지 엘리트만 체력 ×0.7 */
+  keepLine: 3 * M,
+  keepEliteHp: 0.7,
   dashGapMs: 1500,
   /** 끌어당기기·우물 → 그 자리 방어선 지속 피해 원: 초당 접촉 피해 × 이 값, 반지름 */
   zoneDps: 0.5,
   zoneR: 1.6 * M,
   /** 중간 보스는 페이즈 1 패턴 중 앞의 2개만 */
   midBossPatterns: 2,
-  /** 보스 체력 손잡이(마지막 웨이브 목표 60~90초): 1.0은 112~128초 → 0.75 [임시] 67~112초 */
-  defenseBossHpMult: 0.75,
+  /** 보스 체력 손잡이(마지막 웨이브 목표 60~90초): 1.0은 112~128초 · 0.75는 67~112초 → 0.6 [임시] 56~94초(14-7) */
+  defenseBossHpMult: 0.6,
 };
 
 /** 그림을 읽을 단계(21~24 잡몹·앞을 막는 적·원거리 + 26 양탄자 주술사) */
@@ -235,6 +239,10 @@ export class Defense implements DefenseMode, CardOwner {
   private ui: Any = {};
   private kinds: EnemyKind[] = [];
   private t = 0;
+  /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
+  private get stageTune() {
+    return this.opts.stage ? DEFENSE_STAGE_TUNE[this.opts.stage] : undefined;
+  }
   /** 판 시작 뒤 ms(봇: 엘리트가 20초 넘게 살아 있는지) */
   get now(): number {
     return this.t;
@@ -481,7 +489,7 @@ export class Defense implements DefenseMode, CardOwner {
     const rnd = () => s.rng.frac() as number;
     const x = () => this.view.x + 40 + rnd() * (this.view.width - 80);
     const pick = (role: Role) => this.plan.kinds[role][Math.floor(rnd() * this.plan.kinds[role].length)];
-    const cnt = (n: number) => Math.max(1, Math.round(n * DEF_TUNE.defenseCountMult));
+    const cnt = (n: number) => Math.max(1, Math.round(n * DEF_TUNE.defenseCountMult * (this.stageTune?.countMult ?? 1)));
     const q: typeof this.queue = [];
     const span = DEF_TUNE.waveMs * 0.85;
     for (const g of w.groups) {
@@ -614,6 +622,8 @@ export class Defense implements DefenseMode, CardOwner {
   // ───────── 변경 6(14-5): 패턴을 방어선용으로 ─────────
   adaptAction(e: Enemy, act: EnemyAction): EnemyAction | null {
     const ly = this.lineY;
+    const sm = act.kind === 'summon' ? this.stageTune?.summon?.[e.kind] : undefined;
+    if (act.kind === 'summon' && sm != null) return { ...act, count: Math.min(act.count, sm) };
     const clampX = (x: number) => Phaser.Math.Clamp(x, this.view.x + 40, this.view.right - 40);
     switch (act.kind) {
       case 'circleHit': return { ...act, x: clampX(act.x), y: ly };
@@ -725,7 +735,9 @@ export class Defense implements DefenseMode, CardOwner {
     const b = q.boss;
     if (b) {
       const st = STAGES.find((x) => x.id === b.stageId)!;
-      hp = this.hpMult * rankHpMult(st, b.rank) * (b.rank === 'boss' ? pace(st.id).bossHp * DEF_TUNE.defenseBossHpMult : pace(st.id).eliteHp) * (b.hpMult ?? 1);
+      const keepElite = b.rank !== 'boss' && !!ENEMIES[b.kind]?.keep;
+      hp = this.hpMult * rankHpMult(st, b.rank) * (b.rank === 'boss' ? pace(st.id).bossHp * DEF_TUNE.defenseBossHpMult : pace(st.id).eliteHp) * (b.hpMult ?? 1)
+        * (keepElite ? DEF_TUNE.keepEliteHp : 1) * (this.stageTune?.hp?.[b.kind] ?? 1);
       s.banner(b.rank === 'boss' ? (b.phase1Only ? '중간 보스 등장!' : '보스 등장!') : '엘리트 등장!', '#ff5252');
       playSfx(s, b.rank === 'boss' ? 'sfx-boss-appear' : 'sfx-warn');
     }
@@ -765,7 +777,7 @@ export class Defense implements DefenseMode, CardOwner {
       // 변경 6: keep(거리 유지) 엘리트·보스는 방어선 위 4m에서 멈추고, 40초가 지나면 방어선까지 내려와 붙음
       // 변경 6(14-5): 모두 4m 줄에서 멈춤. keep이 있으면 keep + 80 거리에서 멈추므로 그만큼 목표를 내려 4m에 서게
       const keep = e.def.keep ?? 0;
-      return this.tgt.set(e.x, keep > 0 ? this.lineY - DEF_TUNE.bossKeep + keep + 80 : this.lineY - DEF_TUNE.bossKeep);
+      return this.tgt.set(e.x, keep > 0 ? this.lineY - DEF_TUNE.keepLine + keep + 80 : this.lineY - DEF_TUNE.bossKeep);
     }
     if (b === 'charger' || b === 'charge') return this.tgt.set(e.x, this.lineY + 200);
     return this.tgt.set(e.x, e.y + 2000);

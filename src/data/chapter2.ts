@@ -157,3 +157,18 @@ export function ch2Stage(n: number): Ch2Stage {
 }
 
 export const CH2_STAGES: Ch2Stage[] = Array.from({ length: CH2_STAGE_COUNT }, (_, i) => ch2Stage(i + 1));
+
+/**
+ * 단계별 디펜스 보정(기획 v0.4 14-7, 12/20 [임시]). 원칙은 보정 없음, 꼭 필요한 단계만 여기 한 곳에.
+ * summon: 그 적이 소환하는 수를 이 값으로 · hp: 그 적(엘리트·보스) 체력 배율 · countMult: 잡몹 수 배율
+ */
+export interface Ch2StageTune {
+  summon?: Partial<Record<EnemyKind, number>>;
+  hp?: Partial<Record<EnemyKind, number>>;
+  countMult?: number;
+}
+export const DEFENSE_STAGE_TUNE: Partial<Record<number, Ch2StageTune>> = {
+  // 2-10: rift_spawn이 일반 생성·균열 사도 소환 3·솜니르 소환 4로 세 군데서 나와 0/10 → 소환 2, 중간 보스 우르반 체력 ×0.45
+  // 소환·체력 보정 뒤에도 1/10(웨이브 6~10 잡몹에 짐) → 14-7대로 잡몹 수 ×0.8 추가
+  10: { summon: { rift_apostle: 2, somnir: 2 }, hp: { urban: 0.45 }, countMult: 0.8 },
+};
