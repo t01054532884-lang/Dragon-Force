@@ -553,9 +553,10 @@ export class GameScene extends Phaser.Scene {
       },
       heal: (pct) => {
         const amount = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * pct);
-        if (amount <= 0) return;
+        if (amount <= 0) return 0;
         this.hp += amount;
         this.popText(this.player.x, this.player.y - 50, `+${shownPower(amount)}`, '#fff3c4');
+        return amount;
       },
     };
     this.basic = new BasicAttack(host, this.dragon.basic, this.basicTraits, built.perm);
