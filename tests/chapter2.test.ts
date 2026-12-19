@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { CH2_STAGES, CH2_RULES, ch2Stage, roleOf } from '../src/data/chapter2';
+import { ENEMIES, type EnemyKind } from '../src/data/enemies';
+import { shownValue } from '../src/data/shown';
+
+describe('챕터 2 단계표(2-1~2-20)', () => {
+  it('20단계 모두 15웨이브, 웨이브 5·13 엘리트, 10 중간 보스, 15 최종 보스', () => {
+    expect(CH2_STAGES).toHaveLength(20);
+    for (const s of CH2_STAGES) {
+      expect(s.waves).toHaveLength(CH2_RULES.waves);
+      expect(s.waves[4].bosses.map((b) => b.rank)).toEqual(['elite1']);
+      expect(s.waves[12].bosses.map((b) => b.rank)).toEqual(['elite2']);
+      expect(s.waves[14].bosses.at(-1)!.rank).toBe('boss');
+      expect(s.waves[9].bosses).toHaveLength(1);
+    }
+  });
+
+  it('기획 단계표와 같은 엘리트·보스(예: 2-1 rock_claw·mist_witch·bardor, 2-20 abyssor)', () => {
+    const s1 = ch2Stage(1);
+    expect(s1.waves[4].bosses[0].kind).toBe('rock_claw');
+    expect(s1.waves[12].bosses[0].kind).toBe('mist_witch');
+    expect(s1.waves[14].bosses[0].kind).toBe('bardor');
+    expect(ch2Stage(20).waves[14].bosses[0].kind).toBe('abyssor');
+  });
+
+  it('중간 보스 = 앞 단계 보스(페이즈 1, 체력 ×0.6), 묶음 첫 단계는 엘리트 2 대신', () => {
+    expect(ch2Stage(2).waves[9].bosses[0]).toMatchObject({ kind: 'bardor', rank: 'boss', phase1Only: true, hpMult: 0.6 });
+    expect(ch2Stage(9).waves[9].bosses[0].kind).toBe('hashad');
+    for (const n of [1, 5, 11, 16]) expect(ch2Stage(n).waves[9].bosses[0].rank).toBe('elite2');
+  });
+
+  it('묶음 마지막(2-10·2-15·2-20)은 웨이브 14에 앞 단계 엘리트 1', () => {
+    for (const n of [10, 15, 20]) expect(ch2Stage(n).waves[13].bosses).toHaveLength(1);
+    expect(ch2Stage(9).waves[13].bosses).toHaveLength(0);
+  });
+
+  it('역할마다 적이 하나 이상 있고, 역할과 행동 종류가 맞음', () => {
+    for (const s of CH2_STAGES) {
+      for (const [role, kinds] of Object.entries(s.kinds)) {
+        expect(kinds.length, `${s.label} ${role}`).toBeGreaterThan(0);
+        for (const k of kinds) {
+          expect(ENEMIES[k as EnemyKind], k).toBeTruthy();
+          if (role !== 'chase' && role !== 'rush') expect(roleOf(k as EnemyKind)).toBe(role);
+        }
+      }
+    }
+  });
+
+  it('권장 편대 전투력: 2-1 60,000 → +1,920/단계 → 2-20 96,480(화면 표기)', () => {
+    expect(shownValue(ch2Stage(1).recCp)).toBe(60_000);
+    expect(shownValue(ch2Stage(5).recCp)).toBe(67_680);
+    expect(shownValue(ch2Stage(20).recCp)).toBe(96_480);
+  });
+
+  it('저장·선물 키는 챕터 1과 따로', () => {
+    expect(ch2Stage(3).saveKey).toBe('ch2:3');
+    expect(ch2Stage(3).clearGiftKey).toBe('clear:ch2:3');
+  });
+});
