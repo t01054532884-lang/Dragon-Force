@@ -9,6 +9,9 @@ import { evoMaterialFor, OFFER_RULES, UPGRADES } from '../data/upgrades';
 import { SKILL10_BOSS_MULT, SKILL10_CROWD_MULT } from '../data/skills10';
 import { MID_EASE } from '../data/stages';
 import { combatPower } from '../data/power';
+import { ENEMIES } from '../data/enemies';
+
+const ENEMY_NAME = (k?: string) => (k && (ENEMIES as Record<string, { name: string }>)[k]?.name) || k || '?';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -86,14 +89,14 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
     s.stats.maxHp *= opt.hp;
     s.hp = s.stats.maxHp;
   }
-  const deaths: { sec: number; by: string }[] = [];
+  const deaths: { sec: number; by: string; who?: string }[] = [];
   const evoTimes: { id: string; sec: number }[] = []; // 진화 카드를 고른 시각(초)
   if (opt.immortal) {
     const orig = s.fail.bind(s);
     s.fail = (why: string) => {
       if (why !== 'dead') return orig(why);
       const last = s.hitLog[s.hitLog.length - 1];
-      deaths.push({ sec: Math.round(s.elapsed / 1000), by: last ? last.rank : '?' });
+      deaths.push({ sec: Math.round(s.elapsed / 1000), by: last ? last.rank : '?', who: last ? `${ENEMY_NAME(last.who)}(${last.who})` : '?' });
       s.hp = s.stats.maxHp;
       // 1.0.5 쓰러짐 연출 뒤(mode 'revive')에서 다시 전투로 — 예전엔 fail이 play 중에 바로 불려 필요 없었음
       s.mode = 'play';
@@ -178,6 +181,8 @@ function play(g: Any, s: Any, opt: BotOpt, resolve: (v: unknown) => void): void 
         bossAt: sec(d.record.bossSpawnAt), bossKill: sec(d.record.bossKillMs), firstLevels: lv.slice(0, 5),
         hurt: Math.round(s.hurtLog.total), hurtAura: Math.round(s.hurtLog.aura), hurtTrap: Math.round(s.hurtLog.trap), maxHp: Math.round(s.stats.maxHp),
         ...hitStats(s), deaths, atBoss,
+        // 12/20 챕터 1 15단계 24종 측정: 쓰러진 판의 마지막 피해를 준 적(이름·종류)
+        killer: d.record.bossKillMs == null && s.hp <= 0 ? (() => { const h = s.hitLog[s.hitLog.length - 1]; return h ? `${ENEMY_NAME(h.who)}(${h.who})` : null; })() : null,
         bossDmg: Object.fromEntries(Object.entries(s.bossDmgLog as Record<string, number>).map(([k, v]) => [k, Math.round(v)])),
         bossHpLeft: s.director.bosses?.[0]?.active ? +(s.director.bosses[0].hp / s.director.bosses[0].maxHp).toFixed(3) : null,
         evoTimes,

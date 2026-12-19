@@ -47,9 +47,10 @@ export const DEF_TUNE = {
    * [보충] 방어선 피해 배율(defenseWallDmgMult): 접촉·원거리 탄 모두.
    * 12/20 변경 6(기획 v0.4 14절): 2.0이면 권장 전투력으로 1웨이브 20초에 짐(지지 않게 두면 피해 합 = 방어선 40~106배) →
    * 봇(권장 편대, 단계 1·5·10·15·20 × 3판): 0.03 클리어 13/15(남은 방어선 약 75%) · 0.05 11/15 · 0.07 8/15 → 0.06
-   * 14-5~14-7 반영 뒤(단계마다 10판, 보스 체력 0.6, 2-10 제외): 0.07 31/40(78%) · 0.09 25/40(63%, 남은 방어선 22~73%) → 0.09 [임시]
+   * 14-5~14-7 반영 뒤(단계마다 10판, 보스 체력 0.6, 2-10 제외): 0.07 31/40(78%) · 0.09 25/40(63%, 남은 방어선 22~73%) → 0.09
+   * 14-9·14-10(MID_EASE 뺌·사방 탄막 ×0.4·짧은 사거리 ×1.5, 20단계 × 10판): 0.10 135/200(68%) · 0.12 118/200(59%) → 0.12 기준 [임시](14-11)
    */
-  defenseWallDmgMult: 0.09,
+  defenseWallDmgMult: 0.12,
   /** [변경 4] 필살기 버튼(대표님 12/18 확정: 없음 → 전술 카드로만, 보조 자동 필살기도 없음) */
   ultButton: false,
   /** 보조 드래곤 피해 = 보조 공격력 × 0.4 */
@@ -87,6 +88,8 @@ export const DEF_TUNE = {
   /** 14-10: 사방 탄막(궤도·방사·나선) 탄이 방어선에 맞으면 피해 × 이 값. 그림·탄 수·겨눈 탄·범위 패턴은 그대로 */
   barrageWallMult: 0.4,
   keepEliteHp: 0.7,
+  /** 14-11: 디펜스 엘리트 체력 × 0.8(거리 유지 엘리트는 × 0.7 × 0.8). 보스는 그대로 */
+  defenseEliteHpMult: 0.8,
   dashGapMs: 1500,
   /** 끌어당기기·우물 → 그 자리 방어선 지속 피해 원: 초당 접촉 피해 × 이 값, 반지름 */
   zoneDps: 0.5,
@@ -740,7 +743,7 @@ export class Defense implements DefenseMode, CardOwner {
       const st = STAGES.find((x) => x.id === b.stageId)!;
       const keepElite = b.rank !== 'boss' && !!ENEMIES[b.kind]?.keep;
       hp = this.hpMult * rankHpMult(st, b.rank) * (b.rank === 'boss' ? pace(st.id).bossHp * DEF_TUNE.defenseBossHpMult : pace(st.id).eliteHp) * (b.hpMult ?? 1)
-        * (keepElite ? DEF_TUNE.keepEliteHp : 1) * (this.stageTune?.hp?.[b.kind] ?? 1);
+        * (b.rank !== 'boss' ? DEF_TUNE.defenseEliteHpMult : 1) * (keepElite ? DEF_TUNE.keepEliteHp : 1) * (this.stageTune?.hp?.[b.kind] ?? 1);
       s.banner(b.rank === 'boss' ? (b.phase1Only ? '중간 보스 등장!' : '보스 등장!') : '엘리트 등장!', '#ff5252');
       playSfx(s, b.rank === 'boss' ? 'sfx-boss-appear' : 'sfx-warn');
     }

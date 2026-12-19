@@ -1800,7 +1800,7 @@ export class GameScene extends Phaser.Scene {
   /** 연속 피해 상한용(엘리트·보스에게 받은 최근 피해) */
   private burstLog: { at: number; dmg: number }[] = [];
   /** 봇 측정용: 적에게 받은 피해 한 번씩(시각·피해·등급·패턴 여부) */
-  hitLog: { at: number; dmg: number; rank: string; pattern: boolean }[] = [];
+  hitLog: { at: number; dmg: number; rank: string; pattern: boolean; who?: string }[] = [];
   burstCut = 0;
 
   private updateObstacleHazards(delta: number): void {
@@ -2921,7 +2921,7 @@ export class GameScene extends Phaser.Scene {
       dmg = Math.max(0, Math.min(dmg, room));
       this.burstLog.push({ at: this.elapsed, dmg });
     }
-    this.hitLog.push({ at: Math.round(this.elapsed), dmg: Math.round(dmg), rank: src ? src.rank : mapKind ?? 'map', pattern });
+    this.hitLog.push({ at: Math.round(this.elapsed), dmg: Math.round(dmg), rank: src ? src.rank : mapKind ?? 'map', pattern, who: src ? src.kind : mapKind ?? 'map' });
     dmg = this.newSkills.absorb(dmg); // 1.0.5 비늘 방벽: 상한 계산 뒤 보호막이 먼저 받음
     this.hp -= dmg;
     this.hurtLog.total += dmg;
