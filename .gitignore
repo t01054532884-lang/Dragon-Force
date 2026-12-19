@@ -31,3 +31,6 @@ ios/App/App/GoogleService-Info.plist
 
 # 비밀 값 파일(키는 .env.local 또는 배포 서비스 환경 변수에만)
 .env
+
+# 경쟁작 참고 영상(커밋 안 함)
+docs/ref/
