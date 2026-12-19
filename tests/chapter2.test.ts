@@ -58,7 +58,8 @@ describe('챕터 2 단계표(2-1~2-20)', () => {
   });
 });
 
-it('단계 보정 없음(14-9): 2-10도 원래 구성, 균열 새끼 일반 생성', () => {
+it('단계 보정(14-9): 2-10 우르반 궤도 탄막만 뺌, 균열 새끼 일반 생성', () => {
   expect(Object.values(ch2Stage(10).kinds).flat()).toContain('rift_spawn');
-  for (let n = 1; n <= 20; n++) expect(DEFENSE_STAGE_TUNE[n]).toBeUndefined();
+  expect(DEFENSE_STAGE_TUNE[10]).toEqual({ dropPatterns: { urban: ['spiral'] } });
+  for (let n = 1; n <= 20; n++) if (n !== 10) expect(DEFENSE_STAGE_TUNE[n]).toBeUndefined();
 });
