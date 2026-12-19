@@ -7,7 +7,7 @@ import { PLATFORM } from '../platform';
 import { gameNow } from '../ui/widgets';
 import { choosePick, claimNd, ndCellState, ndLevel, pickLocked, syncNd, type NdGot } from '../systems/NdPass';
 import { Progress, type PlayerProgress } from '../systems/Progress';
-import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceKrw, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceKrw, priceLocked, priceText, purchases, rememberStorePrices } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, modal, progressBar, text, glyph } from '../ui/kit';
@@ -296,11 +296,11 @@ export class NdPassScene extends Phaser.Scene {
     all.root.setDepth(36);
     const open = ndOpen(now);
     const nd = p.ndPass;
-    const passBtn = button(this, 360, cy + 10, 230, 78, nd.pass ? '신규 패스 ✔' : `신규 패스\n${priceKrw(ND_PASS.productId.pass).toLocaleString()}원`, () => this.buy('pass'), { kind: 'cta', size: TYPE.tiny });
-    passBtn.setEnabled(open && !nd.pass);
+    const passBtn = button(this, 360, cy + 10, 230, 78, nd.pass ? '신규 패스 ✔' : `신규 패스\n${priceText(ND_PASS.productId.pass, 'won')}`, () => this.buy('pass'), { kind: 'cta', size: TYPE.tiny });
+    passBtn.setEnabled(open && !nd.pass && !priceLocked(ND_PASS.productId.pass)); // 해외: 현지 가격 받기 전엔 잠금
     passBtn.root.setDepth(36);
-    const bahaBtn = button(this, 598, cy + 10, 230, 78, nd.bahamut ? '바하무트 ✔' : `바하무트 패스\n${priceKrw(ND_PASS.productId.bahamut).toLocaleString()}원`, () => this.buy('bahamut'), { kind: 'cta', size: TYPE.tiny });
-    bahaBtn.setEnabled(open && !nd.bahamut);
+    const bahaBtn = button(this, 598, cy + 10, 230, 78, nd.bahamut ? '바하무트 ✔' : `바하무트 패스\n${priceText(ND_PASS.productId.bahamut, 'won')}`, () => this.buy('bahamut'), { kind: 'cta', size: TYPE.tiny });
+    bahaBtn.setEnabled(open && !nd.bahamut && !priceLocked(ND_PASS.productId.bahamut));
     bahaBtn.root.setDepth(36);
     const t1 = badge(this, 360, cy - 42, `${ndValuePct('pass', priceKrw(ND_PASS.productId.pass)).toLocaleString()}% 가치`, COLOR.ruby).setDepth(37);
     // 가치 %(관리자팀 11/30): 신규 패스 줄 + 바하무트 해금(상자 전설 기대 비용) — 이미 신규 패스를 샀으면 남는 몫이 해금뿐이라 문구만
@@ -309,9 +309,16 @@ export class NdPassScene extends Phaser.Scene {
     if (!nd.bahamut) this.tweens.add({ targets: t2, scale: 1.08, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut', delay: 300 });
     if (purchases.available)
       void purchases.products().then((list) => {
+        rememberStorePrices(list);
         const sp = (id: string) => list.find((x) => x.productId === id)?.priceLabel;
-        if (!nd.pass && passBtn.root.active && sp(ND_PASS.productId.pass)) passBtn.setLabel(`신규 패스\n${sp(ND_PASS.productId.pass)}`);
-        if (!nd.bahamut && bahaBtn.root.active && sp(ND_PASS.productId.bahamut)) bahaBtn.setLabel(`바하무트 패스\n${sp(ND_PASS.productId.bahamut)}`);
+        if (!nd.pass && passBtn.root.active && sp(ND_PASS.productId.pass)) {
+          passBtn.setLabel(`신규 패스\n${sp(ND_PASS.productId.pass)}`);
+          passBtn.setEnabled(open);
+        }
+        if (!nd.bahamut && bahaBtn.root.active && sp(ND_PASS.productId.bahamut)) {
+          bahaBtn.setLabel(`바하무트 패스\n${sp(ND_PASS.productId.bahamut)}`);
+          bahaBtn.setEnabled(open);
+        }
       }).catch(() => {});
   }
 

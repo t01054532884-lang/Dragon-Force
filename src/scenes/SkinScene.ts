@@ -7,7 +7,7 @@ import { applyServerSpin, boardSlots, confirmSkinKeyProduct, nextRotationAt, res
 import { skinKeyTier, tossSkuMissing } from '../data/iap';
 import { PLATFORM } from '../platform';
 import type { ServerSkinState } from '../data/skinRoulette';
-import { buyFailText, buyProduct, CASH_SHOP, grantLine, PAY_NOTICE, payWaitText, priceKrw, purchases, retryPay } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, grantLine, PAY_NOTICE, payWaitText, priceKrw, priceText, purchases, retryPay, storePrice } from '../systems/Purchases';
 import { preloadArt, preloadKeys } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { button, modal, text, type KitButton } from '../ui/kit';
@@ -214,7 +214,7 @@ export class SkinScene extends Phaser.Scene {
     if (canBuy) {
       // 1.1.0 단계 가격: 이번 주 1번째 900 · 2번째 1,900 · 3번째부터 4,900(토스 990 · 1,980 · 4,400)
       const tier = skinKeyTier(skinKeysThisWeek(p, gameNow()));
-      const buy = this.keep(button(this, 572, 1054, 210, 70, '열쇠 구매', () => this.buyKey(), { kind: 'metal', size: TYPE.caption, sub: `${priceKrw(tier.productId).toLocaleString()}원` }));
+      const buy = this.keep(button(this, 572, 1054, 210, 70, '열쇠 구매', () => this.buyKey(), { kind: 'metal', size: TYPE.caption, sub: priceText(tier.productId, 'won') }));
       if (this.textures.exists('ui-skinkey')) buy.root.add(this.add.image(-78, 0, 'ui-skinkey').setDisplaySize(46, 46));
     }
     this.A(this.add.text(360, 1102, PAY_NOTICE.replace(/\n/g, ' '), { fontFamily: FONT, fontSize: '13px', color: '#b9a9d9', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
@@ -441,11 +441,14 @@ export class SkinScene extends Phaser.Scene {
       if (sl.center) m.body(this.add.text(name.x + name.width + 8, y, '대표', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#b45309' }).setOrigin(0, 0.5));
       m.body(this.add.text(248, y, o.picked ? '받았어요' : `${o.pct.toFixed(2)}%`, { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: o.picked ? '#8a7560' : '#9a3412' }).setOrigin(1, 0.5));
     });
-    const k = R.keyTiers.map((t) => priceKrw(t.productId).toLocaleString());
+    // 스토어 현지 가격이 셋 다 있으면 그 문자열(₩900·NT$30 등), 없으면 지금처럼 '900원'
+    const localPrice = R.keyTiers.every((t) => storePrice(t.productId));
+    const k = R.keyTiers.map((t) => priceText(t.productId));
+    const n = R.keyTiers.map((t) => priceKrw(t.productId).toLocaleString());
     const notes = [
       '열쇠 1개로 1번 돌려요',
       '뽑힌 칸은 다시 나오지 않고, 남은 칸끼리 확률을 다시 나눠요',
-      `열쇠 가격은 이번 주 첫 번째 ${k[0]}원, 두 번째 ${k[1]}원, 세 번째부터 ${k[2]}원`,
+      localPrice ? `열쇠 가격은 이번 주 첫 번째 ${k[0]}, 두 번째 ${k[1]}, 세 번째부터 ${k[2]}` : `열쇠 가격은 이번 주 첫 번째 ${n[0]}원, 두 번째 ${n[1]}원, 세 번째부터 ${n[2]}원`,
       '새 판이 오면 다시 첫 번째 가격부터예요',
       '열쇠 9개면 이 판의 9칸을 모두 받아요',
       '매주 월요일 0시 한국 시간에 새 판이 와요',

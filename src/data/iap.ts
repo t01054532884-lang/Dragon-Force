@@ -1,4 +1,5 @@
-import { DEALS, PACKAGES, RUBY_PRODUCTS, type PackageDef } from './economy';
+import { AD_SKIP } from './adSkip';
+import { DEALS, PACKAGES, RUBY_PRODUCTS, STARTER_PACK, type PackageDef } from './economy';
 import { ND_PASS, ndOpen } from './ndPass';
 import { PASS } from './pass';
 import { RUBY_PASS } from './rubyPass';
@@ -11,7 +12,7 @@ import { SKIN_ROULETTE } from './skins';
  * - 이 파일은 순수 데이터·함수만(Progress·플랫폼을 불러오지 않음 → 서버 번들에 그대로 들어감).
  */
 
-export type IapKind = 'ruby' | 'package' | 'pass' | 'skinkey' | 'rubypass' | 'ndpass';
+export type IapKind = 'ruby' | 'package' | 'pass' | 'skinkey' | 'rubypass' | 'ndpass' | 'adskip';
 /** 구매 제한 기간: 일일·주간·월간(KST) · 계정당 1번(once) · 패스 시즌 · 신규 드래곤 패스 회차(ndpass) · 제한 없음(루비) */
 export type IapPeriod = 'daily' | 'weekly' | 'monthly' | 'once' | 'season' | 'ndpass' | 'none';
 
@@ -29,6 +30,8 @@ export interface IapGrant {
   rubyPass?: boolean;
   /** 신규 드래곤 패스(1.0.5): 신규 패스 줄 · 바하무트 패스(줄 + 바하무트 즉시 해금) */
   ndPass?: 'pass' | 'bahamut';
+  /** 영구 광고 생략권(2026-12-20) */
+  adSkip?: boolean;
 }
 
 export interface IapProduct {
@@ -71,6 +74,7 @@ export const IAP_PRODUCTS: IapProduct[] = [
     limit: Infinity,
   })),
   ...PACKAGES.map(pkg),
+  pkg(STARTER_PACK), // 신규 지휘관 특가(2026-12-20)
   ...DEALS.map(pkg),
   { productId: PASS.productId.premium, kind: 'pass', name: '드래곤 패스 프리미엄', krw: PASS.price.premium, grant: { ...emptyGrant, pass: 'premium' }, period: 'season', limit: 1 },
   { productId: PASS.productId.royal, kind: 'pass', name: '드래곤 패스 로열', krw: PASS.price.royal, grant: { ...emptyGrant, pass: 'royal' }, period: 'season', limit: 1 },
@@ -83,6 +87,8 @@ export const IAP_PRODUCTS: IapProduct[] = [
   // 신규 드래곤 패스(1.0.5 제작자 확정 2026-11-28): 계정당 1번, 패스 기간(ND_PASS) 안에만. 소모성으로 등록하고 서버 장부로 한 번만
   { productId: ND_PASS.productId.pass, kind: 'ndpass', name: '신규 드래곤 패스', krw: ND_PASS.price.pass, grant: { ...emptyGrant, ndPass: 'pass' }, period: 'ndpass', limit: 1 },
   { productId: ND_PASS.productId.bahamut, kind: 'ndpass', name: '바하무트 패스', krw: ND_PASS.price.bahamut, grant: { ...emptyGrant, ndPass: 'bahamut' }, period: 'ndpass', limit: 1 },
+  // 영구 광고 생략권(제작자 확정 2026-12-20, 5,900원): 비소모성 · 계정당 1번. 지급은 저장 adSkip 플래그(AdSkip.ts)
+  { productId: AD_SKIP.productId, kind: 'adskip', name: AD_SKIP.name, krw: AD_SKIP.krw, grant: { ...emptyGrant, adSkip: true }, period: 'once', limit: 1 },
 ];
 
 export const iapProduct = (productId: string): IapProduct | undefined => IAP_PRODUCTS.find((x) => x.productId === productId);
@@ -182,6 +188,93 @@ export interface ServerGrant {
   purchasedAt: number;
   grant: IapGrant;
   season?: number; // 패스: 구매한 시즌
+  /** 비소모품 계정 이전(2026-12-20): true면 지급이 아니라 "이 계정에서 빼기"(다른 계정이 같은 거래를 복원해 권한을 가져감) */
+  revoke?: true;
+  /** 이전 횟수 상한에 걸려 복원하지 못함(2026-12-20) → 앱은 지급·확인 없이 "고객센터 문의" 안내만 */
+  blocked?: true;
+}
+
+// ───────── 비소모품 계정 이전(관리자팀 2026-12-20, Apple 3.1.1 "구매 복원") ─────────
+// 같은 Apple ID·구글 계정으로 산 영구 상품을 새 게스트 계정에서 복원하면, 장부 한 줄의 주인(uid)을 복원한 계정으로 옮기고
+// 원래 계정에서는 뺀다(이전 방식 — 두 계정이 동시에 가지지 않음). 루비 같은 재화는 다시 주지 않는다: 소모품·기간제는 옮기지 않음.
+
+const zeroGrant: IapGrant = { rubies: 0, gold: 0, dragonTickets: 0, equipTickets: 0, runeTickets: 0 };
+
+/** 옮길 수 있는 상품 종류: 영구 광고 생략권 · 루비 패스(둘 다 비소모품) */
+export const TRANSFERABLE_KINDS: ReadonlySet<IapKind> = new Set<IapKind>(['adskip', 'rubypass']);
+export const isTransferable = (productId: string): boolean => {
+  const d = iapProduct(productId);
+  return !!d && TRANSFERABLE_KINDS.has(d.kind);
+};
+
+/** 장부 한 줄에 남기는 이전 기록 */
+export interface TransferLog {
+  from: string;
+  to: string;
+  at: number;
+}
+
+/** 거래 하나당 이전 최대 횟수(관리자팀 2026-12-20: 루비 패스 칸 다시 받기 남용 방지). 넘으면 거부 → 고객센터 문의 */
+export const MAX_TRANSFERS = 3;
+
+/** 이미 다른 계정 장부에 있는 거래를 복원한 계정(toUid)으로 옮길지 */
+export function decideTransfer(
+  doc: { uid: string; productId: string; refunded?: boolean; transfers?: TransferLog[] },
+  toUid: string,
+): { ok: true } | { ok: false; reason: 'same' | 'kind' | 'refunded' | 'limit' } {
+  if (doc.uid === toUid) return { ok: false, reason: 'same' };
+  if (!isTransferable(doc.productId)) return { ok: false, reason: 'kind' };
+  if (doc.refunded) return { ok: false, reason: 'refunded' };
+  if ((doc.transfers?.length ?? 0) >= MAX_TRANSFERS) return { ok: false, reason: 'limit' };
+  return { ok: true };
+}
+
+/** 상한에 걸린 복원을 앱에 알리는 항목(지급 없음, 확인 안 함) */
+export const transferBlockedNotice = (ledgerDocId: string, productId: string, at: number): ServerGrant => ({
+  id: `xferlimit:${ledgerDocId}`,
+  productId,
+  transactionId: '',
+  purchasedAt: at,
+  grant: zeroGrant,
+  blocked: true,
+});
+
+/** 이전 뒤 장부 한 줄: 주인을 바꾸고 아직 지급 안 함으로(새 계정이 받게), 이전 기록을 덧붙인다. 지급 내용·금액은 그대로 */
+export function applyTransfer<T extends { uid: string; delivered: boolean; transfers?: TransferLog[] }>(doc: T, toUid: string, at: number): T {
+  return { ...doc, uid: toUid, delivered: false, transfers: [...(doc.transfers ?? []), { from: doc.uid, to: toUid, at }] };
+}
+
+/** 앱에 보내는 거래 번호: 이전마다 다른 번호(같은 계정으로 다시 옮겨 와도 앱의 거래 기록 withTx가 "이미 받음"으로 막지 않게) */
+export const transferTxId = (transactionId: string, transfers = 0): string => (transfers > 0 ? `${transactionId}#t${transfers}` : transactionId);
+
+/** 원래 계정에 보낼 "빼기" 알림 한 건(iapTransfers 문서) */
+export interface TransferRec {
+  id: string;
+  ledgerId: string;
+  productId: string;
+  transactionId: string;
+  from: string;
+  to: string;
+  at: number;
+  revokeDone: boolean;
+}
+
+/**
+ * uid에 보낼 빼기 알림: 이 계정에서 옮겨 간 기록 중 아직 처리 안 한 것.
+ * 그 계정 장부에 같은 상품의 살아 있는 거래가 아직 있으면(직접 다시 샀거나, 다시 옮겨 왔음) 빼지 않고 처리 끝(drop).
+ */
+export function pendingRevokes(uid: string, recs: TransferRec[], ledger: LedgerLite[]): { send: ServerGrant[]; drop: string[] } {
+  const send: ServerGrant[] = [];
+  const drop: string[] = [];
+  for (const r of recs) {
+    if (r.from !== uid || r.revokeDone) continue;
+    if (ledger.some((e) => e.productId === r.productId && !e.refunded)) {
+      drop.push(r.id);
+      continue;
+    }
+    send.push({ id: `xfer:${r.id}`, productId: r.productId, transactionId: r.transactionId, purchasedAt: r.at, grant: zeroGrant, revoke: true });
+  }
+  return { send, drop };
 }
 
 /** 장부 문서 ID: 스토어 + 거래 ID(같은 거래는 한 번만 기록·지급) */
@@ -216,6 +309,10 @@ export const TOSS_SKU: Record<string, string> = {
   skin_key_1900: 'ait.0000107708.b17ba7d8.9f9e42eaf6.6924231653',
   newdragon_pass_1: 'ait.0000107708.7286757c.861e0a5aac.6206432022',
   newdragon_bahamut_1: 'ait.0000107708.7fab1a67.c549fba8fa.6206376931',
+  // 신규 지휘관 특가(2026-12-20): 관리자팀이 콘솔에 등록하면 채움. 빈 칸이면 토스 상점에서 그 카드만 숨김(TOSS_SKU_OPTIONAL)
+  starter_commander_1: '',
+  // 영구 광고 생략권(2026-12-20): 위와 같이 관리자팀 콘솔 등록 전까지 빈 칸 → 토스 상점에서 그 카드만 숨김
+  ad_skip_forever: '',
 };
 
 /**
@@ -227,6 +324,8 @@ export const TOSS_SKU: Record<string, string> = {
 export const TOSS_KRW: Record<string, number> = {
   ruby_100: 1_100,
   deal_daily_ruby: 1_100,
+  starter_commander_1: 1_100,
+  ad_skip_forever: 5_500, // 5,900 → 공급가 5,000 × 1.1(관리자팀 2026-12-20: 5,900원에 가까운 값, ruby_550과 같음)
   ...Object.fromEntries(SKIN_ROULETTE.keyTiers.map((t) => [t.productId, t.tossKrw])), // 열쇠 990(공급가 900) · 1,980(1,800) · 4,400(4,000)
   ruby_550: 5_500,
   pkg_growth_1: 5_500,
@@ -239,7 +338,8 @@ export const TOSS_KRW: Record<string, number> = {
 export const krwFor = (productId: string, toss: boolean): number => (toss ? TOSS_KRW[productId] : undefined) ?? iapProduct(productId)?.krw ?? 0;
 
 /** 콘솔 등록 전이어도 토스 상점 전체를 끄지 않는 상품. 지금은 없음: 열쇠 단계 900·1,900도 12/11 sku 등록(841694d)이라 모든 상품이 sku가 있어야 상점이 켜짐 */
-export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set<string>();
+// 2026-12-20: 신규 지휘관 특가는 관리자팀이 콘솔에 등록할 때까지 빈 칸 → 상점 전체는 켜고 그 상품만 숨김(ShopScene)
+export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set<string>(['starter_commander_1', 'ad_skip_forever']);
 /** 토스에서 이 상품 sku가 아직 비었나(빈 단계는 살 수 없음 → '준비 중') */
 export const tossSkuMissing = (productId: string, table: Record<string, string> = TOSS_SKU): boolean => !table[productId];
 
