@@ -1015,13 +1015,28 @@ export function buyGold(p: PlayerProgress, offerId: string): Result<{ gold: numb
  * 상자 열기: 결제(루비 또는 무료 개봉권) → 추첨 N회 → 지급 → 보장 갱신을 한 덩어리로.
  * 무료 개봉권은 드래곤·스킬 상자만(기존 소환권 보존분). 10회는 1회 × 10을 순서대로(보장도 순서대로 적용).
  */
+/** 1.1.4 개봉권 모두 열기: 한 번에 여는 최대 장수(결과 화면·저장 크기 보호) */
+export const OPEN_ALL_MAX = 100;
+const TICKET_FIELD = { dragon: 'legacyTickets', equipment: 'equipTickets', rune: 'runeTickets' } as const;
+/** 가진 무료 개봉권 수 */
+export const ticketsOf = (p: PlayerProgress, box: BoxId): number => p.summon[TICKET_FIELD[box]] ?? 0;
+/** 모두 열기 한 번에 열 장수(가진 만큼, 최대 OPEN_ALL_MAX) */
+export const openAllCount = (p: PlayerProgress, box: BoxId): number => Math.min(ticketsOf(p, box), OPEN_ALL_MAX);
+
+/**
+ * 상자 열기. 루비는 1회·10회, 무료 개봉권은 1장 이상 아무 장수(모두 열기).
+ * 보장(희귀 이상 10회째·전설 90회째·룬 10회째)은 한 장씩 여는 openXxxOnce 안의 진행도로 세므로
+ * 1회를 N번 여는 것, 10회, 모두 열기 N장이 같은 순서·같은 결과가 된다(테스트 boxOpenAll).
+ */
 export function openBox(
   p: PlayerProgress,
   box: BoxId,
-  count: 1 | 10,
+  count: number,
   pay: 'ruby' | 'ticket' = 'ruby',
   rnd: () => number = Math.random,
 ): Result<{ results: BoxResult[]; rewards: Reward[] }> {
+  if (!Number.isInteger(count) || count < 1) return fail('count');
+  if (pay === 'ruby' && count !== 1 && count !== 10) return fail('count');
   const price = count === 10 ? BOXES[box].price10 : BOXES[box].price1;
   let cur: PlayerProgress;
   if (pay === 'ticket') {
@@ -1605,6 +1620,8 @@ export const Progress = {
     return r;
   },
   openBox: (box: BoxId, count: 1 | 10, pay: 'ruby' | 'ticket', txId?: string) => act((p) => withTx(p, txId, () => openBox(p, box, count, pay))),
+  /** 1.1.4 무료 개봉권 모두 열기(가진 만큼, 최대 OPEN_ALL_MAX장) */
+  openAll: (box: BoxId, txId?: string) => act((p) => withTx(p, txId, () => openBox(p, box, Math.max(1, openAllCount(p, box)), 'ticket'))),
   levelUp: (id: DragonId) => act(grow((p) => levelUpDragon(p, id))),
   starUp: (id: DragonId, useUniversal = false) => act(grow((p) => starUpDragon(p, id, useUniversal))),
   exchangeEssence: (id: DragonId) => act((p) => exchangeEssence(p, id)),
