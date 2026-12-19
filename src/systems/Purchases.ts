@@ -14,6 +14,39 @@ export let CASH_SHOP = true;
 export const priceKrw = (productId: string): number => krwFor(productId, PLATFORM === 'toss');
 
 /**
+ * 스토어 현지 가격(2026-12-20 제작자 결정): 게임 안 가격은 스토어가 알려 주는 문자열(RevenueCat StoreProduct.priceString —
+ * 한국은 ₩9,900, 대만은 NT$330 등)로 보인다. iOS·안드로이드만 채우고, 상품을 못 받았으면 지금처럼 원화 문자열.
+ * 토스는 지금 방식 그대로(토스 판매가 TOSS_KRW, 채우지 않음). '% 가치' 계산은 계속 priceKrw(기획 원화) 기준.
+ */
+const STORE_PRICES = PLATFORM === 'ios' || PLATFORM === 'android';
+const storePrices = new Map<string, string>();
+const storePriceListeners = new Set<() => void>();
+/** 스토어 가격 문자열을 기억(결제 창구가 켜질 때 한 번, 화면에서 products()를 다시 불렀을 때도) */
+export function rememberStorePrices(list: readonly StoreProduct[]): void {
+  if (!STORE_PRICES) return;
+  let changed = false;
+  for (const p of list) {
+    if (!p.priceLabel || storePrices.get(p.productId) === p.priceLabel) continue;
+    storePrices.set(p.productId, p.priceLabel);
+    changed = true;
+  }
+  if (changed) for (const f of [...storePriceListeners]) f();
+}
+/** 그 상품의 스토어 가격 문자열(없으면 undefined) */
+export const storePrice = (productId: string): string | undefined => storePrices.get(productId);
+/**
+ * 화면에 쓰는 가격: 스토어 현지 가격, 못 받았으면 원화. style은 원화로 대신할 때의 꼴(지금 화면마다 쓰던 모양 그대로):
+ * 'symbol' = ₩9,900(상점·패키지), 'won' = 9,900원(패스 버튼·열쇠)
+ */
+export const priceText = (productId: string, style: 'symbol' | 'won' = 'symbol'): string =>
+  storePrices.get(productId) ?? (style === 'won' ? `${priceKrw(productId).toLocaleString()}원` : `₩${priceKrw(productId).toLocaleString()}`);
+/** 스토어 가격이 도착하거나 바뀔 때 알림(반환값을 부르면 해제) */
+export const onStorePrices = (f: () => void): (() => void) => {
+  storePriceListeners.add(f);
+  return () => storePriceListeners.delete(f);
+};
+
+/**
  * 토스 결제 준비 상태(1.1.3, 기획서 4-2). 토스 빌드에서만 바뀐다(iOS·웹은 늘 'ready'로 두고 쓰지 않음).
  * loading = 서버 로그인·결제 준비 중 · ready = 결제 가능 · failed = 연결 실패(다시 시도) · unsupported = 토스 앱이 결제 미지원 · off = 상품표 미완성·서버 설정 없음
  */
@@ -123,6 +156,12 @@ const readyListeners = new Set<() => void>();
 export const setPurchaseProvider = (p: PurchaseProvider): void => {
   purchases = p;
   if (p.available) for (const f of [...readyListeners]) f();
+  // 스토어 현지 가격을 미리 받아 둔다(실패해도 원화로 보이니 기다리지 않음)
+  if (p.available && STORE_PRICES)
+    void p
+      .products()
+      .then(rememberStorePrices)
+      .catch((e) => console.warn('스토어 가격 받기 실패', e));
 };
 /**
  * 결제가 늦게 켜질 때 알림(토스: 로그인·클라우드 맞추기 뒤에 결제 창구를 끼우므로 로비가 먼저 그려질 수 있음 →

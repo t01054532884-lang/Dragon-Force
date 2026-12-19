@@ -45,7 +45,7 @@ import { LOBBY_TUT_TEXT, lobbyTutorialDue } from '../data/tutorial';
 import { RUBY_PASS, rubyPassValuePct } from '../data/rubyPass';
 import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/activity';
 import { fullH } from '../ui/layout';
-import { CASH_SHOP, onPayState, onPurchasesReady, priceKrw, purchases } from '../systems/Purchases';
+import { CASH_SHOP, onPayState, onPurchasesReady, priceKrw, priceText, purchases } from '../systems/Purchases';
 import { tossGrowth } from '../systems/tossGrowthRef';
 import { redeem, redeemAvailable, redeemFailText } from '../systems/RedeemCode';
 import { openCodeInput } from '../ui/codeInput';
@@ -488,7 +488,7 @@ export class LobbyScene extends Phaser.Scene {
     };
     card(-215, royalFirst ? 'pass-royal' : 'pass-premium', '드래곤 패스', `최대 ${passValuePct('royal', priceKrw(PASS.productId.royal)).toLocaleString()}% 가치`, '시즌마다 새 보상', () => this.scene.start('pass'), 'magic');
     card(0, this.textures.exists('ruby-pack-5') ? 'ruby-pack-5' : 'ui-ruby', '루비 패스', `${rubyPassValuePct(priceKrw(RUBY_PASS.productId)).toLocaleString()}% 가치`, '레벨만 올려도\n루비가 쏟아져요', () => this.scene.start('rubypass'), 'cta');
-    card(215, ['pkg-dragon', 'pkg-gear', 'pkg-rune'][PACKAGES.indexOf(pk)] ?? 'pkg-dragon', pk.name, `₩${priceKrw(pk.productId).toLocaleString()}`, '계정당 1회 한정', () => this.scene.start('shop', { focus: 'package' }), 'growth');
+    card(215, ['pkg-dragon', 'pkg-gear', 'pkg-rune'][PACKAGES.indexOf(pk)] ?? 'pkg-dragon', pk.name, priceText(pk.productId), '계정당 1회 한정', () => this.scene.start('shop', { focus: 'package' }), 'growth');
     m.body(button(this, 0, 340, 260, 64, '닫기', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
     m.box.once('destroy', then); // 닫으면 이어서 출석 팝업
   }

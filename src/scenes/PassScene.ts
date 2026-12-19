@@ -4,7 +4,7 @@ import { PASS, PASS_ITEM_ICON, PASS_ITEM_LABEL, PASS_REWARDS, passValuePct, type
 import { DRAGONS } from '../data/dragons';
 import { cellState, claimPass, passLevel, seasonEnd, syncPass, type PassGot } from '../systems/Pass';
 import { Progress } from '../systems/Progress';
-import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, PAY_STATE, priceKrw, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, PAY_STATE, priceKrw, priceText, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, progressBar, text, glyph } from '../ui/kit';
@@ -145,7 +145,7 @@ export class PassScene extends Phaser.Scene {
     (['premium', 'royal'] as const).forEach((k, i) => {
       const x = 360 + i * 232;
       const owned = k === 'royal' ? p.pass.royal : p.pass.premium;
-      const b = button(this, x, cy + 10, 216, 78, owned ? '구매함 ✔' : `${priceKrw(PASS.productId[k]).toLocaleString()}원`, () => this.buy(k), { kind: k === 'royal' ? 'cta' : 'magic', size: TYPE.body });
+      const b = button(this, x, cy + 10, 216, 78, owned ? '구매함 ✔' : priceText(PASS.productId[k], 'won'), () => this.buy(k), { kind: k === 'royal' ? 'cta' : 'magic', size: TYPE.body });
       b.setEnabled(!owned && !(k === 'premium' && p.pass.royal));
       b.root.setDepth(36);
       // 가치 리본: "N% 가치" (제작자 요청: 몇 퍼센트 이득인지 강조)

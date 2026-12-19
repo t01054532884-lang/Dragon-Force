@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { BOXES, DEALS, DRAGON_BOX, EQUIPMENT_BOX, ESSENCE, FREE_DAILY_GIFT, GOLD_OFFERS, PACKAGES, RARITIES, RUBY_PRODUCTS, type BoxId, type PackageDef } from '../data/economy';
-import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, payWaitText, priceKrw, purchases, restoreAll, retryPay, type RubyProduct } from '../systems/Purchases';
+import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, payWaitText, priceKrw, priceText, purchases, rememberStorePrices, restoreAll, retryPay, type RubyProduct } from '../systems/Purchases';
 import { rewardPopup } from '../ui/celebrate';
 import { gameNow } from '../ui/widgets';
 import { tabs } from '../ui/kit2';
@@ -185,7 +185,10 @@ export class ShopScene extends Phaser.Scene {
     const fy = this.focus ? this.sectionY[this.focus] : undefined;
     if (fy !== undefined && this.content) this.content.y = Math.max(minY, Math.min(0, CONTENT.top + 50 - fy));
     // 스토어 가격 받아 오기(결제를 쓸 수 없으면 빈 목록 → 예정 가격 표시)
-    purchases.products().catch(() => [] as RubyProduct[]).then((list) => (this.storeProducts = list));
+    purchases.products().catch(() => [] as RubyProduct[]).then((list) => {
+      this.storeProducts = list;
+      rememberStorePrices(list);
+    });
 
     if (devMode()) {
       const t = text(this, 704, 238, '[개발용] 루비·골드·카드 +', 16, 0xc98a8a, true, true).setOrigin(1, 0.5).setDepth(41);
@@ -271,7 +274,7 @@ export class ShopScene extends Phaser.Scene {
       }
       card.add(text(this, 0, 14, (def.rubies + def.bonus).toLocaleString(), TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
       card.add(text(this, 0, 46, def.bonus ? `보너스 +${def.bonus.toLocaleString()}` : '루비', TYPE.tiny, def.bonus ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5));
-      const price = () => this.storeProducts.find((x) => x.productId === def.productId)?.priceLabel ?? `₩${priceKrw(def.productId).toLocaleString()}`;
+      const price = () => this.storeProducts.find((x) => x.productId === def.productId)?.priceLabel ?? priceText(def.productId);
       button(this, x, cy + 88, 180, 58, price(), () => this.buyRuby(def.productId), { kind: 'cta', size: TYPE.caption });
     });
     return y0 + 160 + 250 + 120;
@@ -352,7 +355,7 @@ export class ShopScene extends Phaser.Scene {
         cell.add(text(this, 0, 24, it.amount, 14, COLOR.text, true, true).setOrigin(0.5));
         card.add(cell);
       });
-      const price = this.storeProducts.find((x) => x.productId === pk.productId)?.priceLabel ?? `₩${priceKrw(pk.productId).toLocaleString()}`;
+      const price = this.storeProducts.find((x) => x.productId === pk.productId)?.priceLabel ?? priceText(pk.productId);
       const b = button(this, 360 + 236, cy + 62, 160, 56, left ? price : '구매 완료', () => this.buyPackage(pk), { kind: 'cta', size: TYPE.caption });
       b.setEnabled(left > 0);
     });

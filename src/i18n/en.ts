@@ -49,6 +49,7 @@ export const EN: Record<string, string> = {
   "열쇠 1개로 1번 돌려요": "1 key gives 1 spin",
   "뽑힌 칸은 다시 나오지 않고, 남은 칸끼리 확률을 다시 나눠요": "A won slot never repeats; odds are re-split among the rest",
   "열쇠 가격은 이번 주 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원": "Key price this week: 1st ₩{0}, 2nd ₩{1}, 3rd and later ₩{2}",
+ "열쇠 가격은 이번 주 첫 번째 {0}, 두 번째 {1}, 세 번째부터 {2}": "Key price this week: 1st {0}, 2nd {1}, 3rd and later {2}",
   "새 판이 오면 다시 첫 번째 가격부터예요": "A new board resets the price",
   "열쇠 9개면 이 판의 9칸을 모두 받아요": "9 keys win all 9 slots",
   "매주 월요일 0시 한국 시간에 새 판이 와요": "A new board arrives every Monday 00:00 KST",
