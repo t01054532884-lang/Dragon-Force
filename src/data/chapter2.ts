@@ -138,8 +138,8 @@ export interface Ch2StageTune {
 }
 export const DEFENSE_STAGE_TUNE: Partial<Record<number, Ch2StageTune>> = {
   // 2-10: rift_spawn이 일반 생성·균열 사도 소환 3·솜니르 소환 4로 세 군데서 나와 0/10 → 소환 2, 중간 보스 우르반 체력 ×0.45
-  // 14-8: 손잡이 대신 구성 변경 — 일반 생성의 균열 새끼는 꿈 나방으로(균열 새끼는 소환으로만), 우르반은 궤도 탄막(spiral) 없이 기둥·우물만
-  10: { summon: { rift_apostle: 2, somnir: 2 }, hp: { urban: 0.45 }, swap: { rift_spawn: 'dream_moth' }, dropPatterns: { urban: ['spiral'] } },
+  // 14-9(12/20): 2-10 특례 모두 되돌림 — 원인은 챕터 1 MID_EASE 피해 보정(30단계 ×2.0)이었고 디펜스는 그 보정을 안 씀.
+  // 2-10이 다른 단계보다 20%p 넘게 낮을 때만 { dropPatterns: { urban: ['spiral'] } }부터 다시 넣는다.
 };
 
 /** 단계 보정 swap: 역할별 목록에서 적을 바꾸고 겹치면 하나로 */

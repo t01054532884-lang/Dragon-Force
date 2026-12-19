@@ -309,7 +309,8 @@ export class Defense implements DefenseMode, CardOwner {
     // 이 판 적(역할별 목록 합)
     this.kinds = [...new Set(Object.values(this.plan.kinds).flat())];
     this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult;
-    this.dmgMult = s.director.normalDmg;
+    // 14-9: 디펜스 적 피해 = 단계 기본 피해(difficulty) × 방어선 피해 배율. 챕터 1 MID_EASE 피해 보정(30단계 ×2.0 등)은 안 씀
+    this.dmgMult = s.director.damageMult;
     let k = this.opts.powerK ?? 1;
     if (this.opts.cp) {
       const cp = this.opts.cp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage).recCp / CH2_RULES.formationMult : recommendedCp(SCENE_STAGE, 'easy')) : this.opts.cp;
@@ -742,7 +743,7 @@ export class Defense implements DefenseMode, CardOwner {
       playSfx(s, b.rank === 'boss' ? 'sfx-boss-appear' : 'sfx-warn');
     }
     const e = s.spawnEnemy(q.kind, q.x, y, hp) as Enemy;
-    e.damageMult = q.elite ? s.director.eliteDmg : this.dmgMult;
+    e.damageMult = this.dmgMult; // 14-9: 일반·엘리트·보스 모두 같은 기본 피해(MID_EASE eliteDmg·bossDmg 안 씀)
     const base = q.rush ? SWARM.rush.speed : 1;
     this.baseSpeed.set(e, base);
     e.speedMult = base * (this.slowLeft > 0 ? DEF_TUNE.hourglassSlow : 1) * (this.depth ? this.depth.k(y) : 1);
@@ -1175,6 +1176,8 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
         setTimeout(wait, 20);
       }
     };
+    const mainBasic = DRAGONS[o.ids[0]].basic;
+    const shortMain = mainBasic.range < 5 * M;
     const play = (s: Any) => {
       g.loop.sleep();
       let t = performance.now();
@@ -1184,6 +1187,8 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
           if (s.mode === 'choose' && d.lv?.current) {
             // 레벨업(디펜스): 발사 수 > 고유 > 공속 > 피해 > 나머지, 패시브는 마지막
             const pr: Record<string, number> = { shots: 9, 'red-blast': 8, 'yellow-chain': 8, 'bahamut-breath': 8, interval: 7, damage: 6, split: 5, pierce: 5, range: 4 };
+            // 14-9(봇만): 메인 기본 공격이 5m에 못 미치면(크림슨 3.6m·하울 3.8m) 사거리를 먼저(사람이 고르듯)
+            if (shortMain) pr.range = 10;
             const sc = (o: Any) => (o.kind === 'basic' ? pr[o.up.id] ?? 3 : 1);
             const ch = d.lv.current;
             const best = Math.max(...ch.map(sc));
