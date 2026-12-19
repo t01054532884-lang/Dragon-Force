@@ -53,7 +53,7 @@ describe('챕터 2 단계표(2-1~2-20)', () => {
   });
 
   it('저장·선물 키는 챕터 1과 따로', () => {
-    expect(ch2Stage(3).saveKey).toBe('ch2:3');
-    expect(ch2Stage(3).clearGiftKey).toBe('clear:ch2:3');
+    expect(ch2Stage(3).saveKey).toBe('ch2:easy:3');
+    expect(ch2Stage(3).clearGiftKey).toBe('clear:ch2:easy:3');
   });
 });

@@ -32,6 +32,10 @@ export const CH2_RULES = {
   /** 돌진 떼로 보낼 잡몹 기준 속도 */
   rushSpeed: 140,
   stamina: 5,
+  /** 단계 상자 루비 배율(제작자 12/20 확정): 절반 → 칸별 10·15·50, 20단계 합 1,500. 골드·카드·재료·레드 조각은 쉬움 (20+n)과 같음 */
+  chestRubyMult: 0.5,
+  /** 첫 출시는 쉬움만(제작자 12/20 확정). 어려움 자리·준비 중 표시 없음 */
+  difficulty: 'easy' as const,
 };
 
 /** 적 한 종의 디펜스 역할(행동 종류 그대로) */
@@ -115,6 +119,7 @@ export interface Ch2Stage {
   recCp: number;
   /** 단계 상자 칸: 25% = 웨이브 5 엘리트, 50% = 중간 보스, 100% = 클리어 */
   chestWaves: [number, number, number];
+  /** 저장 키: 난이도 자리를 미리 둠(기획 12/20: ch2:easy:<n>) */
   saveKey: string;
   clearGiftKey: string;
 }
@@ -146,8 +151,8 @@ export function ch2Stage(n: number): Ch2Stage {
     waves,
     recCp: recommendedCp(19 + n, 'easy') * CH2_RULES.formationMult,
     chestWaves: [CH2_RULES.eliteWave[0], CH2_RULES.midBossWave, CH2_RULES.bossWave],
-    saveKey: `ch2:${n}`,
-    clearGiftKey: `clear:ch2:${n}`,
+    saveKey: `ch2:${CH2_RULES.difficulty}:${n}`,
+    clearGiftKey: `clear:ch2:${CH2_RULES.difficulty}:${n}`,
   };
 }
 

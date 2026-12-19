@@ -2971,5 +2971,11 @@ export const EN: Record<string, string> = {
  "{0}웨이브  {1}초": "Wave {0}  {1}s",
  "방어선 {0}% 남음  원거리 피해 {1}%": "Defense line {0}% left  Ranged damage {1}%",
  "방어선 +{0}": "Defense Line +{0}",
- "화염 폭격 피해 {0}  새는 적 {1}  카드 {2}장 사용": "Fire Bombardment dmg {0}  Leaked {1}  Cards used {2}"
+ "화염 폭격 피해 {0}  새는 적 {1}  카드 {2}장 사용": "Fire Bombardment dmg {0}  Leaked {1}  Cards used {2}",
+  // 챕터 2 단계 2-1~2-20(개발 1팀 12/20)
+  "중간 보스 등장!": "Mid-boss incoming!",
+  "보스 등장!": "Boss incoming!",
+  "웨이브 {0}/{1}": "Wave {0}/{1}",
+  "웨이브 {0}/{1}  {2}초": "Wave {0}/{1}  {2}s",
+  "웨이브 {0}/{1}  {2}": "Wave {0}/{1}  {2}",
 };
