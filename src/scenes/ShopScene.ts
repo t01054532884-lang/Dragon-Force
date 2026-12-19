@@ -15,6 +15,8 @@ import { offY } from '../ui/layout';
 import { RUNE_BOX } from '../data/runes';
 import { popPurchase, popWord, PURCHASE_POP_MS, toast } from '../ui/screen';
 import { ads } from '../systems/Ads';
+import { hasAdSkip } from '../systems/AdSkip';
+import { AD_SKIP } from '../data/adSkip';
 import { cloud } from '../systems/Cloud';
 import { iapProduct, type IapHistoryItem } from '../data/iap';
 import { PLATFORM } from '../platform';
@@ -324,7 +326,7 @@ export class ShopScene extends Phaser.Scene {
     ac.add(this.add.image(-262, 0, 'ui-ruby').setDisplaySize(80, 80));
     ac.add(text(this, -196, -24, '광고 보고 루비', TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
     ac.add(text(this, -196, 18, `루비 ${AD_RUBY.rubies} · 하루 1번`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
-    const ab = button(this, 360 + 236, ay, 160, 62, adGot ? '내일 또' : '▶ 광고', () => this.watchAdRuby(), { kind: adGot ? 'secondary' : 'growth', size: TYPE.caption });
+    const ab = button(this, 360 + 236, ay, 160, 62, adGot ? '내일 또' : hasAdSkip(p) ? '바로 받기' : '▶ 광고', () => this.watchAdRuby(), { kind: adGot ? 'secondary' : 'growth', size: TYPE.caption });
     ab.setEnabled(!adGot);
     return ay + 110;
   }
@@ -377,7 +379,34 @@ export class ShopScene extends Phaser.Scene {
       const b = button(this, 360 + 236, cy + 62, 160, 56, left ? price : '구매 완료', () => this.buyPackage(pk), { kind: 'cta', size: TYPE.caption });
       b.setEnabled(left > 0 && !priceLocked(pk.productId));
     });
-    return y + 100 + (list.length - 1) * 220 + 110;
+    const end = y + 100 + (list.length - 1) * 220 + 110;
+    // 영구 광고 생략권(2026-12-20): 한정 탭 맨 아래. 토스는 콘솔 sku 등록 전까지 숨김
+    if (cur.key === 'once' && !(PLATFORM === 'toss' && tossSkuMissing(AD_SKIP.productId))) return this.adSkipCard(end + 100, hasAdSkip(p));
+    return end;
+  }
+
+  /** 영구 광고 생략권 카드(구성: 바로 부활 · 루비 100 바로 받기). 산 뒤에는 "적용 중". 반환 = 카드 아래 y */
+  private adSkipCard(cy: number, owned: boolean): number {
+    const card = plate(this, 360, cy, 680, 200, { r: 24, fill: 0x2a1d52, gold: !owned });
+    card.add(this.add.image(-236, -6, this.textures.exists('ic-shield') ? 'ic-shield' : 'chest-gold').setDisplaySize(150, 150));
+    card.add(badge(this, -268, -78, '영구', COLOR.ruby));
+    card.add(text(this, -130, -64, AD_SKIP.name, TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
+    card.add(text(this, -130, -30, '광고 없이 바로 보상을 받아요', TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
+    card.add(text(this, -130, -6, '횟수 제한은 그대로예요', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
+    const cells: { icon: string; label: string }[] = [
+      { icon: 'ic-heart', label: '바로 부활' },
+      { icon: 'ui-ruby', label: `루비 ${AD_RUBY.rubies}` },
+    ];
+    cells.forEach((c, k) => {
+      const cell = plate(this, -86 + k * 110, 48, 100, 74, { r: 14, fill: 0x15102a });
+      if (this.textures.exists(c.icon)) cell.add(this.add.image(0, -10, c.icon).setDisplaySize(40, 40));
+      cell.add(text(this, 0, 22, c.label, 14, COLOR.text, true, true).setOrigin(0.5));
+      card.add(cell);
+    });
+    const price = this.storeProducts.find((x) => x.productId === AD_SKIP.productId)?.priceLabel ?? priceText(AD_SKIP.productId);
+    const b = button(this, 360 + 236, cy + 62, 160, 56, owned ? '적용 중' : price, () => this.pay(AD_SKIP.productId), { kind: owned ? 'secondary' : 'cta', size: TYPE.caption });
+    b.setEnabled(!owned && !priceLocked(AD_SKIP.productId));
+    return cy + 110;
   }
 
   /** 상점 맨 앞 카드 목록: 현금 상품을 팔 수 있고 아직 안 샀고(토스는 sku 등록됨) */
@@ -429,14 +458,16 @@ export class ShopScene extends Phaser.Scene {
     if (this.textures.exists('ruby-pack-2')) card.add(this.add.image(0, -56, 'ruby-pack-2').setDisplaySize(110, 110));
     else card.add(this.add.image(0, -52, 'ui-ruby').setDisplaySize(64, 64));
     card.add(text(this, 0, 14, AD_RUBY.rubies.toLocaleString(), TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
-    card.add(text(this, 0, 46, '광고 보고 무료', TYPE.tiny, COLOR.gold, true, true).setOrigin(0.5));
-    const b = button(this, x, cy + 88, w - 36, 58, got ? '내일 또' : '▶ 광고 보기', () => this.watchAdRuby(), { kind: got ? 'secondary' : 'growth', size: TYPE.caption });
+    const skip = hasAdSkip(Progress.load()); // 영구 광고 생략권: 광고 없이 바로
+    card.add(text(this, 0, 46, skip ? '광고 없이 무료' : '광고 보고 무료', TYPE.tiny, COLOR.gold, true, true).setOrigin(0.5));
+    const b = button(this, x, cy + 88, w - 36, 58, got ? '내일 또' : skip ? '바로 받기' : '▶ 광고 보기', () => this.watchAdRuby(), { kind: got ? 'secondary' : 'growth', size: TYPE.caption });
     b.setEnabled(!got);
   }
 
   private watchAdRuby(): void {
     if (this.dragged || this.payBusy) return;
     if (adRubyClaimed(Progress.load(), gameNow())) return toast(this, '오늘은 이미 받았어요', COLOR.textSub);
+    if (hasAdSkip(Progress.load())) return this.giveAdRuby(); // 영구 광고 생략권: 광고 없이 바로(하루 1번은 그대로)
     if (!ads.ready('ruby')) return toast(this, '지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 시도해 주세요', COLOR.textSub);
     this.payBusy = true;
     void ads.show('ruby').then((r) => {
@@ -446,13 +477,18 @@ export class ShopScene extends Phaser.Scene {
         if (r === 'unavailable') toast(this, '광고를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요', COLOR.textSub);
         return;
       }
-      const c = claimAdRuby(Progress.load(), gameNow());
-      if (!c.ok) return;
-      Progress.save(c.progress);
-      popPurchase(this, `루비 +${AD_RUBY.rubies}`, '광고 보상!', 'ui-ruby');
-      this.frame.refresh();
-      this.time.delayedCall(PURCHASE_POP_MS, () => this.scene.restart({ dealTab: this.dealTab, scrollY: this.content?.y ?? 0 }));
+      this.giveAdRuby();
     });
+  }
+
+  /** 광고 루비 지급(광고 보상 또는 영구 광고 생략권) */
+  private giveAdRuby(): void {
+    const c = claimAdRuby(Progress.load(), gameNow());
+    if (!c.ok) return;
+    Progress.save(c.progress);
+    popPurchase(this, `루비 +${AD_RUBY.rubies}`, hasAdSkip(c.progress) ? '바로 받기' : '광고 보상!', 'ui-ruby');
+    this.frame.refresh();
+    this.time.delayedCall(PURCHASE_POP_MS, () => this.scene.restart({ dealTab: this.dealTab, scrollY: this.content?.y ?? 0 }));
   }
 
   private claimFree(): void {
@@ -499,7 +535,7 @@ export class ShopScene extends Phaser.Scene {
       .then((r) => {
         if (!this.sys.isActive()) return;
         if (r.ok) {
-          popPurchase(this, grantLine(r.delivered.total) || '구매 완료');
+          popPurchase(this, grantLine(r.delivered.total) || (productId === AD_SKIP.productId ? '광고 생략권 적용' : '구매 완료'));
           this.frame.refresh();
           // 지급 글자를 잠깐 보여 준 뒤 남은 구매 횟수·개봉권을 다시 그리기
           this.time.delayedCall(PURCHASE_POP_MS, () => this.scene.restart({ dealTab: this.dealTab, scrollY: this.content?.y ?? 0 }));

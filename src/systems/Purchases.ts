@@ -113,6 +113,7 @@ import { DEALS, FREE_DAILY_GIFT, PACKAGES, RUBY_PRODUCTS, STARTER_PACK, type Pac
 import { iapProduct, krwFor, passSeasonOf, type IapGrant, type ServerGrant } from '../data/iap';
 import { grantVerifiedPass } from './Pass';
 import { grantVerifiedRubyPass } from './RubyPass';
+import { grantVerifiedAdSkip } from './AdSkip';
 import { grantVerifiedNdPass } from './NdPass';
 import { grantVerifiedSkinKeys } from './Skins';
 import { dealPeriodKey, Progress, withTx, type PlayerProgress, type Result } from './Progress';
@@ -261,6 +262,7 @@ export function applyServerGrant(p: PlayerProgress, g: ServerGrant, now: number)
   if (def.kind === 'package') return grantVerifiedPackage(p, g.transactionId, g.productId, now, false, g.purchasedAt);
   if (def.kind === 'skinkey') return grantVerifiedSkinKeys(p, g.transactionId, g.grant.skinKeys ?? def.grant.skinKeys ?? 1, g.purchasedAt);
   if (def.kind === 'rubypass') return grantVerifiedRubyPass(p, g.transactionId);
+  if (def.kind === 'adskip') return grantVerifiedAdSkip(p, g.transactionId);
   if (def.kind === 'ndpass') return grantVerifiedNdPass(p, g.transactionId, g.grant.ndPass ?? def.grant.ndPass ?? 'pass', now);
   const season = g.season ?? passSeasonOf(g.purchasedAt);
   if (season !== passSeasonOf(now)) return { ok: false, reason: 'expired' };

@@ -184,6 +184,8 @@ export interface PlayerProgress {
   pass: PassState;
   /** 루비 패스(2026-11-26): 유료 줄 구매 여부 · 받은 칸('free-3'·'paid-12'). 시즌 없음(계정 레벨 1~30) */
   rubyPass: RubyPassState;
+  /** 영구 광고 생략권(2026-12-20): 결제 서버가 검증한 구매면 true → 부활·광고 루비를 광고 없이 바로 */
+  adSkip: boolean;
   /** 신규 드래곤 패스(1.0.5, 기간 한정 'nd1'): 시작 때 계정 경험치 · 신규 드래곤 추가 포인트 · 받은 칸 · 구매 · 고른 영웅 */
   ndPass: NdPassState;
   /** 스킨(2026-11-23 밤): 가진 스킨 · 장착(계정 공통) · 열쇠 · 이번 주 룰렛 판에서 뽑은 칸 */
@@ -247,6 +249,7 @@ export function defaultProgress(now = Date.now()): PlayerProgress {
     shopLog: [],
     pass: { season: 0, baseXp: 0, claimed: [], premium: false, royal: false },
     rubyPass: { owned: false, claimed: [] },
+    adSkip: false,
     ndPass: { id: '', baseXp: 0, bonusXp: 0, claimed: [], pass: false, bahamut: false, pick: null },
     skins: { owned: [], cape: null, trail: null, keys: 0, board: { week: '', picked: [], spins: 0 } },
     dungeon: emptyDungeon(),
@@ -418,6 +421,7 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
       const rr = (raw.rubyPass ?? {}) as Partial<RubyPassState>;
       return { owned: rr.owned === true, claimed: strs(rr.claimed, 100) };
     })(),
+    adSkip: raw.adSkip === true,
     ndPass: (() => {
       const nd = (raw.ndPass ?? {}) as Partial<NdPassState>;
       const pick = typeof nd.pick === 'string' && (DRAGON_ORDER as string[]).includes(nd.pick) ? (nd.pick as DragonId) : null;

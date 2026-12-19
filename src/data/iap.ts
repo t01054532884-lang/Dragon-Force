@@ -1,3 +1,4 @@
+import { AD_SKIP } from './adSkip';
 import { DEALS, PACKAGES, RUBY_PRODUCTS, STARTER_PACK, type PackageDef } from './economy';
 import { ND_PASS, ndOpen } from './ndPass';
 import { PASS } from './pass';
@@ -11,7 +12,7 @@ import { SKIN_ROULETTE } from './skins';
  * - 이 파일은 순수 데이터·함수만(Progress·플랫폼을 불러오지 않음 → 서버 번들에 그대로 들어감).
  */
 
-export type IapKind = 'ruby' | 'package' | 'pass' | 'skinkey' | 'rubypass' | 'ndpass';
+export type IapKind = 'ruby' | 'package' | 'pass' | 'skinkey' | 'rubypass' | 'ndpass' | 'adskip';
 /** 구매 제한 기간: 일일·주간·월간(KST) · 계정당 1번(once) · 패스 시즌 · 신규 드래곤 패스 회차(ndpass) · 제한 없음(루비) */
 export type IapPeriod = 'daily' | 'weekly' | 'monthly' | 'once' | 'season' | 'ndpass' | 'none';
 
@@ -29,6 +30,8 @@ export interface IapGrant {
   rubyPass?: boolean;
   /** 신규 드래곤 패스(1.0.5): 신규 패스 줄 · 바하무트 패스(줄 + 바하무트 즉시 해금) */
   ndPass?: 'pass' | 'bahamut';
+  /** 영구 광고 생략권(2026-12-20) */
+  adSkip?: boolean;
 }
 
 export interface IapProduct {
@@ -84,6 +87,8 @@ export const IAP_PRODUCTS: IapProduct[] = [
   // 신규 드래곤 패스(1.0.5 제작자 확정 2026-11-28): 계정당 1번, 패스 기간(ND_PASS) 안에만. 소모성으로 등록하고 서버 장부로 한 번만
   { productId: ND_PASS.productId.pass, kind: 'ndpass', name: '신규 드래곤 패스', krw: ND_PASS.price.pass, grant: { ...emptyGrant, ndPass: 'pass' }, period: 'ndpass', limit: 1 },
   { productId: ND_PASS.productId.bahamut, kind: 'ndpass', name: '바하무트 패스', krw: ND_PASS.price.bahamut, grant: { ...emptyGrant, ndPass: 'bahamut' }, period: 'ndpass', limit: 1 },
+  // 영구 광고 생략권(제작자 확정 2026-12-20, 5,900원): 비소모성 · 계정당 1번. 지급은 저장 adSkip 플래그(AdSkip.ts)
+  { productId: AD_SKIP.productId, kind: 'adskip', name: AD_SKIP.name, krw: AD_SKIP.krw, grant: { ...emptyGrant, adSkip: true }, period: 'once', limit: 1 },
 ];
 
 export const iapProduct = (productId: string): IapProduct | undefined => IAP_PRODUCTS.find((x) => x.productId === productId);
@@ -219,6 +224,8 @@ export const TOSS_SKU: Record<string, string> = {
   newdragon_bahamut_1: 'ait.0000107708.7fab1a67.c549fba8fa.6206376931',
   // 신규 지휘관 특가(2026-12-20): 관리자팀이 콘솔에 등록하면 채움. 빈 칸이면 토스 상점에서 그 카드만 숨김(TOSS_SKU_OPTIONAL)
   starter_commander_1: '',
+  // 영구 광고 생략권(2026-12-20): 위와 같이 관리자팀 콘솔 등록 전까지 빈 칸 → 토스 상점에서 그 카드만 숨김
+  ad_skip_forever: '',
 };
 
 /**
@@ -231,6 +238,7 @@ export const TOSS_KRW: Record<string, number> = {
   ruby_100: 1_100,
   deal_daily_ruby: 1_100,
   starter_commander_1: 1_100,
+  ad_skip_forever: 5_500, // 5,900 → 공급가 5,000 × 1.1(관리자팀 2026-12-20: 5,900원에 가까운 값, ruby_550과 같음)
   ...Object.fromEntries(SKIN_ROULETTE.keyTiers.map((t) => [t.productId, t.tossKrw])), // 열쇠 990(공급가 900) · 1,980(1,800) · 4,400(4,000)
   ruby_550: 5_500,
   pkg_growth_1: 5_500,
@@ -244,7 +252,7 @@ export const krwFor = (productId: string, toss: boolean): number => (toss ? TOSS
 
 /** 콘솔 등록 전이어도 토스 상점 전체를 끄지 않는 상품. 지금은 없음: 열쇠 단계 900·1,900도 12/11 sku 등록(841694d)이라 모든 상품이 sku가 있어야 상점이 켜짐 */
 // 2026-12-20: 신규 지휘관 특가는 관리자팀이 콘솔에 등록할 때까지 빈 칸 → 상점 전체는 켜고 그 상품만 숨김(ShopScene)
-export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set<string>(['starter_commander_1']);
+export const TOSS_SKU_OPTIONAL: ReadonlySet<string> = new Set<string>(['starter_commander_1', 'ad_skip_forever']);
 /** 토스에서 이 상품 sku가 아직 비었나(빈 단계는 살 수 없음 → '준비 중') */
 export const tossSkuMissing = (productId: string, table: Record<string, string> = TOSS_SKU): boolean => !table[productId];
 
