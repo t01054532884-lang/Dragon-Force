@@ -43,6 +43,17 @@ describe('ja 사전(초안)', () => {
     expect(tr('레드 드래곤')).toBe('レッドドラゴン');
     expect(tr('3단계')).toBe('ステージ3');
     expect(tr('30초')).toBe('30秒');
-    expect(tr('정말 팔까요?')).toBe(EN['정말 팔까요?']); // 아직 일본어 없는 문장 → 영어
+    expect(tr('정말 팔까요?')).toBe(JA['정말 팔까요?']);
+  });
+  it('사전에 없는 문장은 영어로(2026-12-20: 모든 문장을 번역해서 한 문장을 뺀 사전으로 확인)', () => {
+    const rest = { ...JA };
+    delete rest['정말 팔까요?'];
+    registerDict('ja', rest);
+    setLang('ja');
+    expect(tr('정말 팔까요?')).toBe(EN['정말 팔까요?']);
+    registerDict('ja', JA);
+  });
+  it('영어 사전의 모든 문장에 일본어가 있음(1차 번역 완료, 원어민 검수 전)', () => {
+    expect(Object.keys(EN).filter((k) => !(k in JA))).toEqual([]);
   });
 });

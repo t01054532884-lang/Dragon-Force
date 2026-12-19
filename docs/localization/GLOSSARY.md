@@ -122,292 +122,291 @@
 
 | 한국어 | 구분 | en | ja | zh-TW |
 |---|---|---|---|---|
-| 가시뿔 트렌트 | 보스 | Thornhorn Treant |  | 棘角樹人 |
-| 달그림자 포식자 | 보스 | Moonshadow Devourer |  | 月影吞噬者 |
-| 숲의 심장 모르칸 | 보스 | Morkan, Heart of the Forest |  | 森林之心 莫爾坎 |
-| 마수왕 베르칸 | 보스 | Vercan, King of Beasts |  | 獸王貝爾坎 |
-| 철혈 장군 드라반 | 보스 | Ironblood General Draban |  | 鐵血將軍 德拉班 |
-| 용광로 거인 그라움 | 보스 | Graum, the Furnace Giant |  | 熔爐巨人 格勞姆 |
-| 불꽃 기사 발테리온 | 보스 | Valterion, the Flame Knight |  | 烈焰騎士 瓦特里昂 |
-| 빙결 수호수 아이르 | 보스 | Air, the Frozen Guardian Beast |  | 冰封守護獸 艾爾 |
-| 수정 골렘 카르디온 | 보스 | Kardion, the Crystal Golem |  | 水晶魔像 卡迪昂 |
-| 백설의 여왕 세리아 | 보스 | Seria, the Snow Queen |  | 白雪女王 賽莉亞 |
-| 서리 군주 발키르 | 보스 | Valkir, the Frost Lord |  | 冰霜君主 瓦爾基爾 |
-| 영혼 수확자 모르테 | 보스 | Morte, the Soul Reaper |  | 靈魂收割者 莫爾特 |
-| 타락한 대사제 노크스 | 보스 | Nox, the Fallen High Priest |  | 墮落大祭司 諾克斯 |
-| 망령 장군 바르간 | 보스 | Wraith General Bargan |  | 亡靈將軍 巴爾甘 |
-| 저주왕 아르데온 | 보스 | Ardeon, the Cursed King |  | 詛咒王阿爾德翁 |
-| 황금 수호자 아우렌 | 보스 | Auren, the Golden Guardian |  | 黃金守護者 奧倫 |
-| 별의 감시자 루미엘 | 보스 | Lumiel, Watcher of Stars |  | 星之守望者 盧米埃爾 |
-| 용의 심판자 세르칸 | 보스 | Serkan, Judge of Dragons |  | 龍之審判者 瑟坎 |
-| 봉인 수호룡 에이르곤 | 보스 | Eirgon, Seal Guardian Dragon |  | 封印守護龍 艾爾貢 |
-| 닻의 선장 바르도르 | 보스 | Anchor Captain Bardor |  | 鐵錨船長 巴爾多 |
-| 와류 해룡 넬라크 | 보스 | Maelstrom Wyrm Nelrak |  | 漩渦海龍 奈拉克 |
-| 산호 여제 마렌시아 | 보스 | Coral Empress Marencia |  | 珊瑚女帝 瑪倫西亞 |
-| 폭풍 등대 거인 루멘하르트 | 보스 | Storm Lighthouse Giant Lumenhart |  | 風暴燈塔巨人 盧門哈特 |
-| 유리 전갈왕 사이르카 | 보스 | Glass Scorpion King Sairka |  | 玻璃蠍王 賽爾卡 |
-| 신기루 왕 미라즈 | 보스 | Mirage King Miraz |  | 蜃樓之王 米拉茲 |
-| 해시계 수호자 솔라켄 | 보스 | Sundial Guardian Solaken |  | 日晷守護者 索拉肯 |
-| 모래폭풍 군주 하샤드 | 보스 | Sandstorm Lord Hashad |  | 沙暴君主 哈夏德 |
-| 천공 거신 우르반 | 보스 | Sky Colossus Urban |  | 天穹巨神 烏爾班 |
-| 꿈을 삼킨 용 솜니르 | 보스 | Somnir, the Dream-Eater Dragon |  | 吞夢之龍 索姆尼爾 |
-| 톱니 기사 코그란 | 보스 | Gear Knight Cogran |  | 齒輪騎士 柯格蘭 |
-| 용광로 심장 보일락 | 보스 | Furnace Heart Boilak |  | 熔爐之心 波伊拉克 |
-| 병기 감독관 아르마 | 보스 | Arms Overseer Arma |  | 兵器監督官 阿瑪 |
-| 시계탑 파수꾼 템포릭 | 보스 | Clocktower Warden Tempolic |  | 鐘樓守衛 坦波利克 |
-| 태엽 거룡 브라스벨 | 보스 | Clockwork Wyrm Brassbell |  | 發條巨龍 布拉斯貝爾 |
-| 사슬 간수장 그림워드 | 보스 | Grimward, Chain Warden |  | 鎖鏈獄長 格林沃德 |
-| 메아리 군주 레조나르 | 보스 | Resonar, Lord of Echoes |  | 回音君主 雷佐納爾 |
-| 납골당 여왕 베스페라 | 보스 | Vespera, Ossuary Queen |  | 骸骨堂女王 薇絲佩菈 |
-| 망각의 큰뱀 오블리비아 | 보스 | Oblivia, Serpent of Oblivion |  | 遺忘巨蛇 奧布莉維亞 |
-| 봉인의 군주 아비소르 | 보스 | Abyssor, Lord of the Seal |  | 封印君主 阿比索爾 |
-| 가시 멧돼지 | 엘리트 | Thorn Boar |  | 尖刺野豬 |
-| 덩굴 사냥꾼 | 엘리트 | Vine Hunter |  | 藤蔓獵人 |
-| 그림자 표범 | 엘리트 | Shadow Panther |  | 暗影獵豹 |
-| 저주받은 사냥꾼 | 엘리트 | Cursed Hunter |  | 被詛咒的獵人 |
-| 포자 여왕 | 엘리트 | Spore Queen |  | 孢子女王 |
-| 고목 거인 | 엘리트 | Elder Giant |  | 古木巨人 |
-| 화염 돌격병 | 엘리트 | Flame Charger |  | 火焰突擊兵 |
-| 용암 골렘 | 엘리트 | Lava Golem |  | 熔岩魔像 |
-| 광전사 대장 | 엘리트 | Berserker Captain |  | 狂戰士隊長 |
-| 기사단 지휘관 | 엘리트 | Order Commander |  | 騎士團指揮官 |
-| 화염 제련수 | 엘리트 | Flame Forgebeast |  | 火焰冶煉獸 |
-| 철갑 거인 | 엘리트 | Iron Giant |  | 鐵甲巨人 |
-| 성벽 파괴자 | 엘리트 | Wallbreaker |  | 破城者 |
-| 화염 집행관 | 엘리트 | Flame Executioner |  | 火焰執行官 |
-| 얼음 늑대왕 | 엘리트 | Ice Wolf King |  | 冰狼王 |
-| 서리 마법사 | 엘리트 | Rime Mage |  | 霜寒法師 |
-| 수정 거미 여왕 | 엘리트 | Crystal Spider Queen |  | 水晶蜘蛛女王 |
-| 얼음 거인 | 엘리트 | Ice Giant |  | 冰巨人 |
-| 설원 맹수 | 엘리트 | Snowfield Beast |  | 雪原猛獸 |
-| 폭풍 주술사 | 엘리트 | Storm Shaman |  | 風暴巫師 |
-| 빙궁 수호기사 | 엘리트 | Ice Palace Knight |  | 冰宮守護騎士 |
-| 얼음 심판관 | 엘리트 | Ice Arbiter |  | 冰之審判官 |
-| 망령 기사 | 엘리트 | Wraith Knight |  | 亡靈騎士 |
-| 저주의 사제 | 엘리트 | Priest of the Curse |  | 詛咒祭司 |
-| 암흑 집행관 | 엘리트 | Dark Executioner |  | 黑暗執行官 |
-| 그림자 사제 | 엘리트 | Shadow Priest |  | 暗影祭司 |
-| 흑기사 대장 | 엘리트 | Black Knight Captain |  | 黑騎士隊長 |
-| 영혼 포식자 | 엘리트 | Soul Devourer |  | 靈魂吞噬者 |
-| 왕궁 집행관 | 엘리트 | Palace Executioner |  | 王宮執行官 |
-| 암흑 주술왕 | 엘리트 | Dark Witch King |  | 黑暗巫王 |
-| 고대 창기사 | 엘리트 | Ancient Lancer |  | 遠古槍騎士 |
-| 마력 거인 | 엘리트 | Arcane Giant |  | 魔力巨人 |
-| 별빛 집행관 | 엘리트 | Starlight Executioner |  | 星光執行官 |
-| 차원 파수꾼 | 엘리트 | Dimension Warden |  | 次元守望者 |
-| 용의 사도 | 엘리트 | Dragon Apostle |  | 龍之使徒 |
-| 고대 대장 | 엘리트 | Ancient Captain |  | 遠古隊長 |
-| 봉인의 파수꾼 | 엘리트 | Seal Sentinel |  | 封印哨兵 |
-| 성역 집행관 | 엘리트 | Sanctum Executioner |  | 聖域執行官 |
-| 바위집게 | 엘리트 | Rock Claw |  | 岩鉗蟹 |
-| 바다안개 마녀 | 엘리트 | Sea-Mist Witch |  | 海霧女巫 |
-| 해류 기사 | 엘리트 | Current Knight |  | 海流騎士 |
-| 소용돌이 무녀 | 엘리트 | Vortex Priestess |  | 漩渦巫女 |
-| 산호 거북 수호자 | 엘리트 | Coral Turtle Warden |  | 珊瑚龜守護者 |
-| 진주 세이렌 | 엘리트 | Pearl Siren |  | 珍珠賽蓮 |
-| 등대 파수병 | 엘리트 | Lighthouse Guard |  | 燈塔守衛 |
-| 폭풍새 여왕 | 엘리트 | Stormbird Queen |  | 風暴鳥女王 |
-| 유리 골렘 | 엘리트 | Glass Golem |  | 玻璃魔像 |
-| 모래 암살자 | 엘리트 | Sand Assassin |  | 沙之刺客 |
-| 환영 무희 | 엘리트 | Illusion Dancer |  | 幻影舞者 |
-| 시장 경비대장 | 엘리트 | Market Captain |  | 市集警備隊長 |
-| 해시계 집행관 | 엘리트 | Sundial Executioner |  | 日晷執行官 |
-| 태양 독수리 | 엘리트 | Sun Eagle |  | 太陽鷹 |
-| 석관 수호상 | 엘리트 | Sarcophagus Guardian |  | 石棺守護像 |
-| 모래폭풍 술사 | 엘리트 | Sandstorm Caster |  | 沙暴術士 |
-| 구름 고래 | 엘리트 | Cloud Whale |  | 雲鯨 |
-| 균열 기사 | 엘리트 | Rift Knight |  | 裂隙騎士 |
-| 꿈 파수꾼 | 엘리트 | Dream Warden |  | 夢之守望者 |
-| 균열 사도 | 엘리트 | Rift Apostle |  | 裂隙使徒 |
-| 증기 망치병 | 엘리트 | Steam Hammerer |  | 蒸汽鎚兵 |
-| 톱니 투척수 | 엘리트 | Gear Thrower |  | 齒輪投擲手 |
-| 보일러 거인 | 엘리트 | Boiler Giant |  | 鍋爐巨人 |
-| 증기 술사 | 엘리트 | Steam Mage |  | 蒸汽術士 |
-| 병기고 지휘관 | 엘리트 | Armory Chief |  | 兵工廠指揮官 |
-| 쌍검 자동인형 | 엘리트 | Twin-Blade Automaton |  | 雙劍自動人偶 |
-| 초침 검사 | 엘리트 | Second-Hand Swordsman |  | 秒針劍士 |
-| 종지기 | 엘리트 | Bell Ringer |  | 敲鐘人 |
-| 문지기 석상 | 엘리트 | Gate Statue |  | 守門石像 |
-| 사슬 사냥꾼 | 엘리트 | Chain Hunter |  | 鎖鏈獵人 |
-| 동굴 직조자 | 엘리트 | Cave Weaver |  | 洞窟織者 |
-| 석순 거인 | 엘리트 | Stalagmite Brute |  | 石筍巨人 |
-| 납골당 기사 | 엘리트 | Crypt Knight |  | 納骨堂騎士 |
-| 뼈 거인 | 엘리트 | Bone Giant |  | 骷髏巨人 |
-| 안개 뱃사공 | 엘리트 | Mist Ferryman |  | 迷霧船夫 |
-| 잠긴 거인 | 엘리트 | Drowned Titan |  | 沉沒巨人 |
-| 그림자 늑대 | 1단계 | Shadow Wolf |  | 暗影狼 |
-| 철갑 멧돼지 | 1단계 | Ironclad Boar |  | 鐵甲野豬 |
-| 월광송곳니 | 1단계 | Moonfang |  | 月光獠牙 |
-| 철갑어미 | 1단계 | Ironclad Matriarch |  | 鐵甲之母 |
-| 회색갈기 우두머리 | 1단계 | Greymane Alpha |  | 灰鬃頭目 |
-| 가시벌레 | 일반 | Thorn Beetle |  | 尖刺甲蟲 |
-| 덩굴 정령 | 일반 | Vine Spirit |  | 藤蔓精靈 |
-| 덩굴 싹 | 일반 | Vine Sprout |  | 藤蔓新芽 |
-| 숲 궁수 | 일반 | Forest Archer |  | 森林弓手 |
-| 광폭 늑대 | 일반 | Rabid Wolf |  | 狂暴狼 |
-| 망령 사냥꾼 | 일반 | Wraith Hunter |  | 亡靈獵人 |
-| 까마귀 떼 | 일반 | Crow Swarm |  | 烏鴉群 |
-| 썩은 정령 | 일반 | Rotten Spirit |  | 腐朽精靈 |
-| 포자 괴물 | 일반 | Spore Beast |  | 孢子怪物 |
-| 고목 수호병 | 일반 | Elderwood Guard |  | 古木守衛 |
-| 포자 진드기 | 일반 | Spore Mite |  | 孢子蟎 |
-| 나무 정령 | 일반 | Wood Spirit |  | 樹木精靈 |
-| 화염 임프 | 일반 | Flame Imp |  | 火焰小惡魔 |
-| 쇠갑옷 병사 | 일반 | Ironclad Soldier |  | 鐵甲士兵 |
-| 불꽃 박쥐 | 일반 | Flame Bat |  | 火焰蝙蝠 |
-| 창병 | 일반 | Spearman |  | 槍兵 |
-| 화염 궁수 | 일반 | Flame Archer |  | 火焰弓手 |
-| 방패 기사 | 일반 | Shield Knight |  | 盾騎士 |
-| 용암 슬라임 | 일반 | Lava Slime |  | 熔岩史萊姆 |
-| 대장장이 망령 | 일반 | Wraith Smith |  | 鐵匠亡靈 |
-| 용암 투척병 | 일반 | Lava Thrower |  | 熔岩投擲兵 |
-| 흑기사 | 일반 | Black Knight |  | 黑騎士 |
-| 화염 마도사 | 일반 | Flame Sorcerer |  | 火焰魔導士 |
-| 폭발 임프 | 일반 | Blast Imp |  | 爆破小惡魔 |
-| 눈늑대 | 일반 | Snow Wolf |  | 雪狼 |
-| 얼음 박쥐 | 일반 | Ice Bat |  | 冰蝙蝠 |
-| 설원 정령 | 일반 | Snowfield Spirit |  | 雪原精靈 |
-| 수정 거미 | 일반 | Crystal Spider |  | 水晶蜘蛛 |
-| 얼음 골렘 | 일반 | Ice Golem |  | 冰魔像 |
-| 수정 박쥐 | 일반 | Crystal Bat |  | 水晶蝙蝠 |
-| 눈폭풍 정령 | 일반 | Snowstorm Spirit |  | 暴風雪精靈 |
-| 설원 사냥꾼 | 일반 | Snowfield Hunter |  | 雪原獵人 |
-| 얼음 창병 | 일반 | Ice Spearman |  | 冰槍兵 |
-| 서리 분신 | 일반 | Frost Clone |  | 冰霜分身 |
-| 얼음 기사 | 일반 | Ice Knight |  | 冰騎士 |
-| 빙결 마법사 | 일반 | Frost Mage |  | 冰凍法師 |
-| 서리 망령 | 일반 | Frost Wraith |  | 冰霜亡靈 |
-| 망령 병사 | 일반 | Wraith Soldier |  | 亡靈士兵 |
-| 저주받은 시민 | 일반 | Cursed Citizen |  | 被詛咒的市民 |
-| 검은 까마귀 | 일반 | Black Raven |  | 黑烏鴉 |
-| 암흑 신도 | 일반 | Dark Cultist |  | 黑暗信徒 |
-| 그림자 사냥꾼 | 일반 | Shadow Hunter |  | 暗影獵人 |
-| 저주술사 | 일반 | Hexcaster |  | 詛咒術士 |
-| 저주 임프 | 일반 | Cursed Imp |  | 詛咒小惡魔 |
-| 영혼 병사 | 일반 | Soul Soldier |  | 靈魂士兵 |
-| 저주 골렘 | 일반 | Cursed Golem |  | 詛咒魔像 |
-| 망령 기병 | 일반 | Wraith Cavalry |  | 亡靈騎兵 |
-| 왕궁 망령 | 일반 | Palace Wraith |  | 王宮亡靈 |
-| 암흑 마도사 | 일반 | Dark Sorcerer |  | 黑暗魔導士 |
-| 저주받은 수호병 | 일반 | Cursed Guard |  | 被詛咒的守衛 |
-| 환영 분신 | 일반 | Phantom Clone |  | 幻影分身 |
-| 고대 수호병 | 일반 | Ancient Guardian |  | 遠古守衛 |
-| 마력 정령 | 일반 | Arcane Spirit |  | 魔力精靈 |
-| 황금 갑충 | 일반 | Golden Beetle |  | 黃金甲蟲 |
-| 별빛 정령 | 일반 | Starlight Spirit |  | 星光精靈 |
-| 마력 궁수 | 일반 | Arcane Archer |  | 魔力弓手 |
-| 공간 추적자 | 일반 | Rift Stalker |  | 空間追獵者 |
-| 고대 용병 | 일반 | Ancient Mercenary |  | 遠古傭兵 |
-| 용의 영혼 | 일반 | Dragon Soul |  | 龍之魂 |
-| 마력 수호병 | 일반 | Arcane Guard |  | 魔力守衛 |
-| 봉인 수호병 | 일반 | Seal Guard |  | 封印守衛 |
-| 마력 골렘 | 일반 | Arcane Golem |  | 魔力魔像 |
-| 고대 정령 | 일반 | Ancient Spirit |  | 遠古精靈 |
-| 소금 집게게 | 일반 | Salt Pincer Crab |  | 鹽鉗蟹 |
-| 떠돌이 해파리 | 일반 | Drifting Jellyfish |  | 漂流水母 |
-| 작살 망령 해적 | 일반 | Harpoon Wraith Pirate |  | 魚叉亡靈海盜 |
-| 번개 장어 | 일반 | Volt Eel |  | 雷電鰻 |
-| 물보라 정령 | 일반 | Spray Spirit |  | 浪花精靈 |
-| 따개비 골렘 | 일반 | Barnacle Golem |  | 藤壺魔像 |
-| 산호 덩어리 | 일반 | Coral Lump |  | 珊瑚塊 |
-| 가시 복어 | 일반 | Spine Puffer |  | 尖刺河豚 |
-| 등불 아귀 | 일반 | Lantern Angler |  | 燈籠鮟鱇 |
-| 산호 새끼 | 일반 | Coral Hatchling |  | 幼珊瑚 |
-| 피뢰침 병사 | 일반 | Lightning-Rod Soldier |  | 避雷針士兵 |
-| 폭풍 갈매기 | 일반 | Storm Gull |  | 風暴海鷗 |
-| 번개 꼬마 정령 | 일반 | Spark Sprite |  | 小閃電精靈 |
-| 유리 풍뎅이 | 일반 | Glass Scarab |  | 玻璃聖甲蟲 |
-| 모래 잠행자 | 일반 | Sand Lurker |  | 沙之潛行者 |
-| 모래 투석병 | 일반 | Sand Slinger |  | 投石沙兵 |
-| 신기루 여우 | 일반 | Mirage Fox |  | 蜃景狐 |
-| 양탄자 주술사 | 일반 | Carpet Shaman |  | 地毯術士 |
-| 모래 도깨비불 | 일반 | Sand Wisp |  | 沙之鬼火 |
-| 짐꾼 골렘 | 일반 | Porter Golem |  | 搬運魔像 |
-| 신기루 분신 | 일반 | Mirage Clone |  | 蜃景分身 |
-| 태양 사제 | 일반 | Sun Priest |  | 太陽祭司 |
-| 오벨리스크 보초 | 일반 | Obelisk Sentry |  | 方尖碑哨兵 |
-| 그을린 들개 | 일반 | Scorched Hound |  | 焦灼野犬 |
-| 풍뎅이 사제 | 일반 | Scarab Priest |  | 聖甲蟲祭司 |
-| 풍뎅이 | 일반 | Scarab |  | 聖甲蟲 |
-| 모래 정령 | 일반 | Sand Spirit |  | 沙之精靈 |
-| 왕릉 석상 | 일반 | Tomb Statue |  | 王陵石像 |
-| 하늘 가오리 | 일반 | Sky Ray |  | 天空魟魚 |
-| 떠도는 바위 정령 | 일반 | Drifting Rock Spirit |  | 漂泊岩石精靈 |
-| 균열 감시자 | 일반 | Rift Watcher |  | 裂隙監視者 |
-| 균열 새끼 | 일반 | Rift Spawn |  | 裂隙幼體 |
-| 꿈 나방 | 일반 | Dream Moth |  | 夢之蛾 |
-| 균열 기사병 | 일반 | Rift Trooper |  | 裂隙騎兵 |
-| 태엽 쥐 | 일반 | Clockwork Rat |  | 發條鼠 |
-| 톱니 굴렁쇠 | 일반 | Gear Roller |  | 齒輪滾環 |
-| 놋쇠 경비병 | 일반 | Brass Guard |  | 黃銅守衛 |
-| 증기 꼬마 로봇 | 일반 | Little Steam Bot |  | 蒸汽小機器人 |
-| 용광로 골렘 | 일반 | Furnace Golem |  | 熔爐魔像 |
-| 곡사 포병 | 일반 | Mortar Gunner |  | 曲射砲兵 |
-| 태엽 병정 | 일반 | Wind-up Soldier |  | 發條士兵 |
-| 드릴 두더지 | 일반 | Drill Mole |  | 鑽地鼴鼠 |
-| 석궁 자동인형 | 일반 | Crossbow Automaton |  | 弩弓自動人偶 |
-| 시계 박쥐 | 일반 | Clock Bat |  | 時鐘蝙蝠 |
-| 추 기사 | 일반 | Pendulum Knight |  | 鐘擺騎士 |
-| 시계 술사 | 일반 | Clock Mage |  | 時鐘術士 |
-| 사슬 망령 | 일반 | Chain Wraith |  | 鎖鏈亡靈 |
-| 흑요석 딱정벌레 | 일반 | Obsidian Beetle |  | 黑曜石甲蟲 |
-| 봉인 도깨비불 | 일반 | Seal Wisp |  | 封印鬼火 |
-| 메아리 박쥐 | 일반 | Echo Bat |  | 回響蝙蝠 |
-| 수정 가재 | 일반 | Shard Crawler |  | 水晶螯蝦 |
-| 유령 등불 | 일반 | Lantern Shade |  | 幽靈燈籠 |
-| 뼈 병사 | 일반 | Bone Soldier |  | 骷髏士兵 |
-| 흑요석 골렘 | 일반 | Obsidian Golem |  | 黑曜石魔像 |
-| 저주 두개골 | 일반 | Skull Caster |  | 詛咒頭骨 |
-| 망각 장어 | 일반 | Lethe Eel |  | 遺忘鰻 |
-| 안개 유령 | 일반 | Mist Ghost |  | 迷霧幽靈 |
-| 사슬 물레 | 일반 | Chain Reel |  | 鎖鏈紡車 |
+| 가시뿔 트렌트 | 보스 | Thornhorn Treant | 棘角トレント | 棘角樹人 |
+| 달그림자 포식자 | 보스 | Moonshadow Devourer | 月影の捕食者 | 月影吞噬者 |
+| 숲의 심장 모르칸 | 보스 | Morkan, Heart of the Forest | 森の心臓 モルカン | 森林之心 莫爾坎 |
+| 마수왕 베르칸 | 보스 | Vercan, King of Beasts | 魔獣王 ベルカン | 獸王貝爾坎 |
+| 철혈 장군 드라반 | 보스 | Ironblood General Draban | 鉄血将軍 ドラバン | 鐵血將軍 德拉班 |
+| 용광로 거인 그라움 | 보스 | Graum, the Furnace Giant | 溶鉱炉の巨人 グラウム | 熔爐巨人 格勞姆 |
+| 불꽃 기사 발테리온 | 보스 | Valterion, the Flame Knight | 炎の騎士 ヴァルテリオン | 烈焰騎士 瓦特里昂 |
+| 빙결 수호수 아이르 | 보스 | Air, the Frozen Guardian Beast | 氷結の守護獣 アイル | 冰封守護獸 艾爾 |
+| 수정 골렘 카르디온 | 보스 | Kardion, the Crystal Golem | 水晶ゴーレム カルディオン | 水晶魔像 卡迪昂 |
+| 백설의 여왕 세리아 | 보스 | Seria, the Snow Queen | 白雪の女王 セリア | 白雪女王 賽莉亞 |
+| 서리 군주 발키르 | 보스 | Valkir, the Frost Lord | 霜の君主 ヴァルキル | 冰霜君主 瓦爾基爾 |
+| 영혼 수확자 모르테 | 보스 | Morte, the Soul Reaper | 魂の収穫者 モルテ | 靈魂收割者 莫爾特 |
+| 타락한 대사제 노크스 | 보스 | Nox, the Fallen High Priest | 堕ちた大司祭 ノクス | 墮落大祭司 諾克斯 |
+| 망령 장군 바르간 | 보스 | Wraith General Bargan | 亡霊将軍 バルガン | 亡靈將軍 巴爾甘 |
+| 저주왕 아르데온 | 보스 | Ardeon, the Cursed King | 呪王 アルデオン | 詛咒王阿爾德翁 |
+| 황금 수호자 아우렌 | 보스 | Auren, the Golden Guardian | 黄金の守護者 アウレン | 黃金守護者 奧倫 |
+| 별의 감시자 루미엘 | 보스 | Lumiel, Watcher of Stars | 星の監視者 ルミエル | 星之守望者 盧米埃爾 |
+| 용의 심판자 세르칸 | 보스 | Serkan, Judge of Dragons | 竜の審判者 セルカン | 龍之審判者 瑟坎 |
+| 봉인 수호룡 에이르곤 | 보스 | Eirgon, Seal Guardian Dragon | 封印の守護竜 エイルゴン | 封印守護龍 艾爾貢 |
+| 닻의 선장 바르도르 | 보스 | Anchor Captain Bardor | 錨の船長 バルドル | 鐵錨船長 巴爾多 |
+| 와류 해룡 넬라크 | 보스 | Maelstrom Wyrm Nelrak | 渦潮の海竜 ネルラク | 漩渦海龍 奈拉克 |
+| 산호 여제 마렌시아 | 보스 | Coral Empress Marencia | 珊瑚の女帝 マレンシア | 珊瑚女帝 瑪倫西亞 |
+| 폭풍 등대 거인 루멘하르트 | 보스 | Storm Lighthouse Giant Lumenhart | 嵐の灯台巨人 ルーメンハルト | 風暴燈塔巨人 盧門哈特 |
+| 유리 전갈왕 사이르카 | 보스 | Glass Scorpion King Sairka | 硝子の蠍王 サイルカ | 玻璃蠍王 賽爾卡 |
+| 신기루 왕 미라즈 | 보스 | Mirage King Miraz | 蜃気楼の王 ミラズ | 蜃樓之王 米拉茲 |
+| 해시계 수호자 솔라켄 | 보스 | Sundial Guardian Solaken | 日時計の守護者 ソラケン | 日晷守護者 索拉肯 |
+| 모래폭풍 군주 하샤드 | 보스 | Sandstorm Lord Hashad | 砂嵐の君主 ハシャド | 沙暴君主 哈夏德 |
+| 천공 거신 우르반 | 보스 | Sky Colossus Urban | 天空の巨神 ウルバン | 天穹巨神 烏爾班 |
+| 꿈을 삼킨 용 솜니르 | 보스 | Somnir, the Dream-Eater Dragon | 夢喰いの竜 ソムニル | 吞夢之龍 索姆尼爾 |
+| 톱니 기사 코그란 | 보스 | Gear Knight Cogran | 歯車の騎士 コグラン | 齒輪騎士 柯格蘭 |
+| 용광로 심장 보일락 | 보스 | Furnace Heart Boilak | 溶鉱炉の心臓 ボイラク | 熔爐之心 波伊拉克 |
+| 병기 감독관 아르마 | 보스 | Arms Overseer Arma | 兵器監督官 アルマ | 兵器監督官 阿瑪 |
+| 시계탑 파수꾼 템포릭 | 보스 | Clocktower Warden Tempolic | 時計塔の番人 テンポリック | 鐘樓守衛 坦波利克 |
+| 태엽 거룡 브라스벨 | 보스 | Clockwork Wyrm Brassbell | ぜんまい巨竜 ブラスベル | 發條巨龍 布拉斯貝爾 |
+| 사슬 간수장 그림워드 | 보스 | Grimward, Chain Warden | 鎖の看守長 グリムワード | 鎖鏈獄長 格林沃德 |
+| 메아리 군주 레조나르 | 보스 | Resonar, Lord of Echoes | 残響の君主 レゾナール | 回音君主 雷佐納爾 |
+| 납골당 여왕 베스페라 | 보스 | Vespera, Ossuary Queen | 納骨堂の女王 ヴェスペラ | 骸骨堂女王 薇絲佩菈 |
+| 망각의 큰뱀 오블리비아 | 보스 | Oblivia, Serpent of Oblivion | 忘却の大蛇 オブリビア | 遺忘巨蛇 奧布莉維亞 |
+| 봉인의 군주 아비소르 | 보스 | Abyssor, Lord of the Seal | 封印の君主 アビソル | 封印君主 阿比索爾 |
+| 가시 멧돼지 | 엘리트 | Thorn Boar | 棘猪 | 尖刺野豬 |
+| 덩굴 사냥꾼 | 엘리트 | Vine Hunter | 蔓の狩人 | 藤蔓獵人 |
+| 그림자 표범 | 엘리트 | Shadow Panther | 影豹 | 暗影獵豹 |
+| 저주받은 사냥꾼 | 엘리트 | Cursed Hunter | 呪われた狩人 | 被詛咒的獵人 |
+| 포자 여왕 | 엘리트 | Spore Queen | 胞子の女王 | 孢子女王 |
+| 고목 거인 | 엘리트 | Elder Giant | 古木の巨人 | 古木巨人 |
+| 화염 돌격병 | 엘리트 | Flame Charger | 炎の突撃兵 | 火焰突擊兵 |
+| 용암 골렘 | 엘리트 | Lava Golem | 溶岩ゴーレム | 熔岩魔像 |
+| 광전사 대장 | 엘리트 | Berserker Captain | 狂戦士隊長 | 狂戰士隊長 |
+| 기사단 지휘관 | 엘리트 | Order Commander | 騎士団指揮官 | 騎士團指揮官 |
+| 화염 제련수 | 엘리트 | Flame Forgebeast | 炎の精錬獣 | 火焰冶煉獸 |
+| 철갑 거인 | 엘리트 | Iron Giant | 鉄甲の巨人 | 鐵甲巨人 |
+| 성벽 파괴자 | 엘리트 | Wallbreaker | 城壁破壊者 | 破城者 |
+| 화염 집행관 | 엘리트 | Flame Executioner | 炎の執行官 | 火焰執行官 |
+| 얼음 늑대왕 | 엘리트 | Ice Wolf King | 氷狼王 | 冰狼王 |
+| 서리 마법사 | 엘리트 | Rime Mage | 霜の魔法使い | 霜寒法師 |
+| 수정 거미 여왕 | 엘리트 | Crystal Spider Queen | 水晶蜘蛛の女王 | 水晶蜘蛛女王 |
+| 얼음 거인 | 엘리트 | Ice Giant | 氷の巨人 | 冰巨人 |
+| 설원 맹수 | 엘리트 | Snowfield Beast | 雪原の猛獣 | 雪原猛獸 |
+| 폭풍 주술사 | 엘리트 | Storm Shaman | 嵐の呪術師 | 風暴巫師 |
+| 빙궁 수호기사 | 엘리트 | Ice Palace Knight | 氷宮の守護騎士 | 冰宮守護騎士 |
+| 얼음 심판관 | 엘리트 | Ice Arbiter | 氷の審判官 | 冰之審判官 |
+| 망령 기사 | 엘리트 | Wraith Knight | 亡霊騎士 | 亡靈騎士 |
+| 저주의 사제 | 엘리트 | Priest of the Curse | 呪いの司祭 | 詛咒祭司 |
+| 암흑 집행관 | 엘리트 | Dark Executioner | 暗黒の執行官 | 黑暗執行官 |
+| 그림자 사제 | 엘리트 | Shadow Priest | 影の司祭 | 暗影祭司 |
+| 흑기사 대장 | 엘리트 | Black Knight Captain | 黒騎士隊長 | 黑騎士隊長 |
+| 영혼 포식자 | 엘리트 | Soul Devourer | 魂の捕食者 | 靈魂吞噬者 |
+| 왕궁 집행관 | 엘리트 | Palace Executioner | 王宮の執行官 | 王宮執行官 |
+| 암흑 주술왕 | 엘리트 | Dark Witch King | 暗黒の呪術王 | 黑暗巫王 |
+| 고대 창기사 | 엘리트 | Ancient Lancer | 古代の槍騎士 | 遠古槍騎士 |
+| 마력 거인 | 엘리트 | Arcane Giant | 魔力の巨人 | 魔力巨人 |
+| 별빛 집행관 | 엘리트 | Starlight Executioner | 星光の執行官 | 星光執行官 |
+| 차원 파수꾼 | 엘리트 | Dimension Warden | 次元の番人 | 次元守望者 |
+| 용의 사도 | 엘리트 | Dragon Apostle | 竜の使徒 | 龍之使徒 |
+| 고대 대장 | 엘리트 | Ancient Captain | 古代の隊長 | 遠古隊長 |
+| 봉인의 파수꾼 | 엘리트 | Seal Sentinel | 封印の番人 | 封印哨兵 |
+| 성역 집행관 | 엘리트 | Sanctum Executioner | 聖域の執行官 | 聖域執行官 |
+| 바위집게 | 엘리트 | Rock Claw | 岩ばさみ | 岩鉗蟹 |
+| 바다안개 마녀 | 엘리트 | Sea-Mist Witch | 海霧の魔女 | 海霧女巫 |
+| 해류 기사 | 엘리트 | Current Knight | 海流の騎士 | 海流騎士 |
+| 소용돌이 무녀 | 엘리트 | Vortex Priestess | 渦の巫女 | 漩渦巫女 |
+| 산호 거북 수호자 | 엘리트 | Coral Turtle Warden | 珊瑚亀の守護者 | 珊瑚龜守護者 |
+| 진주 세이렌 | 엘리트 | Pearl Siren | 真珠のセイレーン | 珍珠賽蓮 |
+| 등대 파수병 | 엘리트 | Lighthouse Guard | 灯台の番兵 | 燈塔守衛 |
+| 폭풍새 여왕 | 엘리트 | Stormbird Queen | 嵐鳥の女王 | 風暴鳥女王 |
+| 유리 골렘 | 엘리트 | Glass Golem | 硝子ゴーレム | 玻璃魔像 |
+| 모래 암살자 | 엘리트 | Sand Assassin | 砂の暗殺者 | 沙之刺客 |
+| 환영 무희 | 엘리트 | Illusion Dancer | 幻影の踊り子 | 幻影舞者 |
+| 시장 경비대장 | 엘리트 | Market Captain | 市場の警備隊長 | 市集警備隊長 |
+| 해시계 집행관 | 엘리트 | Sundial Executioner | 日時計の執行官 | 日晷執行官 |
+| 태양 독수리 | 엘리트 | Sun Eagle | 太陽の鷲 | 太陽鷹 |
+| 석관 수호상 | 엘리트 | Sarcophagus Guardian | 石棺の守護像 | 石棺守護像 |
+| 모래폭풍 술사 | 엘리트 | Sandstorm Caster | 砂嵐の術師 | 沙暴術士 |
+| 구름 고래 | 엘리트 | Cloud Whale | 雲クジラ | 雲鯨 |
+| 균열 기사 | 엘리트 | Rift Knight | 亀裂の騎士 | 裂隙騎士 |
+| 꿈 파수꾼 | 엘리트 | Dream Warden | 夢の番人 | 夢之守望者 |
+| 균열 사도 | 엘리트 | Rift Apostle | 亀裂の使徒 | 裂隙使徒 |
+| 증기 망치병 | 엘리트 | Steam Hammerer | 蒸気ハンマー兵 | 蒸汽鎚兵 |
+| 톱니 투척수 | 엘리트 | Gear Thrower | 歯車投げ | 齒輪投擲手 |
+| 보일러 거인 | 엘리트 | Boiler Giant | ボイラー巨人 | 鍋爐巨人 |
+| 증기 술사 | 엘리트 | Steam Mage | 蒸気の術師 | 蒸汽術士 |
+| 병기고 지휘관 | 엘리트 | Armory Chief | 兵器庫の指揮官 | 兵工廠指揮官 |
+| 쌍검 자동인형 | 엘리트 | Twin-Blade Automaton | 双剣オートマタ | 雙劍自動人偶 |
+| 초침 검사 | 엘리트 | Second-Hand Swordsman | 秒針の剣士 | 秒針劍士 |
+| 종지기 | 엘리트 | Bell Ringer | 鐘つき | 敲鐘人 |
+| 문지기 석상 | 엘리트 | Gate Statue | 門番の石像 | 守門石像 |
+| 사슬 사냥꾼 | 엘리트 | Chain Hunter | 鎖の狩人 | 鎖鏈獵人 |
+| 동굴 직조자 | 엘리트 | Cave Weaver | 洞窟の織り手 | 洞窟織者 |
+| 석순 거인 | 엘리트 | Stalagmite Brute | 石筍の巨人 | 石筍巨人 |
+| 납골당 기사 | 엘리트 | Crypt Knight | 納骨堂の騎士 | 納骨堂騎士 |
+| 뼈 거인 | 엘리트 | Bone Giant | 骨の巨人 | 骷髏巨人 |
+| 안개 뱃사공 | 엘리트 | Mist Ferryman | 霧の渡し守 | 迷霧船夫 |
+| 잠긴 거인 | 엘리트 | Drowned Titan | 沈んだ巨人 | 沉沒巨人 |
+| 그림자 늑대 | 1단계 | Shadow Wolf | 影狼 | 暗影狼 |
+| 철갑 멧돼지 | 1단계 | Ironclad Boar | 鉄甲猪 | 鐵甲野豬 |
+| 월광송곳니 | 1단계 | Moonfang | 月光の牙 | 月光獠牙 |
+| 철갑어미 | 1단계 | Ironclad Matriarch | 鉄甲の母 | 鐵甲之母 |
+| 회색갈기 우두머리 | 1단계 | Greymane Alpha | 灰色たてがみの首領 | 灰鬃頭目 |
+| 가시벌레 | 일반 | Thorn Beetle | 棘虫 | 尖刺甲蟲 |
+| 덩굴 정령 | 일반 | Vine Spirit | 蔓の精霊 | 藤蔓精靈 |
+| 덩굴 싹 | 일반 | Vine Sprout | 蔓の芽 | 藤蔓新芽 |
+| 숲 궁수 | 일반 | Forest Archer | 森の弓兵 | 森林弓手 |
+| 광폭 늑대 | 일반 | Rabid Wolf | 狂暴狼 | 狂暴狼 |
+| 망령 사냥꾼 | 일반 | Wraith Hunter | 亡霊の狩人 | 亡靈獵人 |
+| 까마귀 떼 | 일반 | Crow Swarm | カラスの群れ | 烏鴉群 |
+| 썩은 정령 | 일반 | Rotten Spirit | 腐った精霊 | 腐朽精靈 |
+| 포자 괴물 | 일반 | Spore Beast | 胞子の怪物 | 孢子怪物 |
+| 고목 수호병 | 일반 | Elderwood Guard | 古木の守備兵 | 古木守衛 |
+| 포자 진드기 | 일반 | Spore Mite | 胞子ダニ | 孢子蟎 |
+| 나무 정령 | 일반 | Wood Spirit | 木の精霊 | 樹木精靈 |
+| 화염 임프 | 일반 | Flame Imp | 炎のインプ | 火焰小惡魔 |
+| 쇠갑옷 병사 | 일반 | Ironclad Soldier | 鉄鎧の兵士 | 鐵甲士兵 |
+| 불꽃 박쥐 | 일반 | Flame Bat | 炎のコウモリ | 火焰蝙蝠 |
+| 창병 | 일반 | Spearman | 槍兵 | 槍兵 |
+| 화염 궁수 | 일반 | Flame Archer | 炎の弓兵 | 火焰弓手 |
+| 방패 기사 | 일반 | Shield Knight | 盾の騎士 | 盾騎士 |
+| 용암 슬라임 | 일반 | Lava Slime | 溶岩スライム | 熔岩史萊姆 |
+| 대장장이 망령 | 일반 | Wraith Smith | 鍛冶屋の亡霊 | 鐵匠亡靈 |
+| 용암 투척병 | 일반 | Lava Thrower | 溶岩投げ兵 | 熔岩投擲兵 |
+| 흑기사 | 일반 | Black Knight | 黒騎士 | 黑騎士 |
+| 화염 마도사 | 일반 | Flame Sorcerer | 炎の魔導士 | 火焰魔導士 |
+| 폭발 임프 | 일반 | Blast Imp | 爆発インプ | 爆破小惡魔 |
+| 눈늑대 | 일반 | Snow Wolf | 雪狼 | 雪狼 |
+| 얼음 박쥐 | 일반 | Ice Bat | 氷のコウモリ | 冰蝙蝠 |
+| 설원 정령 | 일반 | Snowfield Spirit | 雪原の精霊 | 雪原精靈 |
+| 수정 거미 | 일반 | Crystal Spider | 水晶蜘蛛 | 水晶蜘蛛 |
+| 얼음 골렘 | 일반 | Ice Golem | 氷のゴーレム | 冰魔像 |
+| 수정 박쥐 | 일반 | Crystal Bat | 水晶のコウモリ | 水晶蝙蝠 |
+| 눈폭풍 정령 | 일반 | Snowstorm Spirit | 吹雪の精霊 | 暴風雪精靈 |
+| 설원 사냥꾼 | 일반 | Snowfield Hunter | 雪原の狩人 | 雪原獵人 |
+| 얼음 창병 | 일반 | Ice Spearman | 氷の槍兵 | 冰槍兵 |
+| 서리 분신 | 일반 | Frost Clone | 霜の分身 | 冰霜分身 |
+| 얼음 기사 | 일반 | Ice Knight | 氷の騎士 | 冰騎士 |
+| 빙결 마법사 | 일반 | Frost Mage | 氷結の魔法使い | 冰凍法師 |
+| 서리 망령 | 일반 | Frost Wraith | 霜の亡霊 | 冰霜亡靈 |
+| 망령 병사 | 일반 | Wraith Soldier | 亡霊兵士 | 亡靈士兵 |
+| 저주받은 시민 | 일반 | Cursed Citizen | 呪われた市民 | 被詛咒的市民 |
+| 검은 까마귀 | 일반 | Black Raven | 黒いカラス | 黑烏鴉 |
+| 암흑 신도 | 일반 | Dark Cultist | 暗黒の信徒 | 黑暗信徒 |
+| 그림자 사냥꾼 | 일반 | Shadow Hunter | 影の狩人 | 暗影獵人 |
+| 저주술사 | 일반 | Hexcaster | 呪術師 | 詛咒術士 |
+| 저주 임프 | 일반 | Cursed Imp | 呪いのインプ | 詛咒小惡魔 |
+| 영혼 병사 | 일반 | Soul Soldier | 魂の兵士 | 靈魂士兵 |
+| 저주 골렘 | 일반 | Cursed Golem | 呪いのゴーレム | 詛咒魔像 |
+| 망령 기병 | 일반 | Wraith Cavalry | 亡霊騎兵 | 亡靈騎兵 |
+| 왕궁 망령 | 일반 | Palace Wraith | 王宮の亡霊 | 王宮亡靈 |
+| 암흑 마도사 | 일반 | Dark Sorcerer | 暗黒の魔導士 | 黑暗魔導士 |
+| 저주받은 수호병 | 일반 | Cursed Guard | 呪われた守備兵 | 被詛咒的守衛 |
+| 환영 분신 | 일반 | Phantom Clone | 幻影の分身 | 幻影分身 |
+| 고대 수호병 | 일반 | Ancient Guardian | 古代の守備兵 | 遠古守衛 |
+| 마력 정령 | 일반 | Arcane Spirit | 魔力の精霊 | 魔力精靈 |
+| 황금 갑충 | 일반 | Golden Beetle | 黄金の甲虫 | 黃金甲蟲 |
+| 별빛 정령 | 일반 | Starlight Spirit | 星光の精霊 | 星光精靈 |
+| 마력 궁수 | 일반 | Arcane Archer | 魔力の弓兵 | 魔力弓手 |
+| 공간 추적자 | 일반 | Rift Stalker | 空間の追跡者 | 空間追獵者 |
+| 고대 용병 | 일반 | Ancient Mercenary | 古代の傭兵 | 遠古傭兵 |
+| 용의 영혼 | 일반 | Dragon Soul | 竜の魂 | 龍之魂 |
+| 마력 수호병 | 일반 | Arcane Guard | 魔力の守備兵 | 魔力守衛 |
+| 봉인 수호병 | 일반 | Seal Guard | 封印の守備兵 | 封印守衛 |
+| 마력 골렘 | 일반 | Arcane Golem | 魔力のゴーレム | 魔力魔像 |
+| 고대 정령 | 일반 | Ancient Spirit | 古代の精霊 | 遠古精靈 |
+| 소금 집게게 | 일반 | Salt Pincer Crab | 塩ばさみガニ | 鹽鉗蟹 |
+| 떠돌이 해파리 | 일반 | Drifting Jellyfish | 漂うクラゲ | 漂流水母 |
+| 작살 망령 해적 | 일반 | Harpoon Wraith Pirate | 銛の亡霊海賊 | 魚叉亡靈海盜 |
+| 번개 장어 | 일반 | Volt Eel | 雷ウナギ | 雷電鰻 |
+| 물보라 정령 | 일반 | Spray Spirit | しぶきの精霊 | 浪花精靈 |
+| 따개비 골렘 | 일반 | Barnacle Golem | フジツボゴーレム | 藤壺魔像 |
+| 산호 덩어리 | 일반 | Coral Lump | 珊瑚の塊 | 珊瑚塊 |
+| 가시 복어 | 일반 | Spine Puffer | 棘フグ | 尖刺河豚 |
+| 등불 아귀 | 일반 | Lantern Angler | 提灯アンコウ | 燈籠鮟鱇 |
+| 산호 새끼 | 일반 | Coral Hatchling | 珊瑚の子 | 幼珊瑚 |
+| 피뢰침 병사 | 일반 | Lightning-Rod Soldier | 避雷針兵 | 避雷針士兵 |
+| 폭풍 갈매기 | 일반 | Storm Gull | 嵐のカモメ | 風暴海鷗 |
+| 번개 꼬마 정령 | 일반 | Spark Sprite | 小さな雷の精霊 | 小閃電精靈 |
+| 유리 풍뎅이 | 일반 | Glass Scarab | 硝子のスカラベ | 玻璃聖甲蟲 |
+| 모래 잠행자 | 일반 | Sand Lurker | 砂の潜伏者 | 沙之潛行者 |
+| 모래 투석병 | 일반 | Sand Slinger | 砂の投石兵 | 投石沙兵 |
+| 신기루 여우 | 일반 | Mirage Fox | 蜃気楼の狐 | 蜃景狐 |
+| 양탄자 주술사 | 일반 | Carpet Shaman | 絨毯の呪術師 | 地毯術士 |
+| 모래 도깨비불 | 일반 | Sand Wisp | 砂の鬼火 | 沙之鬼火 |
+| 짐꾼 골렘 | 일반 | Porter Golem | 荷運びゴーレム | 搬運魔像 |
+| 신기루 분신 | 일반 | Mirage Clone | 蜃気楼の分身 | 蜃景分身 |
+| 태양 사제 | 일반 | Sun Priest | 太陽の司祭 | 太陽祭司 |
+| 오벨리스크 보초 | 일반 | Obelisk Sentry | オベリスクの歩哨 | 方尖碑哨兵 |
+| 그을린 들개 | 일반 | Scorched Hound | 焦げた野犬 | 焦灼野犬 |
+| 풍뎅이 사제 | 일반 | Scarab Priest | スカラベの司祭 | 聖甲蟲祭司 |
+| 풍뎅이 | 일반 | Scarab | スカラベ | 聖甲蟲 |
+| 모래 정령 | 일반 | Sand Spirit | 砂の精霊 | 沙之精靈 |
+| 왕릉 석상 | 일반 | Tomb Statue | 王陵の石像 | 王陵石像 |
+| 하늘 가오리 | 일반 | Sky Ray | 空のエイ | 天空魟魚 |
+| 떠도는 바위 정령 | 일반 | Drifting Rock Spirit | 漂う岩の精霊 | 漂泊岩石精靈 |
+| 균열 감시자 | 일반 | Rift Watcher | 亀裂の監視者 | 裂隙監視者 |
+| 균열 새끼 | 일반 | Rift Spawn | 亀裂の子 | 裂隙幼體 |
+| 꿈 나방 | 일반 | Dream Moth | 夢の蛾 | 夢之蛾 |
+| 균열 기사병 | 일반 | Rift Trooper | 亀裂の騎兵 | 裂隙騎兵 |
+| 태엽 쥐 | 일반 | Clockwork Rat | ぜんまいネズミ | 發條鼠 |
+| 톱니 굴렁쇠 | 일반 | Gear Roller | 歯車の輪転がし | 齒輪滾環 |
+| 놋쇠 경비병 | 일반 | Brass Guard | 真鍮の警備兵 | 黃銅守衛 |
+| 증기 꼬마 로봇 | 일반 | Little Steam Bot | 小さな蒸気ロボ | 蒸汽小機器人 |
+| 용광로 골렘 | 일반 | Furnace Golem | 溶鉱炉ゴーレム | 熔爐魔像 |
+| 곡사 포병 | 일반 | Mortar Gunner | 曲射砲兵 | 曲射砲兵 |
+| 태엽 병정 | 일반 | Wind-up Soldier | ぜんまい兵隊 | 發條士兵 |
+| 드릴 두더지 | 일반 | Drill Mole | ドリルモグラ | 鑽地鼴鼠 |
+| 석궁 자동인형 | 일반 | Crossbow Automaton | 弩のオートマタ | 弩弓自動人偶 |
+| 시계 박쥐 | 일반 | Clock Bat | 時計コウモリ | 時鐘蝙蝠 |
+| 추 기사 | 일반 | Pendulum Knight | 振り子の騎士 | 鐘擺騎士 |
+| 시계 술사 | 일반 | Clock Mage | 時計の術師 | 時鐘術士 |
+| 사슬 망령 | 일반 | Chain Wraith | 鎖の亡霊 | 鎖鏈亡靈 |
+| 흑요석 딱정벌레 | 일반 | Obsidian Beetle | 黒曜石の甲虫 | 黑曜石甲蟲 |
+| 봉인 도깨비불 | 일반 | Seal Wisp | 封印の鬼火 | 封印鬼火 |
+| 메아리 박쥐 | 일반 | Echo Bat | 残響コウモリ | 回響蝙蝠 |
+| 수정 가재 | 일반 | Shard Crawler | 水晶ザリガニ | 水晶螯蝦 |
+| 유령 등불 | 일반 | Lantern Shade | 幽霊提灯 | 幽靈燈籠 |
+| 뼈 병사 | 일반 | Bone Soldier | 骨の兵士 | 骷髏士兵 |
+| 흑요석 골렘 | 일반 | Obsidian Golem | 黒曜石ゴーレム | 黑曜石魔像 |
+| 저주 두개골 | 일반 | Skull Caster | 呪いの髑髏 | 詛咒頭骨 |
+| 망각 장어 | 일반 | Lethe Eel | 忘却ウナギ | 遺忘鰻 |
+| 안개 유령 | 일반 | Mist Ghost | 霧の幽霊 | 迷霧幽靈 |
+| 사슬 물레 | 일반 | Chain Reel | 鎖の糸車 | 鎖鏈紡車 |
 
 ### 보스 2페이즈 패턴 (40)
 
 | 한국어 | 구분 | en | ja | zh-TW |
 |---|---|---|---|---|
-| 엇갈린 닻(진자 5번) |  | Crossed Anchors (5 swings) |  | 交錯之錨(擺盪 5 次) |
-| 대와류(회전 탄막) |  | Great Maelstrom (spiral barrage) |  | 大漩渦（旋轉彈幕） |
-| 산란기(새끼 5) |  | Spawning Season (5 hatchlings) |  | 產卵期（幼體5） |
-| 폭풍 회로(8방향 직선) |  | Storm Circuit (8-way lines) |  | 風暴迴路(8 方向直線) |
-| 독침 폭우(흩어진 원 7) |  | Stinger Downpour (7 scattered circles) |  | 毒刺暴雨(分散圓圈7) |
-| 거울의 미궁(분신) |  | Mirror Maze (clones) |  | 鏡之迷宮（分身） |
-| 정오의 심판(안전 원) |  | Noon Judgment (safe circle) |  | 正午審判(安全圈) |
-| 왕릉의 폭풍(이어지는 원 7) |  | Tomb Storm (7 chained circles) |  | 王陵風暴(連續圓圈7) |
-| 역류하는 하늘(회전 탄막 4) |  | Reversing Sky (4 spiral waves) |  | 逆流之天(旋轉彈幕4) |
-| 꿈의 붕괴(3페이즈) |  | Dream Collapse (3 phases) |  | 夢境崩塌（3 階段） |
-| 톱니 팔방참(8방향 직선) |  | Gear Octaslash (8-way lines) |  | 齒輪八方斬(8方向直線) |
-| 증기 분출(회전 탄막 3번) |  | Steam Burst (3 spinning barrages) |  | 蒸氣噴發(旋轉彈幕3次) |
-| 포격 행진(이어지는 폭격 6곳) |  | Barrage March (6 chained blasts) |  | 砲擊行進(連續轟炸6處) |
-| 종소리(연속 고리 3번) |  | Toll of Bells (3 rings in a row) |  | 鐘聲(連續光環 3 次) |
-| 증기 팔방포(8방향 직선) |  | Steam Octacannon (8-way lines) |  | 蒸氣八方砲(8方向直線) |
-| 봉인 말뚝(흩어진 원 5) |  | Seal Stakes (5 scattered circles) |  | 封印樁(分散圓圈5) |
-| 메아리 소용돌이(회전 탄막 4) |  | Echo Vortex (4 spinning barrages) |  | 回音漩渦(旋轉彈幕4) |
-| 뼈 창 행렬(이어지는 직선 3) |  | Bone Spear March (3 chained lines) |  | 骨矛行列(連續直線3) |
-| 대잠행(솟구침 4번) |  | Great Burrow (4 eruptions) |  | 大潛行(噴發 4 次) |
-| 봉인 붕괴(3페이즈) |  | Seal Collapse (phase 3) |  | 封印崩毀(第 3 階段) |
-| 피의 울부짖음(고리 충격파) |  | Blood Howl (ring shockwave) |  | 血之嚎叫(環形衝擊波) |
-| 가시뿌리 폭발(6방향 직선) |  | Thornroot Burst (6-way lines) |  | 荊棘根爆發(6方向直線) |
-| 달그림자 소용돌이(회전 탄막 3번) |  | Moonshadow Vortex (3 spinning barrages) |  | 月影漩渦（旋轉彈幕3次） |
-| 포자 대폭발(주변 6곳·둔화) |  | Spore Burst (6 spots around · Slow) |  | 孢子大爆發(周圍6處·緩速) |
-| 마수왕의 포효(연속 고리 3번) |  | Beast King's Roar (3 rings in a row) |  | 魔獸王咆哮(連續環形3次) |
-| 전군 돌격(드래곤 쪽으로 이어지는 폭격 6곳) |  | All-Out Charge (6 strikes toward the dragon) |  | 全軍突擊(朝巨龍連續轟炸 6 處) |
-| 용광로 분출(회전 탄막 3번, 12발) |  | Furnace Eruption (3 spinning barrages, 12 shots) |  | 熔爐噴發（旋轉彈幕3次，12發） |
-| 화염 팔방참(8방향 직선) |  | Flame Eightfold Slash (8-way lines) |  | 火焰八方斬(8 方向直線) |
-| 빙결 가시길(이어지는 얼음 가시 6곳·둔화) |  | Frost Spike Trail (6 ice spikes in a line · Slow) |  | 冰凍荊棘路(連成一線的 6 根冰刺·緩速) |
-| 수정 공명(연속 고리 3번) |  | Crystal Resonance (3 rings in a row) |  | 水晶共鳴(連續環形3次) |
-| 눈보라 강림(주변 7곳·둔화) |  | Blizzard Descent (7 spots around · Slow) |  | 暴風雪降臨(周圍7處·緩速) |
-| 서리 팔방검(8방향 직선) |  | Frost Eightfold Blade (8-way lines) |  | 冰霜八方劍(8 方向直線) |
-| 영혼 소용돌이(회전 탄막 3번) |  | Soul Vortex (3 spinning barrages) |  | 靈魂漩渦(旋轉彈幕3次) |
-| 저주의 행렬(이어지는 저주 폭발 7곳) |  | Procession of Curses (7 curse blasts in a line) |  | 詛咒行列（連續7處詛咒爆炸） |
-| 망령 진군(연속 고리 3번) |  | Wraith March (3 rings in a row) |  | 亡靈進軍(連續環形3次) |
-| 저주왕의 칙령(회전 탄막 3번) |  | Cursed King's Decree (3 spinning barrages) |  | 詛咒王敕令(旋轉彈幕3次) |
-| 태양 광휘(8방향 빛줄기) |  | Solar Radiance (8-way light beams) |  | 太陽光輝(8 方向光束) |
-| 유성우(주변 8곳) |  | Meteor Shower (8 spots around) |  | 流星雨（周圍 8 處） |
-| 용염 행진(이어지는 화염 7곳) |  | Dragonflame March (7 flames in a line) |  | 龍焰行進(連續火焰7處) |
-| 봉인 해방(연속 고리 4번) |  | Seal Release (4 rings in a row) |  | 封印解放(連續環形4次) |
+| 엇갈린 닻(진자 5번) |  | Crossed Anchors (5 swings) | 交差する錨（振り子5回） | 交錯之錨(擺盪 5 次) |
+| 대와류(회전 탄막) |  | Great Maelstrom (spiral barrage) | 大渦潮（回転弾幕） | 大漩渦（旋轉彈幕） |
+| 산란기(새끼 5) |  | Spawning Season (5 hatchlings) | 産卵期（子5体） | 產卵期（幼體5） |
+| 폭풍 회로(8방향 직선) |  | Storm Circuit (8-way lines) | 嵐の回路（8方向直線） | 風暴迴路(8 方向直線) |
+| 독침 폭우(흩어진 원 7) |  | Stinger Downpour (7 scattered circles) | 毒針の豪雨（散らばる円7） | 毒刺暴雨(分散圓圈7) |
+| 거울의 미궁(분신) |  | Mirror Maze (clones) | 鏡の迷宮（分身） | 鏡之迷宮（分身） |
+| 정오의 심판(안전 원) |  | Noon Judgment (safe circle) | 正午の審判（安全円） | 正午審判(安全圈) |
+| 왕릉의 폭풍(이어지는 원 7) |  | Tomb Storm (7 chained circles) | 王陵の嵐（連なる円7） | 王陵風暴(連續圓圈7) |
+| 역류하는 하늘(회전 탄막 4) |  | Reversing Sky (4 spiral waves) | 逆流する空（回転弾幕4） | 逆流之天(旋轉彈幕4) |
+| 꿈의 붕괴(3페이즈) |  | Dream Collapse (3 phases) | 夢の崩壊（第3形態） | 夢境崩塌（3 階段） |
+| 톱니 팔방참(8방향 직선) |  | Gear Octaslash (8-way lines) | 歯車八方斬（8方向直線） | 齒輪八方斬(8方向直線) |
+| 증기 분출(회전 탄막 3번) |  | Steam Burst (3 spinning barrages) | 蒸気噴出（回転弾幕3回） | 蒸氣噴發(旋轉彈幕3次) |
+| 포격 행진(이어지는 폭격 6곳) |  | Barrage March (6 chained blasts) | 砲撃行進（連なる爆撃6か所） | 砲擊行進(連續轟炸6處) |
+| 종소리(연속 고리 3번) |  | Toll of Bells (3 rings in a row) | 鐘の音（連続リング3回） | 鐘聲(連續光環 3 次) |
+| 증기 팔방포(8방향 직선) |  | Steam Octacannon (8-way lines) | 蒸気八方砲（8方向直線） | 蒸氣八方砲(8方向直線) |
+| 봉인 말뚝(흩어진 원 5) |  | Seal Stakes (5 scattered circles) | 封印の杭（散らばる円5） | 封印樁(分散圓圈5) |
+| 메아리 소용돌이(회전 탄막 4) |  | Echo Vortex (4 spinning barrages) | 残響の渦（回転弾幕4） | 回音漩渦(旋轉彈幕4) |
+| 뼈 창 행렬(이어지는 직선 3) |  | Bone Spear March (3 chained lines) | 骨槍の行列（連なる直線3） | 骨矛行列(連續直線3) |
+| 대잠행(솟구침 4번) |  | Great Burrow (4 eruptions) | 大潜行（噴き上がり4回） | 大潛行(噴發 4 次) |
+| 봉인 붕괴(3페이즈) |  | Seal Collapse (phase 3) | 封印崩壊（第3形態） | 封印崩毀(第 3 階段) |
+| 피의 울부짖음(고리 충격파) |  | Blood Howl (ring shockwave) | 血の咆哮（リング衝撃波） | 血之嚎叫(環形衝擊波) |
+| 가시뿌리 폭발(6방향 직선) |  | Thornroot Burst (6-way lines) | 棘根の爆発（6方向直線） | 荊棘根爆發(6方向直線) |
+| 달그림자 소용돌이(회전 탄막 3번) |  | Moonshadow Vortex (3 spinning barrages) | 月影の渦（回転弾幕3回） | 月影漩渦（旋轉彈幕3次） |
+| 포자 대폭발(주변 6곳·둔화) |  | Spore Burst (6 spots around · Slow) | 胞子大爆発（周囲6か所・鈍足） | 孢子大爆發(周圍6處·緩速) |
+| 마수왕의 포효(연속 고리 3번) |  | Beast King's Roar (3 rings in a row) | 魔獣王の咆哮（連続リング3回） | 魔獸王咆哮(連續環形3次) |
+| 전군 돌격(드래곤 쪽으로 이어지는 폭격 6곳) |  | All-Out Charge (6 strikes toward the dragon) | 全軍突撃（ドラゴンへ連なる爆撃6か所） | 全軍突擊(朝巨龍連續轟炸 6 處) |
+| 용광로 분출(회전 탄막 3번, 12발) |  | Furnace Eruption (3 spinning barrages, 12 shots) | 溶鉱炉噴出（回転弾幕3回・12発） | 熔爐噴發（旋轉彈幕3次，12發） |
+| 화염 팔방참(8방향 직선) |  | Flame Eightfold Slash (8-way lines) | 炎の八方斬（8方向直線） | 火焰八方斬(8 方向直線) |
+| 빙결 가시길(이어지는 얼음 가시 6곳·둔화) |  | Frost Spike Trail (6 ice spikes in a line · Slow) | 氷結の棘道（連なる氷の棘6か所・鈍足） | 冰凍荊棘路(連成一線的 6 根冰刺·緩速) |
+| 수정 공명(연속 고리 3번) |  | Crystal Resonance (3 rings in a row) | 水晶共鳴（連続リング3回） | 水晶共鳴(連續環形3次) |
+| 눈보라 강림(주변 7곳·둔화) |  | Blizzard Descent (7 spots around · Slow) | 吹雪降臨（周囲7か所・鈍足） | 暴風雪降臨(周圍7處·緩速) |
+| 서리 팔방검(8방향 직선) |  | Frost Eightfold Blade (8-way lines) | 霜の八方剣（8方向直線） | 冰霜八方劍(8 方向直線) |
+| 영혼 소용돌이(회전 탄막 3번) |  | Soul Vortex (3 spinning barrages) | 魂の渦（回転弾幕3回） | 靈魂漩渦(旋轉彈幕3次) |
+| 저주의 행렬(이어지는 저주 폭발 7곳) |  | Procession of Curses (7 curse blasts in a line) | 呪いの行列（連なる呪い爆発7か所） | 詛咒行列（連續7處詛咒爆炸） |
+| 망령 진군(연속 고리 3번) |  | Wraith March (3 rings in a row) | 亡霊進軍（連続リング3回） | 亡靈進軍(連續環形3次) |
+| 저주왕의 칙령(회전 탄막 3번) |  | Cursed King's Decree (3 spinning barrages) | 呪王の勅令（回転弾幕3回） | 詛咒王敕令(旋轉彈幕3次) |
+| 태양 광휘(8방향 빛줄기) |  | Solar Radiance (8-way light beams) | 太陽の光輝（8方向光線） | 太陽光輝(8 方向光束) |
+| 유성우(주변 8곳) |  | Meteor Shower (8 spots around) | 流星雨（周囲8か所） | 流星雨（周圍 8 處） |
+| 용염 행진(이어지는 화염 7곳) |  | Dragonflame March (7 flames in a line) | 竜炎行進（連なる炎7か所） | 龍焰行進(連續火焰7處) |
+| 봉인 해방(연속 고리 4번) |  | Seal Release (4 rings in a row) | 封印解放（連続リング4回） | 封印解放(連續環形4次) |
 
 ### 확인 결과
 
 - 빠진 이름·표기 차이 없음
-- [ja] 초안: 이름 279개 아직 번역 안 됨(빈칸)
