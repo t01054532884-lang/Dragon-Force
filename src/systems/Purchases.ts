@@ -161,7 +161,7 @@ export const setPurchaseProvider = (p: PurchaseProvider): void => {
     void p
       .products()
       .then(rememberStorePrices)
-      .catch((e) => console.warn('스토어 가격 받기 실패', e));
+      .catch((e) => console.warn('store price fetch failed', e));
 };
 /**
  * 결제가 늦게 켜질 때 알림(토스: 로그인·클라우드 맞추기 뒤에 결제 창구를 끼우므로 로비가 먼저 그려질 수 있음 →
