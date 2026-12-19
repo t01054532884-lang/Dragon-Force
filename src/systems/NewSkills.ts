@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
-import { M } from '../data/stats';
+import { cooldownMult, M } from '../data/stats';
 import { SKILL10, SKILL10_BOSS_MULT, SKILL10_CROWD_MULT } from '../data/skills10';
 import type { CombatHost } from './CombatHost';
 import { angleBetween, segDist } from './geom';
@@ -38,6 +38,7 @@ export class NewSkills {
   private tick = 0;
   private segs: Seg[] = [];
   private lastDrop: { x: number; y: number } | null = null;
+  private dropN = 0; // 12/20: 독 띠 조각 번호(하나 걸러 폭발)
   private links: Link[] = [];
   private shards: Shard[] = [];
   private sweeps: Sweep[] = [];
@@ -87,7 +88,7 @@ export class NewSkills {
     return px * this.h.stats.areaMult;
   }
   private cool(ms: number): number {
-    return ms * this.h.stats.cooldownMult;
+    return ms * cooldownMult(this.h.stats);
   }
   private live(): Enemy[] {
     return this.h.enemies().filter((e) => e.active);
@@ -167,7 +168,7 @@ export class NewSkills {
           const r = this.area(S.width(l)) / 2 + 6;
           const img = from ? this.art('fx-venom-trail', (p.x + from.x) / 2, (p.y + from.y) / 2, S.dropEvery * 1.8, r * 2.6) : null;
           img?.setRotation(Math.atan2(p.y - from!.y, p.x - from!.x)).setDepth(4.4).setAlpha(0.9);
-          this.segs.push({ x: p.x, y: p.y, r, left: S.lifeMs(l), boom: this.segs.length % 2 === 0, img: img ?? undefined });
+          this.segs.push({ x: p.x, y: p.y, r, left: S.lifeMs(l), boom: this.dropN++ % 2 === 0, img: img ?? undefined });
         }
       }
     }
@@ -224,6 +225,8 @@ export class NewSkills {
     const pool = enemies.filter((e) => this.dist(p, e) < this.area(S.range())).sort((a, b) => b.hp - a.hp);
     if (!pool.length) return false;
     // 1.1.0: 예전 사슬 그림을 버리지 않으면 쿨감이 쌓였을 때(대기 < 유지 시간) 그 자리에 멈춘 채 남았음 → 같은 적은 이어 쓰고 나머지는 지움
+    // 12/20: 진화(끝날 때 300% 폭발) — 쿨감으로 유지 시간이 끝나기 전에 다시 걸면 폭발이 안 나갔음 → 다시 걸리는 사슬도 여기서 한 번 끝난 것으로 침
+    if (this.evo('chain')) for (const k of this.links) if (k.e.active) this.blast(k.e.x, k.e.y, 2 * M, 3.0, 'chain-burst', 0x8e5bd0);
     const { links, drop } = relink(this.links, pool.slice(0, S.chains(l)), S.linkMs(l));
     for (const ts of drop) ts.destroy();
     this.links = links;
@@ -348,7 +351,8 @@ export class NewSkills {
           const off = (b / sw.beams) * Math.PI * 2;
           if (!angleBetween(ang, a0 + off, a1 + off)) continue;
           // 두 바퀴(진화)면 바퀴마다 한 번씩
-          const key = e.uid * 4 + Math.floor((a1 + off) / (Math.PI * 2)) % 4;
+          // 12/20: 빔 위치(a1+off)로 바퀴를 세면 빔 2개일 때 같은 바퀴에 두 번 맞는 적이 생겼음 → 쓸기 진행(a1) 기준
+          const key = e.uid * 4 + Math.min(sw.turns - 1, Math.floor(a1 / (Math.PI * 2)));
           if (sw.hit.has(key)) continue;
           sw.hit.add(key);
           const ms = petrify || S.petrifyMs(sw.lv);
@@ -401,8 +405,9 @@ export class NewSkills {
       // 흡혈: 준 피해(어림)의 2%, 판당 최대 HP 30%까지
       const heal = Math.min(this.h.stats.attack * coef * this.h.stats.skillDamageMult * 0.02, this.h.stats.maxHp * 0.3 - this.fangHealed);
       if (heal > 0 && this.h.heal) {
-        this.fangHealed += heal;
-        this.h.heal(heal / this.h.stats.maxHp);
+        // 12/20: 체력이 가득일 때도 한도를 깎았음 → 실제로 찬 만큼만
+        const got = this.h.heal(heal / this.h.stats.maxHp);
+        this.fangHealed += typeof got === 'number' ? got : heal;
       }
     }
     e.expose('fang', S.vuln(l), S.vulnMs());
@@ -449,7 +454,7 @@ export class NewSkills {
       for (let i = 0; i < this.cycs.length; i++) for (let j = i + 1; j < this.cycs.length; j++) {
         const a = this.cycs[i];
         const b = this.cycs[j];
-        if (a.merged || b.merged || this.dist(a, b) > a.r + b.r) continue;
+        if (a.merged || b.merged || a.left <= 0 || b.left <= 0 || this.dist(a, b) > a.r + b.r) continue; // 12/20: 흡수된 것(피해 0)이 다시 합체하던 것 막음
         a.x = (a.x + b.x) / 2;
         a.y = (a.y + b.y) / 2;
         a.r *= 1.5;
@@ -502,7 +507,7 @@ export class NewSkills {
     this.cycs = this.cycs.filter((c) => {
       if (c.left > 0) return true;
       c.img?.destroy();
-      if (c.dps > 0 && S.endBurst(l) > 0) this.blast(c.x, c.y, c.r * 1.2, S.endBurst(l), 'cyclone', 0xc8f7e1);
+      if (c.dps > 0 && S.endBurst(l) > 0) this.blast(c.x, c.y, (c.r * 1.2) / this.h.stats.areaMult, S.endBurst(l), 'cyclone', 0xc8f7e1); // c.r에 범위 배율이 이미 들어 있음(blast가 또 곱함)
       return false;
     });
   }

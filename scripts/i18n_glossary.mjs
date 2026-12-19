@@ -31,6 +31,10 @@ function readDict(file) {
 const langs = ['en', ...fs.readdirSync(I18N).filter((f) => /^[a-z]{2}(-[A-Z]{2})?\.ts$/.test(f) && f !== 'en.ts').map((f) => f.replace(/\.ts$/, ''))];
 const dicts = Object.fromEntries(langs.map((l) => [l, readDict(path.join(I18N, `${l}.ts`))]));
 const read = (f) => fs.readFileSync(path.join(DATA, f), 'utf8');
+// 초안 언어(langs.ts LANG_DRAFT): 빠진 이름은 하나씩 알리지 않고 개수만(번역 중이라)
+const draftSrc = fs.readFileSync(path.join(I18N, 'langs.ts'), 'utf8').match(/LANG_DRAFT[^=]*=\s*new Set<Lang>\(\[([^\]]*)\]/);
+const DRAFT = new Set(draftSrc ? [...draftSrc[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : []);
+const draftMissing = {};
 
 /** 묶음별 한국어 이름 [이름, 구분] */
 const groups = [];
@@ -55,7 +59,11 @@ for (const name of allNames) {
   for (const l of langs) {
     const d = dicts[l];
     const t = d.get(name);
-    if (t === undefined) { issues.push(`[${l}] 사전에 없음: ${name}`); continue; }
+    if (t === undefined) {
+      if (DRAFT.has(l)) draftMissing[l] = (draftMissing[l] ?? 0) + 1;
+      else issues.push(`[${l}] 사전에 없음: ${name}`);
+      continue;
+    }
     for (const [k, v] of d) if (k !== name && k.includes(name) && !k.includes(`${name}의`) && !v.includes(t) && !/[가-힣]/.test(k.replace(name, '').slice(0, 1))) issues.push(`[${l}] "${name}"=${t} 인데 [${k.slice(0, 50)}] → ${v.slice(0, 70)}`);
   }
 }
@@ -67,6 +75,7 @@ for (const [title, rows] of groups) {
   for (const [name, kind] of rows) out += `| ${esc(name)} | ${kind} | ${langs.map((l) => esc(dicts[l].get(name))).join(' | ')} |\n`;
 }
 out += `\n### 확인 결과\n\n${issues.length ? issues.map((i) => `- ${esc(i)}`).join('\n') : '- 빠진 이름·표기 차이 없음'}\n`;
+for (const [l, n] of Object.entries(draftMissing)) out += `- [${l}] 초안: 이름 ${n}개 아직 번역 안 됨(빈칸)\n`;
 
 const doc = fs.existsSync(DOC) ? fs.readFileSync(DOC, 'utf8') : '';
 const head = doc.includes(MARK) ? doc.slice(0, doc.indexOf(MARK)) : doc;

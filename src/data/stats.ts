@@ -17,6 +17,13 @@ export interface RunStats {
   xpMult: number; // 탐욕의 보석: 경험치 획득 배율
 }
 
+/**
+ * 쿨감 하한(12/20 관리자팀·제작자): 장비·룬은 곱하고 고대의 시계는 빼서 쌓이므로 액티브 재사용 대기 배율은 0.4배(최대 60% 감소) 아래로 안 내려감.
+ * 실제 최대 세팅 계산값은 약 0.50배(전설 Lv.10 목걸이 11.6% × 서리 발톱 5.8% × 별의 마력 룬 10%, 시계 −25%) — 하한은 안전장치.
+ */
+export const COOLDOWN_FLOOR = 0.4;
+export const cooldownMult = (s: { cooldownMult: number }): number => Math.max(COOLDOWN_FLOOR, s.cooldownMult);
+
 export const BASE_STATS: RunStats = {
   attack: 10, // 기획서 계산 예시(공격력 100)의 1/10 스케일. 적 체력도 같은 스케일.
   maxHp: 100,

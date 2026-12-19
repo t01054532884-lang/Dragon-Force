@@ -16,19 +16,26 @@ import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
 import { createHash, randomInt } from 'node:crypto';
 import {
+  applyTransfer,
   canBuy,
   decideTossOrder,
+  decideTransfer,
   iapPeriodKey,
   iapProduct,
   isTossOrderId,
   ledgerId,
   passSeasonOf,
+  pendingRevokes,
   readRcTransactions,
   skinKeysBoughtThisWeek,
   type IapGrant,
   type IapHistoryItem,
   type LedgerLite,
   type ServerGrant,
+  type TransferLog,
+  type TransferRec,
+  transferBlockedNotice,
+  transferTxId,
 } from '../../src/data/iap';
 import { exchangeAnonCode, getOrderStatus, TossApiError, type MtlsCred } from './tossApi';
 import { setNdRemoteEnd } from '../../src/data/ndPass';
@@ -48,6 +55,8 @@ const RC_SECRET = defineSecret('REVENUECAT_SECRET_KEY');
 const RC_WEBHOOK_AUTH = defineSecret('REVENUECAT_WEBHOOK_AUTH');
 
 const LEDGER = 'purchases';
+/** 비소모품 계정 이전 기록(2026-12-20): 한 번 옮길 때마다 한 문서 — 시각 · from uid · to uid, 원래 계정에 "빼기"를 보냈는지 */
+const TRANSFERS = 'iapTransfers';
 
 /** 장부 한 줄 */
 interface LedgerDoc extends LedgerLite {
@@ -63,6 +72,8 @@ interface LedgerDoc extends LedgerLite {
   delivered: boolean;
   overLimit: boolean; // 확인 뒤 동시에 두 번 결제된 경우 등 — 돈을 냈으니 지급은 하고 운영 확인용으로 표시
   refunded: boolean;
+  /** 비소모품 계정 이전 기록(복원으로 다른 계정이 가져감) */
+  transfers?: TransferLog[];
 }
 
 function requireUid(auth: { uid: string } | undefined): string {
@@ -118,6 +129,7 @@ export const iapSync = onCall({ secrets: [RC_SECRET] }, async (req): Promise<Ser
   const txs = readRcTransactions(await res.json());
   const ledger = await ledgerOf(uid);
   const known = new Set(ledger.map((e) => e.id));
+  const blocked: ServerGrant[] = []; // 이전 횟수 상한에 걸린 복원(새 앱에만 알림)
 
   for (const t of txs.sort((a, b) => a.purchasedAt - b.purchasedAt)) {
     const id = ledgerId(t.store, t.transactionId);
@@ -147,18 +159,72 @@ export const iapSync = onCall({ secrets: [RC_SECRET] }, async (req): Promise<Ser
       if (doc.overLimit) console.warn('구매 제한 초과 결제(지급함, 운영 확인 필요)', uid, id);
     } catch (e) {
       if ((e as { code?: number }).code !== 6) throw e; // 6 = ALREADY_EXISTS
+      // 비소모품(영구 광고 생략권·루비 패스)은 복원한 이 계정으로 옮긴다(원래 계정에서는 뺌). 소모품·기간제는 지금처럼 다시 지급하지 않음
+      const moved = await transferToMe(uid, id);
+      if (moved === 'limit') blocked.push(transferBlockedNotice(id, t.productId, Date.now()));
+      else if (moved) {
+        ledger.push(moved);
+        known.add(id);
+      }
     }
   }
 
-  return undelivered(ledger);
+  // 새 앱({ revokes: true })에만: 이 계정에서 다른 계정으로 옮겨 간 비소모품 "빼기" 알림(옛 앱은 모르는 알림이라 보내지 않고 남겨 둠)
+  const v2 = (req.data as { revokes?: unknown } | undefined)?.revokes === true;
+  const revokes = v2 ? await revokesFor(uid, ledger) : [];
+  return [...revokes, ...(v2 ? blocked : []), ...undelivered(ledger)];
 });
+
+/**
+ * 이미 다른 계정 장부에 있는 거래를 uid로 옮긴다(트랜잭션 한 번): 주인 변경 · 아직 지급 안 함 · 이전 기록 덧붙임 + 이전 기록 문서.
+ * 이 계정으로 다시 옮겨 오는 경우, 이 계정에 아직 안 보낸 같은 거래의 "빼기"는 취소한다. 옮기지 않으면 null.
+ */
+async function transferToMe(uid: string, id: string): Promise<(LedgerDoc & { id: string }) | 'limit' | null> {
+  const ref = db.collection(LEDGER).doc(id);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const cur = snap.data() as LedgerDoc;
+    const d = decideTransfer(cur, uid);
+    if (!d.ok && d.reason === 'limit') {
+      // 상한 초과: 옮기지 않고 거부 기록만(분석팀이 iapTransfers에서 이상 패턴 확인). 같은 계정의 거듭된 시도는 한 문서에 횟수로
+      tx.set(
+        db.collection(TRANSFERS).doc(`${id}_blocked_${uid}`),
+        { ledgerId: id, productId: cur.productId, transactionId: cur.transactionId, from: cur.uid, to: uid, blocked: true, revokeDone: true, attempts: FieldValue.increment(1), lastAt: Date.now() },
+        { merge: true },
+      );
+      console.warn('비소모품 이전 상한 초과(거부)', id, cur.uid, '→', uid);
+      return 'limit';
+    }
+    if (!d.ok) return null;
+    const back = await tx.get(db.collection(TRANSFERS).where('ledgerId', '==', id));
+    const at = Date.now();
+    const next = applyTransfer(cur, uid, at);
+    const n = next.transfers!.length;
+    tx.update(ref, { uid, delivered: false, transfers: next.transfers, transferredAt: FieldValue.serverTimestamp() });
+    const rec: Omit<TransferRec, 'id'> = { ledgerId: id, productId: cur.productId, transactionId: cur.transactionId, from: cur.uid, to: uid, at, revokeDone: false };
+    tx.create(db.collection(TRANSFERS).doc(`${id}_t${n}`), { ...rec, createdAt: FieldValue.serverTimestamp() });
+    for (const b of back.docs) if (b.get('from') === uid && !b.get('revokeDone')) tx.update(b.ref, { revokeDone: true, cancelled: true });
+    console.info('비소모품 계정 이전', id, cur.uid, '→', uid);
+    return { id, ...next };
+  });
+}
+
+/** uid에 보낼 빼기 알림. 보낼 필요 없는 것(그 계정이 같은 상품을 아직 가짐)은 바로 처리 끝으로 */
+async function revokesFor(uid: string, ledger: LedgerLite[]): Promise<ServerGrant[]> {
+  const snap = await db.collection(TRANSFERS).where('from', '==', uid).where('revokeDone', '==', false).get();
+  const recs = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TransferRec, 'id'>) }));
+  const { send, drop } = pendingRevokes(uid, recs, ledger);
+  await Promise.all(drop.map((x) => db.collection(TRANSFERS).doc(x).update({ revokeDone: true, skipped: true })));
+  return send;
+}
 
 /** 장부에서 아직 앱에 지급하지 않은 것(환불 제외, 산 순서) */
 const undelivered = (ledger: (LedgerDoc & { id: string })[]): ServerGrant[] =>
   ledger
     .filter((e) => !e.delivered && !e.refunded)
     .sort((a, b) => a.purchasedAt - b.purchasedAt)
-    .map((e) => ({ id: e.id, productId: e.productId, transactionId: e.transactionId, purchasedAt: e.purchasedAt, grant: e.grant, ...(e.season ? { season: e.season } : {}) }));
+    .map((e) => ({ id: e.id, productId: e.productId, transactionId: transferTxId(e.transactionId, e.transfers?.length ?? 0), purchasedAt: e.purchasedAt, grant: e.grant, ...(e.season ? { season: e.season } : {}) }));
 
 /** 앱이 지급을 저장까지 끝냄 → 다음부터 돌려주지 않는다(본인 장부만) */
 export const iapAck = onCall(async (req) => {
@@ -167,6 +233,17 @@ export const iapAck = onCall(async (req) => {
   if (!Array.isArray(ids) || ids.length > 100) throw new HttpsError('invalid-argument', 'ids');
   let done = 0;
   for (const raw of ids) {
+    // 빼기 알림(xfer:<이전 기록>): 그 계정이 빼기까지 저장했으면 처리 끝
+    if (String(raw).startsWith('xfer:')) {
+      const xref = db.collection(TRANSFERS).doc(String(raw).slice(5));
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(xref);
+        if (!snap.exists || snap.get('from') !== uid || snap.get('revokeDone')) return;
+        tx.update(xref, { revokeDone: true, revokedAt: FieldValue.serverTimestamp() });
+        done++;
+      });
+      continue;
+    }
     const ref = db.collection(LEDGER).doc(String(raw));
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);

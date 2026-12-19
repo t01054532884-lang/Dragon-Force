@@ -36,6 +36,7 @@ export async function loadLang(l: Lang): Promise<void> {
   if (l === 'ko' || DICTS[l]) return;
   try {
     if (l === 'zh-TW') registerDict(l, (await import('./zh-TW')).ZH_TW);
+    if (l === 'ja') registerDict(l, (await import('./ja')).JA);
   } catch (e) {
     console.warn('i18n load failed', l, e);
   }
@@ -148,6 +149,7 @@ const SEPS = ['\n', ' · ', ' — ', ' / ', ', '];
 /** 숫자 뒤 한국어 단위 → 그 언어(사전에 없는 조합 문장의 마지막 정리) */
 function units(t: string): string {
   if (lang === 'zh-TW') return unitsZh(t);
+  if (lang === 'ja') return unitsJa(t);
   return t
     .replace(/(\d)\s?초/g, '$1s')
     .replace(/(\d)\s?분/g, '$1 min')
@@ -171,6 +173,20 @@ function unitsZh(t: string): string {
     .replace(/(\d)\s?(자루|송이|겹|발|줄)/g, '$1')
     .replace(/(\d)\s?(회|번)/g, '$1次')
     .replace(/(\d+)\s?단계/g, '第$1關');
+}
+
+function unitsJa(t: string): string {
+  return t
+    .replace(/(\d)\s?초/g, '$1秒')
+    .replace(/(\d)\s?분/g, '$1分')
+    .replace(/(\d)\s?시간/g, '$1時間')
+    .replace(/(\d)\s?일/g, '$1日')
+    .replace(/(\d)\s?개/g, '$1個')
+    .replace(/(\d)\s?마리/g, '$1体')
+    .replace(/(\d)\s?장/g, '$1枚')
+    .replace(/(\d)\s?(자루|송이|겹|발|줄)/g, '$1')
+    .replace(/(\d)\s?(회|번)/g, '$1回')
+    .replace(/(\d+)\s?단계/g, 'ステージ$1');
 }
 
 function translate(s: string): string {
@@ -203,7 +219,7 @@ function translate(s: string): string {
   if (out === undefined) {
     // 마지막: 아는 낱말(이름·용어)만 바꾸고, 숫자 뒤 단위(초·분·일·개…)를 영어로
     // 번체는 숫자 단위를 먼저(낱말 "단계"가 階段으로 먼저 바뀌면 "3단계"가 第3關이 아니라 3階段이 됨)
-    let t = lang === 'zh-TW' ? unitsZh(s) : s;
+    let t = lang === 'zh-TW' ? unitsZh(s) : lang === 'ja' ? unitsJa(s) : s;
     for (const [k, v] of words!) {
       if (!t.includes(k)) continue;
       // 낱말은 다른 한국어 낱말·숫자 안에서 바꾸지 않는다(저장 → "저 Cards", 루비 300 → "30 Rubies0" 같은 깨짐 방지, 2026-11-26)

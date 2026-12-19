@@ -7,8 +7,8 @@ const table = { ruby_100: 'ait.0000010000.aaaa.0001', newdragon_bahamut_1: 'ait.
 describe('토스 sku 표', () => {
   it('상품 22종 모두 표에 있고 sku는 토스 sku 모양(1.1.0 열쇠 900·1900은 콘솔 등록 전이라 빈 칸 — 출시 전 관리자팀이 채움)', () => {
     expect(Object.keys(TOSS_SKU).sort()).toEqual(IAP_PRODUCTS.map((p) => p.productId).sort());
-    expect(IAP_PRODUCTS.length).toBe(22);
-    const PENDING = new Set(['skin_key_900', 'skin_key_1900']);
+    expect(IAP_PRODUCTS.length).toBe(24);
+    const PENDING = new Set(['skin_key_900', 'skin_key_1900', 'starter_commander_1', 'ad_skip_forever']);
     for (const s of Object.entries(TOSS_SKU).filter(([id, v]) => v || !PENDING.has(id)).map(([, v]) => v)) expect(s).toMatch(/^ait\.\d{10}\.[0-9a-f]{8}\.[0-9a-f]{10}\.\d{10}$/);
   });
   it('실제 sku로 거꾸로 찾기', () => {
@@ -90,7 +90,7 @@ describe('토스 판매가', () => {
   it('바뀐 것은 iOS 가격으로 만들 수 없던 5가지 가격뿐', () => {
     const changed = IAP_PRODUCTS.filter((p) => krwFor(p.productId, true) !== p.krw).map((p) => `${p.krw}→${krwFor(p.productId, true)}`);
     expect(new Set(changed)).toEqual(new Set(['1200→1100', '4900→4400', '5900→5500', '19000→19800', '25000→24200', '900→990', '1900→1980'])); // 1.1.0 열쇠 단계 990 · 1,980(제작자 12/10)
-    expect(Object.keys(TOSS_KRW).length).toBe(10);
+    expect(Object.keys(TOSS_KRW).length).toBe(12); // 2026-12-20 신규 지휘관 특가 1,200 → 1,100 · 영구 광고 생략권 5,900 → 5,500
   });
   it('iOS·웹은 기획 가격 그대로', () => {
     for (const p of IAP_PRODUCTS) expect(krwFor(p.productId, false)).toBe(p.krw);

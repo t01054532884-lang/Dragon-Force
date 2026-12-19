@@ -63,7 +63,7 @@ const RevenueCatPurchases: PurchaseProvider = {
     await Purchases.restorePurchases();
   },
 
-  pending: () => cloud.call<ServerGrant[]>('iapSync'),
+  pending: () => cloud.call<ServerGrant[]>('iapSync', { revokes: true }), // revokes: 비소모품 계정 이전 "빼기" 알림도 받음(2026-12-20)
   ack: async (ids) => {
     await cloud.call('iapAck', { ids });
   },

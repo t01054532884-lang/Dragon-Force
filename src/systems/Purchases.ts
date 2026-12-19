@@ -1,5 +1,6 @@
 import type { ServerSkinState, ServerSpin } from '../data/skinRoulette';
 import { PLATFORM } from '../platform';
+import { getLang } from '../i18n';
 
 /**
  * 현금 상품(루비 구매·패키지·특혜·구매 복원)을 화면에 보일지(2026-11-26).
@@ -12,6 +13,61 @@ import { PLATFORM } from '../platform';
 export let CASH_SHOP = true;
 /** 화면에 쓰는 상품 가격(원): 토스 빌드는 토스 판매가(TOSS_KRW), 그 밖은 기획 가격 — 스토어 가격 문자열이 없을 때·'% 가치' 계산용 */
 export const priceKrw = (productId: string): number => krwFor(productId, PLATFORM === 'toss');
+
+/**
+ * 스토어 현지 가격(2026-12-20 제작자 결정): 게임 안 가격은 스토어가 알려 주는 문자열(RevenueCat StoreProduct.priceString —
+ * 한국은 ₩9,900, 대만은 NT$330 등)로 보인다. iOS·안드로이드만 채우고, 상품을 못 받았으면 지금처럼 원화 문자열.
+ * 토스는 지금 방식 그대로(토스 판매가 TOSS_KRW, 채우지 않음). '% 가치' 계산은 계속 priceKrw(기획 원화) 기준.
+ */
+const STORE_PRICES = PLATFORM === 'ios' || PLATFORM === 'android';
+const storePrices = new Map<string, string>();
+const storePriceListeners = new Set<() => void>();
+/**
+ * 해외(한국어가 아닌 언어, 2026-12-20 기획팀): 스토어 가격을 받기 전에는 원화 예정가를 잠깐도 보이지 않는다.
+ * 받는 중 '…', 끝내 못 받으면(결제 창구 실패·STORE_PRICE_WAIT_MS 지남) '가격 불러오는 중' + 구매 잠금. 한국어는 지금처럼 원화로 대신.
+ */
+export const STORE_PRICE_WAIT_MS = 15_000;
+let storePriceFailed = false;
+const foreign = (): boolean => STORE_PRICES && getLang() !== 'ko';
+function markStorePriceFailed(): void {
+  if (storePriceFailed || storePrices.size) return;
+  storePriceFailed = true;
+  for (const f of [...storePriceListeners]) f();
+}
+if (STORE_PRICES && typeof setTimeout === 'function') setTimeout(markStorePriceFailed, STORE_PRICE_WAIT_MS);
+/** 이 상품을 지금 살 수 없게 잠글지: 해외인데 스토어 가격을 아직 못 받음 */
+export const priceLocked = (productId: string): boolean => foreign() && !storePrices.has(productId);
+/** 스토어 가격 문자열을 기억(결제 창구가 켜질 때 한 번, 화면에서 products()를 다시 불렀을 때도) */
+export function rememberStorePrices(list: readonly StoreProduct[]): void {
+  if (!STORE_PRICES) return;
+  let changed = false;
+  for (const p of list) {
+    if (!p.priceLabel || storePrices.get(p.productId) === p.priceLabel) continue;
+    storePrices.set(p.productId, p.priceLabel);
+    changed = true;
+  }
+  if (changed) {
+    storePriceFailed = false;
+    for (const f of [...storePriceListeners]) f();
+  }
+}
+/** 그 상품의 스토어 가격 문자열(없으면 undefined) */
+export const storePrice = (productId: string): string | undefined => storePrices.get(productId);
+/**
+ * 화면에 쓰는 가격: 스토어 현지 가격, 못 받았으면 원화. style은 원화로 대신할 때의 꼴(지금 화면마다 쓰던 모양 그대로):
+ * 'symbol' = ₩9,900(상점·패키지), 'won' = 9,900원(패스 버튼·열쇠)
+ */
+export function priceText(productId: string, style: 'symbol' | 'won' = 'symbol'): string {
+  const s = storePrices.get(productId);
+  if (s) return s;
+  if (foreign()) return storePriceFailed ? '가격 불러오는 중' : '…';
+  return style === 'won' ? `${priceKrw(productId).toLocaleString()}원` : `₩${priceKrw(productId).toLocaleString()}`;
+}
+/** 스토어 가격이 도착하거나 바뀔 때 알림(반환값을 부르면 해제) */
+export const onStorePrices = (f: () => void): (() => void) => {
+  storePriceListeners.add(f);
+  return () => storePriceListeners.delete(f);
+};
 
 /**
  * 토스 결제 준비 상태(1.1.3, 기획서 4-2). 토스 빌드에서만 바뀐다(iOS·웹은 늘 'ready'로 두고 쓰지 않음).
@@ -53,10 +109,11 @@ export const enableCashShop = (): void => {
   CASH_SHOP = true;
   setPayState('ready');
 };
-import { DEALS, FREE_DAILY_GIFT, PACKAGES, RUBY_PRODUCTS, type PackageDef } from '../data/economy';
+import { DEALS, FREE_DAILY_GIFT, PACKAGES, RUBY_PRODUCTS, STARTER_PACK, type PackageDef } from '../data/economy';
 import { iapProduct, krwFor, passSeasonOf, type IapGrant, type ServerGrant } from '../data/iap';
 import { grantVerifiedPass } from './Pass';
 import { grantVerifiedRubyPass } from './RubyPass';
+import { grantVerifiedAdSkip, revokeTransferred } from './AdSkip';
 import { grantVerifiedNdPass } from './NdPass';
 import { grantVerifiedSkinKeys } from './Skins';
 import { dealPeriodKey, Progress, withTx, type PlayerProgress, type Result } from './Progress';
@@ -123,6 +180,18 @@ const readyListeners = new Set<() => void>();
 export const setPurchaseProvider = (p: PurchaseProvider): void => {
   purchases = p;
   if (p.available) for (const f of [...readyListeners]) f();
+  // 스토어 현지 가격을 미리 받아 둔다(실패해도 원화로 보이니 기다리지 않음)
+  if (p.available && STORE_PRICES)
+    void p
+      .products()
+      .then((list) => {
+        rememberStorePrices(list);
+        if (!list.length) markStorePriceFailed();
+      })
+      .catch((e) => {
+        console.warn('store price fetch failed', e);
+        markStorePriceFailed();
+      });
 };
 /**
  * 결제가 늦게 켜질 때 알림(토스: 로그인·클라우드 맞추기 뒤에 결제 창구를 끼우므로 로비가 먼저 그려질 수 있음 →
@@ -140,7 +209,7 @@ export function grantVerifiedRubies(p: PlayerProgress, transactionId: string, ru
   return withTx(p, `iap:${transactionId}`, () => ({ ok: true, progress: { ...p, rubies: p.rubies + rubies } }));
 }
 
-const allPackages = (): PackageDef[] => [...PACKAGES, ...DEALS];
+const allPackages = (): PackageDef[] => [...PACKAGES, STARTER_PACK, ...DEALS];
 
 /** 이번 기간(한정은 계정 전체)에 이 상품을 산 횟수 — 상점 기록 shopLog에서 센다(화면 표시용, 최종 확인은 서버) */
 export function packageBought(p: PlayerProgress, productId: string, now = Date.now()): number {
@@ -189,10 +258,13 @@ function addGrant(p: PlayerProgress, g: IapGrant): PlayerProgress {
 export function applyServerGrant(p: PlayerProgress, g: ServerGrant, now: number): Result {
   const def = iapProduct(g.productId);
   if (!def) return { ok: false, reason: 'product' };
+  if (g.blocked || g.id.startsWith('xferlimit:')) return { ok: false, reason: 'blocked' }; // 이전 상한 안내: 아무것도 주지 않음
+  if (g.revoke) return revokeTransferred(p, def.kind); // 다른 계정으로 옮겨 간 비소모품: 권한만 뺌
   if (def.kind === 'ruby') return grantVerifiedRubies(p, g.transactionId, g.grant.rubies);
   if (def.kind === 'package') return grantVerifiedPackage(p, g.transactionId, g.productId, now, false, g.purchasedAt);
   if (def.kind === 'skinkey') return grantVerifiedSkinKeys(p, g.transactionId, g.grant.skinKeys ?? def.grant.skinKeys ?? 1, g.purchasedAt);
   if (def.kind === 'rubypass') return grantVerifiedRubyPass(p, g.transactionId);
+  if (def.kind === 'adskip') return grantVerifiedAdSkip(p, g.transactionId);
   if (def.kind === 'ndpass') return grantVerifiedNdPass(p, g.transactionId, g.grant.ndPass ?? def.grant.ndPass ?? 'pass', now);
   const season = g.season ?? passSeasonOf(g.purchasedAt);
   if (season !== passSeasonOf(now)) return { ok: false, reason: 'expired' };
@@ -204,7 +276,12 @@ export interface Delivered {
   applied: ServerGrant[];
   /** 지급 합계(화면 안내용) */
   total: IapGrant;
+  /** 이전 횟수 상한에 걸려 복원하지 못한 상품 ID(2026-12-20) → "고객센터 문의" 안내 */
+  blocked?: string[];
 }
+
+/** 복원 상한 안내(구매 복원 버튼에서) */
+export const TRANSFER_LIMIT_TEXT = '이 구매는 여러 계정으로 옮겨져 더 복원할 수 없어요. 고객센터로 문의해 주세요';
 
 let delivering: Promise<Delivered> | null = null;
 /**
@@ -231,9 +308,15 @@ export function deliverPending(now = Date.now()): Promise<Delivered> {
       const list = await purchases.pending();
       const applied: ServerGrant[] = [];
       const done: string[] = [];
+      const blocked: string[] = [];
       for (const g of list) {
+        if (g.blocked) {
+          blocked.push(g.productId); // 지급·확인 없이 안내만
+          continue;
+        }
         const r = applyServerGrant(Progress.load(), g, now);
-        if (r.ok) {
+        if (r.ok && g.revoke) Progress.save(r.progress); // 빼기는 저장만(받은 것·복원 완료 안내에 넣지 않음)
+        else if (r.ok) {
           Progress.save(r.progress);
           applied.push(g);
           appliedLog = [...appliedLog, { seq: ++appliedSeq, g }].slice(-50);
@@ -242,7 +325,7 @@ export function deliverPending(now = Date.now()): Promise<Delivered> {
         if (r.ok || r.reason !== 'product') done.push(g.id);
       }
       if (done.length) await purchases.ack(done).catch((e) => console.warn('지급 확인 알림 실패(다음에 다시)', e));
-      return { applied, total: totalOf(applied) };
+      return { applied, total: totalOf(applied), ...(blocked.length ? { blocked } : {}) };
     } finally {
       delivering = null;
     }
@@ -254,7 +337,7 @@ const emptyTotal = (): IapGrant => ({ rubies: 0, gold: 0, dragonTickets: 0, equi
 
 export type BuyResult =
   | { ok: true; delivered: Delivered }
-  | { ok: false; reason: 'unavailable' | 'busy' | 'cancelled' | 'pending' | 'limit' | 'owned' | 'product' | 'offline' | 'failed' | 'undelivered' | 'closed' | 'update' | 'tier' | 'preparing' | 'connect' };
+  | { ok: false; reason: 'unavailable' | 'busy' | 'cancelled' | 'pending' | 'limit' | 'owned' | 'product' | 'offline' | 'failed' | 'undelivered' | 'closed' | 'update' | 'tier' | 'preparing' | 'connect' | 'price' };
 
 let buying = false;
 
@@ -268,6 +351,7 @@ export async function buyProduct(productId: string): Promise<BuyResult> {
     }
     return { ok: false, reason: 'unavailable' };
   }
+  if (priceLocked(productId)) return { ok: false, reason: 'price' }; // 해외: 현지 가격을 못 받았으면 결제 창을 열지 않음
   if (buying) return { ok: false, reason: 'busy' };
   buying = true;
   try {
@@ -326,6 +410,8 @@ export function buyFailText(reason: Exclude<BuyResult, { ok: true }>['reason']):
       return '판매 기간이 아니에요';
     case 'tier':
       return '열쇠 가격이 바뀌었어요. 다시 눌러 주세요';
+    case 'price':
+      return '가격을 불러오는 중이에요. 잠시 뒤 다시 시도해 주세요';
     case 'pending':
       return '결제 승인을 기다리는 중이에요. 승인되면 자동으로 지급돼요';
     case 'undelivered':

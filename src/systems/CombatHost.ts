@@ -17,7 +17,8 @@ export interface CombatHost {
   /** 남은 체력과 상관없이 처치(필살기: 화면 안 일반 몬스터). 피해 기록에는 남은 체력만큼 */
   kill?(enemy: Enemy, tag: string): void;
   /** 드래곤 회복(최대 HP 비율). 화이트 특성 */
-  heal?(pct: number): void;
+  /** 실제로 찬 HP(최대 HP 넘는 만큼은 0) */
+  heal?(pct: number): number | void;
   /** 보이기만 하는 전투 연출(8단계 D). 없으면 연출 없이 그대로 동작 */
   fx?: BattleFx;
   /** 기본 공격 한 묶음을 쏠 때 한 번(발사점 섬광·반동·발사음). angle = 첫 탄 방향 */

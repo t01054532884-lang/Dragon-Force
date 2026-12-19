@@ -254,6 +254,15 @@ export const PACKAGES: PackageDef[] = [
 ];
 
 /**
+ * 신규 지휘관 특가(제작자 확정 2026-12-20, 관리자팀): 전 국가·한국 포함, 기존 이용자도 계정당 1번.
+ * 상점 맨 앞 카드("계정당 1회"), 사면 사라진다. 토스는 sku 등록 전까지 숨김(TOSS_SKU_OPTIONAL).
+ * 토스 판매가는 1,100(토스는 공급가 × 1.1이라 1,200을 만들 수 없음 — ruby_100과 같은 규칙, TOSS_KRW).
+ */
+export const STARTER_PACK: PackageDef = { productId: 'starter_commander_1', name: '신규 지휘관 특가', krw: 1_200, limit: 1, period: 'once', rubies: 300, gold: 20_000, dragonTickets: 1 };
+/** 해외 출시 기념(2026-12-20): 한국어가 아닌 언어에서 기존 성장 지원 패키지를 상점 앞쪽에 "출시 기념" 배너로 보인다(새 상품 아님) */
+export const LAUNCH_FEATURED_PACK = 'pkg_growth_1';
+
+/**
  * 일일·주간·월간 특혜(제작자 요청 2026-11-23: 참고 시안처럼 상점에 일일/주간/월간 특혜 탭).
  * 기간마다 limit회(KST 자정·월요일·1일 초기화). 가치 기준은 PACKAGES와 같음. 무료 일일 선물은 결제 없이 하루 1번.
  * 구성·가격 확정(제작자 2026-11-23: "이대로 확정").

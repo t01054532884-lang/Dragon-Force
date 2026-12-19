@@ -71,7 +71,7 @@ export const SKILL = {
     coef: (lv: number) => 1.0 + lv * 0.5,
   },
   meteor: {
-    interval: (lv: number) => 5200 - lv * 500,
+    interval: (lv: number) => 5200 - lv * 440, // 12/20 제작자 "메테오 쿨을 늘리던가": Lv.5 2.7 → 3.0초(쿨감 최대 0.5배에서 1.35 → 1.5초)
     count: (lv: number) => (lv >= 4 ? 2 : 1),
     radius: (lv: number) => 1.8 * M + lv * 12, // 테스터 피드백(2026-11-25: 범위가 넓다) 2m+15px/Lv → 1.8m+12px/Lv — Lv.1 2.3 → 2.0m, Lv.5 3.5 → 3.0m(약 −11~14%)
     coef: (lv: number) => 2.5 + lv * 1.2,

@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "i18n:check": "node scripts/i18n_check.mjs",
-    "i18n:glossary": "node scripts/i18n_glossary.mjs"
+    "i18n:glossary": "node scripts/i18n_glossary.mjs",
+    "i18n:review": "node scripts/i18n_review.mjs"
   },
   "dependencies": {
     "@apps-in-toss/web-framework": "^3.10.0",
