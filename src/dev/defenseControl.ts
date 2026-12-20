@@ -53,6 +53,9 @@ export class DefenseControl {
   private mark?: Phaser.GameObjects.Image;
   private arrows: Phaser.GameObjects.Image[] = [];
   private cdBars: Phaser.GameObjects.Image[] = [];
+  /** 받침대 교체 게이지 틀(P2) */
+  private cdFrames: Phaser.GameObjects.Image[] = [];
+  private wasCd = false;
   private selArrow?: Phaser.GameObjects.Image;
   private slots: Phaser.GameObjects.Image[] = [];
   private focusLeft = 0;
@@ -101,6 +104,7 @@ export class DefenseControl {
     if (s.textures.exists('ch2-focus-arrow')) this.arrows = ds.map(() => s.add.image(0, 0, 'ch2-focus-arrow').setOrigin(0.5, 0.2).setDepth(12).setVisible(false));
     // 칸 밑 자리 바꾸기 쿨다운 막대
     if (s.textures.exists('ui-bar-fill')) this.cdBars = [0, 1, 2].map(() => s.add.image(0, 0, 'ui-bar-fill').setOrigin(0, 0.5).setTint(0x9be7ff).setDepth(11.6).setVisible(false));
+    if (s.textures.exists('ui-bar-frame')) this.cdFrames = [0, 1, 2].map(() => s.add.image(0, 0, 'ui-bar-frame').setOrigin(0, 0.5).setDepth(11.55).setVisible(false));
     // 적 짧게 탭 → 집중 공격(누르고 끌기 = 이동)
     s.input.on('pointerup', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length || p.getDuration() > CONTROL_RULES.tapMs || p.getDistance() > CONTROL_RULES.tapPx) return;
@@ -238,6 +242,17 @@ export class DefenseControl {
     for (const a of this.arrows) a.setVisible(false);
   }
 
+  /** 교체 다시 가능: 받침대마다 작은 반짝이(그림) */
+  private readyFx(L: { x: number; w: number }): void {
+    const s = this.s;
+    if (!s.textures.exists('ch2-evo-spark-1')) return;
+    this.ds.forEach((d, i) => {
+      const slot = this.seg[i];
+      const sp = s.add.image(L.x + (L.w / 3) * (slot + 0.5), d.obj.y + d.size * 0.48, 'ch2-evo-spark-1').setBlendMode(Phaser.BlendModes.ADD).setDepth(11.7).setScale(0.2);
+      s.tweens.add({ targets: sp, scale: 0.6, angle: 45, alpha: { from: 1, to: 0 }, duration: 380, onComplete: () => sp.destroy() });
+    });
+  }
+
   update(dt: number, stickX: number): void {
     if (this.swapCd > 0) this.swapCd -= dt;
     if (this.focusCd > 0) this.focusCd -= dt;
@@ -279,14 +294,24 @@ export class DefenseControl {
     });
     // 쿨다운 막대
     const L = this.lane();
+    // 받침대 교체 게이지(P2): 바꾼 뒤 비었다가 8초 동안 차오름, 다 차면 받침대마다 반짝
     const r = Math.max(0, this.swapCd) / CONTROL_RULES.swapCdMs;
     this.cdBars.forEach((b, slot) => {
       const i = this.seg.indexOf(slot);
       const d = this.ds[i];
-      if (!d || r <= 0) return void b.setVisible(false);
+      const fr = this.cdFrames[slot];
+      if (!d || r <= 0) {
+        fr?.setVisible(false);
+        return void b.setVisible(false);
+      }
       const w = L.w / 3 - 60;
-      b.setVisible(true).setPosition(L.x + (L.w / 3) * slot + 30, d.obj.y + d.size * 0.48).setDisplaySize(Math.max(2, w * r), 8);
+      const x = L.x + (L.w / 3) * slot + 30;
+      const y = d.obj.y + d.size * 0.48;
+      fr?.setVisible(true).setPosition(x - 3, y).setDisplaySize(w + 6, 14);
+      b.setVisible(true).setPosition(x, y).setDisplaySize(Math.max(2, w * (1 - r)), 8).setTint(r < 0.2 ? 0xb8ffc8 : 0x9be7ff);
     });
+    if (this.wasCd && r <= 0) this.readyFx(L);
+    this.wasCd = r > 0;
     // 집중 공격
     if (this.focusLeft > 0) {
       this.focusLeft -= dt;
@@ -325,7 +350,7 @@ export class DefenseControl {
     BasicAttack.focus = null;
     this.ring?.destroy();
     this.mark?.destroy();
-    for (const o of [...this.arrows, ...this.cdBars, ...this.slots]) o.destroy();
+    for (const o of [...this.arrows, ...this.cdBars, ...this.cdFrames, ...this.slots]) o.destroy();
     this.selArrow?.destroy();
   }
 }
