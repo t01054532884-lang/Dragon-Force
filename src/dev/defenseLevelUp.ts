@@ -13,7 +13,7 @@ import { M } from '../data/stats';
 import { UPGRADES, type Upgrade } from '../data/upgrades';
 import type { BasicAttack } from '../systems/BasicAttack';
 import { ribbon, text as ktext, badge, button as kitButton } from '../ui/kit';
-import { RerollCounter, rerollFree, rerollFresh, rerollRequest, rerollTrack } from '../systems/skillReroll';
+import { REROLL_RULES, RerollCounter, rerollFree, rerollRequest, rerollSupported, rerollTrack } from '../systems/skillReroll';
 import { plate } from '../ui/kit2';
 import { COLOR, TYPE } from '../ui/theme';
 
@@ -129,7 +129,48 @@ export interface DragonUp {
   n: Partial<Record<UpId, number>>;
 }
 
-export type Offer = { kind: 'basic'; d: DragonUp; up: UpDef } | { kind: 'passive'; u: Upgrade };
+/** g = 보장 종류(새로고침 때 같은 종류로 다시), lock = 새로고침해도 그 자리(자물쇠) */
+export type Offer = ({ kind: 'basic'; d: DragonUp; up: UpDef } | { kind: 'passive'; u: Upgrade }) & { g?: 'everyone' | 'strike' | 'shots' | 'pair' | 'ceiling'; lock?: boolean };
+
+/** 카드 보장 · 세 갈래 · 짝 패시브(기획 진화상자 카드구조 4·5절, 새로고침 · 진화 상자 확정 2-2절) [임시] */
+export const CARD_RULES2 = {
+  /** 레벨 5까지 메인 "강화 기본기", 레벨 4까지 메인 "다중 발사" 한 번은 제시 */
+  strikeBy: 5, shotsBy: 4,
+  /** 강화 최대인데 짝 패시브가 없으면 레벨업 2번 안에 제시, 짝 패시브 가중치 ×4 */
+  pairWithin: 2, pairBoost: 4,
+  /** 같은 드래곤 카드가 4번 연속 없으면 다음엔 1장 */
+  ceiling: 4,
+  /** 이미 2장 이상 고른 갈래 카드 가중치 ×1.5 */
+  branchAt: 2, branchBoost: 1.5,
+  /** 진화 준비 짝 패시브 Lv.1로 완화하는 마지막 단계 */
+  easyUntil: 5,
+};
+
+/** 세 갈래: 1 관통·도탄(청록) · 2 상태이상(주황) · 3 연사·멀티샷(보라), 없으면 공용 */
+export const BRANCH: Partial<Record<UpId, 1 | 2 | 3>> = {
+  pierce: 1, split: 1, range: 1,
+  'red-burn': 2, 'red-blast': 2, 'yellow-chain': 2, 'yellow-shock': 2, 'bahamut-focus': 2, boom: 2,
+  shots: 3, interval: 3, strike: 3,
+};
+export const BRANCH_ART: Record<1 | 2 | 3, string> = { 1: 'ch2-branch-pierce', 2: 'ch2-branch-status', 3: 'ch2-branch-volley' };
+
+/** 진화 짝 표(1안 5종): 강화 need + 짝 패시브 → 진화. shapes = 그 모양만(대지 진동은 브레스형) */
+export interface EvoPair { id: string; name: string; up: UpId; need: number; passive: string; shapes?: Shape[] }
+export const EVO_PAIRS: EvoPair[] = [
+  { id: 'starlance', name: '꿰뚫는 별창', up: 'pierce', need: 3, passive: 'reach' },
+  { id: 'frenzy', name: '폭주 심장', up: 'interval', need: 4, passive: 'eye' },
+  { id: 'shardstorm', name: '파편 폭풍', up: 'split', need: 3, passive: 'greed' },
+  { id: 'quake', name: '대지 진동', up: 'range', need: 3, passive: 'scale', shapes: ['melee'] },
+  { id: 'slayer', name: '용살자', up: 'damage', need: 3, passive: 'wings' },
+];
+
+/** 가중치 뽑기 */
+function wpick(w: number[], rnd: () => number): number {
+  const tot = w.reduce((a, b) => a + b, 0);
+  let r = rnd() * tot;
+  for (let i = 0; i < w.length; i++) if ((r -= w[i]) < 0) return i;
+  return w.length - 1;
+}
 
 const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
 
@@ -146,7 +187,7 @@ export class LevelUps {
   readonly reroll = new RerollCounter();
   private rerollBusy = false;
   /** 새로고침 기록(로그) */
-  readonly rerollLog: { lv: number; before: string[]; after: string[] }[] = [];
+  readonly rerollLog: { lv: number; before: string[]; after: string[]; picked?: 'new' | 'kept' }[] = [];
 
   constructor(private s: Any, list: { id: DragonId; ba: BasicAttack }[]) {
     this.ds = list.map(({ id, ba }) => {
@@ -249,53 +290,198 @@ export class LevelUps {
     b.traits = traits;
   }
 
-  /** 레벨업 → 카드 3장 */
-  roll(): Offer[] {
+  // ───────── 카드 뽑기: 보장 · 세 갈래 · 짝 패시브(기획 진화상자 카드구조 4·5절, 새로고침 확정 1절) ─────────
+  /** 보장 제시 기록: 새로고침 전 화면도 "제시됨"으로 셈 */
+  private readonly shownG = new Set<'strike' | 'shots'>();
+  private readonly lastShown = new Map<DragonId, number>();
+  private readonly pairDue = new Map<string, number>();
+  /** 진화한 드래곤 → 진화 id(진화 상자, defense.ts가 채움) */
+  readonly evolved = new Map<DragonId, string>();
+
+  private get stage(): number {
+    return this.s.defense?.opts?.stage ?? 1;
+  }
+
+  passiveLv(id: string): number {
+    return this.s.upgradeLevels.get(id) ?? 0;
+  }
+
+  /** 진화 준비에 필요한 짝 패시브 레벨(2-1~2-5 쉬움 완화 1, 그 뒤 2) */
+  pairNeed(): number {
+    return this.stage <= CARD_RULES2.easyUntil ? 1 : 2;
+  }
+
+  private evoFits(d: DragonUp, e: EvoPair): boolean {
+    return !e.shapes || e.shapes.includes(d.shape);
+  }
+
+  private upNeed(e: EvoPair): number {
+    return Math.min(e.need, UPS.find((u) => u.id === e.up)!.max);
+  }
+
+  /** 강화는 최대인데 짝 패시브가 모자란 진화 */
+  pairWants(): { d: DragonUp; e: EvoPair }[] {
+    const out: { d: DragonUp; e: EvoPair }[] = [];
+    for (const d of this.ds) {
+      if (this.evolved.has(d.id)) continue;
+      for (const e of EVO_PAIRS) if (this.evoFits(d, e) && (d.n[e.up] ?? 0) >= this.upNeed(e) && this.passiveLv(e.passive) < this.pairNeed()) out.push({ d, e });
+    }
+    return out;
+  }
+
+  /** 진화 준비된 진화(강화 최대 + 짝 패시브) */
+  evoReady(d: DragonUp): EvoPair[] {
+    if (this.evolved.has(d.id)) return [];
+    return EVO_PAIRS.filter((e) => this.evoFits(d, e) && (d.n[e.up] ?? 0) >= this.upNeed(e) && this.passiveLv(e.passive) >= this.pairNeed());
+  }
+
+  private passives(): Upgrade[] {
+    return UPGRADES.filter((u) => u.kind === 'passive' && !LEVEL_RULES.noPassives.includes(u.id) && this.passiveLv(u.id) < u.maxLevel);
+  }
+
+  /** 갈래별로 고른 장수 */
+  branchCount(): Record<number, number> {
+    const c: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
+    for (const d of this.ds) for (const [id, n] of Object.entries(d.n)) {
+      const br = BRANCH[id as UpId];
+      if (br) c[br] += n ?? 0;
+    }
+    return c;
+  }
+
+  private pickBasic(d: DragonUp, ex: Set<string>, taken: Set<string>, rnd: () => number): Offer | null {
+    const ops = this.options(d).filter((u) => !ex.has(`${d.id}:${u.id}`) && !taken.has(`${d.id}:${u.id}`));
+    if (!ops.length) return null;
+    const bc = this.branchCount();
+    const w = ops.map((u) => (BRANCH[u.id] && bc[BRANCH[u.id]!] >= CARD_RULES2.branchAt ? CARD_RULES2.branchBoost : 1));
+    return { kind: 'basic', d, up: ops[wpick(w, rnd)] };
+  }
+
+  private pickPassive(ex: Set<string>, taken: Set<string>, rnd: () => number, only?: string[]): Offer | null {
+    const pair = new Set(this.pairWants().map((x) => x.e.passive));
+    const ps = this.passives().filter((u) => !ex.has(`passive:${u.id}`) && !taken.has(`passive:${u.id}`) && (!only || only.includes(u.id)));
+    if (!ps.length) return null;
+    const w = ps.map((u) => (pair.has(u.id) ? CARD_RULES2.pairBoost : 1));
+    return { kind: 'passive', u: ps[wpick(w, rnd)] };
+  }
+
+  /** 보장 칸을 같은 종류 안의 다른 카드로(새로고침 1-3-2). 없으면 null → 고정 */
+  private altFor(o: Offer, ex: Set<string>, taken: Set<string>, rnd: () => number): Offer | null {
+    if (o.g === 'everyone' || o.g === 'ceiling') return o.kind === 'basic' ? this.pickBasic(o.d, ex, taken, rnd) : null;
+    if (o.g === 'pair') return this.pickPassive(ex, taken, rnd, this.pairWants().map((x) => x.e.passive));
+    return null;
+  }
+
+  /** 뽑기를 쓰지 않고 다른 후보가 있는지(자물쇠 표시) */
+  private hasAlt(o: Offer, all: Offer[]): boolean {
+    const used = new Set(all.map(label));
+    if (o.g === 'everyone' || o.g === 'ceiling') return o.kind === 'basic' && this.options(o.d).some((u) => !used.has(`${o.d.id}:${u.id}`));
+    if (o.g === 'pair') return this.pairWants().some((x) => !used.has(`passive:${x.e.passive}`) && this.passives().some((u) => u.id === x.e.passive));
+    return false;
+  }
+
+  /**
+   * 레벨업 → 카드 3장. ex = 새로고침으로 뺄 카드(드래곤 + 강화 묶음), gSlots = 새로고침 전 보장 칸(같은 종류로 다시, 없으면 고정)
+   * 보장 순서: 세 마리 한 번씩(처음 3번) → 강화 기본기(Lv.5까지) → 다중 발사(Lv.4까지) → 진화 짝(2번 안) → 천장(4번 연속 없음)
+   */
+  roll(ex: Set<string> = new Set(), gSlots?: Offer[]): Offer[] {
     const rnd = () => this.s.rng.frac() as number;
     const W = LEVEL_RULES.weights;
-    this.offers++;
-    const passives = UPGRADES.filter((u) => u.kind === 'passive' && !LEVEL_RULES.noPassives.includes(u.id) && (this.s.upgradeLevels.get(u.id) ?? 0) < u.maxLevel);
+    const R = CARD_RULES2;
+    if (!gSlots) this.offers++;
     const out: Offer[] = [];
-    const usedD = new Set<DragonId>();
-    const usedUp = new Set<string>();
-    const basicFor = (d: DragonUp): Offer | null => {
-      const ops = this.options(d).filter((u) => !usedUp.has(d.id + u.id));
-      if (!ops.length) return null;
-      const up = ops[Math.floor(rnd() * ops.length)];
-      usedUp.add(d.id + up.id);
-      return { kind: 'basic', d, up };
+    const taken = new Set<string>();
+    const has = (d: DragonUp) => out.some((o) => o.kind === 'basic' && o.d === d);
+    const push = (o: Offer | null, g?: Offer['g']): boolean => {
+      if (!o || out.length >= 3 || taken.has(label(o))) return false;
+      if (g) o.g = g;
+      out.push(o);
+      taken.add(label(o));
+      return true;
     };
-    // 처음 3번 안에 아직 안 나온 드래곤은 꼭 한 장씩
-    if (this.offers <= LEVEL_RULES.everyoneWithin) {
-      for (const d of this.ds) {
-        if (this.seen.has(d.id) || out.length >= 3) continue;
-        const o = basicFor(d);
-        if (o) {
-          out.push(o);
-          usedD.add(d.id);
+    // 진화 짝 기한: 새로 생긴 짝은 지금부터 레벨업 2번 안
+    const wants = this.pairWants();
+    for (const p of [...this.pairDue.keys()]) if (!wants.some((x) => x.e.passive === p)) this.pairDue.delete(p);
+    for (const x of wants) if (!this.pairDue.has(x.e.passive)) this.pairDue.set(x.e.passive, this.offers - (gSlots ? 0 : 1) + R.pairWithin);
+    if (gSlots) {
+      for (const b of gSlots) {
+        const alt = this.altFor(b, ex, taken, rnd);
+        if (!push(alt, b.g)) push({ ...b, lock: true } as Offer, b.g);
+      }
+    } else {
+      const main = this.ds[0];
+      if (this.offers <= LEVEL_RULES.everyoneWithin) for (const d of this.ds) if (!this.seen.has(d.id) && !has(d)) push(this.pickBasic(d, ex, taken, rnd), 'everyone');
+      const mainUp = (id: UpId): Offer | null => {
+        const up = this.options(main).find((u) => u.id === id);
+        return up && !taken.has(`${main.id}:${id}`) ? { kind: 'basic', d: main, up } : null;
+      };
+      if (this.reached >= R.strikeBy && !this.shownG.has('strike')) push(mainUp('strike'), 'strike');
+      if (this.reached >= R.shotsBy && !this.shownG.has('shots')) push(mainUp('shots'), 'shots');
+      const due = wants.filter((x) => (this.pairDue.get(x.e.passive) ?? Infinity) <= this.offers).map((x) => x.e.passive);
+      if (due.length) push(this.pickPassive(ex, taken, rnd, due), 'pair');
+      for (const d of this.ds) if (!has(d) && this.offers - (this.lastShown.get(d.id) ?? 0) > R.ceiling) push(this.pickBasic(d, ex, taken, rnd), 'ceiling');
+    }
+    // 나머지: 종류 비중 75 · 25, 되도록 이번 화면에 없는 드래곤부터. 후보가 모자라면 뺐던 카드에서
+    for (const exNow of [ex, new Set<string>()]) {
+      let guard = 0;
+      while (out.length < 3 && guard++ < 30) {
+        const passOk = this.passives().some((u) => !exNow.has(`passive:${u.id}`) && !taken.has(`passive:${u.id}`));
+        const tot = W.basic + (passOk ? W.passive : 0);
+        if (rnd() * tot < W.basic) {
+          const pool = this.ds.filter((d) => !has(d) && this.options(d).some((u) => !exNow.has(`${d.id}:${u.id}`) && !taken.has(`${d.id}:${u.id}`)));
+          const any = this.ds.filter((d) => this.options(d).some((u) => !exNow.has(`${d.id}:${u.id}`) && !taken.has(`${d.id}:${u.id}`)));
+          const list = pool.length ? pool : any;
+          if (list.length && push(this.pickBasic(list[Math.floor(rnd() * list.length)], exNow, taken, rnd))) continue;
         }
+        if (passOk) push(this.pickPassive(exNow, taken, rnd));
+        else if (!this.ds.some((d) => this.options(d).some((u) => !exNow.has(`${d.id}:${u.id}`) && !taken.has(`${d.id}:${u.id}`)))) break;
       }
     }
-    let guard = 0;
-    while (out.length < 3 && guard++ < 30) {
-      const tot = W.basic + (passives.length ? W.passive : 0);
-      const pickBasic = rnd() * tot < W.basic;
-      if (pickBasic) {
-        // 되도록 세 마리에게 한 장씩: 이번 카드에 아직 없는 드래곤부터
-        const pool = this.ds.filter((d) => !usedD.has(d.id) && this.options(d).length);
-        const d = pool.length ? pool[Math.floor(rnd() * pool.length)] : this.ds[Math.floor(rnd() * this.ds.length)];
-        const o = basicFor(d);
-        if (o) {
-          out.push(o);
-          usedD.add(d.id);
-          continue;
-        }
-      }
-      const ps = passives.filter((u) => !out.some((o) => o.kind === 'passive' && o.u === u));
-      if (ps.length) out.push({ kind: 'passive', u: ps[Math.floor(rnd() * ps.length)] });
-    }
-    for (const o of out) if (o.kind === 'basic') this.seen.add(o.d.id);
+    // 자물쇠: 같은 종류에 다른 후보가 없는 보장 카드
+    for (const o of out) if (o.g && !o.lock && !this.hasAlt(o, out)) o.lock = true;
+    this.present(out);
     return out;
+  }
+
+  /** 화면에 나옴: 본 드래곤 · 보장 제시 · 천장 · 짝 기한(고를 때까지 다시 2번 안) */
+  private present(out: Offer[]): void {
+    const main = this.ds[0];
+    for (const o of out) {
+      if (o.kind === 'basic') {
+        this.seen.add(o.d.id);
+        this.lastShown.set(o.d.id, this.offers);
+        if (o.d === main && (o.up.id === 'strike' || o.up.id === 'shots')) this.shownG.add(o.up.id);
+      } else if (this.pairDue.has(o.u.id)) this.pairDue.set(o.u.id, this.offers + CARD_RULES2.pairWithin);
+    }
+  }
+
+  /** 추천 1장(화면배치안 3절): ① 진화 준비를 채움 ② 3장째 에픽 ③ 2장 이상 고른 갈래 ④ 가운데 드래곤. 없으면 -1 */
+  recommend(out: Offer[]): number {
+    const need = this.pairNeed();
+    const seg = this.s.defense?.ctl?.seg as number[] | undefined;
+    const center = this.ds[seg ? Math.max(0, seg.indexOf(1)) : 0];
+    const bc = this.branchCount();
+    const score = (o: Offer): number => {
+      if (o.kind === 'passive') {
+        return this.pairWants().some((x) => x.e.passive === o.u.id && this.passiveLv(o.u.id) + 1 >= need) ? 4 : 0;
+      }
+      const next = (o.d.n[o.up.id] ?? 0) + 1;
+      if (!this.evolved.has(o.d.id) && EVO_PAIRS.some((e) => e.up === o.up.id && this.evoFits(o.d, e) && next === this.upNeed(e) && this.passiveLv(e.passive) >= need)) return 4;
+      if (next === 3 && o.up.max >= 3) return 3;
+      const br = BRANCH[o.up.id];
+      if (br && bc[br] >= CARD_RULES2.branchAt) return 2;
+      return o.d === center ? 1 : 0;
+    };
+    let best = -1;
+    let bv = 0;
+    out.forEach((o, i) => {
+      const v = score(o);
+      if (v > bv) {
+        bv = v;
+        best = i;
+      }
+    });
+    return best;
   }
 
   // ───────── 화면 ─────────
@@ -304,6 +490,7 @@ export class LevelUps {
     this.reached = reached;
     this.current = this.roll();
     this.reroll.newScreen();
+    this.screenLog = { lv: reached, used: false };
     s.mode = 'choose';
     s.physics.pause();
     s.time.paused = true;
@@ -312,17 +499,10 @@ export class LevelUps {
     this.draw();
   }
 
-  /** roll을 다시 굴려도 화면 수·이미 본 드래곤이 늘지 않게(새로고침 후보 비교용) */
-  private rollPure(): Offer[] {
-    const offers = this.offers;
-    const seen = new Set(this.seen);
-    const r = this.roll();
-    this.offers = offers;
-    this.seen = seen;
-    return r;
-  }
+  private screenLog: { lv: number; used: boolean; before?: string[]; after?: string[] } | null = null;
+  private justRerolled = false;
 
-  /** 광고 보고 새로고침: 끝까지 본 경우(또는 생략권)에만 새 카드 3장 */
+  /** 광고 보고 새로고침: 끝까지 본 경우(또는 생략권)에만. 고정 카드는 그 자리, 보장 칸은 같은 종류로, 나머지는 방금 카드 빼고 */
   private doReroll(note: (t: string) => void): void {
     if (this.rerollBusy || !this.current || !this.reroll.canShow()) return;
     this.rerollBusy = true;
@@ -331,10 +511,18 @@ export class LevelUps {
       if (this.s.mode !== 'choose' || !this.current) return;
       if (r !== 'ok') return note(r === 'cancelled' ? '광고를 끝까지 봐야 새로고침돼요' : '지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 눌러 주세요');
       const before = this.current;
-      this.current = rerollFresh(() => this.rollPure(), before, label);
-      for (const o of this.current) if (o.kind === 'basic') this.seen.add(o.d.id);
+      const ex = new Set(before.filter((o) => !o.lock).map(label));
+      const keep = before.filter((o) => o.lock || o.g);
+      const next = this.roll(ex, keep);
+      // 고정 카드는 원래 자리에
+      const fixed = before.map((o) => (o.lock ? next.find((n) => label(n) === label(o)) : undefined));
+      const rest = next.filter((n) => !fixed.includes(n));
+      this.current = fixed.map((f) => f ?? rest.shift()!).filter(Boolean);
+      for (const n of rest) if (this.current.length < 3) this.current.push(n);
       this.reroll.used();
+      if (this.screenLog) Object.assign(this.screenLog, { used: true, before: before.map(label), after: this.current.map(label) });
       this.rerollLog.push({ lv: this.reached, before: before.map(label), after: this.current.map(label) });
+      this.justRerolled = true;
       this.layer.forEach((x) => x.destroy());
       this.layer = [];
       this.draw();
@@ -354,13 +542,27 @@ export class LevelUps {
     const H = s.scale.height;
     add(s.add.rectangle(360, H / 2, 720, H, 0x10131f, 0.7).setDepth(D));
     add(ribbon(s, 360, 300, 420, `레벨 업! Lv.${reached}`, COLOR.ember, 78).setDepth(D + 1));
-    // 광고 보고 새로고침(화면마다 1번, 광고 자리가 있는 빌드만)
-    if (this.reroll.canShow()) {
+    // 광고 보고 새로고침(화면마다 1번, 광고 자리가 있는 빌드만): 2팀 버튼 그림 + "새로고침 1/1", 쓰면 0/1 · 흐리게
+    if (rerollSupported()) {
       const free = rerollFree();
-      const msg = add(ktext(s, 360, 1222, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
-      add(kitButton(s, 360, 1160, 420, 76, free ? '새로고침' : '▶ 광고 보고 새로고침', () => this.doReroll((t) => msg.setText(t)), { kind: 'secondary', size: TYPE.body }).root.setDepth(D + 2));
-      rerollTrack('reroll_shown', { where: 'ch2-levelup' });
+      const can = this.reroll.canShow();
+      const msg = add(ktext(s, 360, 1250, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
+      const go = () => this.doReroll((t) => msg.setText(t));
+      const key = free ? 'ch2-reroll-skip' : 'ch2-reroll-ad';
+      if (s.textures.exists(key)) {
+        const img = add(s.add.image(360, 1140, key).setDisplaySize(118, 118).setDepth(D + 2).setAlpha(can ? 1 : 0.4));
+        if (can) img.setInteractive({ useHandCursor: true }).on('pointerdown', go);
+      } else {
+        const btn = add(kitButton(s, 360, 1140, 420, 76, free ? '새로고침' : '▶ 광고 보고 새로고침', go, { kind: 'secondary', size: TYPE.body }).root.setDepth(D + 2));
+        btn.setAlpha(can ? 1 : 0.4);
+        if (!can) btn.disableInteractive?.();
+      }
+      add(ktext(s, 360, 1216, `새로고침 ${this.reroll.left()}/${REROLL_RULES.perScreen}`, TYPE.caption, can ? COLOR.text : COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
+      if (can) rerollTrack('reroll_shown', { where: 'ch2-levelup' });
     }
+    const rec = this.recommend(offer);
+    const spark = this.justRerolled;
+    this.justRerolled = false;
     offer.forEach((o, i) => {
       const y = 500 + i * 214;
       const card = add(plate(s, 360, y, 640, 192, { r: 24, fill: o.kind === 'basic' ? 0x2b2442 : 0x1d3a42 }).setDepth(D + 1));
@@ -374,6 +576,10 @@ export class LevelUps {
         card.add(ktext(s, -20, -58, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, -16, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, 32, describe(o.up, o.d.shape, next), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
+        // 세 갈래 아이콘(오른쪽 위, 자물쇠 왼쪽)
+        const br = BRANCH[o.up.id];
+        const bk = br ? BRANCH_ART[br] : null;
+        if (bk && s.textures.exists(bk)) card.add(s.add.image(o.lock ? 220 : 270, -58, bk).setDisplaySize(40, 40));
       } else {
         const key = `passive-${o.u.id}`;
         if (s.textures.exists(key)) card.add(s.add.image(-240, 0, key).setDisplaySize(124, 124));
@@ -384,6 +590,29 @@ export class LevelUps {
         card.add(ktext(s, -140, -16, `${i + 1}. ${dp ? dp.name : o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, 32, dp ? dp.text : o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
       }
+      // 자물쇠(새로고침해도 남는 카드): 오른쪽 위 36px, 새로고침 직후 반짝임
+      if (o.lock && s.textures.exists('ch2-card-lock')) {
+        const lk = s.add.image(320 - 26, -96 + 26, 'ch2-card-lock').setDisplaySize(36, 36);
+        card.add(lk);
+        if (spark) {
+          const sx = lk.scaleX;
+          s.tweens.add({ targets: lk, scaleX: sx * 1.15, scaleY: sx * 1.15, duration: 150, yoyo: true });
+          if (s.textures.exists('ch2-evo-spark-1')) {
+            const sp = s.add.image(320 - 10, -96 + 10, 'ch2-evo-spark-1').setBlendMode(Phaser.BlendModes.ADD).setScale(0.4);
+            card.add(sp);
+            s.tweens.add({ targets: sp, scale: 1.1, angle: 45, duration: 150, onComplete: () => s.tweens.add({ targets: sp, scale: 0, alpha: 0, duration: 150, onComplete: () => sp.destroy() }) });
+          }
+        }
+      }
+      // 추천 리본(왼쪽 위, 초록 + 흰 "추천")
+      if (i === rec) {
+        if (s.textures.exists('ch2-ribbon-recommend')) {
+          const rb = s.add.image(-320 + 50, -96 + 12, 'ch2-ribbon-recommend');
+          rb.setScale(88 / rb.width);
+          card.add(rb);
+        }
+        card.add(ktext(s, -320 + 50, -96 + 10, '추천', 18, 0xffffff, true, true, { stroke: '#143c14', strokeThickness: 5 }).setOrigin(0.5));
+      }
       card.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.pick(i));
     });
   }
@@ -393,6 +622,9 @@ export class LevelUps {
     const o = this.current?.[i];
     if (!o || s.mode !== 'choose') return;
     this.log.push({ lv: this.reached, offer: this.current!.map(label), pick: label(o) });
+    // 새로고침 로그: 고른 카드가 새로고침 뒤에 새로 나온 카드였는지
+    const rl = this.rerollLog[this.rerollLog.length - 1];
+    if (this.screenLog?.used && rl && rl.lv === this.reached && rl.picked === undefined) rl.picked = rl.before.includes(label(o)) ? 'kept' : 'new';
     if (o.kind === 'basic') {
       o.d.n[o.up.id] = (o.d.n[o.up.id] ?? 0) + 1;
       this.apply(o.d);

@@ -30,6 +30,7 @@ export const SYN_ART: Record<string, string> = {
   'ch2-syn-beam': 'art/ch2/team/ch2-syn-beam.webp',
   'ch2-focus-mark': 'art/ch2/team/ch2-focus-mark.webp',
   'ch2-focus-arrow': 'art/ch2/team/ch2-focus-arrow.webp',
+  'ch2-hint-finger': 'art/ch2/team/ch2-hint-finger.webp',
 };
 
 export const SYN_RULES = {

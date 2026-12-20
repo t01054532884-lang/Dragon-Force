@@ -76,6 +76,10 @@ export class RerollCounter {
     this.run++;
     this.screen++;
   }
+  /** 이 화면에서 남은 횟수(화면 표시 "새로고침 1/1") */
+  left(): number {
+    return Math.max(0, REROLL_RULES.perScreen - this.screen);
+  }
 }
 
 export type RerollResult = 'ok' | 'cancelled' | 'unavailable';

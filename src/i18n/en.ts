@@ -1,6 +1,9 @@
 // 영어 사전(scripts/i18n_build.py가 만든다 — 손으로 고쳐도 됨). 한국어 원문 → 영어. {0},{1}… = 실행 중 들어가는 값
 /* eslint-disable */
 export const EN: Record<string, string> = {
+ // 챕터 2 새로고침 횟수·마지막 웨이브(2026-12-21, 1팀 임시 — 2팀 검수)
+ "새로고침 {0}/{1}": "Refresh {0}/{1}",
+ "마지막 웨이브! 몬스터가 광폭해요": "Final Wave! Monsters are enraged",
  // 챕터 2 원거리형·자폭형·상황 웨이브·역할 태그(2026-12-21, 1팀 임시 — 2팀 검수)
  "왼쪽에서 대군!": "Horde from the Left!",
  "오른쪽에서 대군!": "Horde from the Right!",

@@ -413,6 +413,9 @@ export class Defense implements DefenseMode, CardOwner {
     }
     // 2팀 챕터 2 그림(public/art/ch2): 카드 칸·아이콘·정보 창·조준 + 깊이감(배경·성벽·그림자)
     const ch2: Record<string, string> = { ...Object.fromEntries(ALL_CARD_ART.map((k) => [k, `art/ch2/${k}.webp`])), ...SCALE_FX_ART };
+    // 2팀 진화 상자·새로고침·추천 그림(docs/CH2_EVO_ART.md)
+    for (const k of ['ch2-card-lock', 'ch2-evo-spark-1', 'ch2-reroll-ad', 'ch2-reroll-skip', 'ch2-branch-pierce', 'ch2-branch-status', 'ch2-branch-volley']) ch2[k] = `art/ch2/evo/${k}.webp`;
+    ch2['ch2-ribbon-recommend'] = 'art/ch2/ui/ch2-ribbon-recommend.webp';
     preloadSfx(scene, SCALE_FX_SFX);
     if (this.depthOn) Object.assign(ch2, DEPTH_ART);
     if (this.art3dOn) Object.assign(ch2, ART3D);
@@ -715,6 +718,16 @@ export class Defense implements DefenseMode, CardOwner {
     s.heartIcon?.setVisible(false);
     // 웨이브 글자는 위쪽 가운데 시간 알약 자리(원래 시간 글자는 숨김)
     this.ui.wave = ktext(s, 360, 104, '', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
+    // 화면배치안 1: 웨이브 글자 위에 단계 이름(작게)
+    if (this.opts.stage) {
+      const st = STAGES.find((x) => x.id === this.plan.sceneStage);
+      const a = ktext(s, 0, 74, this.plan.label, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5).setScrollFactor(0).setDepth(D + 2);
+      const b = ktext(s, 0, 74, st?.name ?? '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5).setScrollFactor(0).setDepth(D + 2);
+      const w = a.width + 10 + b.width;
+      a.x = 360 - w / 2;
+      b.x = a.x + a.width + 10;
+      this.ui.stage = [a, b];
+    }
     // 전술 카드 칸 4개 + 대기 칸(요청서 3-4·3-4-1)
     this.cards = new CardBar(this);
     this.drawUi();
@@ -829,7 +842,11 @@ export class Defense implements DefenseMode, CardOwner {
     }
     // 타격감 2단계: 보스·중간 보스·엘리트·대규모 웨이브는 경고 띠(줄무늬 그림), 나머지는 웨이브 글자
     const big = this.bigWave(i);
-    if (big) this.fx2?.warnBand(big.msg, big.boss);
+    // 화면배치안 3: 마지막 웨이브는 빨간 띠 "마지막 웨이브! 몬스터가 광폭해요" + 화면 가장자리 붉은 맥박(몹 강화는 측정 뒤)
+    if (i === this.lastWave && this.opts.stage) {
+      this.fx2?.warnBand('마지막 웨이브! 몬스터가 광폭해요', true);
+      this.edgePulse();
+    } else if (big) this.fx2?.warnBand(big.msg, big.boss);
     else if (i > 0 && !w.groups.some((g) => g.burst)) s.banner(`${i + 1}웨이브`, '#ffd54f');
     else if (i === 0) s.banner('1웨이브', '#ffd54f');
     this.awakenAt(i);
@@ -1290,6 +1307,28 @@ export class Defense implements DefenseMode, CardOwner {
       if (final) this.finalBoss = e;
     }
     this.spawned++;
+  }
+
+  /** 화면 가장자리 붉은 맥박(약하게, 3번) */
+  private edgePulse(): void {
+    const s = this.s;
+    const key = 'ch2-edge-red';
+    if (!s.textures.exists(key)) {
+      const c = s.textures.createCanvas(key, 180, 320);
+      if (c) {
+        const ctx = c.getContext();
+        const g = ctx.createRadialGradient(90, 160, 60, 90, 160, 190);
+        g.addColorStop(0, 'rgba(255,0,0,0)');
+        g.addColorStop(0.6, 'rgba(255,30,30,0.15)');
+        g.addColorStop(1, 'rgba(255,30,30,0.85)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 180, 320);
+        c.refresh();
+      }
+    }
+    const H = s.scale.height;
+    const o = s.add.image(360, H / 2, key).setDisplaySize(720, H).setScrollFactor(0).setDepth(43).setAlpha(0);
+    s.tweens.add({ targets: o, alpha: 0.55, duration: 450, yoyo: true, repeat: 2, ease: 'Sine.InOut', onComplete: () => o.destroy() });
   }
 
   private rushWarn(x: number): void {
