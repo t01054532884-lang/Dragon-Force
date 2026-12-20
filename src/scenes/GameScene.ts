@@ -316,12 +316,12 @@ export class GameScene extends Phaser.Scene {
   private free = false;
   /** 결과 화면에서 입장은 한 번만(재도전·다음 단계 두 번 눌림·R 키 겹침으로 행동력이 두 번 빠지지 않게) */
   private entryGate = createEntryGate();
-  /** 챕터 2 디펜스 시험 맵(개발 전용, src/dev/defense.ts). 출시 빌드에서는 늘 null */
+  /** 챕터 2 디펜스(src/dev/defense.ts). 출시 빌드도 로비 챕터 2 → 출전 편대로 들어옴 */
   defense: DefenseMode | null = null;
 
   init(data: { stageId?: number; seed?: number; dragonId?: DragonId; difficulty?: Difficulty; anyDragon?: boolean; free?: boolean; defense?: DefenseMode }): void {
     this.forcedDragon = data?.dragonId;
-    this.defense = import.meta.env.DEV || import.meta.env.VITE_DEFENSE === '1' ? (data?.defense ?? null) : null;
+    this.defense = data?.defense ?? null; // 12/21 챕터 2 출시 범위: 로비 → 출전 편대 → 전투로 출시 빌드에도 들어옴
     this.anyDragon = (import.meta.env.DEV || import.meta.env.VITE_PERF === '1' || !!this.defense) && !!data?.anyDragon; // 측정 빌드(VITE_PERF)도 — 출시 빌드는 상수 false
     this.free = !!data?.free;
     this.entryGate = createEntryGate();

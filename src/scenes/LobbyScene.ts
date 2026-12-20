@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { STAGES } from '../data/stages';
+import { CH2_STAGE_COUNT, ch2Stage } from '../data/chapter2';
+import { CH2_UNLOCK, ch2LockText, ch2MaxOpen, ch2StageOpen, ch2Unlocked, grantCh2Unlock } from '../systems/chapter2Unlock';
 import { DRAGONS, ELEMENT_LABEL, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_RELEASED, DIFFICULTY_UNLOCK_AT, maxStage, regionOf, STAGE_COUNT, type Difficulty } from '../data/economy';
 import { cpVerdict, recommendedCp } from '../data/power';
@@ -76,6 +78,9 @@ const LV_PROMO = [5, 10, 15, 20, 25, 30];
 export class LobbyScene extends Phaser.Scene {
   /** 0 = 앱을 막 켬 → 가장 최근에 열린(가장 높은) 단계로 시작(제작자 피드백 2026-11-25: 껐다 켜면 1단계로 돌아가 있었음) */
   private stageId = 0;
+  /** 챕터 2 단계 선택 중(로비 단계 판을 2-n으로) · 고른 2-n */
+  private ch2 = false;
+  private ch2Stage = 0;
   /** 로비 튜토리얼 중(쉬움 1단계 클리어·건너뛰기 전) — src/data/tutorial.ts lobbyTutorialDue */
   private lobbyTut = false;
   /** 개발용(?dev=1)으로 잠긴 난이도를 고른 경우(저장하지 않는 시험 플레이) */
@@ -274,7 +279,17 @@ export class LobbyScene extends Phaser.Scene {
       const real = released && p.difficulty[k].unlocked.length > 0;
       return released ? `${DIFFICULTY_LABEL[k]}${real ? '' : ' 잠김'}` : `${DIFFICULTY_LABEL[k]} · 출시 예정`;
     });
-    if (shownDiffs.length > 1) tabs(this, 914, labels, shownDiffs.indexOf(curDiff), (i) => {
+    // 챕터 1·2 전환(12/21 제작자: 드래곤 3마리 + 쉬움 20 클리어로 열림). 챕터 2를 고르면 난이도 탭 대신 2-n 단계 판
+    const ch2Open = !this.lobbyTut && ch2Unlocked(p);
+    if (!ch2Open) this.ch2 = false;
+    if (!this.lobbyTut) tabs(this, this.ch2 || shownDiffs.length <= 1 ? 914 : 852, ['챕터 1', ch2Open ? '챕터 2' : '챕터 2 잠김'], this.ch2 ? 1 : 0, (i) => {
+      if (i === 1 && !ch2Open) return void this.lockedBanner(ch2LockText(p));
+      if ((i === 1) === this.ch2) return;
+      this.ch2 = i === 1;
+      this.scene.restart();
+    });
+    if (this.ch2 && (this.ch2Stage < 1 || !ch2StageOpen(p, this.ch2Stage))) this.ch2Stage = ch2MaxOpen(p);
+    if (shownDiffs.length > 1 && !this.ch2) tabs(this, 914, labels, shownDiffs.indexOf(curDiff), (i) => {
       const k = shownDiffs[i];
       const real = DIFFICULTY_RELEASED[k] && p.difficulty[k].unlocked.length > 0;
       if (real) {
@@ -304,6 +319,12 @@ export class LobbyScene extends Phaser.Scene {
       // → 화살표 그림 위에 넓은 투명 영역을 따로 깔아 누른다
       const hit = this.add.zone(344 + dir * 306, 994, 84, 94); // 그림 가운데(왼쪽 38 · 오른쪽 650)
       hit.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        if (this.ch2) {
+          const n2 = this.ch2Stage + dir;
+          if (n2 < 1 || n2 > CH2_STAGE_COUNT) return;
+          this.ch2Stage = n2;
+          return void this.scene.restart();
+        }
         const nx = this.stageId + dir;
         if (nx < 1 || nx > maxStage(curDiff)) return;
         this.stageId = nx;
@@ -334,10 +355,19 @@ export class LobbyScene extends Phaser.Scene {
     void bestTxt;
     prev.setAlpha(this.stageId > 1 ? 1 : 0.3);
     next.setAlpha(this.stageId < maxStage(curDiff) ? 1 : 0.3);
+    const ch2Go = this.ch2 && ch2StageOpen(p, this.ch2Stage);
+    if (this.ch2) {
+      const st2 = STAGES.find((x) => x.id === 20 + this.ch2Stage);
+      stageText.setText(`2-${this.ch2Stage} — ${st2?.name ?? ''}`);
+      cpLine.setText(ch2Go ? `권장 편대 전투력 ${shownPower(ch2Stage(this.ch2Stage).recCp)}` : `2-${this.ch2Stage - 1}을 깨면 열려요`).setColor('#ffffff');
+      prev.setAlpha(this.ch2Stage > 1 ? 1 : 0.3);
+      next.setAlpha(this.ch2Stage < CH2_STAGE_COUNT ? 1 : 0.3);
+    }
 
     // ── 전투 시작(행동력 5, 부족하면 안내)
-    const canGo = !!s && isOpen;
+    const canGo = this.ch2 ? ch2Go : !!s && isOpen;
     const go = () => {
+      if (this.ch2) return void (ch2Go ? this.scene.start('formation', { stage: this.ch2Stage }) : this.lockedBanner(`2-${this.ch2Stage - 1}을 깨면 열려요`));
       // 로비 튜토리얼: 행동력 없이 쉬움 1단계로(첫 이용자가 행동력 때문에 막히지 않게). 재도전·다음 단계는 평소처럼 행동력을 씀
       if (this.lobbyTut) return void this.scene.start('game', { stageId: 1, difficulty: 'easy' });
       if (canGo) enterBattle(this, { stageId: this.stageId, difficulty: curDiff }, { free: !!this.devDiff });
@@ -356,8 +386,8 @@ export class LobbyScene extends Phaser.Scene {
     }
     // 1.0.9 던전 칸(기획서 v0.3 2-1): 전투 시작 (275,1088) 350×80 · 던전 (532,1088) 140×80. 로비 튜토리얼 중에는 예전 배치
     const withDungeon = !this.lobbyTut;
-    const startBtn: KitButton = button(this, withDungeon ? 275 : 360, 1088, withDungeon ? 350 : 420, 80, this.lobbyTut ? '게임 시작' : !s ? '준비 중' : !isOpen ? '잠김' : '전투 시작', go, {
-      kind: 'cta', size: withDungeon ? 34 : 36, icon: canGo || this.lobbyTut ? 'ic-swords' : undefined, sub: this.lobbyTut ? '쉬움 1단계 · 행동력 0' : canGo ? `${DIFFICULTY_LABEL[curDiff]} · 행동력 ${this.devDiff ? 0 : STAMINA.entryCost}` : undefined,
+    const startBtn: KitButton = button(this, withDungeon ? 275 : 360, 1088, withDungeon ? 350 : 420, 80, this.lobbyTut ? '게임 시작' : this.ch2 ? (ch2Go ? '출전 편대' : '잠김') : !s ? '준비 중' : !isOpen ? '잠김' : '전투 시작', go, {
+      kind: 'cta', size: withDungeon ? 34 : 36, icon: canGo || this.lobbyTut ? 'ic-swords' : undefined, sub: this.lobbyTut ? '쉬움 1단계 · 행동력 0' : this.ch2 ? (ch2Go ? `챕터 2  2-${this.ch2Stage}` : undefined) : canGo ? `${DIFFICULTY_LABEL[curDiff]} · 행동력 ${this.devDiff ? 0 : STAMINA.entryCost}` : undefined,
     });
     startBtn.setEnabled(canGo);
     if (canGo) this.tweens.add({ targets: startBtn.root, scale: 1.03, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.InOut' });
@@ -379,6 +409,7 @@ export class LobbyScene extends Phaser.Scene {
       const day = kstDay(gameNow());
       runLobbyPopups([
         ['unlock', (t) => this.maybeUnlockPopup(t)],
+        ['ch2', (t) => this.maybeCh2Popup(t)],
         ['bigNum', (t) => this.maybeBigNumNotice(t)], // 1.1.3 숫자 ×10 안내(해금 다음, 권유보다 앞)
         ['runeGift', (t) => this.maybeRuneGiftPopup(t)],
         ['dungeon', (t) => this.maybeDungeonPopup(t)],
@@ -542,6 +573,27 @@ export class LobbyScene extends Phaser.Scene {
    * 10·20단계 클리어 축하(2026-11-26 제작자): 쉬움·어려움 10·20단계를 처음 깨서 룬 상자 10회권이 선물함에 들어갔으면 한 번.
    * 여러 개가 한꺼번이면(소급 지급) 한 창에 모아서. "선물함 가기"는 선물함으로.
    */
+  /** 챕터 2 열림(12/21 제작자): 조건을 막 만족하면 개봉권 10장을 선물함에 넣고 배너 한 번(기존 이용자도 한 번만) */
+  private maybeCh2Popup(then: () => void): void {
+    if (DEMO) return then();
+    const r = grantCh2Unlock(Progress.load(), gameNow());
+    if (!r.added) return then();
+    Progress.save(r.progress);
+    playSfx(this, 'sfx-reward-rare');
+    const m = modal(this, 660, 640, '챕터 2 열림!', { closeOnBackdrop: true, ribbonColor: 0xd84315, depth: 900 });
+    if (this.textures.exists('ui-ticket')) {
+      const im = this.add.image(0, -110, 'ui-ticket').setDisplaySize(150, 150);
+      m.body(im);
+      this.tweens.add({ targets: im, scale: im.scale * 1.08, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+    m.body(text(this, 0, 20, '새 전장이 열렸어요!', TYPE.title, COLOR.gold, true, true).setOrigin(0.5));
+    m.body(text(this, 0, 90, `세 드래곤으로 성벽을 지켜요
+선물함에 무료 드래곤 개봉권 ${CH2_UNLOCK.tickets}장을 넣어드렸어요!`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(6));
+    m.body(button(this, -140, 210, 240, 72, '선물함 가기', () => { m.close(); this.scene.start('gifts'); }, { kind: 'secondary', size: TYPE.caption }).root);
+    m.body(button(this, 140, 210, 240, 72, '챕터 2로', () => { m.close(); this.ch2 = true; this.scene.restart(); }, { kind: 'growth', size: TYPE.caption }).root);
+    m.box.once('destroy', then);
+  }
+
   private maybeRuneGiftPopup(then: () => void): void {
     if (DEMO) return then();
     const p = Progress.load();

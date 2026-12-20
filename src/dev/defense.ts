@@ -1,6 +1,6 @@
 /**
  * 챕터 2 디펜스 시험 맵(개발 1팀, 2026-12-18 · 기획팀 요청서 docs/plan/기획팀_챕터2_디펜스_시험맵_개발1팀요청서.md).
- * ?dev=1&defense=1 에서만 열림. main.ts가 import.meta.env.DEV || VITE_DEFENSE=1 일 때만 이 파일을 불러와 출시 빌드 묶음에는 없음.
+ * 시험 도구(고르기 장면·봇)는 ?dev=1&defense=1 에서만(installDefense). 12/21부터 출시 빌드도 registerChapter2로 로비 챕터 2 → 출전 편대 → 전투 연결.
  * 기존 전투 장면(GameScene)을 그대로 쓰고, defenseHook.ts의 DefenseMode로 몇 군데만 바꾼다:
  *   웨이브(StageDirector 대신) · 적 목표(바로 아래) · 메인 가로 이동 · 드래곤 무적 · 처치 즉시 경험치 · 결과 화면.
  * 스태미나·보상·저장 없음(정산 showResult를 부르지 않음).
@@ -40,11 +40,12 @@ import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
-import { CH2_RULES, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_RULES, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
+import { recordCh2Clear } from '../systems/chapter2Unlock';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -1922,6 +1923,8 @@ export class Defense implements DefenseMode, CardOwner {
     s.mode = 'result';
     s.physics.pause();
     this.opts.onEnd?.(r);
+    // 챕터 2 진행 기록(봇·측정 판은 저장 안 함): 깬 단계 → 다음 단계 열림
+    if (clear && this.opts.stage && !this.opts.bot && this.opts.cp === undefined && this.opts.powerK === undefined) recordCh2Clear(this.opts.stage);
     this.showResult(r);
   }
 
@@ -1968,9 +1971,16 @@ export class Defense implements DefenseMode, CardOwner {
       add(ktext(s, 160, y - 28, `${DRAGONS[d.id].name}${i === 0 ? ' (메인)' : ''}`, TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
     });
     add(ktext(s, 360, top + 470, `화염 폭격 피해 ${shownValue(r.bombDmg).toLocaleString()}  새는 적 ${r.leaked}  카드 ${Object.values(r.cards.used).reduce((a, b) => a + b, 0)}장 사용`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
-    const again = kbutton(s, 220, top + 580, 240, 84, '다시', () => startDefense(s.game, this.opts.ids));
-    const pick = kbutton(s, 500, top + 580, 240, 84, '드래곤 고르기', () => s.scene.start('defense-pick'));
-    for (const b of [again, pick]) b.root.setScrollFactor(0).setDepth(D + 1);
+    // 출시 흐름(12/21): 다시 = 같은 단계·같은 편대, 클리어하면 다음 단계(출전 편대), 나가기 = 로비. 시험(?dev=1 고르기 장면)은 드래곤 고르기
+    const st = this.opts.stage;
+    const dev = !!s.scene.manager.keys['defense-pick'] && !st;
+    const btns = [kbutton(s, 0, top + 580, 200, 84, '다시', () => startDefense(s.game, this.opts.ids, st ? { stage: st } : {}))];
+    if (dev) btns.push(kbutton(s, 0, top + 580, 220, 84, '드래곤 고르기', () => s.scene.start('defense-pick')));
+    else {
+      if (r.clear && st && st < CH2_STAGE_COUNT) btns.push(kbutton(s, 0, top + 580, 200, 84, '다음 단계', () => s.scene.start('formation', { stage: st + 1 })));
+      btns.push(kbutton(s, 0, top + 580, 200, 84, '나가기', () => s.scene.start('lobby')));
+    }
+    btns.forEach((b, i) => b.root.setX(360 + (i - (btns.length - 1) / 2) * 220).setScrollFactor(0).setDepth(D + 1));
   }
 
   /** 장면을 떠날 때: 이 판에만 읽은 그림(보조 드래곤·22~24단계 적) 내리기 */
@@ -2172,10 +2182,14 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
   });
 }
 
+/** 출시 빌드에도(main.ts): 출전 편대 화면 → 챕터 2 전투 연결. 2팀 편대 화면(d129f5e): ids = [주력, 왼쪽, 오른쪽] → startDefense ids[0] 메인 · 보조 SUB_X 0.2·0.8 순서 */
+export function registerChapter2(_game: Phaser.Game): void {
+  setFormationLaunch((g, ids, stage) => startDefense(g, ids, { stage }));
+}
+
 export function installDefense(game: Phaser.Game): void {
   game.scene.add('defense-pick', DefensePickScene, false);
-  // 2팀 출전 편대 화면(d129f5e): ids = [주력, 왼쪽, 오른쪽] → startDefense ids[0] 메인 · 보조 SUB_X 0.2·0.8 순서
-  setFormationLaunch((g, ids, stage) => startDefense(g, ids, { stage }));
+  registerChapter2(game);
   const w = window as Any;
   w.__defenseTune = DEF_TUNE;
   w.__mobRules = MOB_RULES;
