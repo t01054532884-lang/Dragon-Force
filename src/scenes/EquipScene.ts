@@ -19,6 +19,10 @@ import { PLATFORM } from '../platform';
 import { devMode } from '../ui/widgets';
 import { shownPower } from '../data/shown';
 import { itemGain } from '../systems/Loadout';
+import { preloadUi2, upgradeFx } from '../ui/upgradeFx';
+
+/** v2 P4: 부위별 첫 능력치 아이콘(드래곤 상세와 같은 그림) */
+const SLOT_STAT_ICON: Record<Slot, string> = { weapon: 'stat-attack', armor: 'stat-hp', necklace: 'stat-skill', ring: 'stat-crit' };
 
 const PAGE = 10; // 보유 목록 한 쪽(5 × 2)
 
@@ -50,6 +54,7 @@ export class EquipScene extends Phaser.Scene {
     // 스킨 미리 보기의 출격 드래곤 전투 그림(top-*는 메뉴에서 미리 읽지 않음, 1.0.5 메모리)
     const top = `top-${Progress.load().selectedDragonId}`;
     if (ART_FILES[top] && !this.textures.exists(top)) this.load.image(top, `art/${ART_FILES[top]}`);
+    preloadUi2(this);
   }
 
   create(): void {
@@ -264,7 +269,7 @@ export class EquipScene extends Phaser.Scene {
     const nextR = NEXT_RARITY[it.rarity];
     const mats = fuseCandidates(p, it.uid).length;
     const cost = EQUIP_RULES.upgradeCost(it.level);
-    pl.add(text(this, -306, -58, `${equipDef(it.itemId)!.name}  ${RARITY_LABEL[it.rarity]} Lv.${it.level}/${EQUIP_RULES.maxLevel}`, TYPE.caption, RARITY_COLOR[it.rarity], true, true).setOrigin(0, 0.5));
+    pl.add(text(this, -306, -64, `${equipDef(it.itemId)!.name}  ${RARITY_LABEL[it.rarity]} Lv.${it.level}/${EQUIP_RULES.maxLevel}`, TYPE.caption, RARITY_COLOR[it.rarity], true, true).setOrigin(0, 0.5));
     const nextLv = it.level < EQUIP_RULES.maxLevel ? `  →  Lv.${it.level + 1}: ${this.statText({ ...it, level: it.level + 1 })}` : '';
     // 1.1.3 표기 ×10(기획팀 점검표 2절): "공격력 +4%"는 그대로, 바로 옆에 지금 드래곤에게 실제로 오른 양 "+5"(초록). 공격력·HP가 없는 장비는 "전투력 +N"
     const gain = itemGain(p, p.selectedDragonId, this.slot, it.uid);
@@ -274,16 +279,37 @@ export class EquipScene extends Phaser.Scene {
     let x = -306;
     const put = (str: string, color: number, gap = 0) => {
       if (!str) return;
-      const t = text(this, x + gap, -24, str, 15, color, true, gap > 0).setOrigin(0, 0.5);
+      const t = text(this, x + gap, -40, str, 15, color, true, gap > 0).setOrigin(0, 0.5);
       pl.add(t);
       x += gap + t.displayWidth;
     };
     put(first, COLOR.text);
     put(gainText, COLOR.ok, 8);
-    put(rest + nextLv, COLOR.text);
+    put(rest, COLOR.text);
+    void nextLv;
+    // v2 P4 비교 블록: [아이콘] Lv.3 공격력 +4% ▶ Lv.4 +5%(다음 값 초록) · 자물쇠 줄: 최대 레벨 값
+    {
+      const B0 = EQUIP_BASE[this.slot];
+      const v0 = itemValues(it.itemId, it.rarity, it.level).a;
+      const max = it.level >= EQUIP_RULES.maxLevel;
+      let cx = -306;
+      const seg = (o: Phaser.GameObjects.Image | Phaser.GameObjects.Text, w = (o as Phaser.GameObjects.Text).width) => (pl.add(o), (cx += w + 8));
+      const ic = SLOT_STAT_ICON[this.slot];
+      if (this.textures.exists(ic)) seg(this.add.image(cx + 11, -14, ic).setDisplaySize(22, 22), 22);
+      seg(text(this, cx, -14, `Lv.${it.level} ${B0.a} +${v0}${B0.unitA}`, 15, COLOR.text, true, true).setOrigin(0, 0.5));
+      if (!max) {
+        const v1 = itemValues(it.itemId, it.rarity, it.level + 1).a;
+        if (this.textures.exists('ui-fire-arrow')) seg(this.add.image(cx + 12, -14, 'ui-fire-arrow').setDisplaySize(24, 18), 24);
+        seg(text(this, cx, -14, `Lv.${it.level + 1} +${v1}${B0.unitA}`, 15, COLOR.ok, true, true).setOrigin(0, 0.5));
+        const vm = itemValues(it.itemId, it.rarity, EQUIP_RULES.maxLevel).a;
+        cx += 10;
+        if (this.textures.exists('ic-lock')) seg(this.add.image(cx + 9, -14, 'ic-lock').setDisplaySize(18, 18), 18);
+        seg(text(this, cx, -14, `Lv.${EQUIP_RULES.maxLevel}: +${vm}${B0.unitA}`, 14, COLOR.gold, true, true).setOrigin(0, 0.5));
+      }
+    }
     const y = 1066;
     this.B(button(this, 112, y, 148, 66, eq ? '해제' : '장착', () => this.act(eq ? Progress.unequip(this.slot) : Progress.equip(it.uid)), { kind: 'growth', size: TYPE.caption }));
-    const bUp = this.B(button(this, 276, y, 164, 66, it.level >= EQUIP_RULES.maxLevel ? '강화 MAX' : '강화', () => this.act(Progress.upgradeItem(it.uid), '강화!'), {
+    const bUp = this.B(button(this, 276, y, 164, 66, it.level >= EQUIP_RULES.maxLevel ? '강화 MAX' : '강화', () => this.upgrade(it), {
       kind: 'primary', size: TYPE.caption, icon: it.level >= EQUIP_RULES.maxLevel ? undefined : 'ui-gold', sub: it.level >= EQUIP_RULES.maxLevel ? undefined : cost.toLocaleString(),
     }));
     bUp.setEnabled(it.level < EQUIP_RULES.maxLevel && p.gold >= cost);
@@ -297,7 +323,7 @@ export class EquipScene extends Phaser.Scene {
     const sellable = canSell(p, it);
     const bS = this.B(button(this, 610, 970, 164, 44, sellable ? `판매 ${price.toLocaleString()}G` : '판매 불가', () => this.trySell(it, price, !!nextR && mats >= EQUIP_RULES.fuseCount), { kind: 'secondary', size: 15 }));
     bS.setEnabled(sellable);
-    if (nextR && (it.locked || eq)) pl.add(text(this, 306, -24, '잠금·장착 중엔 합성·판매 불가', 14, COLOR.textDim, true).setOrigin(1, 0.5));
+    if (nextR && (it.locked || eq)) pl.add(text(this, 156, -40, '잠금·장착 중엔 합성·판매 불가', 13, COLOR.textDim, true).setOrigin(1, 0.5));
   }
 
   /** 한 개 판매: 영웅 이상·Lv.5 이상이면 한 번 더 묻고, 합성할 수 있는 묶음이면 합성을 먼저 권함 */
@@ -427,6 +453,20 @@ export class EquipScene extends Phaser.Scene {
     row('cape', 720, '망토');
     row('trail', 872, '발자국');
     if (purchases.available || devMode() || (PLATFORM === 'toss' && CASH_SHOP)) this.B(button(this, 360, 1094, 340, 52, '스킨 룰렛 가기', () => this.scene.start('skins'), { kind: 'magic', size: TYPE.caption }));
+  }
+
+  /** 강화 + v2 1-3 강화 성공 연출(장비 그림 · 등급 오라, "+3 강화 성공!", 첫 능력치 롤업) */
+  private upgrade(it: EquipmentItem): void {
+    const r = Progress.upgradeItem(it.uid);
+    if (!r.ok) return this.act(r);
+    this.refresh();
+    const B0 = EQUIP_BASE[this.slot];
+    const lv = it.level + 1;
+    upgradeFx(this, {
+      kind: 'equip', art: itemIcon(it.itemId, this.slot, it.rarity), rarity: it.rarity, key: `equip:${it.uid}`,
+      title: `+${lv} 강화 성공!`,
+      rows: [{ icon: SLOT_STAT_ICON[this.slot], label: B0.a, from: itemValues(it.itemId, it.rarity, it.level).a, to: itemValues(it.itemId, it.rarity, lv).a, fmt: (n) => `+${Math.round(n * 100) / 100}${B0.unitA}` }],
+    });
   }
 
   private act(r: { ok: boolean; reason?: string; cost?: number }, done?: string): void {
