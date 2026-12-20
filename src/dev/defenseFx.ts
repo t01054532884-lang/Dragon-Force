@@ -48,15 +48,24 @@ export const FX2_ART: Record<string, string> = {
   'ui-dmg-burst': 'art/fx/ui-dmg-burst.webp',
 };
 
-/** 드래곤별 각성 그림(필살기 개성 규칙처럼 모양이 다르게): 불·근접 = 초승달, 번개·바람·물 = 소용돌이, 나머지 = 별 섬광 */
-export function awakenArt(id: DragonId): 'fx-crescent-slash' | 'fx-vortex' | 'fx-impact-star' {
-  if (id === 'red' || id === 'crimson') return 'fx-crescent-slash';
-  if (id === 'yellow') return 'fx-vortex';
-  if (id === 'bahamut') return 'fx-impact-star';
-  const el = DRAGONS[id].element as string;
-  if (el === 'fire') return 'fx-crescent-slash';
-  if (el === 'lightning' || el === 'wind' || el === 'water' || el === 'ice') return 'fx-vortex';
-  return 'fx-impact-star';
+type AwakenArt = 'fx-crescent-slash' | 'fx-vortex' | 'fx-impact-star';
+/** 각성 베기 움직임 8종(기획 14-13: 드래곤마다 움직임이 달라야 함) */
+export type AwakenMotion = 'sweep' | 'cross' | 'drop' | 'spin' | 'rise' | 'burst' | 'trio' | 'dash';
+const C: AwakenArt = 'fx-crescent-slash';
+const V: AwakenArt = 'fx-vortex';
+const S: AwakenArt = 'fx-impact-star';
+/** 24마리에 (그림, 움직임) 24쌍을 하나씩, 겹치지 않게 */
+export const AWAKEN_STYLE: Record<DragonId, { art: AwakenArt; motion: AwakenMotion }> = {
+  red: { art: C, motion: 'sweep' }, crimson: { art: C, motion: 'cross' }, steel: { art: C, motion: 'dash' }, sand: { art: C, motion: 'drop' },
+  howl: { art: C, motion: 'trio' }, black: { art: C, motion: 'spin' }, white: { art: C, motion: 'rise' }, gears: { art: C, motion: 'burst' },
+  yellow: { art: V, motion: 'spin' }, wind: { art: V, motion: 'sweep' }, water: { art: V, motion: 'rise' }, blue: { art: V, motion: 'drop' },
+  void: { art: V, motion: 'burst' }, chrono: { art: V, motion: 'trio' }, mirror: { art: V, motion: 'dash' }, bloom: { art: V, motion: 'cross' },
+  bahamut: { art: S, motion: 'burst' }, arcane: { art: S, motion: 'trio' }, stone: { art: S, motion: 'drop' }, forge: { art: S, motion: 'rise' },
+  crystal: { art: S, motion: 'cross' }, aurora: { art: S, motion: 'sweep' }, silva: { art: S, motion: 'spin' }, green: { art: S, motion: 'dash' },
+};
+
+export function awakenArt(id: DragonId): AwakenArt {
+  return AWAKEN_STYLE[id]?.art ?? S;
 }
 
 interface AwakenSlot {
@@ -259,32 +268,86 @@ export class DefenseFx {
     const tx = tgt ? tgt.x : x + Math.cos(angle) * 4 * M;
     const ty = tgt ? tgt.y : y + Math.sin(angle) * 4 * M;
     const r = FX2.awakenR * FX2.awakenSize;
-    // 흰 그림에 드래곤 밝은 색을 입혀 일반 블렌드로(불꽃 위에서도 모양이 보이게)
-    const im = s.add.image(tx, ty, key).setDepth(8.5).setTint(DRAGONS[a.id].accent);
-    const ang = Math.atan2(ty - y, tx - x);
-    if (key === 'fx-crescent-slash') im.setRotation(ang + Math.PI / 2).setDisplaySize(r * 2.2, r * 1.1);
-    else im.setDisplaySize(r * 2, r * 2);
-    const k0 = im.scaleX;
-    const k1 = im.scaleY;
     a.live++;
     this.stat.awakenFx++;
-    const spin = key === 'fx-vortex' ? Math.PI : 0;
-    s.tweens.add({
-      targets: im,
-      scaleX: { from: k0 * 0.55, to: k0 * 1.1 },
-      scaleY: { from: k1 * 0.55, to: k1 * 1.1 },
-      rotation: im.rotation + spin,
-      alpha: { from: 1, to: 0 },
-      duration: 380,
-      ease: 'Cubic.Out',
-      onComplete: () => {
-        im.destroy();
-        a.live--;
-      },
-    });
+    this.playAwaken(a.id, key, x, y, tx, ty, r, () => a.live--);
     const amt = a.attack() * FX2.awakenCoef;
     for (const e of [...(s.enemies.getChildren() as Enemy[])]) {
       if (e.active && Math.hypot(e.x - tx, e.y - ty) <= r + e.def.radius) a.hit(e, amt);
+    }
+  }
+
+  /** 각성 베기 그림 움직임(드래곤별 AWAKEN_STYLE). 흰 그림에 드래곤 밝은 색, 일반 블렌드. 끝나면 done 한 번 */
+  private playAwaken(id: DragonId, key: AwakenArt, fx: number, fy: number, tx: number, ty: number, r: number, done: () => void): void {
+    const s = this.s as Phaser.Scene;
+    const tint = DRAGONS[id].accent;
+    const ang = Math.atan2(ty - fy, tx - fx);
+    const crescent = key === 'fx-crescent-slash';
+    const mk = (x: number, y: number, size = 1): Phaser.GameObjects.Image => {
+      const im = s.add.image(x, y, key).setDepth(8.5).setTint(tint);
+      if (crescent) im.setDisplaySize(r * 2.2 * size, r * 1.1 * size);
+      else im.setDisplaySize(r * 2 * size, r * 2 * size);
+      return im;
+    };
+    let left = 0;
+    const fin = (im: Phaser.GameObjects.Image) => {
+      im.destroy();
+      if (--left === 0) done();
+    };
+    const motion = AWAKEN_STYLE[id]?.motion ?? 'burst';
+    if (motion === 'sweep') {
+      // 크게 휘두름: 120°를 쓸고 지나감
+      const im = mk(tx, ty).setRotation(ang + Math.PI / 2 - 1.05);
+      left = 1;
+      s.tweens.add({ targets: im, rotation: ang + Math.PI / 2 + 1.05, alpha: { from: 1, to: 0 }, duration: 320, ease: 'Quad.Out', onComplete: () => fin(im) });
+    } else if (motion === 'cross') {
+      // X자로 두 번 교차
+      left = 2;
+      [-0.8, 0.8].forEach((d, i) => {
+        const im = mk(tx, ty, 0.9).setRotation(ang + Math.PI / 2 + d).setAlpha(0);
+        const k = im.scaleX;
+        s.tweens.add({ targets: im, alpha: { from: 1, to: 0 }, scaleX: { from: k * 0.4, to: k * 1.15 }, duration: 300, delay: i * 90, ease: 'Cubic.Out', onComplete: () => fin(im) });
+      });
+    } else if (motion === 'drop') {
+      // 위에서 떨어져 내리찍고 납작해짐
+      const im = mk(tx, ty - 3 * M).setRotation(crescent ? Math.PI : 0);
+      const ky = im.scaleY;
+      const kx = im.scaleX;
+      left = 1;
+      s.tweens.add({ targets: im, y: ty, duration: 160, ease: 'Quad.In', onComplete: () => s.tweens.add({ targets: im, scaleY: ky * 0.4, scaleX: kx * 1.3, alpha: 0, duration: 220, onComplete: () => fin(im) }) });
+    } else if (motion === 'spin') {
+      // 제자리에서 두 바퀴 돌며 안으로 빨려듦
+      const im = mk(tx, ty, 1.1);
+      const k = im.scale;
+      left = 1;
+      s.tweens.add({ targets: im, rotation: Math.PI * 4, scale: k * 0.3, alpha: { from: 1, to: 0.2 }, duration: 420, ease: 'Sine.In', onComplete: () => fin(im) });
+    } else if (motion === 'rise') {
+      // 아래에서 솟구쳐 위로 길게 늘어남
+      const im = mk(tx, ty + 1.2 * M).setOrigin(0.5, 1).setRotation(crescent ? -Math.PI / 2 : 0);
+      const ky = im.scaleY;
+      im.setScale(im.scaleX, ky * 0.2);
+      left = 1;
+      s.tweens.add({ targets: im, scaleY: ky * 1.4, y: ty, alpha: { from: 1, to: 0 }, duration: 360, ease: 'Back.Out', onComplete: () => fin(im) });
+    } else if (motion === 'trio') {
+      // 세 갈래로 차례차례 작게 터짐
+      left = 3;
+      for (let i = 0; i < 3; i++) {
+        const a2 = ang + (i * Math.PI * 2) / 3;
+        const im = mk(tx + Math.cos(a2) * r * 0.55, ty + Math.sin(a2) * r * 0.55, 0.6).setRotation(a2 + Math.PI / 2).setAlpha(0);
+        const k = im.scale;
+        s.tweens.add({ targets: im, alpha: { from: 1, to: 0 }, scale: { from: k * 0.5, to: k * 1.2 }, duration: 260, delay: i * 80, ease: 'Cubic.Out', onComplete: () => fin(im) });
+      }
+    } else if (motion === 'dash') {
+      // 드래곤 자리에서 목표까지 일직선으로 날아가 꽂힘
+      const im = mk(fx, fy, 0.8).setRotation(crescent ? ang + Math.PI / 2 : ang);
+      left = 1;
+      s.tweens.add({ targets: im, x: tx, y: ty, duration: 150, ease: 'Quad.In', onComplete: () => s.tweens.add({ targets: im, scale: im.scale * 1.5, alpha: 0, duration: 180, onComplete: () => fin(im) }) });
+    } else {
+      // burst: 한순간 크게 번쩍 터짐
+      const im = mk(tx, ty, 0.5);
+      const k = im.scale;
+      left = 1;
+      s.tweens.add({ targets: im, scale: k * 2.6, alpha: { from: 1, to: 0 }, duration: 240, ease: 'Expo.Out', onComplete: () => fin(im) });
     }
   }
 
