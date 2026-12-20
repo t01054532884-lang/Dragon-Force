@@ -12,8 +12,8 @@ const r = (a: number, b: number) => b / a;
 
 export const CH1_BPLAN: Partial<Record<DragonId, Patch>> = {
   howl: { range: 4.6 * M, coef: 0.95, level: (L) => (L.pulse ? { pulse: { ...L.pulse, radius: L.pulse.radius * r(3.2, 3.8) } } : {}) },
-  // 2차(6-2): 퍼짐 0.5 → 0.35(강화 단계도 같은 비율), 계수 45 → 48%
-  sand: { range: 9 * M, life: 812, coef: 0.48, level: (L) => (L.spread != null ? { spread: L.spread * r(0.5, 0.35) } : {}) }, // 탄 수명 650ms × 620px/s ≈ 8.1m라 사거리와 같은 비율로 늘림
+  // 3차(6-3): 퍼짐은 원래대로(2차 0.35 취소), 계수 45 → 55%
+  sand: { range: 9 * M, life: 812, coef: 0.55 }, // 탄 수명 650ms × 620px/s ≈ 8.1m라 사거리와 같은 비율로 늘림
   wind: { range: 12 * M },
   // 2차(6-2): 베기 3.5 → 4.2m, 사거리 4.2 → 5.0m, 계수 120% 그대로
   crimson: { range: 5 * M, coef: 1.2, level: (L) => (L.melee ? { melee: { ...L.melee, range: L.melee.range * r(3, 4.2) } } : {}) },
