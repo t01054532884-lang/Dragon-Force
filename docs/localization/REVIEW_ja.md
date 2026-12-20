@@ -173,8 +173,8 @@
 | P84 | 루비 패스를 구매하면 받을 수 있어요 | Buy the Ruby Pass to claim this | ルビーパスを購入すると受け取れます | 루비 패스를 구매하면 받을 수 있습니다 |
 | P85 | 결제·환불은 Google Play 정책을 따라요 | Payments and refunds follow Google Play policy | お支払い・返金はGoogle Playのポリシーに従います | 결제·환불은 Google Play 정책을 따릅니다 |
 | P86 | {0} 선택 완료 (구매 전에는 바꿀 수 있어요) | {0} chosen (you can change it before buying) | {0}を選択しました（購入前は変更できます） | {0}을(를) 선택했습니다(구매 전에는 변경할 수 있습니다) |
-| P87 | 신규 패스를 구매하면 받을 수 있어요 | Buy the New Pass to claim this | 新パスを購入すると受け取れます | 신규 패스를 구매하면 받을 수 있습니다 |
-| P88 | 신규 패스<br>{0}원 | New Pass<br>{0} | 新パス<br>{0} | 신규 패스<br>{0} |
+| P87 | 신규 패스를 구매하면 받을 수 있어요 | Buy the New Pass to claim this | 新ドラゴンパスを購入すると受け取れます | 신규 드래곤 패스를 구매하면 받을 수 있습니다 |
+| P88 | 신규 패스<br>{0}원 | New Pass<br>{0} | 新ドラゴンパス<br>{0} | 신규 드래곤 패스<br>{0} |
 | P89 | 바하무트 패스<br>{0}원 | Bahamut Pass<br>{0} | バハムートパス<br>{0} | 바하무트 패스<br>{0} |
 | P90 | 구매 내역 | Purchase History | 購入履歴 | 구매 내역 |
 | P91 | 루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요. | Rubies can be earned in-game or purchased with Toss in-app payments. | ルビーはゲーム内報酬とTossアプリ内決済で入手できます。 | 루비는 게임 내 보상과 토스 앱 내 결제로 얻을 수 있어요. |
@@ -226,8 +226,8 @@
 | 3 | 전투 | 277 |
 | 4 | 전투, 드래곤, 상점 | 172 |
 | 5 | 상점, 장비·대장간, 연구소, 보상·미션, 선물함, 이벤트 | 176 |
-| 6 | 이벤트, 패스, 스킨, 던전, 공통 화면 부품 | 153 |
-| 7 | 공통 화면 부품, 계정·저장·결제 안내, 게임 데이터: 결제 상품, 게임 데이터: 경제·상품·미션·업적, 게임 데이터: 공격 모양, 게임 데이터: 기본 공격, 게임 데이터: 기본 능력치, 게임 데이터: 단계·적(2부) | 215 |
+| 6 | 이벤트, 패스, 스킨, 던전, 공통 화면 부품 | 152 |
+| 7 | 공통 화면 부품, 계정·저장·결제 안내, 게임 데이터: 결제 상품, 게임 데이터: 경제·상품·미션·업적, 게임 데이터: 공격 모양, 게임 데이터: 기본 공격, 게임 데이터: 기본 능력치, 게임 데이터: 단계·적(2부) | 216 |
 | 8 | 게임 데이터: 단계·적(2부), 게임 데이터: 단계·적·챕터, 게임 데이터: 던전, 게임 데이터: 드래곤 스킬 | 237 |
 | 9 | 게임 데이터: 드래곤 스킬, 게임 데이터: 드래곤 이름·특성 | 131 |
 | 10 | 게임 데이터: 드래곤 이름·특성, 게임 데이터: 드래곤 전용 스킬 | 140 |
@@ -1411,16 +1411,16 @@
 | 1080 | 루비 패스 Lv.{0} | Ruby Pass Lv.{0} | ルビーパスLv.{0} |
 | 1081 | 루비 패스 보상 | Ruby Pass Rewards | ルビーパス報酬 |
 | 1082 | 루비 패스는 계정당 한 번 살 수 있어요<br>{0} | The Ruby Pass can be bought once per account<br>{0} | ルビーパスはアカウントごとに1回購入できます<br>{0} |
-| 1083 | 신규 패스 | New Pass | 新パス |
+| 1083 | 신규 패스 | New Pass | 新ドラゴンパス |
 | 1084 | 20레벨까지 하면 {0} 무료 해금 | Reach Lv.20 to unlock {0} for free | レベル20で{0}を無料解放 |
 | 1085 | 남은 기간 {0}일 · 신규 드래곤으로 싸우면 포인트 +50% | {0}d left · +50% points when fighting with a new dragon | 残り期間{0}日・新ドラゴンで戦うとポイント+50% |
 | 1086 | 기간이 끝났어요 | This pass has ended | 期間が終了しました |
 | 1087 | 패스 레벨 {0} / {1} | Pass Level {0} / {1} | パスレベル {0} / {1} |
 | 1088 | 전투하면<br>포인트가 올라요 | Battle to<br>earn points | バトルすると<br>ポイントが上がります |
-| 1089 | 신규 패스·바하무트 패스는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.<br>{0} | The New Pass and Bahamut Pass can each be bought once per account, only during the pass period. No random rewards.<br>{0} | 新パス・バハムートパスはアカウントごとに1回、パス期間中のみ購入できます。ランダム報酬はありません。<br>{0} |
+| 1089 | 신규 패스·바하무트 패스는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.<br>{0} | The New Pass and Bahamut Pass can each be bought once per account, only during the pass period. No random rewards.<br>{0} | 新ドラゴンパス・バハムートパスはアカウントごとに1回、パス期間中のみ購入できます。ランダム報酬はありません。<br>{0} |
 | 1090 | 기간 안에 레벨을 올려 무료 보상을 받으세요. 기간이 끝나면 받지 않은 보상은 사라져요. | Level up during the pass period to claim free rewards. Unclaimed rewards disappear when it ends. | 期間中にレベルを上げて無料報酬を受け取りましょう。期間が終わると未受取の報酬は消えます。 |
 | 1091 | 고른 영웅: {0} (변경 불가) | Chosen hero: {0} (can't be changed) | 選んだ英雄：{0}（変更不可） |
-| 1092 | 신규 패스로 해금할 영웅을 골라요 | Choose the hero to unlock with the New Pass | 新パスで解放する英雄を選んでください |
+| 1092 | 신규 패스로 해금할 영웅을 골라요 | Choose the hero to unlock with the New Pass | 新ドラゴンパスで解放する英雄を選んでください |
 | 1093 | 필살기 보기 | View Ultimate | 必殺技を見る |
 | 1094 | 이미 고른 영웅은 바꿀 수 없어요 | Your chosen hero can't be changed | 選んだ英雄は変更できません |
 | 1095 | {0} 선택 완료 — 이제 바꿀 수 없어요 | {0} chosen — this can't be changed now | {0}を選択しました — 変更できなくなりました |
@@ -1428,16 +1428,16 @@
 | 1097 | 패스 레벨 {0}에 열려요 | Unlocks at Pass Level {0} | パスレベル{0}で解放 |
 | 1098 | 패스 기간이 끝났어요 | The pass period has ended | パス期間が終了しました |
 | 1099 | 고른 영웅 조각 | Chosen Hero Shards | 選んだ英雄のかけら |
-| 1100 | 신규 패스 ✔ | New Pass ✔ | 新パス ✔ |
+| 1100 | 신규 패스 ✔ | New Pass ✔ | 新ドラゴンパス ✔ |
 | 1101 | 바하무트 ✔ | Bahamut ✔ | バハムート ✔ |
 | 1102 | 전설 확정 해금 | Guaranteed Legendary | レジェンド確定解放 |
 | 1103 | {0}% 가치 · 전설 확정 해금 | {0}% Value · Guaranteed Legendary | {0}%お得・レジェンド確定解放 |
-| 1104 | 신규 패스<br>{0} | New Pass<br>{0} | 新パス<br>{0} |
+| 1104 | 신규 패스<br>{0} | New Pass<br>{0} | 新ドラゴンパス<br>{0} |
 | 1105 | 신규 드래곤 패스 Lv.{0} | New Dragon Pass Lv.{0} | 新ドラゴンパス Lv.{0} |
 | 1106 | 신규 드래곤 패스 보상 | New Dragon Pass Rewards | 新ドラゴンパス報酬 |
 | 1107 | 먼저 해금할 영웅을 골라 주세요 | Choose a hero to unlock first | 先に解放する英雄を選んでください |
 | 1108 | 바하무트가 합류했어요! | Bahamut has joined you! | バハムートが仲間になりました！ |
-| 1109 | 신규 패스가 열렸어요 | New Pass unlocked | 新パスが解放されました |
+| 1109 | 신규 패스가 열렸어요 | New Pass unlocked | 新ドラゴンパスが解放されました |
 | 1110 | 시즌마다 레벨을 올려 무료 패스 보상을 받으세요 | Level up each season to claim free pass rewards | シーズンごとにレベルを上げて無料パス報酬を受け取りましょう |
 | 1111 | 계정 레벨을 올려 무료 루비 보상을 받으세요 | Raise your account level to claim free ruby rewards | アカウントレベルを上げて無料ルビー報酬を受け取りましょう |
 | 1112 | 토스 앱을 최신 버전으로 업데이트하면 유료 패스를 살 수 있어요 | Update the Toss app to the latest version to buy premium passes | Tossアプリを最新バージョンに更新すると有料パスを購入できます |
@@ -1545,7 +1545,6 @@
 | 1199 | 반사 광탄 | Ricochet Light Bolt | 反射光弾 |
 | 1200 | 번개탄 | Lightning Bolt | 雷弾 |
 | 1201 | 분광 빛살 | Prism Ray | 分光の光線 |
-| 1202 | 빛탄 | Light Bolt | 光弾 |
 
 ### 파트 7/16
 
@@ -1553,6 +1552,7 @@
 
 | # | 한국어 | English | 日本語 |
 |---|---|---|---|
+| 1202 | 빛탄 | Light Bolt | 光弾 |
 | 1203 | 스킨 룰렛 열쇠 | Skin Roulette Key | スキンルーレットの鍵 |
 | 1204 | 시곗바늘 화살 | Clock-Hand Arrow | 時計針の矢 |
 | 1205 | 암흑탄 | Dark Bolt | 暗黒弾 |
