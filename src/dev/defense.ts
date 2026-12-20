@@ -43,6 +43,7 @@ import { playSfx, preloadSfx } from '../systems/Sfx';
 import { CH2_RULES, DEFENSE_STAGE_TUNE, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
+import { DefenseBoss, BOSS_ART } from './defenseBoss';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -337,6 +338,7 @@ export class Defense implements DefenseMode, CardOwner {
   /** 이 판 웨이브·역할별 적(챕터 2 단계표 또는 시험 맵) */
   /** 지금 떠 있는 'n웨이브' 가운데 글자(다음 웨이브 시작 때 지움) */
   private waveBanner: Phaser.GameObjects.Text | null = null;
+  private boss: DefenseBoss | null = null;
   readonly plan: { waves: Ch2Wave[]; kinds: Record<Role, EnemyKind[]>; sceneStage: number; label: string; stageIds: number[] };
   /** 엘리트·보스(웨이브 표의 bosses) — 머리 위 체력 막대·페이즈 관리 */
   readonly bosses: { e: Enemy; b: Ch2Boss; wave: number; at: number; bar?: { bg: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image; pct: Phaser.GameObjects.Text } }[] = [];
@@ -426,7 +428,7 @@ export class Defense implements DefenseMode, CardOwner {
     // 2팀 진화 상자·새로고침·추천 그림(docs/CH2_EVO_ART.md)
     for (const k of ['ch2-card-lock', 'ch2-evo-spark-1', 'ch2-reroll-ad', 'ch2-reroll-skip', 'ch2-branch-pierce', 'ch2-branch-status', 'ch2-branch-volley']) ch2[k] = `art/ch2/evo/${k}.webp`;
     ch2['ch2-ribbon-recommend'] = 'art/ch2/ui/ch2-ribbon-recommend.webp';
-    Object.assign(ch2, EVO_ART);
+    Object.assign(ch2, EVO_ART, BOSS_ART);
     preloadSfx(scene, SCALE_FX_SFX);
     if (this.depthOn) Object.assign(ch2, DEPTH_ART);
     if (this.art3dOn) Object.assign(ch2, ART3D);
@@ -625,6 +627,27 @@ export class Defense implements DefenseMode, CardOwner {
       basicAtk: (i: number) => (i === 0 ? s.stats.attack : (this.subs[i - 1]?.stats.attack ?? 0) * this.slotK(i)),
     });
     scene.events.once('shutdown', () => this.evo?.destroy());
+    // 보스 패턴 가볍게(외부 피드백 12/21 P1-7): 지면 강타 예고 + 부하 소환
+    this.boss = new DefenseBoss({
+      s,
+      t: () => this.t,
+      lineY: () => this.lineY,
+      view: () => this.view,
+      dragonX: (i: number) => (i === 0 ? s.player.x : this.subs[i - 1]?.img.x ?? -1e9),
+      stop: (i: number, ms: number) => {
+        const ba = i === 0 ? s.basic : this.subs[i - 1]?.basic;
+        if (ba) this.stopAttack(ba, ms);
+      },
+      summon: (x: number, y: number, n: number) => {
+        const kinds = this.plan.kinds.chase;
+        const kind = kinds[Math.floor((s.rng.frac() as number) * kinds.length)];
+        for (let k = 0; k < n; k++) {
+          const e = this.spawn({ kind, x });
+          e.setPosition(Phaser.Math.Clamp(x + (k - (n - 1) / 2) * 34, this.view.x + 30, this.view.right - 30), y + (k % 2) * 24);
+        }
+      },
+    });
+    scene.events.once('shutdown', () => this.boss?.destroy());
     if (!DEF_TUNE.ultButton) for (const o of [s.sigBtn, s.sigGlow, s.sigIcon, s.sigText]) o?.setVisible(false).disableInteractive?.();
     // 시작 문구: GameScene이 띄운 챕터 1 단계 이름("21단계 — 난파선 해안") 대신 챕터 2 단계(관리자팀 12/21 버그)
     if (this.opts.stage) {
@@ -989,7 +1012,7 @@ export class Defense implements DefenseMode, CardOwner {
   }
 
   evoDmg(e: Enemy, tag: string): number {
-    return this.evo ? this.evo.dmgMult(this.attackerOf(tag), e, tag) : 1;
+    return (this.evo ? this.evo.dmgMult(this.attackerOf(tag), e, tag) : 1) * (this.boss?.dmgMult(e) ?? 1);
   }
 
   hitFx(e: Enemy, amount: number, crit: boolean, tag: string): void {
@@ -1150,6 +1173,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.updateZones(delta);
     this.mobs?.update(delta);
     this.evo?.update();
+    this.boss?.update(this.bosses.filter((x) => x.e.active && x.b.rank === 'boss').map((x) => ({ e: x.e, mid: !!x.b.phase1Only })));
     this.fx2?.update(delta);
     this.atk?.update(this.atkDragons);
     this.strike?.update();
@@ -1367,7 +1391,7 @@ export class Defense implements DefenseMode, CardOwner {
     return n;
   }
 
-  private spawn(q: { kind: EnemyKind; x: number; rush?: boolean; elite?: boolean; boss?: Ch2Boss; bomber?: boolean }): void {
+  private spawn(q: { kind: EnemyKind; x: number; rush?: boolean; elite?: boolean; boss?: Ch2Boss; bomber?: boolean }): Enemy {
     const s = this.s;
     const y = this.view.y - 30;
     const mm = this.mobs?.mods(q as MobQ) ?? { hp: 1, speed: 1 };
@@ -1410,6 +1434,7 @@ export class Defense implements DefenseMode, CardOwner {
       if (final) this.finalBoss = e;
     }
     this.spawned++;
+    return e;
   }
 
   /** 화면 가장자리 붉은 맥박(약하게, 3번) */

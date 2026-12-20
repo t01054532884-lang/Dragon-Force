@@ -3053,6 +3053,8 @@ export const EN: Record<string, string> = {
   "{0}페이즈": "Phase {0}",
   "최종 페이즈": "Final Phase",
   "중간 보스": "Mid-boss",
+  "강타가 떨어져요! 자리를 바꾸세요": "Slam incoming! Swap positions",
+  "보스가 부하를 불러요!": "The boss is calling minions!",
   // 챕터 2 타격감 2단계(개발 1팀 12/20)
   "연속": "Combo",
   "보스 웨이브!": "Boss wave!",
