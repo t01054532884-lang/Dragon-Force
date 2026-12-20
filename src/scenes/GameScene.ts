@@ -1072,7 +1072,8 @@ export class GameScene extends Phaser.Scene {
       this.sigGlow.setVisible(sg.count === sg.def.every! - 1);
       this.sigIcon.setAlpha(0.6 + 0.4 * sg.charge);
       this.sigText.setText(`${sg.count}/${sg.def.every}`);
-      g.lineStyle(6, sg.def.color, 1).beginPath().arc(560, 140, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sg.charge).strokePath();
+      // 챕터 2 디펜스는 필살기 버튼을 숨김 → 충전 고리도 그리지 않음(제작자 12/21: 일시정지 옆 빨간 원이 뭔지 모름)
+      if (this.sigBtn.visible) g.lineStyle(6, sg.def.color, 1).beginPath().arc(560, 140, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sg.charge).strokePath();
       this.specialText.setText('');
       return;
     }
@@ -1088,7 +1089,7 @@ export class GameScene extends Phaser.Scene {
     this.sigIcon.setAlpha(ready ? 1 : 0.45);
     const left = Math.ceil(sg.cooldownLeft / 1000);
     this.sigText.setText(ready ? sg.ultName : left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `${left}초`);
-    if (!ready) g.lineStyle(6, sg.def.color, 1).beginPath().arc(560, 140, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sg.charge).strokePath();
+    if (!ready && this.sigBtn.visible) g.lineStyle(6, sg.def.color, 1).beginPath().arc(560, 140, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sg.charge).strokePath();
     this.specialText.setText(sg.reduce > 0 ? sg.def.name : '');
   }
 
