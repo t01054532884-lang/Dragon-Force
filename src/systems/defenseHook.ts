@@ -32,4 +32,6 @@ export interface DefenseMode {
   hitFx?(e: Enemy, amount: number, crit: boolean, tag: string): void;
   /** 이 공격은 방패(정면 피해 감소)를 무시 */
   ignoreGuard?(tag: string): boolean;
+  /** 챕터 2 진화 · 에픽 피해 배율(용살자 엘리트 · 보스 +25% 등) */
+  evoDmg?(e: Enemy, tag: string): number;
 }

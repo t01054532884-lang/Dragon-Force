@@ -2261,7 +2261,8 @@ export class GameScene extends Phaser.Scene {
     const res = resolveDamage(this.stats, { ...spec, bonus: spec.flat != null ? 1 : this.damageBonus(enemy, spec) });
     // 7단계 방어형·보호막: 정면(또는 전체) 피해 감소. 1단계 적은 해당 없음(배율 1)
     const guard = this.defense?.ignoreGuard?.(spec.tag ?? spec.source) ? 1 : enemy.guardFactor(this.player.x, this.player.y);
-    const amount = guard === 1 ? res.amount : Math.round(res.amount * guard * 10) / 10;
+    const dk = this.defense?.evoDmg?.(enemy, spec.tag ?? spec.source) ?? 1;
+    const amount = guard === 1 && dk === 1 ? res.amount : Math.round(res.amount * guard * dk * 10) / 10;
     const crit = res.crit;
     const tag = spec.tag ?? spec.source;
     this.dmgLog[tag] = (this.dmgLog[tag] ?? 0) + amount;

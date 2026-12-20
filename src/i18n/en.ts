@@ -1,6 +1,23 @@
 // 영어 사전(scripts/i18n_build.py가 만든다 — 손으로 고쳐도 됨). 한국어 원문 → 영어. {0},{1}… = 실행 중 들어가는 값
 /* eslint-disable */
 export const EN: Record<string, string> = {
+ // 챕터 2 진화 상자·에픽(2026-12-21, 1팀 임시 — 2팀 검수)
+ "{0} {1}!": "{0} {1}!",
+ "진화할 드래곤을 골라요": "Choose a dragon to evolve",
+ "엘리트를 잡으면 진화!": "Defeat an elite to evolve!",
+ "꿰뚫는 별창": "Star Lance",
+ "폭주 심장": "Frenzy Heart",
+ "파편 폭풍": "Shard Storm",
+ "대지 진동": "Earthquake",
+ "용살자": "Dragonslayer",
+ "에픽": "Epic",
+ "{0}\n에픽: {1}": "{0}\nEpic: {1}",
+ "가운데 1발이 큰 탄이 돼요": "The center shot becomes a big shot",
+ "공격 2번마다 1번 겹쳐 쏴요": "Every 2nd attack fires twice",
+ "맞힌 자리에서 작게 터져요": "Shots burst on hit",
+ "1마리 더 뚫고 피해가 10% 늘어요": "Pierce 1 more, +10% damage",
+ "작은 탄이 적을 더 잘 따라가요": "Split shots home in better",
+ "3타 피해가 2.5배가 돼요": "3rd strike deals 2.5x damage",
  // 챕터 2 새로고침 횟수·마지막 웨이브(2026-12-21, 1팀 임시 — 2팀 검수)
  "새로고침 {0}/{1}": "Refresh {0}/{1}",
  "마지막 웨이브! 몬스터가 광폭해요": "Final Wave! Monsters are enraged",

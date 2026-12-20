@@ -164,6 +164,16 @@ export const EVO_PAIRS: EvoPair[] = [
   { id: 'slayer', name: '용살자', up: 'damage', need: 3, passive: 'wings' },
 ];
 
+/** 에픽(같은 강화 3장째) 효과 문구(카드구조 3절, 근사 구현은 apply 주석) */
+export const EPIC_TEXT: Partial<Record<UpId, string>> = {
+  shots: '가운데 1발이 큰 탄이 돼요',
+  interval: '공격 2번마다 1번 겹쳐 쏴요',
+  range: '맞힌 자리에서 작게 터져요',
+  pierce: '1마리 더 뚫고 피해가 10% 늘어요',
+  split: '작은 탄이 적을 더 잘 따라가요',
+  damage: '3타 피해가 2.5배가 돼요',
+};
+
 /** 가중치 뽑기 */
 function wpick(w: number[], rnd: () => number): number {
   const tot = w.reduce((a, b) => a + b, 0);
@@ -283,6 +293,26 @@ export class LevelUps {
     if (n('yellow-chain')) L.chain = (L.chain ?? 0) + n('yellow-chain');
     if (n('yellow-shock')) L.shock = { mult: 1 + 0.1 * n('yellow-shock'), ms: 2000 };
     if (n('bahamut-focus')) traits.focusBonus = (traits.focusBonus ?? 0) + 0.05 * n('bahamut-focus');
+    // 에픽(같은 강화 3장째, 카드구조 3절) [임시 근사 — 효과 문구는 EPIC_TEXT]
+    if (n('shots') >= 3 && !L.turret && !L.plant && !L.pulse && !L.melee) L.levelMod *= 1 + 0.5 / Math.max(1, L.shots); // 가운데 큰 탄 ×1.5 몫
+    if (n('interval') >= 3) {
+      L.interval /= 1.5; // 2번마다 1번 겹쳐 쏨 = 평균 1.5배
+      if (L.turret) L.turret.fire /= 1.5;
+      if (L.plant) L.plant.fire /= 1.5;
+    }
+    if (n('range') >= 3 && !L.explodeEvery) {
+      L.explodeEvery = 1;
+      L.explosion = { radius: 1 * M, coef: 0.3, color: PALETTE[d.id]?.[0] ?? 0xffffff };
+    }
+    if (n('pierce') >= 3) {
+      L.pierce = (L.pierce ?? 0) + 1;
+      L.levelMod *= 1.1;
+    }
+    if (n('split') >= 3 && L.split) L.split = { ...L.split, homing: L.split.homing * 2.5 };
+    // 진화(진화 상자): 별창 = 관통 무제한, 파편 폭풍 = 작은 탄 2배(나머지는 defenseEvo.ts)
+    const evo = this.evolved.get(d.id);
+    if (evo === 'starlance') L.pierce = 99;
+    if (evo === 'shardstorm' && L.split) L.split = { ...L.split, count: L.split.count * 2 };
     void sh;
     const b = d.ba as Any;
     b.override = L;
@@ -297,6 +327,8 @@ export class LevelUps {
   private readonly pairDue = new Map<string, number>();
   /** 진화한 드래곤 → 진화 id(진화 상자, defense.ts가 채움) */
   readonly evolved = new Map<DragonId, string>();
+  /** 중간 보스를 잡았는데 진화 상자가 없으면 다음 레벨업 4장 중 고르기(1번) */
+  bonus4 = false;
 
   private get stage(): number {
     return this.s.defense?.opts?.stage ?? 1;
@@ -389,11 +421,12 @@ export class LevelUps {
     const W = LEVEL_RULES.weights;
     const R = CARD_RULES2;
     if (!gSlots) this.offers++;
+    const want = this.bonus4 ? 4 : 3;
     const out: Offer[] = [];
     const taken = new Set<string>();
     const has = (d: DragonUp) => out.some((o) => o.kind === 'basic' && o.d === d);
     const push = (o: Offer | null, g?: Offer['g']): boolean => {
-      if (!o || out.length >= 3 || taken.has(label(o))) return false;
+      if (!o || out.length >= want || taken.has(label(o))) return false;
       if (g) o.g = g;
       out.push(o);
       taken.add(label(o));
@@ -424,7 +457,7 @@ export class LevelUps {
     // 나머지: 종류 비중 75 · 25, 되도록 이번 화면에 없는 드래곤부터. 후보가 모자라면 뺐던 카드에서
     for (const exNow of [ex, new Set<string>()]) {
       let guard = 0;
-      while (out.length < 3 && guard++ < 30) {
+      while (out.length < want && guard++ < 30) {
         const passOk = this.passives().some((u) => !exNow.has(`passive:${u.id}`) && !taken.has(`passive:${u.id}`));
         const tot = W.basic + (passOk ? W.passive : 0);
         if (rnd() * tot < W.basic) {
@@ -489,6 +522,7 @@ export class LevelUps {
     const s = this.s;
     this.reached = reached;
     this.current = this.roll();
+    this.bonus4 = false;
     this.reroll.newScreen();
     this.screenLog = { lv: reached, used: false };
     s.mode = 'choose';
@@ -518,7 +552,7 @@ export class LevelUps {
       const fixed = before.map((o) => (o.lock ? next.find((n) => label(n) === label(o)) : undefined));
       const rest = next.filter((n) => !fixed.includes(n));
       this.current = fixed.map((f) => f ?? rest.shift()!).filter(Boolean);
-      for (const n of rest) if (this.current.length < 3) this.current.push(n);
+      for (const n of rest) if (this.current.length < next.length) this.current.push(n);
       this.reroll.used();
       if (this.screenLog) Object.assign(this.screenLog, { used: true, before: before.map(label), after: this.current.map(label) });
       this.rerollLog.push({ lv: this.reached, before: before.map(label), after: this.current.map(label) });
@@ -563,9 +597,13 @@ export class LevelUps {
     const rec = this.recommend(offer);
     const spark = this.justRerolled;
     this.justRerolled = false;
+    const four = offer.length > 3;
     offer.forEach((o, i) => {
-      const y = 500 + i * 214;
-      const card = add(plate(s, 360, y, 640, 192, { r: 24, fill: o.kind === 'basic' ? 0x2b2442 : 0x1d3a42 }).setDepth(D + 1));
+      const y = four ? 440 + i * 160 : 500 + i * 214;
+      const card = add(plate(s, 360, y, 640, four ? 156 : 192, { r: 24, fill: o.kind === 'basic' ? 0x2b2442 : 0x1d3a42 }).setDepth(D + 1));
+      if (four) card.setScale(1, 156 / 192);
+      const epic = o.kind === 'basic' && EPIC_TEXT[o.up.id] && (o.d.n[o.up.id] ?? 0) + 1 === 3;
+      if (epic && s.textures.exists('ch2-card-frame-epic')) card.add(s.add.image(0, 0, 'ch2-card-frame-epic').setDisplaySize(684, 236));
       if (o.kind === 'basic') {
         const key = `top-${o.d.id}`;
         // 어느 드래곤 것인지: 초상 + 이름
@@ -575,7 +613,8 @@ export class LevelUps {
         card.add(badge(s, -100, -58, o.up.only ? '고유 강화' : '기본 공격', o.up.only ? 0xb8860b : 0xff8a3d));
         card.add(ktext(s, -20, -58, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, -16, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-        card.add(ktext(s, -140, 32, describe(o.up, o.d.shape, next), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
+        card.add(ktext(s, -140, 32, epic ? `${describe(o.up, o.d.shape, next)}\n에픽: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next), 20, epic ? COLOR.gold : COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
+        if (epic) card.add(badge(s, 60, -58, '에픽', 0xd4a017));
         // 세 갈래 아이콘(오른쪽 위, 자물쇠 왼쪽)
         const br = BRANCH[o.up.id];
         const bk = br ? BRANCH_ART[br] : null;

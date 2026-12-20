@@ -42,6 +42,7 @@ import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
 import { CH2_RULES, DEFENSE_STAGE_TUNE, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
+import { DefenseEvo, EVO_ART } from './defenseEvo';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -268,6 +269,8 @@ export interface DefenseResult {
   rerolls?: LevelUps['rerollLog'];
   /** 원거리형·자폭형·상황 웨이브 로그(defenseMobs.ts result) */
   mobs?: Record<string, unknown>;
+  /** 진화: 횟수 · 첫 진화 웨이브 · 종류 · 준비됐는데 상자 못 받은 수 */
+  evo?: Record<string, unknown>;
   build: ReturnType<LevelUps['summary']>;
   tune: Record<string, number | boolean>;
   minFps?: number;
@@ -319,6 +322,8 @@ export class Defense implements DefenseMode, CardOwner {
   private midLeft = 0;
   private lingerCleared = 0;
   lv!: LevelUps;
+  /** 진화 상자(기획 진화상자 카드구조 1~2절) */
+  evo?: DefenseEvo;
   private lineHp = 0;
   private lineMax = 0;
   private leaked = 0;
@@ -416,6 +421,7 @@ export class Defense implements DefenseMode, CardOwner {
     // 2팀 진화 상자·새로고침·추천 그림(docs/CH2_EVO_ART.md)
     for (const k of ['ch2-card-lock', 'ch2-evo-spark-1', 'ch2-reroll-ad', 'ch2-reroll-skip', 'ch2-branch-pierce', 'ch2-branch-status', 'ch2-branch-volley']) ch2[k] = `art/ch2/evo/${k}.webp`;
     ch2['ch2-ribbon-recommend'] = 'art/ch2/ui/ch2-ribbon-recommend.webp';
+    Object.assign(ch2, EVO_ART);
     preloadSfx(scene, SCALE_FX_SFX);
     if (this.depthOn) Object.assign(ch2, DEPTH_ART);
     if (this.art3dOn) Object.assign(ch2, ART3D);
@@ -546,7 +552,7 @@ export class Defense implements DefenseMode, CardOwner {
           attack: () => stats.attack * (idx === 0 ? 1 : this.slotK(idx)) * (this.syn?.runeStrike(idx) ?? 1),
           hit: (e, amount) => s.hitEnemy(e, { source: 'active', coef: 0, flat: amount, tag, colors: PALETTE[id] }),
           pos: () => (img ? { x: img.x, y: img.y } : { x: s.player.x, y: s.player.y }),
-          awakened: () => !!this.fx2?.isAwakened(idx),
+          awakened: () => !!this.fx2?.isAwakened(idx) || !!this.evo?.isEvolved(idx),
         });
       });
     }
@@ -595,6 +601,7 @@ export class Defense implements DefenseMode, CardOwner {
     s.onFire = (angle: number) => {
       mainFire(angle);
       this.atk?.fired(mainD, angle, false);
+      this.evo?.onFire(0);
       if (this.strike) this.strike.onFire(0, angle);
       else this.fx2?.onFire(0, s.player.x, s.player.y, angle);
     };
@@ -602,6 +609,17 @@ export class Defense implements DefenseMode, CardOwner {
     if (ultCard) ultCard.icon = `sig-${this.opts.ids[0]}`;
     // [변경 4] 레벨업 카드 = 세 마리 기본 공격 강화
     this.lv = new LevelUps(s, [{ id: this.opts.ids[0], ba: s.basic }, ...this.subs.map((b) => ({ id: b.id, ba: b.basic }))]);
+    this.evo = new DefenseEvo({
+      s,
+      lv: this.lv,
+      t: () => this.t,
+      wave: () => this.wave,
+      instant: !!this.opts.bot,
+      pos: (i: number) => (i === 0 ? { x: s.player.x, y: s.skin?.y ?? s.player.y } : { x: this.subs[i - 1]?.img.x ?? 360, y: this.subs[i - 1]?.img.y ?? this.lineY }),
+      lineY: () => this.lineY,
+      basicAtk: (i: number) => (i === 0 ? s.stats.attack : (this.subs[i - 1]?.stats.attack ?? 0) * this.slotK(i)),
+    });
+    scene.events.once('shutdown', () => this.evo?.destroy());
     if (!DEF_TUNE.ultButton) for (const o of [s.sigBtn, s.sigGlow, s.sigIcon, s.sigText]) o?.setVisible(false).disableInteractive?.();
     // 시작 문구: GameScene이 띄운 챕터 1 단계 이름("21단계 — 난파선 해안") 대신 챕터 2 단계(관리자팀 12/21 버그)
     if (this.opts.stage) {
@@ -671,6 +689,7 @@ export class Defense implements DefenseMode, CardOwner {
           facing.set(Math.cos(angle), Math.sin(angle));
           const d = this.atkDragons[i + 1];
           if (d) this.atk?.fired(d, angle);
+          this.evo?.onFire(i + 1);
           if (this.strike) this.strike.onFire(i + 1, angle);
           else this.fx2?.onFire(i + 1, img.x, img.y, angle);
         },
@@ -933,11 +952,16 @@ export class Defense implements DefenseMode, CardOwner {
     }
   }
 
+  evoDmg(e: Enemy, tag: string): number {
+    return this.evo ? this.evo.dmgMult(this.attackerOf(tag), e, tag) : 1;
+  }
+
   hitFx(e: Enemy, amount: number, crit: boolean, tag: string): void {
     if (this.ended) return;
     this.atk?.hit(e, crit, tag);
     const who = this.attackerOf(tag);
     this.syn?.onHit(who, e, amount, tag, e.lastHitColors);
+    this.evo?.onHit(who, crit);
     if (who >= 0 && this.opts.ids[who] === 'yellow' && tag.endsWith('basic')) this.yellowArc(who, e, amount);
   }
 
@@ -1076,6 +1100,7 @@ export class Defense implements DefenseMode, CardOwner {
     }
     this.updateZones(delta);
     this.mobs?.update(delta);
+    this.evo?.update();
     this.fx2?.update(delta);
     this.atk?.update(this.atkDragons);
     this.strike?.update();
@@ -1457,8 +1482,19 @@ export class Defense implements DefenseMode, CardOwner {
       this.syn?.onKill(this.opts.ids.findIndex((id) => PALETTE[id] === e.lastHitColors), e);
     }
     if (!this.ended) this.fx2?.onKill();
-    if (!this.ended) this.cards.onKill(e.def.rank, e.x, e.y);
     const i = this.bosses.findIndex((x) => x.e === e);
+    // 진화 상자(확정 문서 2-1): 엘리트 1·중간 보스·엘리트 2·마지막 단계 14웨이브 엘리트, 진화 준비된 드래곤이 있을 때만(소형 엘리트는 카드만)
+    const bw = i >= 0 && !this.bosses[i].b.mini ? this.bosses[i].wave + 1 : 0;
+    const chestWave = bw === CH2_RULES.eliteWave[0] || bw === CH2_RULES.midBossWave || bw === CH2_RULES.eliteWave[1] || bw === 14;
+    const gotChest = !this.ended && chestWave && !!this.evo?.tryChest(e.x, e.y);
+    if (!this.ended && !gotChest) {
+      this.cards.onKill(e.def.rank, e.x, e.y);
+      // 진화 준비 없이 중간 보스: 전술 카드 + 다음 레벨업 4장 중 고르기
+      if (bw === CH2_RULES.midBossWave) {
+        if (e.def.rank === 'boss') this.cards.onKill('elite', e.x, e.y);
+        this.lv.bonus4 = true;
+      }
+    }
     if (i >= 0) {
       const { wave, bar } = this.bosses[i];
       if (bar) for (const o of [bar.bg, bar.fill, bar.pct]) o.destroy();
@@ -1762,6 +1798,7 @@ export class Defense implements DefenseMode, CardOwner {
       levelUps: this.lv.log,
       rerolls: this.lv.rerollLog,
       mobs: this.mobs?.result(),
+      evo: this.evo?.result(),
       build: this.lv.summary(),
       tune: { count: DEF_TUNE.defenseCountMult, wallDmg: DEF_TUNE.defenseWallDmgMult, wallCurve: this.wallMult / DEF_TUNE.defenseWallDmgMult, hp: DEF_TUNE.defenseHpMult, line: DEF_TUNE.lineHpMult, shotCap: LEVEL_RULES.shotCap, ultButton: DEF_TUNE.ultButton },
     };
