@@ -40,4 +40,17 @@
 ## 메모
 - 그림 Higgsfield nano_banana_2(AI 생성). 보스 외형은 기존 art-e-somnir·art-e-somnir-p2·art-e-urban을 그림체·자세 참고로 넣음. 이펙트는 일반 묘사만, 다른 게임 그림 참고 없음.
 - 고른 이유: 각성은 2안 중 B(원래 문양·사슬이 남아 같은 보스로 보임). 원본·다른 안은 공유 노트 `ch2-boss-fx/`.
-- 크레딧: 이미지 7회 약 10.5(잔액 67.49 → 56.99). 소리는 요청에 없어 만들지 않음(필요하면 기존 sfx-boss-enrage·sfx-fault-crack·sfx-scale-shatter로 먼저 대신).
+- 크레딧: 이미지 7회 약 10.5(잔액 67.49 → 56.99), 소리 10개 약 3.0(→ 53.95).
+
+## 소리(2026-12-21 추가, `public/sfx/`, 크기·출처 docs/SOUND.md)
+| 순간 | 키 | 언제 틀지 |
+|---|---|---|
+| 대지 강타 예고 | sfx-urban-slam-warn | 균열이 보이는 순간(1.5초 동안 커짐) |
+| 대지 강타 | sfx-urban-slam | 충격파와 같이 |
+| 철갑 방어 | sfx-urban-armor-on | 금속판 그림이 켜질 때 |
+| 갑옷 파괴 | sfx-urban-armor-break | 흰빛 번쩍과 같이 |
+| 브레스 예고 | sfx-somnir-breath-warn | 구역이 펼쳐질 때(1.5초) |
+| 브레스 | sfx-somnir-breath | 줄기가 뻗을 때 |
+| 달 표식 | sfx-somnir-moon-appear / sfx-somnir-moon-sleep | 나타날 때 / 2초 뒤 내려앉을 때 |
+| 환영 깨짐 | sfx-illusion-shatter | 깨질 때(여러 개 동시면 80ms에 한 번) |
+| 각성 | sfx-somnir-awaken | 각성 시작(0초). 폭발이 0.45초쯤이라 그림 폭발(0.45초)과 맞음 |
