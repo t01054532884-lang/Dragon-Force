@@ -8,6 +8,7 @@
 import Phaser from 'phaser';
 import { DRAGONS, type BasicLevel, type BasicSpec, type DragonId } from '../data/dragons';
 import { RED_BASIC } from '../data/basicAttack';
+import { PALETTE } from '../fx/BattleFx';
 import { M } from '../data/stats';
 import { UPGRADES, type Upgrade } from '../data/upgrades';
 import type { BasicAttack } from '../systems/BasicAttack';
@@ -54,7 +55,7 @@ export function shapeOf(L: BasicLevel): Shape {
   return 'bullet';
 }
 
-export type UpId = 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'damage' | 'red-burn' | 'red-blast' | 'yellow-chain' | 'yellow-shock' | 'bahamut-breath' | 'bahamut-focus';
+export type UpId = 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'damage' | 'boom' | 'strike' | 'chainBoom' | 'red-burn' | 'red-blast' | 'yellow-chain' | 'yellow-shock' | 'bahamut-breath' | 'bahamut-focus';
 
 export interface UpDef {
   id: UpId;
@@ -80,6 +81,10 @@ export const UPS: UpDef[] = [
   { id: 'pierce', name: '관통', short: '+1마리 관통', max: 3, skip: ['melee', 'pulse', 'seed'] },
   { id: 'split', name: '분열', short: '맞힌 자리에서 작은 탄', max: 3, skip: ['melee', 'pulse', 'seed'] },
   { id: 'damage', name: '피해', short: '피해 20% 증가', max: 5 },
+  // 전투 개선 P0-5(관리자팀 12/21): 공격 모양이 눈에 보이게 바뀌는 카드
+  { id: 'boom', name: '폭발 탄환', short: '탄이 터져요', max: 2, skip: ['melee', 'pulse'] },
+  { id: 'strike', name: '강화 기본기', short: '강화 공격이 더 자주', max: 1 },
+  { id: 'chainBoom', name: '연쇄 폭발', short: '쓰러진 적이 폭발', max: 2 },
   { id: 'red-burn', only: 'red', name: '화상', short: '맞은 적 화상', max: 1 },
   { id: 'red-blast', only: 'red', name: '지옥 화염탄', short: '5번째마다 폭발', max: 2 },
   { id: 'yellow-chain', only: 'yellow', name: '연쇄', short: '+1번 튐', max: 3 },
@@ -98,6 +103,9 @@ function describe(u: UpDef, shape: Shape, next: number): string {
     case 'pierce': return '탄이 적을 1마리 더 뚫어요';
     case 'split': return next === 1 ? '맞힌 자리에서 작은 탄 2발이 퍼져요' : '퍼지는 작은 탄이 1발 늘어요';
     case 'damage': return '기본 공격 피해가 20% 늘어요';
+    case 'boom': return next === 1 ? '3번째 공격마다 탄이 크게 터져요' : '2번째 공격마다 더 크게 터져요';
+    case 'strike': return '고유 강화 공격이 2번째마다 나와요';
+    case 'chainBoom': return next === 1 ? '이 드래곤이 쓰러뜨린 적이 폭발해요' : '연쇄 폭발이 더 세져요';
     case 'red-burn': return '맞은 적이 3초 동안 불타요';
     case 'red-blast': return next === 1 ? '5번째 공격마다 크게 폭발해요' : '폭발이 4번째 공격마다 나와요';
     case 'yellow-chain': return '번개가 근처 적에게 1번 더 튀어요';
@@ -220,6 +228,11 @@ export class LevelUps {
       L.explodeEvery = 6 - n('red-blast');
       L.explosion = { radius: RED_BASIC.explosion.radius, coef: RED_BASIC.explosion.coef, color: 0xff4500 };
     }
+    if (n('boom')) {
+      L.explodeEvery = Math.min(L.explodeEvery ?? 99, 4 - n('boom'));
+      L.explosion = L.explosion ?? { radius: 55 * (1 + 0.3 * (n('boom') - 1)), coef: 0.5, color: PALETTE[d.id]?.[0] ?? 0xffffff };
+    }
+    if (n('chainBoom')) traits.chainBoom = n('chainBoom');
     if (n('yellow-chain')) L.chain = (L.chain ?? 0) + n('yellow-chain');
     if (n('yellow-shock')) L.shock = { mult: 1 + 0.1 * n('yellow-shock'), ms: 2000 };
     if (n('bahamut-focus')) traits.focusBonus = (traits.focusBonus ?? 0) + 0.05 * n('bahamut-focus');
@@ -334,6 +347,7 @@ export class LevelUps {
     if (o.kind === 'basic') {
       o.d.n[o.up.id] = (o.d.n[o.up.id] ?? 0) + 1;
       this.apply(o.d);
+      if (o.up.id === 'strike') s.defense?.strike?.faster(this.ds.indexOf(o.d));
     } else {
       const next = (s.upgradeLevels.get(o.u.id) ?? 0) + 1;
       const before = s.stats.maxHp;

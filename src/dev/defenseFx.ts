@@ -24,6 +24,9 @@ export const FX2 = {
   veilAlpha: 0.42,
   comboGapMs: 1500,
   comboShowAt: 5,
+  /** 관리자팀 12/21: 콤보 표시는 평소 작게(오른쪽 위 구석), 10·30·50에서만 잠깐 크게 */
+  comboSize: 78,
+  comboPopSize: 150,
   comboPops: [10, 30, 50] as number[],
   speeds: [1, 1.5, 2] as number[],
   speedKey: 'df:ch2:speed',
@@ -104,11 +107,11 @@ export class DefenseFx {
     const s = this.s as Phaser.Scene;
     const D = 40;
     // 콤보: 오른쪽 위(방어선·웨이브 표시와 안 겹침), 처음엔 숨김
-    const cx = 626;
-    const cy = 320;
-    const badge = s.add.image(cx, cy, s.textures.exists('ui-combo-badge') ? 'ui-combo-badge' : '__WHITE').setScrollFactor(0).setDepth(D).setDisplaySize(150, 150).setVisible(false);
-    const label = ktext(s, cx, cy - 26, '연속', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 1).setVisible(false);
-    const num = ktext(s, cx, cy + 10, '', 44, 0xffffff, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 1).setVisible(false);
+    const cx = 640;
+    const cy = 214;
+    const badge = s.add.image(cx, cy, s.textures.exists('ui-combo-badge') ? 'ui-combo-badge' : '__WHITE').setScrollFactor(0).setDepth(D).setDisplaySize(FX2.comboSize, FX2.comboSize).setVisible(false);
+    const label = ktext(s, cx, cy - 14, '연속', 15, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 1).setVisible(false);
+    const num = ktext(s, cx, cy + 6, '', 24, 0xffffff, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 1).setVisible(false);
     this.comboUi = { badge, label, num };
     // 배속 버튼: 왼쪽 위
     if (!this.bot) {
@@ -166,12 +169,14 @@ export class DefenseFx {
     if (!u.badge.visible) for (const o of [u.badge, u.label, u.num]) o.setVisible(true).setAlpha(1);
     u.num.setText(`×${this.combo}`);
     if (FX2.comboPops.includes(this.combo)) {
-      s.tweens.killTweensOf(u.badge);
-      u.badge.setDisplaySize(150, 150);
+      s.tweens.killTweensOf([u.badge, u.num]);
+      u.badge.setDisplaySize(FX2.comboSize, FX2.comboSize);
       const k = u.badge.scale;
-      s.tweens.add({ targets: u.badge, scale: { from: k * 1.5, to: k }, duration: 260, ease: 'Back.Out' });
+      const big = FX2.comboPopSize / FX2.comboSize;
+      s.tweens.add({ targets: u.badge, scale: { from: k * big, to: k }, duration: 900, ease: 'Cubic.In' });
+      s.tweens.add({ targets: u.num, scale: { from: big, to: 1 }, duration: 900, ease: 'Cubic.In' });
       if (s.textures.exists('fx-impact-star')) {
-        const star = s.add.image(u.badge.x, u.badge.y, 'fx-impact-star').setScrollFactor(0).setDepth(39).setTint(0xffd34d).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(120, 120);
+        const star = s.add.image(u.badge.x, u.badge.y, 'fx-impact-star').setScrollFactor(0).setDepth(39).setTint(0xffd34d).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(90, 90);
         const ks = star.scale;
         s.tweens.add({ targets: star, scale: ks * 2.4, alpha: 0, duration: 420, ease: 'Cubic.Out', onComplete: () => star.destroy() });
       }

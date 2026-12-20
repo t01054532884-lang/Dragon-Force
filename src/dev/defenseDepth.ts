@@ -16,6 +16,8 @@ type Any = any;
 
 /** 정한 값(관리자팀: 보기 좋은 값으로 → dev.json·커밋에 남김) */
 export const DEPTH_RULES = {
+  /** 드래곤 최소 깊이(스킬 그림 위, UI 아래) */
+  dragonFront: 11.6,
   /** 화면 위 끝 크기(요청서 0.6, 관리자팀 0.7 사이에서 0.65) */
   minScale: 0.65,
   /** 그림자: 폭 = 반지름 × 2.4 × 배율, 높이 = 폭 × 0.28, 투명도 */
@@ -163,7 +165,8 @@ export class Depth {
       this.shadow(e, e.x, e.y, e.def.radius, k * (this.rankScale[e.def.rank] ?? 1));
     }
     for (const d of dragons) if (d?.active) {
-      const dz = this.sort(d.y) + 0.001;
+      // 관리자팀 12/21: 보호막·얼음 등 스킬 그림(깊이 8~11)이 드래곤을 가리지 않게, 드래곤은 늘 그 위(UI 아래)
+      const dz = Math.max(this.sort(d.y) + 0.001, DEPTH_RULES.dragonFront);
       if (d.depth !== dz) d.setDepth(dz);
       this.shadow(d, d.x, d.y, 34, this.k(d.y));
     }

@@ -23,6 +23,7 @@ import type { CombatHost } from '../systems/CombatHost';
 import type { DefenseMode } from '../systems/defenseHook';
 import { Enemy, isOmniPattern, type EnemyAction } from '../objects/Enemy';
 import { HIT_FEEL } from '../fx/hitFeel';
+import { DefenseStrike } from './defenseStrike';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
@@ -141,6 +142,8 @@ export const DEF_TUNE = {
   packRowMs: 320,
   /** 돌격 떼 수 배율(한쪽으로 몰려 옴) */
   rushCountMult: 1.5,
+  /** P0-2 강화 기본기 켬(false = 예전 각성 공통 베기) */
+  strike: true,
   /** 14-14 단계 곡선: 방어선 피해 배율 = 기준값 × (base + step × (n − 1)), n은 2-n. 2-1 ×0.85 · 2-10 ×1.12 · 2-20 ×1.42 */
   wallCurveBase: 0.85,
   wallCurveStep: 0.03,
@@ -316,6 +319,8 @@ export class Defense implements DefenseMode, CardOwner {
   /** 기본 공격 리뉴얼 1단계(관리자팀 12/21): 발사체·준비·반동·적중 연출 */
   private atk?: DefenseAttackFx;
   private atkDragons: AtkDragon[] = [];
+  /** P0-2 강화 기본기: 3번째 기본 공격마다 드래곤별 고유 공격(예전 각성 공통 베기 대신) */
+  strike?: DefenseStrike;
   private scaleFx?: ScaleFx;
   /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
   private get stageTune() {
@@ -368,6 +373,7 @@ export class Defense implements DefenseMode, CardOwner {
     preloadKeys(scene, [...keys]);
     DefenseFx.preload(scene, this.extraArt); // 타격감 2단계 그림(2팀 a53396c)
     DefenseAttackFx.preload(scene, this.extraArt);
+    DefenseStrike.preload(scene, this.extraArt);
     // 2팀 챕터 2 그림(public/art/ch2): 카드 칸·아이콘·정보 창·조준 + 깊이감(배경·성벽·그림자)
     const ch2: Record<string, string> = { ...Object.fromEntries(ALL_CARD_ART.map((k) => [k, `art/ch2/${k}.webp`])), ...SCALE_FX_ART };
     preloadSfx(scene, SCALE_FX_SFX);
@@ -483,11 +489,29 @@ export class Defense implements DefenseMode, CardOwner {
     });
     const mainD: AtkDragon = { img: s.skin, basic: s.basic, id: this.opts.ids[0], angle: () => s.fireAng ?? -Math.PI / 2 };
     this.atkDragons = [mainD, ...this.subs.map((b) => ({ img: b.img, basic: b.basic, id: b.id, angle: () => Math.atan2(b.facing.y, b.facing.x) }))];
+    if (DEF_TUNE.strike) {
+      this.strike = new DefenseStrike(s);
+      scene.events.once('shutdown', () => this.strike?.destroy());
+      this.opts.ids.forEach((id, idx) => {
+        const stats = idx === 0 ? s.stats : this.subs[idx - 1]?.stats;
+        const img = idx === 0 ? null : this.subs[idx - 1]?.img;
+        if (!stats) return;
+        const tag = idx === 0 ? 'strike' : `sub${idx - 1}:strike`;
+        this.strike!.add(idx, {
+          id,
+          attack: () => stats.attack,
+          hit: (e, amount) => s.hitEnemy(e, { source: 'active', coef: 0, flat: amount, tag, colors: PALETTE[id] }),
+          pos: () => (img ? { x: img.x, y: img.y } : { x: s.player.x, y: s.player.y }),
+          awakened: () => !!this.fx2?.isAwakened(idx),
+        });
+      });
+    }
     const mainFire = s.onFire.bind(s);
     s.onFire = (angle: number) => {
       mainFire(angle);
       this.atk?.fired(mainD, angle, false);
-      this.fx2?.onFire(0, s.player.x, s.player.y, angle);
+      if (this.strike) this.strike.onFire(0, angle);
+      else this.fx2?.onFire(0, s.player.x, s.player.y, angle);
     };
     const ultCard = DEF_CARDS.find((c) => c.id === 'ult');
     if (ultCard) ultCard.icon = `sig-${this.opts.ids[0]}`;
@@ -562,7 +586,8 @@ export class Defense implements DefenseMode, CardOwner {
           facing.set(Math.cos(angle), Math.sin(angle));
           const d = this.atkDragons[i + 1];
           if (d) this.atk?.fired(d, angle);
-          this.fx2?.onFire(i + 1, img.x, img.y, angle);
+          if (this.strike) this.strike.onFire(i + 1, angle);
+          else this.fx2?.onFire(i + 1, img.x, img.y, angle);
         },
         onSkill: () => {},
         blocked: (x: number, y: number) => outsideArena(s.arena, x, y, 0) || hitsObstacle(s.arena, x, y, 0),
@@ -701,6 +726,38 @@ export class Defense implements DefenseMode, CardOwner {
     this.queue = q;
   }
 
+  /** P0-5 연쇄 폭발 카드: 그 드래곤이 쓰러뜨린 적 자리에서 폭발(0.1초에 최대 chainPer번 — 연쇄가 끝없이 번지지 않게) */
+  private chainT = 0;
+  private chainLeft = 0;
+  private chainBoom(e: Enemy): void {
+    const s = this.s;
+    const idx = this.opts.ids.findIndex((id) => PALETTE[id] === e.lastHitColors);
+    if (idx < 0) return;
+    const ba = idx === 0 ? s.basic : this.subs[idx - 1]?.basic;
+    const lv = ((ba as Any)?.traits?.chainBoom as number) ?? 0;
+    const stats = idx === 0 ? s.stats : this.subs[idx - 1]?.stats;
+    if (!lv || !stats) return;
+    if (this.t - this.chainT > 100) {
+      this.chainT = this.t;
+      this.chainLeft = 4;
+    }
+    if (this.chainLeft-- <= 0) return;
+    const id = this.opts.ids[idx];
+    const x = e.x;
+    const y = e.y;
+    const r = 1.3 * M * (1 + 0.2 * (lv - 1));
+    const amt = stats.attack * (0.35 + 0.2 * (lv - 1));
+    const tag = idx === 0 ? 'chainBoom' : `sub${idx - 1}:chainBoom`;
+    s.time.delayedCall(70, () => {
+      if (this.ended) return;
+      for (const t of s.enemies.getChildren() as Enemy[]) if (t.active && Math.hypot(t.x - x, t.y - y) <= r + t.def.radius) s.hitEnemy(t, { source: 'active', coef: 0, flat: amt, tag, colors: PALETTE[id] });
+      if (s.textures.exists('fx-impact-star')) {
+        const im = s.add.image(x, y, 'fx-impact-star').setTint(PALETTE[id][0]).setDepth(8.5).setDisplaySize(30, 30);
+        s.tweens.add({ targets: im, displayWidth: r * 2.2, displayHeight: r * 2.2, alpha: 0, duration: 260, onComplete: () => im.destroy() });
+      }
+    });
+  }
+
   /** 무리 한 묶음: 한 줄 packRowN마리, 줄 사이 packRowMs(뒤 줄이 조금 늦게 = 화면에서 여러 줄로 보임) */
   private pushPack(q: { at: number; kind: string; x: number }[], m: number, at: number, cx: number, pick: (r: Role) => string, width?: number): void {
     const rowN = width ? Math.max(DEF_TUNE.packRowN, Math.floor(width / DEF_TUNE.packGapPx)) : DEF_TUNE.packRowN;
@@ -814,6 +871,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.updateZones(delta);
     this.fx2?.update(delta);
     this.atk?.update(this.atkDragons);
+    this.strike?.update();
     if (this.ended) return;
     this.updateBosses();
     this.drawUi();
@@ -1127,7 +1185,10 @@ export class Defense implements DefenseMode, CardOwner {
 
   onKill(e: Enemy): void {
     this.attached.delete(e);
-    if (!this.ended) this.atk?.kill(e, this.t);
+    if (!this.ended) {
+      this.atk?.kill(e, this.t);
+      this.chainBoom(e);
+    }
     if (!this.ended) this.fx2?.onKill();
     if (!this.ended) this.cards.onKill(e.def.rank, e.x, e.y);
     const i = this.bosses.findIndex((x) => x.e === e);
