@@ -4,6 +4,7 @@
  * → 화면 없이(headlessStep) 빠르게 한 판을 돌리고 클리어 시간·레벨업 시각·웨이브·드롭·전용 스킬 피해를 돌려준다.
  * atk·hp: 판 시작 능력치 배율(성장한 드래곤 흉내). 이동은 단순한 회피 + 보석 줍기라 사람보다 약하다(하한 측정용).
  */
+import { applyCh1BPlan } from './ch1BPlan';
 import type Phaser from 'phaser';
 import { evoMaterialFor, OFFER_RULES, UPGRADES } from '../data/upgrades';
 import { SKILL10_BOSS_MULT, SKILL10_CROWD_MULT } from '../data/skills10';
@@ -42,6 +43,7 @@ export interface BotOpt {
 
 export function installBot(game: Phaser.Game): void {
   (window as Any).botRun = (opt: BotOpt) => run(game, opt);
+  (window as Any).ch1BPlan = applyCh1BPlan; // 챕터 1 B안 시험(개발 전용, 새로 고침하면 원래대로)
   (window as Any).__tune = { crowd: SKILL10_CROWD_MULT, boss: SKILL10_BOSS_MULT, offer: OFFER_RULES, mid: MID_EASE }; // 측정 때 빌드 없이 배율을 바꿔 보는 용도(개발 전용)
 }
 
