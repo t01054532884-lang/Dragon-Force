@@ -264,6 +264,7 @@ export interface DefenseResult {
   wall: { contact: number; ranged: number; elite: number; rangedPct: number };
   ult: number;
   levelUps: LevelUps['log'];
+  rerolls?: LevelUps['rerollLog'];
   build: ReturnType<LevelUps['summary']>;
   tune: Record<string, number | boolean>;
   minFps?: number;
@@ -1665,6 +1666,7 @@ export class Defense implements DefenseMode, CardOwner {
       wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10 },
       ult: this.ultUsed,
       levelUps: this.lv.log,
+      rerolls: this.lv.rerollLog,
       build: this.lv.summary(),
       tune: { count: DEF_TUNE.defenseCountMult, wallDmg: DEF_TUNE.defenseWallDmgMult, wallCurve: this.wallMult / DEF_TUNE.defenseWallDmgMult, hp: DEF_TUNE.defenseHpMult, line: DEF_TUNE.lineHpMult, shotCap: LEVEL_RULES.shotCap, ultButton: DEF_TUNE.ultButton },
     };

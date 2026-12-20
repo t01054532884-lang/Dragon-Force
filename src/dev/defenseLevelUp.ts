@@ -12,7 +12,8 @@ import { PALETTE } from '../fx/BattleFx';
 import { M } from '../data/stats';
 import { UPGRADES, type Upgrade } from '../data/upgrades';
 import type { BasicAttack } from '../systems/BasicAttack';
-import { ribbon, text as ktext, badge } from '../ui/kit';
+import { ribbon, text as ktext, badge, button as kitButton } from '../ui/kit';
+import { RerollCounter, rerollFree, rerollFresh, rerollRequest, rerollTrack } from '../systems/skillReroll';
 import { plate } from '../ui/kit2';
 import { COLOR, TYPE } from '../ui/theme';
 
@@ -141,6 +142,11 @@ export class LevelUps {
   private layer: Phaser.GameObjects.GameObject[] = [];
   current: Offer[] | null = null;
   private reached = 0;
+  /** 광고 보고 새로고침(챕터 1·2 공통 규칙 systems/skillReroll) */
+  readonly reroll = new RerollCounter();
+  private rerollBusy = false;
+  /** 새로고침 기록(로그) */
+  readonly rerollLog: { lv: number; before: string[]; after: string[] }[] = [];
 
   constructor(private s: Any, list: { id: DragonId; ba: BasicAttack }[]) {
     this.ds = list.map(({ id, ba }) => {
@@ -296,13 +302,49 @@ export class LevelUps {
   open(reached: number): void {
     const s = this.s;
     this.reached = reached;
-    const offer = this.roll();
-    this.current = offer;
+    this.current = this.roll();
+    this.reroll.newScreen();
     s.mode = 'choose';
     s.physics.pause();
     s.time.paused = true;
     s.releaseStick?.();
     s.player.setVelocity?.(0, 0);
+    this.draw();
+  }
+
+  /** roll을 다시 굴려도 화면 수·이미 본 드래곤이 늘지 않게(새로고침 후보 비교용) */
+  private rollPure(): Offer[] {
+    const offers = this.offers;
+    const seen = new Set(this.seen);
+    const r = this.roll();
+    this.offers = offers;
+    this.seen = seen;
+    return r;
+  }
+
+  /** 광고 보고 새로고침: 끝까지 본 경우(또는 생략권)에만 새 카드 3장 */
+  private doReroll(note: (t: string) => void): void {
+    if (this.rerollBusy || !this.current || !this.reroll.canShow()) return;
+    this.rerollBusy = true;
+    void rerollRequest('ch2-levelup').then((r) => {
+      this.rerollBusy = false;
+      if (this.s.mode !== 'choose' || !this.current) return;
+      if (r !== 'ok') return note(r === 'cancelled' ? '광고를 끝까지 봐야 새로고침돼요' : '지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 눌러 주세요');
+      const before = this.current;
+      this.current = rerollFresh(() => this.rollPure(), before, label);
+      for (const o of this.current) if (o.kind === 'basic') this.seen.add(o.d.id);
+      this.reroll.used();
+      this.rerollLog.push({ lv: this.reached, before: before.map(label), after: this.current.map(label) });
+      this.layer.forEach((x) => x.destroy());
+      this.layer = [];
+      this.draw();
+    });
+  }
+
+  private draw(): void {
+    const s = this.s;
+    const offer = this.current!;
+    const reached = this.reached;
     const D = 1200;
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       (o as Any).setScrollFactor?.(0);
@@ -312,6 +354,13 @@ export class LevelUps {
     const H = s.scale.height;
     add(s.add.rectangle(360, H / 2, 720, H, 0x10131f, 0.7).setDepth(D));
     add(ribbon(s, 360, 300, 420, `레벨 업! Lv.${reached}`, COLOR.ember, 78).setDepth(D + 1));
+    // 광고 보고 새로고침(화면마다 1번, 광고 자리가 있는 빌드만)
+    if (this.reroll.canShow()) {
+      const free = rerollFree();
+      const msg = add(ktext(s, 360, 1222, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
+      add(kitButton(s, 360, 1160, 420, 76, free ? '새로고침' : '▶ 광고 보고 새로고침', () => this.doReroll((t) => msg.setText(t)), { kind: 'secondary', size: TYPE.body }).root.setDepth(D + 2));
+      rerollTrack('reroll_shown', { where: 'ch2-levelup' });
+    }
     offer.forEach((o, i) => {
       const y = 500 + i * 214;
       const card = add(plate(s, 360, y, 640, 192, { r: 24, fill: o.kind === 'basic' ? 0x2b2442 : 0x1d3a42 }).setDepth(D + 1));
