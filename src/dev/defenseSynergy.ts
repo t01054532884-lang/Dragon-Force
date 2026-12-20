@@ -38,9 +38,10 @@ export const SYN_RULES = {
   conduct: { r: 2.5 * M, coef: 0.3 },
   wildfire: { r: 1.2 * M, burnCoef: 0.3, ms: 2000 },
   quake: { knock: 0.3, strikeStopMs: 200, knockPx: 5 },
-  runebondUlt: 0.1,
-  /** 기획 7절 [임시]: 가운데 칸이 룬 결속을 받으면 게이지 대신 3타 피해 +10% */
-  runebondCenterStrike: 0.1,
+  /** 기획 7절 [임시]: ultButton이 꺼져 있어 게이지 효과는 0(다시 켜면 0.1 검토) */
+  runebondUlt: 0,
+  /** 기획 7절 [임시]: 룬 결속은 자리와 상관없이 두 드래곤 모두 3타 피해 +10% */
+  runebondStrike: 0.1,
   badgePx: 36,
   nameMs: 800,
 };
@@ -148,14 +149,14 @@ export class DefenseSynergy {
     return this.has(i, 'resonance') ? 1 / (1 + SYN_RULES.resonanceHaste) : 1;
   }
 
-  /** 필살기 주기 배율(룬 결속 = 게이지 +10%) */
+  /** 필살기 주기 배율(룬 결속 게이지, 지금은 runebondUlt 0) */
   ultCd(i: number): number {
     return this.has(i, 'runebond') ? 1 / (1 + SYN_RULES.runebondUlt) : 1;
   }
 
-  /** 가운데 칸 드래곤의 3타 피해 배율(룬 결속) */
-  centerStrike(i: number): number {
-    return this.has(i, 'runebond') ? 1 + SYN_RULES.runebondCenterStrike : 1;
+  /** 3타 피해 배율(룬 결속, 자리 무관) */
+  runeStrike(i: number): number {
+    return this.has(i, 'runebond') ? 1 + SYN_RULES.runebondStrike : 1;
   }
 
   private near(x: number, y: number, r: number, skip?: Enemy): Enemy[] {

@@ -527,7 +527,7 @@ export class Defense implements DefenseMode, CardOwner {
         const tag = idx === 0 ? 'strike' : `sub${idx - 1}:strike`;
         this.strike!.add(idx, {
           id,
-          attack: () => stats.attack * (idx === 0 ? 1 : this.slotK(idx)) * (this.slotK(idx) === 1 ? (this.syn?.centerStrike(idx) ?? 1) : 1),
+          attack: () => stats.attack * (idx === 0 ? 1 : this.slotK(idx)) * (this.syn?.runeStrike(idx) ?? 1),
           hit: (e, amount) => s.hitEnemy(e, { source: 'active', coef: 0, flat: amount, tag, colors: PALETTE[id] }),
           pos: () => (img ? { x: img.x, y: img.y } : { x: s.player.x, y: s.player.y }),
           awakened: () => !!this.fx2?.isAwakened(idx),
