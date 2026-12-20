@@ -27,6 +27,8 @@ import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
 import { COLOR, TYPE } from '../ui/theme';
 import { PALETTE } from '../fx/BattleFx';
+import { DefenseFx, FX2 } from './defenseFx';
+import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
@@ -151,6 +153,8 @@ export interface DefenseOpts {
   art3d?: boolean;
   /** 챕터 2 단계(1~20, src/data/chapter2.ts). 없으면 시험 맵(5웨이브, 21~26단계 적) */
   stage?: number;
+  /** 봇 실행(배속 저장값을 안 읽음, 늘 1배속) */
+  bot?: boolean;
 }
 
 export interface DefenseResult {
@@ -233,7 +237,7 @@ export class Defense implements DefenseMode, CardOwner {
   /** 이 판 웨이브·역할별 적(챕터 2 단계표 또는 시험 맵) */
   readonly plan: { waves: Ch2Wave[]; kinds: Record<Role, EnemyKind[]>; sceneStage: number; label: string; stageIds: number[] };
   /** 엘리트·보스(웨이브 표의 bosses) — 머리 위 체력 막대·페이즈 관리 */
-  readonly bosses: { e: Enemy; b: Ch2Boss; wave: number; at: number; bar?: { bg: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; fill: Phaser.GameObjects.Rectangle; pct: Phaser.GameObjects.Text } }[] = [];
+  readonly bosses: { e: Enemy; b: Ch2Boss; wave: number; at: number; bar?: { bg: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image; pct: Phaser.GameObjects.Text } }[] = [];
   /** 최종 보스(잡으면 클리어). 시험 맵은 웨이브 5 엘리트 */
   private finalBoss: Enemy | null = null;
   /** 단계 상자 칸(25·50·100%)을 연 웨이브 */
@@ -244,6 +248,7 @@ export class Defense implements DefenseMode, CardOwner {
   private ui: Any = {};
   private kinds: EnemyKind[] = [];
   private t = 0;
+  private fx2?: DefenseFx;
   /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
   private get stageTune() {
     return this.opts.stage ? DEFENSE_STAGE_TUNE[this.opts.stage] : undefined;
@@ -288,6 +293,7 @@ export class Defense implements DefenseMode, CardOwner {
     for (const k of ['passive-clock', 'skill-meteor', 'fx-fire-ground', 'ui-bar-frame', 'ui-bar-fill']) keys.add(k);
     this.extraArt = [...keys].filter((k) => ART_FILES[k] && !scene.textures.exists(k));
     preloadKeys(scene, [...keys]);
+    DefenseFx.preload(scene, this.extraArt); // 타격감 2단계 그림(2팀 a53396c)
     // 2팀 챕터 2 그림(public/art/ch2): 카드 칸·아이콘·정보 창·조준 + 깊이감(배경·성벽·그림자)
     const ch2: Record<string, string> = Object.fromEntries(ALL_CARD_ART.map((k) => [k, `art/ch2/${k}.webp`]));
     if (this.depthOn) Object.assign(ch2, DEPTH_ART);
@@ -363,6 +369,21 @@ export class Defense implements DefenseMode, CardOwner {
       this.depth.setup(this.view.x);
     }
     this.makeUi();
+    // 타격감 2단계(관리자팀 12/20): 물들임·연속 처치·초상 컷·경고 띠·배속·각성, 큰 수 줄임 표기
+    this.fx2 = new DefenseFx(s, !!this.opts.bot);
+    this.fx2.setup(() => this.applyTime());
+    DamageNumbers.abbrev = true;
+    DamageNumbers.burstKey = 'ui-dmg-burst';
+    scene.events.once('shutdown', () => {
+      DamageNumbers.abbrev = false;
+      DamageNumbers.burstKey = null;
+    });
+    // 메인 기본 공격 발사(각성 그림 베기)
+    const mainFire = s.onFire.bind(s);
+    s.onFire = (angle: number) => {
+      mainFire(angle);
+      this.fx2?.onFire(0, s.player.x, s.player.y, angle);
+    };
     const ultCard = DEF_CARDS.find((c) => c.id === 'ult');
     if (ultCard) ultCard.icon = `sig-${this.opts.ids[0]}`;
     // [변경 4] 레벨업 카드 = 세 마리 기본 공격 강화
@@ -425,6 +446,7 @@ export class Defense implements DefenseMode, CardOwner {
           img.setRotation(angle + Math.PI / 2);
           s.fx.muzzle(img.x, img.y, angle, 30, PALETTE[id]);
           facing.set(Math.cos(angle), Math.sin(angle));
+          this.fx2?.onFire(i + 1, img.x, img.y, angle);
         },
         onSkill: () => {},
         blocked: (x: number, y: number) => outsideArena(s.arena, x, y, 0) || hitsObstacle(s.arena, x, y, 0),
@@ -526,11 +548,19 @@ export class Defense implements DefenseMode, CardOwner {
         }
       });
     }
-    if (i > 0 && !w.groups.some((g) => g.burst)) s.banner(`${i + 1}웨이브`, '#ffd54f');
+    // 타격감 2단계: 보스·중간 보스·엘리트·대규모 웨이브는 경고 띠(줄무늬 그림), 나머지는 웨이브 글자
+    const big = this.bigWave(i);
+    if (big) this.fx2?.warnBand(big.msg, big.boss);
+    else if (i > 0 && !w.groups.some((g) => g.burst)) s.banner(`${i + 1}웨이브`, '#ffd54f');
     else if (i === 0) s.banner('1웨이브', '#ffd54f');
+    this.awakenAt(i);
     w.bosses.forEach((b, bi) => q.push({ at: b.at, kind: b.kind, x: this.view.centerX + (bi % 2 ? 160 : 0), elite: true, boss: b }));
     q.sort((a2, b2) => a2.at - b2.at);
     this.queue = q;
+  }
+
+  realTick(raw: number): void {
+    this.fx2?.real(raw);
   }
 
   update(delta: number): void {
@@ -620,6 +650,7 @@ export class Defense implements DefenseMode, CardOwner {
       }
     }
     this.updateZones(delta);
+    this.fx2?.update(delta);
     if (this.ended) return;
     this.updateBosses();
     this.drawUi();
@@ -688,12 +719,50 @@ export class Defense implements DefenseMode, CardOwner {
     });
   }
 
+  /** 경고 띠를 띄울 웨이브: 최종 보스·중간 보스·엘리트, 또는 잡몹 수가 이 판 중앙값의 1.4배 이상 */
+  private bigWave(i: number): { msg: string; boss: boolean } | null {
+    const w = this.plan.waves[i];
+    const b = w.bosses;
+    if (b.some((x) => x.rank === 'boss' && !x.phase1Only)) return { msg: '보스 웨이브!', boss: true };
+    if (b.some((x) => x.phase1Only)) return { msg: '중간 보스 웨이브!', boss: true };
+    if (b.length) return { msg: '엘리트 웨이브!', boss: false };
+    if (w.groups.some((g) => g.burst)) return null; // "대량 습격!" 글자가 이미 뜸
+    const sum = (k: number) => this.plan.waves[k].groups.reduce((a, g) => a + g.n, 0);
+    const all = this.plan.waves.map((_, k) => sum(k)).sort((a, c) => a - c);
+    const med = all[Math.floor(all.length / 2)] || 1;
+    return sum(i) >= med * 1.4 ? { msg: '대규모 웨이브!', boss: false } : null;
+  }
+
+  /** 각성(변경 5): 웨이브 5를 끝내면 메인, 10을 끝내면 보조 둘(시험 맵은 3웨이브 뒤 모두) */
+  private awakenAt(i: number): void {
+    if (!this.fx2) return;
+    const s = this.s;
+    const test = !this.opts.stage;
+    const who = test ? (i === 3 ? [0, 1, 2] : []) : i === FX2.awakenWaves[0] ? [0] : i === FX2.awakenWaves[1] ? [1, 2] : [];
+    for (const idx of who) {
+      if (this.fx2.isAwakened(idx)) continue;
+      const id = this.opts.ids[idx];
+      const stats = idx === 0 ? s.stats : this.subs[idx - 1]?.stats;
+      if (!stats) continue;
+      stats.attack *= FX2.awakenAtk;
+      const tag = idx === 0 ? 'awaken' : `sub${idx - 1}:awaken`;
+      this.fx2.awaken(idx, {
+        id,
+        attack: () => stats.attack,
+        hit: (e, amount) => s.hitEnemy(e, { source: 'active', coef: 0, flat: amount, tag, colors: PALETTE[id] }),
+      });
+      s.banner(`${DRAGONS[id].short} 각성!`, '#ffd34d');
+    }
+    if (who.length) playSfx(s, 'sfx-boss-appear', { pitch: 1.4 });
+  }
+
   /** 변경 5 13-4 d: 엘리트·보스 머리 위 체력 막대 + 남은 % (일반 적은 없음) */
-  private makeBar(e: Enemy): { bg: Phaser.GameObjects.Rectangle; fill: Phaser.GameObjects.Rectangle; pct: Phaser.GameObjects.Text } {
+  private makeBar(e: Enemy): { bg: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image; pct: Phaser.GameObjects.Text } {
     const s = this.s;
     const w = Math.max(70, e.def.radius * 2.4);
-    const bg = s.add.rectangle(e.x, e.y, w + 4, 10, 0x000000, 0.65).setDepth(60).setOrigin(0.5);
-    const fill = s.add.rectangle(e.x - w / 2, e.y, w, 6, e.rank === 'boss' ? 0xff3d3d : 0xffb300, 1).setDepth(61).setOrigin(0, 0.5);
+    // 타격감 2단계: 도형 대신 막대 그림(방어선 막대와 같은 ui-bar-frame·ui-bar-fill)
+    const bg = s.add.image(e.x, e.y, 'ui-bar-frame').setDisplaySize(w + 10, 14).setDepth(60);
+    const fill = s.add.image(e.x - w / 2, e.y, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(w, 8).setTint(e.rank === 'boss' ? 0xff3d3d : 0xffb300).setDepth(61);
     const pct = ktext(s, e.x, e.y, '100%', TYPE.caption, COLOR.text, true, true).setOrigin(0.5, 1).setDepth(61).setScale(0.8);
     fill.setData('w', w);
     return { bg, fill, pct };
@@ -709,8 +778,10 @@ export class Defense implements DefenseMode, CardOwner {
         const w = bar.fill.getData('w') as number;
         const r = Math.max(0, e.hp / e.maxHp);
         bar.bg.setPosition(e.x, top);
-        bar.fill.setPosition(e.x - w / 2, top).setDisplaySize(Math.max(1, w * r), 6);
-        bar.pct.setPosition(e.x, top - 6).setText(`${Math.ceil(r * 100)}%`);
+        bar.fill.setPosition(e.x - w / 2, top).setDisplaySize(Math.max(1, w * r), 8);
+        const p = Math.ceil(r * 100);
+        if (bar.pct.getData('p') !== p) bar.pct.setData('p', p).setText(`${p}%`);
+        bar.pct.setPosition(e.x, top - 8);
       }
       if (b.rank !== 'boss' || b.phase1Only) continue;
       if (e.phase === 1 && e.hp <= e.maxHp * (e.def.phaseAt ?? PATTERN.graymane.phaseAt)) {
@@ -756,6 +827,7 @@ export class Defense implements DefenseMode, CardOwner {
       this.elite = e;
       this.eliteSpawned = true;
       this.bosses.push({ e, b, wave: this.wave, at: this.t, bar: this.makeBar(e) });
+      if (b.rank === 'boss') this.fx2?.portrait(e, e.def.name);
       if (b.phase1Only) e.patternMax = DEF_TUNE.midBossPatterns;
       const skip = this.stageTune?.dropPatterns?.[b.kind];
       if (skip) e.patternSkip = skip;
@@ -836,6 +908,7 @@ export class Defense implements DefenseMode, CardOwner {
 
   onKill(e: Enemy): void {
     this.attached.delete(e);
+    if (!this.ended) this.fx2?.onKill();
     if (!this.ended) this.cards.onKill(e.def.rank, e.x, e.y);
     const i = this.bosses.findIndex((x) => x.e === e);
     if (i >= 0) {
@@ -863,6 +936,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (c.id === 'ult') {
       // [변경 4] 메인 드래곤의 지금 필살기 1번(컷신 포함, 버튼과 같은 길)
       (s.signature as Any).cd = 0;
+      this.fx2?.ultVeil(this.opts.ids[0]);
       s.castSignature();
       this.ultUsed++;
       return;
@@ -900,10 +974,17 @@ export class Defense implements DefenseMode, CardOwner {
     for (const b of this.subs) b.basic.hasteMult = m;
   }
 
-  /** 조준 중 게임 30% 속도 */
+  /** 조준 중 게임 30% 속도(배속 버튼 값과 곱함) */
   setAimSlow(on: boolean): void {
+    this.aiming = on;
+    this.applyTime();
+  }
+
+  private aiming = false;
+  private applyTime(): void {
     const s = this.s;
-    const k = on ? CARD_RULES.aimSlow : 1;
+    if (!s?.physics) return;
+    const k = (this.aiming ? CARD_RULES.aimSlow : 1) * (this.fx2?.speed ?? 1);
     s.timeScale = k;
     s.physics.world.timeScale = 1 / k;
     s.tweens.timeScale = k;
@@ -985,6 +1066,7 @@ export class Defense implements DefenseMode, CardOwner {
   end(clear: boolean, reason?: string): void {
     if (this.ended) return;
     this.ended = true;
+    this.fx2?.end();
     const s = this.s;
     // 14-6: 최종 보스를 잡으면 남은 적(엘리트 포함)은 처치 연출과 함께 사라짐. 보상(전술 카드·경험치)은 없음
     const r = this.result(clear, reason);
@@ -1170,7 +1252,7 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
   if (o.tune) Object.assign(DEF_TUNE, o.tune);
   return new Promise((resolve) => {
     let res: DefenseResult | null = null;
-    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, depth: o.depth, stage: o.stage, onEnd: (r) => (res = r) });
+    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, depth: o.depth, stage: o.stage, bot: true, onEnd: (r) => (res = r) });
     const g = game as Any;
     g.loop.wake();
     const wait = () => {

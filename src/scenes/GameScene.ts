@@ -1440,6 +1440,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.updateSkinFx(_time);
     this.dmgNums?.update(rawDelta);
+    this.defense?.realTick?.(rawDelta);
     if (this.mode === 'play' || this.mode === 'clearing') this.hitBars?.update(rawDelta); // 카드 고르기·일시정지 중에는 몹 체력바 시간도 멈춤(개발 1팀 제보 2026-12-18)
     if (this.tut && this.mode === 'play') {
       // 아이템이 안 나오면 90초에(경고 안내 뒤) 아이템 안내만

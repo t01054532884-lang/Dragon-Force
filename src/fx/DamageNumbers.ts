@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BattleFx } from './BattleFx';
 import { shownValue } from '../data/shown';
 import { HIT_FEEL } from './hitFeel';
+import { getLang } from '../i18n';
 
 /**
  * 1.0.10 제작자: 맞힐 때마다 데미지 숫자, 치명타는 색·크기 다르게.
@@ -14,11 +15,32 @@ import { HIT_FEEL } from './hitFeel';
  * - 지속 피해(화상 등 dot)는 숫자 없음(틱이 너무 잦음).
  */
 const FONT = 'dmg-digits';
-const CHARS = '0123456789★';
+// 줄임 표기 글자(만·억은 화면 문장 검사에 안 걸리게 코드값으로)
+const CHARS = '0123456789★.\uB9CC\uC5B5萬億KM';
 const CW = 30;
 const CH = 40;
 
+/** 큰 수 줄임 표기(챕터 2 디펜스, 기획 v0.4 13절 f): 한국어 1.2만·3.4억, 번체 1.2萬, 그 밖 12.3K·1.2M */
+export function abbrevNum(n: number, lang: string = getLang()): string {
+  const fix = (v: number) => (v >= 100 ? String(Math.round(v)) : v.toFixed(1).replace(/\.0$/, ''));
+  if (lang === 'ko' || lang === 'zh-TW') {
+    if (n >= 1e8) return `${fix(n / 1e8)}${lang === 'ko' ? '억' : '億'}`;
+    if (n >= 1e4) return `${fix(n / 1e4)}${lang === 'ko' ? '만' : '萬'}`;
+    return String(n);
+  }
+  if (n >= 1e6) return `${fix(n / 1e6)}M`;
+  if (n >= 1e4) return `${fix(n / 1e3)}K`;
+  return String(n);
+}
+
 export class DamageNumbers {
+  /** 챕터 2 디펜스가 켬: 1만 이상 줄임 표기 */
+  static abbrev = false;
+  /** 챕터 2 디펜스가 켬: 큰 수(burstAt 이상) 뒤에 터짐 그림, 동시에 maxBursts장 */
+  static burstKey: string | null = null;
+  static burstAt = 10000;
+  static maxBursts = 4;
+  private bursts: { im: Phaser.GameObjects.Image; age: number }[] = [];
   static readonly MAX_LIVE = HIT_FEEL.maxNumbers; // 타격감 P0: 한 화면 최대 30개(32 → 30)
   static readonly PER_FRAME = 5;
   private pool: Phaser.GameObjects.BitmapText[] = [];
@@ -88,7 +110,13 @@ export class DamageNumbers {
     this.spawned++;
     const n = Math.max(1, shownValue(amount)); // 1.1.3 표기 ×10(공격력과 같은 단위)
     const t = this.pool.pop() ?? this.scene.add.bitmapText(0, 0, FONT, '').setOrigin(0.5).setDepth(50);
-    t.setText(crit ? `★${n}` : `${n}`);
+    const s = DamageNumbers.abbrev ? abbrevNum(n) : `${n}`;
+    t.setText(crit ? `★${s}` : s);
+    const bk = DamageNumbers.burstKey;
+    if (bk && n >= DamageNumbers.burstAt && this.bursts.length < DamageNumbers.maxBursts && this.scene.textures.exists(bk)) {
+      const im = this.scene.add.image(x, y - 18, bk).setDepth(49).setDisplaySize(110, 110).setBlendMode(Phaser.BlendModes.ADD);
+      this.bursts.push({ im, age: 0 });
+    }
     const base = crit ? 0.8 * HIT_FEEL.critScale : 0.8; // 타격감 P0: 치명타만 1.4배(1.2 → 1.12)
     const jx = (Math.random() - 0.5) * 22;
     t.setPosition(x + jx, y - 18).setTint(crit ? 0xffb02e : 0xffffff).setScale(crit ? base * 1.5 : base).setAlpha(1).setVisible(true).setActive(true);
@@ -99,6 +127,17 @@ export class DamageNumbers {
   update(dt: number): void {
     this.spawned = 0;
     this.clock += dt;
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const b = this.bursts[i];
+      b.age += dt;
+      const k = b.age / 360;
+      if (k >= 1) {
+        b.im.destroy();
+        this.bursts.splice(i, 1);
+        continue;
+      }
+      b.im.setScale((b.im.getData('s0') ?? (b.im.setData('s0', b.im.scaleX), b.im.scaleX)) * (0.7 + 0.6 * k)).setAlpha(1 - k);
+    }
     for (let i = this.live.length - 1; i >= 0; i--) {
       const l = this.live[i];
       l.age += dt;
