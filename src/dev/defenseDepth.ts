@@ -158,7 +158,7 @@ export class Depth {
     for (const e of s.enemies.getChildren() as Enemy[]) {
       if (!e.active) continue;
       const k = this.k(e.y);
-      e.viewScale = k * (this.rankScale[e.def.rank] ?? 1);
+      e.viewScale = k * (this.rankScale[e.def.rank] ?? 1) * ((e as unknown as { sizeMult?: number }).sizeMult ?? 1);
       const top = (e.skin ?? e) as Phaser.GameObjects.Image;
       const dz = this.sort(e.y);
       if (top.depth !== dz) top.setDepth(dz);

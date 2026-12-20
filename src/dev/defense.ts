@@ -38,7 +38,7 @@ import { combatPower, recommendedCp } from '../data/power';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
-import { DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
+import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
 import { CH2_RULES, DEFENSE_STAGE_TUNE, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 
@@ -234,6 +234,8 @@ export interface DefenseResult {
   wallBy: Record<string, number>;
   /** 14-15: "rank:kind/패턴" → 방어선 최대 대비 % (상위 10) */
   wallByPat: Record<string, number>;
+  firstLevelMs?: number;
+  firstCardMs?: number;
   /** 세마리조작: 시너지 켬/끔·발동 수, 조작 횟수 */
   synergy?: ReturnType<DefenseSynergy['summary']>;
   control?: DefenseControl['stat'];
@@ -893,7 +895,30 @@ export class Defense implements DefenseMode, CardOwner {
   hitFx(e: Enemy, amount: number, crit: boolean, tag: string): void {
     if (this.ended) return;
     this.atk?.hit(e, crit, tag);
-    this.syn?.onHit(this.attackerOf(tag), e, amount, tag, e.lastHitColors);
+    const who = this.attackerOf(tag);
+    this.syn?.onHit(who, e, amount, tag, e.lastHitColors);
+    if (who >= 0 && this.opts.ids[who] === 'yellow' && tag.endsWith('basic')) this.yellowArc(who, e, amount);
+  }
+
+  private yellowArcAt = [-1e9, -1e9, -1e9];
+  /** 옐로 기본 공격: 맞은 적 주변 1마리에게 번개가 옮겨 감(30%, 드래곤마다 0.12초에 한 번) [임시] */
+  private yellowArc(who: number, e: Enemy, amount: number): void {
+    const R = ATK_RULES.yellowArc;
+    if (this.t - this.yellowArcAt[who] < R.gapMs) return;
+    let best: Enemy | null = null;
+    let bd = R.r;
+    for (const t of this.s.enemies.getChildren() as Enemy[]) {
+      if (!t.active || t === e) continue;
+      const d = Math.hypot(t.x - e.x, t.y - e.y);
+      if (d < bd) {
+        bd = d;
+        best = t;
+      }
+    }
+    if (!best) return;
+    this.yellowArcAt[who] = this.t;
+    this.atk?.arc(e.x, e.y, best.x, best.y);
+    this.s.hitEnemy(best, { source: 'active', coef: 0, flat: amount * R.coef, tag: 'syn:yellowArc', colors: PALETTE.yellow });
   }
 
   realTick(raw: number): void {
@@ -1210,6 +1235,12 @@ export class Defense implements DefenseMode, CardOwner {
       this.eliteSpawned = true;
       this.bosses.push({ e, b, wave: this.wave, at: this.t, bar: this.makeBar(e) });
       if (b.rank === 'boss') this.fx2?.portrait(e, e.def.name);
+      if (b.mini) {
+        // 소형 엘리트: 크기 ×0.8, 돌진 패턴 하나만(돌진이 없으면 첫 패턴 하나)
+        (e as Any).sizeMult = 0.8;
+        e.patternDrop = (sp) => sp.t !== 'charge';
+        e.patternMax = 1;
+      }
       if (b.phase1Only) {
         e.patternMax = DEF_TUNE.midBossPatterns;
         // 14-12: 중간 보스는 전방위 탄막(궤도·방사·나선)을 안 씀 → 그다음 겨눈 패턴으로
@@ -1359,8 +1390,11 @@ export class Defense implements DefenseMode, CardOwner {
     }
   }
 
+  /** 첫 레벨업 시각(ms, 기획 초반 60초: 20~30초 목표) */
+  private firstLevelMs = -1;
   levelUp(reached: number): boolean {
     if (this.ended) return false;
+    if (this.firstLevelMs < 0) this.firstLevelMs = Math.round(this.t);
     this.lv.open(reached);
     return true;
   }
@@ -1605,6 +1639,8 @@ export class Defense implements DefenseMode, CardOwner {
       wallByPat: Object.fromEntries([...this.wallByPat].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => [k, Math.round((v / this.lineMax) * 100)])),
       midLeft: this.midLeft,
       lingerCleared: this.lingerCleared,
+      firstLevelMs: this.firstLevelMs,
+      firstCardMs: this.cards.firstAt,
       synergy: this.syn?.summary(),
       control: this.ctl ? { ...this.ctl.stat } : undefined,
       wallBy: Object.fromEntries([...this.wallBy].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => [k, Math.round((v / this.lineMax) * 100)])),

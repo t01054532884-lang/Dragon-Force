@@ -15,6 +15,7 @@ import type { AttackStyle } from '../systems/BasicAttack';
 import type { CombatHost } from '../systems/CombatHost';
 import type { Enemy } from '../objects/Enemy';
 import { playSfx } from '../systems/Sfx';
+import { text as ktext } from '../ui/kit';
 
 export const ATK_RULES = {
   /** 발사체 그림 크기 배율(판정 반지름은 그대로) */
@@ -37,7 +38,14 @@ export const ATK_RULES = {
   /** 처치 연기·파편: 0.1초에 최대 몇 마리분(몹이 많을 때 성능) */
   killFxPer100ms: 6,
   /** 묶음 처치: 0.25초 안에 이만큼 쓰러지면 큰 충격파 한 번 */
+  /** 3차 평가(12/21) 세 드래곤 기본 공격 차별화 [임시]: 레드 불덩이 크기, 옐로 번개 전이, 바하무트 암흑 구체 */
+  redBall: 1.35,
+  redFloorMs: 900,
+  yellowArc: { r: 2.5 * 48, coef: 0.3, gapMs: 120 },
+  bahaPull: { every: 3, r: 2.2 * 48, px: 38 },
   massKill: 10,
+  /** 3타 한 번으로 이만큼 처치하면 "묶음 처치!"(기획 초반 60초) */
+  strikePack: 3,
   massMs: 500,
   /** 타격감 2차(관리자팀 조사 12/21): 국소 히트스톱(ms) 일반·강화 공격 막타, 엘리트·보스는 절반 */
   stopMs: 35,
@@ -100,7 +108,7 @@ export class DefenseAttackFx implements AttackStyle {
     const col = this.colors(tex);
     const art = id ? BULLET_ART[id] : undefined;
     if (art && s.textures.exists(art)) img.setTexture(art).setDisplaySize(46, 46);
-    img.setScale(img.scale * ATK_RULES.bulletScale * (big ? 1.2 : 1));
+    img.setScale(img.scale * ATK_RULES.bulletScale * (big ? 1.2 : 1) * (id === 'red' ? ATK_RULES.redBall : 1));
     this.stat.bullets++;
     let glow: Phaser.GameObjects.Image | null = null;
     if (this.glows.length < ATK_RULES.maxGlows && s.textures.exists('fx-dot')) {
@@ -145,6 +153,7 @@ export class DefenseAttackFx implements AttackStyle {
     const key = id ? IMPACT[id] : undefined;
     const px = ATK_RULES.impactPx * (big ? 1.5 : 1);
     this.stat.impacts++;
+    if (id === 'red' && big) this.floorFire(h, x, y, col);
     if (key && id === 'silva') this.vines(x, y, key, col);
     else if (key) h.fx?.pop(key, x, y, px * 0.35, px, 260, { depth: 8, tint: col[0], spin: 0.8 });
     // 맞은 방향으로 튀는 파편(속성색) + 흰 섬광
@@ -164,6 +173,7 @@ export class DefenseAttackFx implements AttackStyle {
       const p = this.s.add.image(x + Math.cos(a) * 20, y + Math.sin(a) * 20, 'fx-dot').setTint(col[i % col.length]).setBlendMode(Phaser.BlendModes.ADD).setDepth(8.2).setScale(breath ? 1.6 : 1.1);
       this.s.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, scale: breath ? 2.6 : 1.6, alpha: 0, duration: 230 + i * 12, ease: 'Quad.Out', onComplete: () => p.destroy() });
     }
+    if (breath) this.darkOrb(h, x + Math.cos(angle) * range * 0.7, y + Math.sin(angle) * range * 0.7, range, spin);
     if (breath && !spin) h.fx?.pop('fx-breath-nova', x + Math.cos(angle) * range * 0.6, y + Math.sin(angle) * range * 0.6, range * 0.4, range * 0.9, 240, { depth: 8.1, tint: col[0], alpha: 0.7, rot: angle });
   }
 
@@ -248,6 +258,15 @@ export class DefenseAttackFx implements AttackStyle {
       }
       this.debris(e.x, e.y, col, 2);
     }
+    // 3타 묶음 처치: 3타가 맞은 직후(150ms 안) 처치가 strikePack마리 넘으면 문구
+    const st = this.s.time.now;
+    if (st - this.strikeAt < 150) {
+      if (st - this.pack.t > 400) this.pack = { t: st, n: 0 };
+      if (++this.pack.n === ATK_RULES.strikePack) {
+        const t = ktext(s, e.x, e.y - 40, '묶음 처치!', 34, 0xffd34d, true, true).setOrigin(0.5).setDepth(12);
+        s.tweens.add({ targets: t, y: e.y - 100, scale: { from: 1.3, to: 1 }, alpha: { from: 1, to: 0 }, duration: 800, ease: 'Cubic.Out', onComplete: () => t.destroy() });
+      }
+    }
     // 묶음 처치
     if (now - this.mass.t > ATK_RULES.massMs) this.mass = { t: now, xs: [], ys: [] };
     this.mass.xs.push(e.x);
@@ -273,6 +292,8 @@ export class DefenseAttackFx implements AttackStyle {
   private trauma = 0;
   private shakeT = 0;
   private stopAt = new WeakMap<Enemy, number>();
+  private strikeAt = -1e9;
+  private pack = { t: -1e9, n: 0 };
   addTrauma(v: number): void {
     this.trauma = Math.min(1, this.trauma + v);
   }
@@ -280,6 +301,7 @@ export class DefenseAttackFx implements AttackStyle {
   /** 적중 순간(GameScene.hitEnemy → defense.hitFx) */
   hit(e: Enemy, crit: boolean, tag: string): void {
     const strike = tag.endsWith('strike');
+    if (strike) this.strikeAt = this.s.time.now;
     const half = e.def.rank === 'normal' ? 1 : 0.5;
     const now = this.s.time.now;
     if (now - (this.stopAt.get(e) ?? -1e9) >= ATK_RULES.stopGapMs) {
@@ -306,6 +328,53 @@ export class DefenseAttackFx implements AttackStyle {
   }
 
   // ───────── 드래곤별 모양 ─────────
+  /** 레드 강화(폭발탄): 맞은 자리 바닥 불길이 잠깐 남음 + 짧은 화염 줄기 */
+  private floorFire(h: CombatHost, x: number, y: number, col: readonly number[]): void {
+    const s = this.s;
+    if (!s.textures.exists('fx-fire-ground')) return;
+    const f = s.add.image(x, y + 8, 'fx-fire-ground').setDepth(5.8).setDisplaySize(30, 16).setAlpha(0.95);
+    s.tweens.add({ targets: f, displayWidth: 120, displayHeight: 54, duration: 160, ease: 'Back.Out' });
+    s.tweens.add({ targets: f, alpha: { from: 0.95, to: 0.55 }, duration: 120, yoyo: true, repeat: Math.floor(ATK_RULES.redFloorMs / 240) });
+    s.time.delayedCall(ATK_RULES.redFloorMs, () => s.tweens.add({ targets: f, alpha: 0, duration: 200, onComplete: () => f.destroy() }));
+    h.fx?.burst(x, y, [0xffffff, ...col], 10, 52, 14);
+  }
+
+  private bahaN = 0;
+  /** 바하무트: 브레스 끝에 무거운 암흑 구체가 맺혀 터짐. 3번째마다(또는 360° 브레스) 주변 잡몹을 끌어모은 뒤 폭발 */
+  private darkOrb(h: CombatHost, x: number, y: number, range: number, spin: boolean): void {
+    const s = this.s;
+    const key = s.textures.exists('fx-shadow-orb') ? 'fx-shadow-orb' : 'fx-void-burst';
+    if (!s.textures.exists(key)) return;
+    const pull = spin || ++this.bahaN % ATK_RULES.bahaPull.every === 0;
+    const o = s.add.image(x, y, key).setDepth(8.3).setDisplaySize(24, 24).setTint(0x7a4dff);
+    s.tweens.add({
+      targets: o, displayWidth: pull ? 110 : 70, displayHeight: pull ? 110 : 70, angle: 120, duration: pull ? 260 : 180, ease: 'Cubic.Out',
+      onComplete: () => {
+        if (s.textures.exists('fx-void-burst')) h.fx?.pop('fx-void-burst', x, y, 40, pull ? range * 1.1 : range * 0.6, 260, { depth: 8.2, tint: 0xb388ff, spin: 0.6 });
+        o.destroy();
+      },
+    });
+    if (!pull) return;
+    // 끌어모음: 일반 몹만 구체 쪽으로 조금 당겨짐(피해는 그대로)
+    const R = ATK_RULES.bahaPull;
+    for (const e of h.enemies() as Enemy[]) {
+      if (!e.active || e.def.rank !== 'normal') continue;
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d > R.r || d < 4) continue;
+      const k = Math.min(R.px, d * 0.6) / d;
+      s.tweens.add({ targets: e, x: e.x + (x - e.x) * k, y: e.y + (y - e.y) * k, duration: 220, ease: 'Quad.In' });
+    }
+  }
+
+  /** 옐로 번개 전이 줄기(디펜스가 실제 피해와 같이 부름) */
+  arc(x1: number, y1: number, x2: number, y2: number): void {
+    const s = this.s;
+    const key = s.textures.exists('fx-lightning-arc') ? 'fx-lightning-arc' : null;
+    if (!key) return;
+    const b = s.add.image((x1 + x2) / 2, (y1 + y2) / 2, key).setDepth(8.9).setBlendMode(Phaser.BlendModes.ADD)
+      .setDisplaySize(Math.hypot(x2 - x1, y2 - y1), 26).setRotation(Math.atan2(y2 - y1, x2 - x1)).setTint(0xfff27a);
+    s.tweens.add({ targets: b, alpha: 0, displayHeight: 8, duration: 200, onComplete: () => b.destroy() });
+  }
   /** 실바: 맞은 적 발밑에서 가시덩굴 3갈래가 솟음 */
   private vines(x: number, y: number, key: string, col: readonly number[]): void {
     const s = this.s;

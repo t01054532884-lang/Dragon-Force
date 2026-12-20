@@ -24,6 +24,9 @@ export const CH2_RULES = {
   waveMs: 30_000,
   eliteWave: [5, 13] as const,
   midBossWave: 10,
+  /** 소형 엘리트: 2-1~2-N 2웨이브, 체력 배율 [임시] */
+  miniEliteUntil: 5,
+  miniEliteHp: 0.25,
   bossWave: 15,
   /** 중간 보스: 페이즈 1만, 체력 × 0.6 */
   midBossHp: 0.6,
@@ -90,7 +93,7 @@ export function roleKinds(stageId: number): Record<Ch2Role, EnemyKind[]> {
  * behind: 방패(중갑) 줄 바로 뒤에 숨어 따라오는 잡몹 수(잡몹 총수에서 뺌)
  */
 export interface Ch2Group { role: Ch2Role; n: number; at?: number[]; burst?: boolean; side?: 'alt'; shape?: 'scatter' | 'v' | 'column' | 'diag'; behind?: number }
-export interface Ch2Boss { kind: EnemyKind; rank: 'elite1' | 'elite2' | 'boss'; stageId: number; hpMult?: number; phase1Only?: boolean; at: number }
+export interface Ch2Boss { kind: EnemyKind; rank: 'elite1' | 'elite2' | 'boss'; stageId: number; hpMult?: number; phase1Only?: boolean; at: number; /** 소형 엘리트(2-1~2-5 2웨이브): 크기 ×0.8, 돌진 패턴 1개 */ mini?: boolean }
 export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' | 'elite' | 'ranged' | 'boss' }
 
 /** 15웨이브 틀(v0.4 4절·3-1 역할 비율, n은 적 수 배율 곱하기 전) [임시] */
@@ -99,7 +102,8 @@ export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' 
  * 2-2부터는 아래 TEMPLATE 그대로(영상 확인 뒤 넓힐지 정함).
  */
 const EARLY_2_1: Ch2Group[][] = [
-  [{ role: 'chase', n: 22, shape: 'scatter' }, { role: 'rush', n: 6, at: [12000], shape: 'v' }, { role: 'tank', n: 2, at: [6000] }],
+  // 기획 초반 60초(12/21): 0~10초 약한 무리만(방패 6 → 22초), 12초 V자 돌진 떼 12마리(8×1.5)를 가운데 드래곤 정면으로(잡몹에서 2 빼서 총수 그대로)
+  [{ role: 'chase', n: 20, shape: 'scatter' }, { role: 'rush', n: 8, at: [12000], shape: 'v' }, { role: 'tank', n: 2, at: [22000] }],
   [{ role: 'chase', n: 15 }, { role: 'rush', n: 8, at: [8000, 18000], side: 'alt' }, { role: 'tank', n: 4, at: [4000], behind: 8 }],
   [{ role: 'chase', n: 18, shape: 'column' }, { role: 'rush', n: 8, at: [9000, 19000] }, { role: 'tank', n: 4, at: [3000], behind: 4 }, { role: 'rush', n: 2, at: [15000], shape: 'diag' }],
 ];
@@ -179,6 +183,8 @@ export function ch2Stage(n: number): Ch2Stage {
     const w = i + 1;
     const bosses: Ch2Boss[] = [];
     if (w === CH2_RULES.eliteWave[0]) bosses.push({ kind: e1, rank: 'elite1', stageId, at: 2000 });
+    // 기획 초반 60초: 2-1~2-5 2웨이브 15초(판 시작 약 45초)에 소형 엘리트(첫 엘리트, 체력 ×0.25), 잡으면 전술 카드 1장(엘리트 처치 카드)
+    if (w === 2 && n <= CH2_RULES.miniEliteUntil) bosses.push({ kind: e1, rank: 'elite1', stageId, at: 15000, hpMult: CH2_RULES.miniEliteHp, mini: true });
     if (w === CH2_RULES.midBossWave) bosses.push(mid);
     if (w === CH2_RULES.eliteWave[1]) bosses.push({ kind: e2, rank: 'elite2', stageId, at: 2000 });
     if (w === 14 && CH2_REGION_LAST.includes(n)) bosses.push({ kind: prev.eliteSpawns[0].eliteId as EnemyKind, rank: 'elite1', stageId: prev.id, at: 6000 });

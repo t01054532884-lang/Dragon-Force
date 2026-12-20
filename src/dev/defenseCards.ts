@@ -39,6 +39,8 @@ export const DEF_CARDS: CardDef[] = [
 /** 규칙 상수(대표님 답에 따라 바꿀 곳) */
 export const CARD_RULES = {
   /** 일반 적 이만큼(무작위) 잡을 때마다 1장. 엘리트는 확정 1장 */
+  /** 기획 초반 60초: 첫 전술 카드만 처치 50 [임시] */
+  firstKills: 50,
   killsPer: [80, 100] as [number, number], // 요청서 10절(12/20): 25~35 → 80~100, 목표 판당 12~15장
   slots: 4,
   holdMs: 400,
@@ -110,7 +112,7 @@ export class CardBar {
   private infoPrev: { mode: string } | null = null;
 
   constructor(private o: CardOwner) {
-    this.next = this.roll();
+    this.next = CARD_RULES.firstKills;
     this.build();
   }
 
@@ -240,7 +242,10 @@ export class CardBar {
   }
 
   /** 카드 한 장 나옴 → 칸 또는 대기, 그 순간 간격 다시 셈 */
+  /** 첫 전술 카드 시각(ms, -1 = 아직) */
+  firstAt = -1;
   private emit(src: 'normal' | 'elite', x?: number, y?: number): void {
+    if (this.firstAt < 0) this.firstAt = Math.round(this.t);
     const to = this.gain(this.pick(), x, y);
     this.log.emits.push({ t: Math.round(this.t / 100) / 10, src, to });
     this.gapLeft = CARD_RULES.gapMs;
