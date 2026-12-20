@@ -62,3 +62,14 @@ it('단계 보정 없음(14-10): 2-10도 원래 구성, 사방 탄막은 공통 
   expect(Object.values(ch2Stage(10).kinds).flat()).toContain('rift_spawn');
   for (let n = 1; n <= 20; n++) expect(DEFENSE_STAGE_TUNE[n]).toBeUndefined();
 });
+
+describe('디펜스 패시브(12/20 관리자팀)', () => {
+  it('마력 증폭·고대의 시계는 디펜스 설명이 따로 있다', async () => {
+    const src = (await import('node:fs')).readFileSync('src/dev/defense.ts', 'utf8');
+    expect(src).toContain('* s.stats.skillDamageMult');
+    expect(src).toContain('b.sig.update(delta / cooldownMult(s.stats))');
+    const lv = (await import('node:fs')).readFileSync('src/dev/defenseLevelUp.ts', 'utf8');
+    expect(lv).toMatch(/amp: '.+'/);
+    expect(lv).toMatch(/clock: '.+'/);
+  });
+});

@@ -15,6 +15,12 @@ import { ribbon, text as ktext, badge } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { COLOR, TYPE } from '../ui/theme';
 
+/** 디펜스는 액티브 스킬이 없어서 두 패시브를 보조 필살기에 걸고 설명도 바꿈(관리자팀·기획팀 12/20) */
+export const DEFENSE_PASSIVE_TEXT: Record<string, string> = {
+  amp: '보조 필살기와 카드 피해 8% 증가',
+  clock: '보조 필살기 재사용 대기 5% 감소',
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 
@@ -306,7 +312,7 @@ export class LevelUps {
         card.add(badge(s, -100, -58, '패시브', 0x22b8a8));
         card.add(ktext(s, -20, -58, `${next}/${o.u.maxLevel}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, -16, `${i + 1}. ${o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-        card.add(ktext(s, -140, 32, o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
+        card.add(ktext(s, -140, 32, DEFENSE_PASSIVE_TEXT[o.u.id] ?? o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
       }
       card.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.pick(i));
     });

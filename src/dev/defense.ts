@@ -10,7 +10,7 @@ import { DRAGONS, DRAGON_ORDER, DRAGON_RELEASED, type DragonId } from '../data/d
 import { ENEMIES, PATTERN, type EnemyKind } from '../data/enemies';
 import { STAGES, pace, rankHpMult } from '../data/stages';
 import { SWARM } from '../data/swarms';
-import { M } from '../data/stats';
+import { M, cooldownMult } from '../data/stats';
 import { shownValue } from '../data/shown';
 import { sigTier } from '../data/signature';
 import { hitsObstacle, outsideArena } from '../data/arenas';
@@ -458,7 +458,8 @@ export class Defense implements DefenseMode, CardOwner {
         heal: () => {},
       } as CombatHost;
       sub.basic = new BasicAttack(host, DRAGONS[id].basic, NO_TRAITS, built.perm);
-      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * DEF_TUNE.subDmg, () => {}, sigTier(built.own?.level ?? 1));
+      // 디펜스는 액티브 스킬이 없어서 마력 증폭(skillDamageMult)이 보조 필살기 피해에 붙는다(관리자팀·기획팀 12/20)
+      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * DEF_TUNE.subDmg * s.stats.skillDamageMult, () => {}, sigTier(built.own?.level ?? 1));
       // 시작하자마자 쓰지 않게: 쿨타임 절반부터
       (sub.sig as Any).cd = (sub.sig as Any).cooldownMs * 0.5;
       this.subs.push(sub);
@@ -645,7 +646,8 @@ export class Defense implements DefenseMode, CardOwner {
       if (!this.stress.subs) continue;
       b.basic.update(delta);
       if (DEF_TUNE.ultButton) {
-        b.sig.update(delta);
+        // 고대의 시계(cooldownMult): 디펜스에서는 보조 필살기 재사용 대기를 줄임(하한 0.4배는 공용 규칙 그대로)
+        b.sig.update(delta / cooldownMult(s.stats));
         if (b.sig.ready && this.visible() >= 15) b.sig.cast();
       }
     }
@@ -999,7 +1001,7 @@ export class Defense implements DefenseMode, CardOwner {
     s.fx.pop('fx-fire-ground', x, y, r * 0.5 * v, r * 2 * v, 520, { depth: 4.95, alpha: 0.95 });
     s.fx.explode(x, y, r * v, 0xff7a1a);
     playSfx(s, 'sfx-explode');
-    const amt = s.stats.attack * DEF_TUNE.bombMult;
+    const amt = s.stats.attack * DEF_TUNE.bombMult * s.stats.skillDamageMult; // 마력 증폭(flat 피해라 직접 곱함)
     for (const e of [...(s.enemies.getChildren() as Enemy[])]) {
       if (!e.active) continue;
       if (Math.hypot(e.x - x, e.y - y) <= r + e.def.radius) s.hitEnemy(e, { source: 'active', coef: 0, flat: amt, tag: 'bomb' });

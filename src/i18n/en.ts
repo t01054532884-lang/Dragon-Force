@@ -3001,4 +3001,6 @@ export const EN: Record<string, string> = {
   "엘리트 웨이브!": "Elite wave!",
   "대규모 웨이브!": "Big wave!",
   "{0} 각성!": "{0} awakened!",
+  "보조 필살기와 카드 피해 8% 증가": "Support ultimate and card damage +8%",
+  "보조 필살기 재사용 대기 5% 감소": "Support ultimate cooldown -5%",
 };
