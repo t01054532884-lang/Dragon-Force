@@ -23,6 +23,7 @@ import { plate } from '../ui/kit2';
 import { TUT_ITEM_FALLBACK_MS, TUT_STEPS, TUT_TEXT, tutorialDue, type TutStep } from '../data/tutorial';
 import { ads } from '../systems/Ads';
 import { adRewardReady, hasAdSkip } from '../systems/AdSkip';
+import { RerollCounter, rerollFree, rerollFresh, rerollRequest, rerollTrack } from '../systems/skillReroll';
 import { COLOR, TYPE } from '../ui/theme';
 import { toast } from '../ui/screen';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
@@ -2555,7 +2556,41 @@ export class GameScene extends Phaser.Scene {
     const reached = this.level - this.pendingLevelUps + 1;
     const choices = rollOffer({ levels: this.upgradeLevels, playerLevel: reached, basicEverOffered: this.basicEverOffered }, () => this.rng.frac());
     if (choices.some((u) => u.kind === 'basic')) this.basicEverOffered = true;
-    this.showCards(`레벨 업! Lv.${reached}`, '', choices, false);
+    this.reroll.newScreen();
+    this.rerollLevel = reached;
+    this.showCards(`레벨 업! Lv.${reached}`, '', choices, false, true);
+  }
+
+  // ───── 광고 보고 새로고침(제작자 결정 2026-12-21, 규칙·광고·기록은 systems/skillReroll 공통) ─────
+  private readonly reroll = new RerollCounter();
+  private rerollBusy = false;
+  private rerollLevel = 0;
+
+  private drawReroll<T extends Phaser.GameObjects.GameObject>(add: (o: T) => T): void {
+    const free = rerollFree();
+    const msg = add(ktext(this, 360, 1168, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12) as unknown as T);
+    const btn = kitButton(this, 360, 1110, 420, 76, free ? '새로고침' : '▶ 광고 보고 새로고침', () => this.doReroll((t) => (msg as unknown as Phaser.GameObjects.Text).setText(t)), { kind: 'secondary', size: TYPE.body });
+    add(btn.root.setDepth(UI_DEPTH + 12) as unknown as T);
+    rerollTrack('reroll_shown', { where: 'ch1-levelup' });
+  }
+
+  /** 끝까지 본 경우(또는 영구 광고 생략권)에만 같은 레벨의 선택지를 새로 뽑음(방금 나온 카드는 되도록 뺌, 보장 규칙은 rollOffer 그대로) */
+  private doReroll(note: (t: string) => void): void {
+    if (this.rerollBusy || this.mode !== 'choose' || !this.reroll.canShow()) return;
+    this.rerollBusy = true;
+    void rerollRequest('ch1-levelup').then((r) => {
+      this.rerollBusy = false;
+      if (!this.sys.isActive() || this.mode !== 'choose') return;
+      if (r !== 'ok') return note(r === 'cancelled' ? '광고를 끝까지 봐야 새로고침돼요' : '지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 눌러 주세요');
+      const reached = this.rerollLevel;
+      const prev = this.currentChoices;
+      const choices = rerollFresh(() => rollOffer({ levels: this.upgradeLevels, playerLevel: reached, basicEverOffered: this.basicEverOffered }, () => this.rng.frac()), prev, (u) => u.id);
+      if (choices.some((u) => u.kind === 'basic')) this.basicEverOffered = true;
+      this.reroll.used();
+      this.choiceLayer.forEach((o) => o.destroy());
+      this.choiceLayer = [];
+      this.showCards(`레벨 업! Lv.${reached}`, '', choices, false, true);
+    });
   }
 
   /**
@@ -2602,7 +2637,7 @@ export class GameScene extends Phaser.Scene {
     this.showCards('스킬 강화 상자', '보유 스킬 중 하나를 골라 레벨을 올리세요', choices, true);
   }
 
-  private showCards(title: string, subtitle: string, choices: Upgrade[], isBox: boolean): void {
+  private showCards(title: string, subtitle: string, choices: Upgrade[], isBox: boolean, rerollable = false): void {
     this.mode = 'choose';
     this.physics.pause();
     this.time.paused = true;
@@ -2624,6 +2659,7 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: rb, scale: 1, alpha: 1, duration: 190, ease: 'Back.Out' });
     if (subtitle) add(ktext(this, 360, 372, subtitle, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 11));
     // 첫 레벨업 안내(기획자 요청 6): 카드 종류 설명 — 고르면 다시 안 나옴
+    const tip = !isBox && (!!this.tut?.left.includes('card') || !tipSeen('first-card')); // 안내가 뜨는 첫 화면은 새로고침 버튼 없음(같은 자리)
     if (!isBox && this.tut?.left.includes('card')) {
       // 첫 전투 튜토리얼: 카드 고르기 안내(기존 첫 카드 안내 대신, 카드 창이 이미 멈춰 있음)
       this.tut.left = this.tut.left.filter((s) => s !== 'card');
@@ -2682,6 +2718,7 @@ export class GameScene extends Phaser.Scene {
       card.setAlpha(0).setX(360 + 40);
       this.tweens.add({ targets: card, alpha: 1, x: 360, duration: 160, delay: 60 + i * 60, ease: 'Quad.Out' });
     });
+    if (rerollable && !tip && this.reroll.canShow()) this.drawReroll(add);
     this.currentChoices = choices;
   }
 

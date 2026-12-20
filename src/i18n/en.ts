@@ -1,6 +1,10 @@
 // 영어 사전(scripts/i18n_build.py가 만든다 — 손으로 고쳐도 됨). 한국어 원문 → 영어. {0},{1}… = 실행 중 들어가는 값
 /* eslint-disable */
 export const EN: Record<string, string> = {
+ // 1.1.5 레벨업 광고 보고 새로고침(2026-12-21)
+ "새로고침": "Refresh",
+ "▶ 광고 보고 새로고침": "▶ Watch Ad to Refresh",
+ "광고를 끝까지 봐야 새로고침돼요": "Watch the whole ad to refresh",
  "상자": "Chest",
   // 1.1.0 용의 둥지 도장판(출석)
   "{0}주차 도장판": "Week {0} Stamp Board",
