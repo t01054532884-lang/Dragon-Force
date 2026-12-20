@@ -1338,7 +1338,10 @@ export class Defense implements DefenseMode, CardOwner {
     }
     const e = x.e;
     const mid = !!x.b.phase1Only;
-    const r = Math.max(0, e.hp / e.maxHp);
+    // 경쟁작 2 비교표 ②(개발 2팀): 처음 보일 때 0.6초[임시] 동안 0 → 지금 체력까지 차오름(표시만)
+    if (e.getData('barBorn') == null) e.setData('barBorn', this.t);
+    const fill = Math.min(1, Math.max(0, (this.t - (e.getData('barBorn') as number)) / 600));
+    const r = Math.max(0, e.hp / e.maxHp) * (1 - (1 - fill) * (1 - fill));
     const p = Math.ceil(r * 100);
     const ph = mid ? '중간 보스' : e.phase >= 3 ? '최종 페이즈' : `${e.phase}페이즈`;
     const key = `${e.kind}|${ph}`;
