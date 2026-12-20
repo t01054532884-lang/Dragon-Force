@@ -85,16 +85,29 @@ export function roleKinds(stageId: number): Record<Ch2Role, EnemyKind[]> {
   return out;
 }
 
-export interface Ch2Group { role: Ch2Role; n: number; at?: number[]; burst?: boolean; side?: 'alt' }
+/**
+ * shape: 무리 모양(기획 세마리조작 4절) — scatter 넓게 흩어짐, v V자 돌진, column 세로 줄 행군(3줄), diag 양 끝에서 대각선
+ * behind: 방패(중갑) 줄 바로 뒤에 숨어 따라오는 잡몹 수(잡몹 총수에서 뺌)
+ */
+export interface Ch2Group { role: Ch2Role; n: number; at?: number[]; burst?: boolean; side?: 'alt'; shape?: 'scatter' | 'v' | 'column' | 'diag'; behind?: number }
 export interface Ch2Boss { kind: EnemyKind; rank: 'elite1' | 'elite2' | 'boss'; stageId: number; hpMult?: number; phase1Only?: boolean; at: number }
 export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' | 'elite' | 'ranged' | 'boss' }
 
 /** 15웨이브 틀(v0.4 4절·3-1 역할 비율, n은 적 수 배율 곱하기 전) [임시] */
+/**
+ * 2-1 1~3웨이브(기획팀 12/21 세마리조작 4절, 제작자 "몹이 너무 단조롭다") [임시]: 총수는 그대로, 종류·모양만 섞음.
+ * 2-2부터는 아래 TEMPLATE 그대로(영상 확인 뒤 넓힐지 정함).
+ */
+const EARLY_2_1: Ch2Group[][] = [
+  [{ role: 'chase', n: 22, shape: 'scatter' }, { role: 'rush', n: 6, at: [12000], shape: 'v' }, { role: 'tank', n: 2, at: [6000] }],
+  [{ role: 'chase', n: 15 }, { role: 'rush', n: 8, at: [8000, 18000], side: 'alt' }, { role: 'tank', n: 4, at: [4000], behind: 8 }],
+  [{ role: 'chase', n: 18, shape: 'column' }, { role: 'rush', n: 8, at: [9000, 19000] }, { role: 'tank', n: 4, at: [3000], behind: 4 }, { role: 'rush', n: 2, at: [15000], shape: 'diag' }],
+];
+
 const TEMPLATE: { groups: Ch2Group[]; warn?: Ch2Wave['warn'] }[] = [
-  // 관리자팀 12/21(제작자 "몹이 너무 단조롭다"): 1~3웨이브에도 빠른 돌격 몹·방패(중갑) 몹을 조금 섞음 [임시]
-  { groups: [{ role: 'chase', n: 26 }, { role: 'tank', n: 2, at: [7000] }, { role: 'rush', n: 5, at: [13000] }] },
-  { groups: [{ role: 'chase', n: 30 }, { role: 'tank', n: 3, at: [4000] }, { role: 'rush', n: 6, at: [9000, 19000], side: 'alt' }] },
-  { groups: [{ role: 'chase', n: 28 }, { role: 'tank', n: 3, at: [3000, 15000] }, { role: 'rush', n: 8, at: [9000, 19000] }] },
+  { groups: [{ role: 'chase', n: 30 }] },
+  { groups: [{ role: 'chase', n: 35 }] },
+  { groups: [{ role: 'chase', n: 32 }, { role: 'rush', n: 8, at: [9000, 19000] }] },
   { groups: [{ role: 'tank', n: 4, at: [3000, 15000] }, { role: 'chase', n: 30 }, { role: 'rush', n: 6, at: [12000] }] },
   { groups: [{ role: 'chase', n: 30 }, { role: 'rush', n: 6, at: [10000] }, { role: 'charge', n: 3, at: [16000] }], warn: 'elite' },
   { groups: [{ role: 'tank', n: 6, at: [3000, 15000] }, { role: 'ranged', n: 6, at: [4500, 16500] }, { role: 'chase', n: 28 }], warn: 'ranged' },
@@ -170,7 +183,8 @@ export function ch2Stage(n: number): Ch2Stage {
     if (w === CH2_RULES.eliteWave[1]) bosses.push({ kind: e2, rank: 'elite2', stageId, at: 2000 });
     if (w === 14 && CH2_REGION_LAST.includes(n)) bosses.push({ kind: prev.eliteSpawns[0].eliteId as EnemyKind, rank: 'elite1', stageId: prev.id, at: 6000 });
     if (w === CH2_RULES.bossWave) bosses.push({ kind: st.bossId as EnemyKind, rank: 'boss', stageId, at: 3000 });
-    return { groups: t.groups.map((g) => ({ ...g })), bosses, warn: t.warn };
+    const groups = n === 1 && EARLY_2_1[i] ? EARLY_2_1[i] : t.groups;
+    return { groups: groups.map((g) => ({ ...g })), bosses, warn: t.warn };
   });
   return {
     n,

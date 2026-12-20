@@ -1055,6 +1055,15 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     return this.ccLeft > 0 && this.ccKind === 'freeze';
   }
 
+  /** 화상·중독 상태(챕터 2 들불 시너지) */
+  get burning(): boolean {
+    return this.burnStacks.length > 0;
+  }
+
+  get poisoned(): boolean {
+    return this.poisonStacks.length > 0;
+  }
+
   get slowed(): boolean {
     return this.slowLeft > 0 || this.ccLeft > 0;
   }

@@ -44,7 +44,13 @@ export class DamageNumbers {
   static readonly MAX_LIVE = HIT_FEEL.maxNumbers; // 타격감 P0: 한 화면 최대 30개(32 → 30)
   static readonly PER_FRAME = 5;
   private pool: Phaser.GameObjects.BitmapText[] = [];
-  private live: { t: Phaser.GameObjects.BitmapText; age: number; life: number; y0: number; rise: number; crit: boolean; base: number }[] = [];
+  private live: { t: Phaser.GameObjects.BitmapText; age: number; life: number; y0: number; rise: number; crit: boolean; base: number; key?: object; sum?: number }[] = [];
+  /** 챕터 2 디펜스가 켬(관리자팀 조사 12/21): 같은 적 일반 숫자를 mergeMs 안에 하나로 합산, 동시 표시 liveCap개 */
+  static mergeMs = 0;
+  static liveCap = 0;
+  private get cap(): number {
+    return DamageNumbers.liveCap || DamageNumbers.MAX_LIVE;
+  }
   private spawned = 0;
   private skip = 0;
 
@@ -94,15 +100,25 @@ export class DamageNumbers {
   private clock = 0;
 
   add(x: number, y: number, amount: number, crit: boolean, key?: object): void {
+    if (!crit && key && DamageNumbers.mergeMs > 0) {
+      // 합산: 같은 적의 살아 있는 일반 숫자가 mergeMs 안이면 거기에 더하고 살짝 튐
+      const l = this.live.find((o) => o.key === key && !o.crit && o.age < DamageNumbers.mergeMs);
+      if (l) {
+        l.sum = (l.sum ?? 0) + amount;
+        const n = Math.max(1, shownValue(l.sum));
+        l.t.setText(DamageNumbers.abbrev ? abbrevNum(n) : `${n}`).setScale(l.base * 1.25);
+        return;
+      }
+    }
     if (!crit) {
-      if (this.spawned >= DamageNumbers.PER_FRAME || this.live.length >= DamageNumbers.MAX_LIVE) return;
-      if (key) {
+      if (this.spawned >= DamageNumbers.PER_FRAME || this.live.length >= this.cap) return;
+      if (key && DamageNumbers.mergeMs <= 0) {
         const last = this.lastAt.get(key);
         if (last !== undefined && this.clock - last < DamageNumbers.NORMAL_GAP) return;
         this.lastAt.set(key, this.clock);
       }
       if (BattleFx.quality < 1 && ++this.skip % 2) return;
-    } else if (this.live.length >= DamageNumbers.MAX_LIVE) {
+    } else if (this.live.length >= this.cap) {
       const i = this.live.findIndex((l) => !l.crit);
       if (i < 0) return;
       this.release(this.live.splice(i, 1)[0].t);
@@ -121,7 +137,7 @@ export class DamageNumbers {
     const jx = (Math.random() - 0.5) * 22;
     t.setPosition(x + jx, y - 18).setTint(crit ? 0xffb02e : 0xffffff).setScale(crit ? base * 1.5 : base).setAlpha(1).setVisible(true).setActive(true);
     t.setDepth(crit ? 51 : 50);
-    this.live.push({ t, age: 0, life: crit ? 720 : 520, y0: y - 18, rise: crit ? 40 : 28, crit, base });
+    this.live.push({ t, age: 0, life: crit ? 720 : 520, y0: y - 18, rise: crit ? 40 : 28, crit, base, key, sum: amount });
   }
 
   update(dt: number): void {

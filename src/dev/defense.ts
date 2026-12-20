@@ -25,6 +25,7 @@ import { Enemy, isOmniPattern, type EnemyAction } from '../objects/Enemy';
 import { HIT_FEEL } from '../fx/hitFeel';
 import { DefenseStrike } from './defenseStrike';
 import { DefenseControl } from './defenseControl';
+import { DefenseSynergy } from './defenseSynergy';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
@@ -148,6 +149,8 @@ export const DEF_TUNE = {
   wallBarW: 420,
   /** 세 마리 조작·끌어서 자리 바꾸기·적 탭 집중 공격(false = 예전처럼 메인만) */
   control: true,
+  /** 옆자리 시너지(측정 때 켬/끔 비교) */
+  synergy: true,
   /** P0-2 강화 기본기 켬(false = 예전 각성 공통 베기) */
   strike: true,
   /** 14-14 단계 곡선: 방어선 피해 배율 = 기준값 × (base + step × (n − 1)), n은 2-n. 2-1 ×0.85 · 2-10 ×1.12 · 2-20 ×1.42 */
@@ -165,7 +168,7 @@ const SCENE_STAGE = 24;
  */
 type Role = Ch2Role;
 type PackShape = 'rows' | 'column' | 'side' | 'wedge';
-interface Group { role: Role; n: number; at?: number[]; burst?: boolean; side?: 'alt' }
+interface Group { role: Role; n: number; at?: number[]; burst?: boolean; side?: 'alt'; shape?: 'scatter' | 'v' | 'column' | 'diag'; behind?: number }
 const ROLE_KINDS: Record<Role, EnemyKind[]> = {
   chase: ['drift_jelly', 'volt_eel', 'coral_lump', 'storm_gull'] as EnemyKind[],
   rush: ['drift_jelly', 'storm_gull'] as EnemyKind[], // 요청서 "돌진: 떠돌이 해파리·폭풍 갈매기" — 지금 행동은 chase라 돌진 떼(SWARM.rush 속도)로 보냄
@@ -227,6 +230,9 @@ export interface DefenseResult {
   wallBy: Record<string, number>;
   /** 14-15: "rank:kind/패턴" → 방어선 최대 대비 % (상위 10) */
   wallByPat: Record<string, number>;
+  /** 세마리조작: 시너지 켬/끔·발동 수, 조작 횟수 */
+  synergy?: ReturnType<DefenseSynergy['summary']>;
+  control?: DefenseControl['stat'];
   /** 14-15: 45초 안에 못 잡아 물러난 중간 보스 수 */
   midLeft: number;
   lingerCleared: number;
@@ -330,6 +336,10 @@ export class Defense implements DefenseMode, CardOwner {
   strike?: DefenseStrike;
   /** 세 마리 조작·자리 바꾸기·집중 공격 */
   ctl?: DefenseControl;
+  syn?: DefenseSynergy;
+  /** 메인 공격력에 지금 곱해 둔 자리 배율(가운데 1, 옆 subDmg) */
+  private mainSlotK = 1;
+  private hasteBase = 1;
   private scaleFx?: ScaleFx;
   /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
   private get stageTune() {
@@ -383,6 +393,7 @@ export class Defense implements DefenseMode, CardOwner {
     DefenseFx.preload(scene, this.extraArt); // 타격감 2단계 그림(2팀 a53396c)
     DefenseAttackFx.preload(scene, this.extraArt);
     DefenseStrike.preload(scene, this.extraArt);
+    DefenseSynergy.preload(scene, this.extraArt);
     if (!scene.textures.exists('fx-fault-crack')) {
       scene.load.image('fx-fault-crack', 'art/fx/fx-fault-crack.webp');
       this.extraArt.push('fx-fault-crack');
@@ -476,9 +487,13 @@ export class Defense implements DefenseMode, CardOwner {
     this.scaleFx = new ScaleFx(s, this.view, this.lineY);
     this.fx2.setup(() => this.applyTime());
     DamageNumbers.abbrev = true;
+    DamageNumbers.mergeMs = 120;
+    DamageNumbers.liveCap = 15;
     DamageNumbers.burstKey = 'ui-dmg-burst';
     scene.events.once('shutdown', () => {
       DamageNumbers.abbrev = false;
+      DamageNumbers.mergeMs = 0;
+      DamageNumbers.liveCap = 0;
       DamageNumbers.burstKey = null;
     });
     // 메인 기본 공격 발사(각성 그림 베기)
@@ -512,7 +527,7 @@ export class Defense implements DefenseMode, CardOwner {
         const tag = idx === 0 ? 'strike' : `sub${idx - 1}:strike`;
         this.strike!.add(idx, {
           id,
-          attack: () => stats.attack,
+          attack: () => stats.attack * (idx === 0 ? 1 : this.slotK(idx)),
           hit: (e, amount) => s.hitEnemy(e, { source: 'active', coef: 0, flat: amount, tag, colors: PALETTE[id] }),
           pos: () => (img ? { x: img.x, y: img.y } : { x: s.player.x, y: s.player.y }),
           awakened: () => !!this.fx2?.isAwakened(idx),
@@ -524,14 +539,26 @@ export class Defense implements DefenseMode, CardOwner {
       this.ctl = new DefenseControl(
         s,
         [
-          { obj: s.skin, getX: () => s.player.x, setX: (x: number) => { s.player.x = x; s.skin.x = x; }, size: DEF_TUNE.mainSize },
-          ...this.subs.map((b) => ({ obj: b.img, getX: () => b.img.x, setX: (x: number) => b.img.setX(x), size: DEF_TUNE.subSize })),
+          { obj: s.skin, getX: () => s.player.x, setX: (x: number) => { s.player.x = x; s.skin.x = x; }, size: DEF_TUNE.mainSize, stop: (ms: number) => this.stopAttack(s.basic, ms) },
+          ...this.subs.map((b) => ({ obj: b.img, getX: () => b.img.x, setX: (x: number) => b.img.setX(x), size: DEF_TUNE.subSize, stop: (ms: number) => this.stopAttack(b.basic, ms) })),
         ],
         () => ({ x: this.view.x, w: this.view.width }),
         () => s.stats.speed,
+        (i: number, j: number) => this.onSwap(i, j),
+        !!this.opts.bot,
       );
       scene.events.once('shutdown', () => this.ctl?.destroy());
     }
+    // 옆자리 시너지(기획 세마리조작 1절)
+    this.syn = new DefenseSynergy(s, this.opts.ids.map((id, i) => ({
+      id,
+      x: () => (i === 0 ? s.player.x : this.subs[i - 1].img.x),
+      y: () => (i === 0 ? (s.skin?.y ?? s.player.y) : this.subs[i - 1].img.y),
+    })));
+    this.syn.enabled = DEF_TUNE.synergy;
+    this.syn.recompute(this.ctl?.seg ?? [1, 0, 2], false);
+    this.applySlots();
+    scene.events.once('shutdown', () => this.syn?.destroy());
     const mainFire = s.onFire.bind(s);
     s.onFire = (angle: number) => {
       mainFire(angle);
@@ -587,7 +614,7 @@ export class Defense implements DefenseMode, CardOwner {
       const tag = `sub${i}:`;
       const sub = { id, img, stats, facing } as Sub;
       const hit = (e: Enemy, spec: HitSpec): boolean => {
-        const amt = spec.flat != null ? spec.flat : resolveDamage(stats, { ...spec, bonus: 1 }).amount * DEF_TUNE.subDmg;
+        const amt = spec.flat != null ? spec.flat : resolveDamage(stats, { ...spec, bonus: 1 }).amount * this.slotK(i + 1);
         return s.hitEnemy(e, { ...spec, flat: amt, tag: tag + (spec.tag ?? spec.source), colors: PALETTE[id] });
       };
       const host: CombatHost = {
@@ -625,7 +652,7 @@ export class Defense implements DefenseMode, CardOwner {
         heal: () => {},
       } as CombatHost;
       sub.basic = new BasicAttack(host, DRAGONS[id].basic, NO_TRAITS, built.perm);
-      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * DEF_TUNE.subDmg, () => {}, sigTier(built.own?.level ?? 1));
+      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * this.slotK(i + 1), () => {}, sigTier(built.own?.level ?? 1));
       // 시작하자마자 쓰지 않게: 쿨타임 절반부터
       (sub.sig as Any).cd = (sub.sig as Any).cooldownMs * 0.5;
       this.subs.push(sub);
@@ -698,7 +725,18 @@ export class Defense implements DefenseMode, CardOwner {
       const n = cnt(g.n);
       if (g.role === 'chase') {
         const total = Math.round(n * DEF_TUNE.packCountMult);
-        if (g.burst) {
+        if (g.shape === 'scatter') {
+          // 넓게 흩어진 무리: 웨이브 동안 화면 폭 전체에 고르게
+          for (let k = 0; k < total; k++) q.push({ at: (k / total) * span + rnd() * 400, kind: pick('chase'), x: this.view.x + 40 + rnd() * (this.view.width - 80) });
+        } else if (g.shape === 'column') {
+          // 세로 줄 행군: 3줄로 줄지어(한 줄씩 차례로)
+          const kind = pick('chase');
+          const per3 = Math.ceil(total / 3);
+          for (let c = 0; c < 3; c++) {
+            const cx = this.view.x + this.view.width * (0.25 + c * 0.25);
+            for (let k = 0; k < per3 && c * per3 + k < total; k++) q.push({ at: c * (span / 3) + k * 330, kind, x: cx + ((this.s.rng.frac() as number) - 0.5) * 8 });
+          }
+        } else if (g.burst) {
           s.banner('대량 습격!', '#ff8a65');
           playSfx(s, 'sfx-warn');
           // 대량 습격: 화면 폭을 가득 채운 여러 줄
@@ -726,7 +764,20 @@ export class Defense implements DefenseMode, CardOwner {
       at.forEach((t, bi) => {
         const m = Math.min(per, n - bi * per);
         if (m <= 0) return;
-        if (g.role === 'rush') {
+        if (g.role === 'rush' && g.shape === 'diag') {
+          // 양 끝에서 대각선으로(돌진형 단독)
+          for (let k = 0; k < m; k++) q.push({ at: t + k * 400, kind: pick('rush'), x: k % 2 ? this.view.right - 30 : this.view.x + 30 });
+        } else if (g.role === 'rush' && g.shape === 'v') {
+          // V자 한 덩어리로 가운데 아래로: 선두 1마리, 뒤로 양옆 벌어짐
+          const cx = this.view.centerX;
+          const mm = Math.round(m * DEF_TUNE.rushCountMult);
+          q.push({ at: t - SWARM.rush.warnMs, kind: '__warn__', x: cx });
+          for (let k = 0; k < mm; k++) {
+            const row = Math.ceil(k / 2);
+            const side = k === 0 ? 0 : k % 2 ? -1 : 1;
+            q.push({ at: t + row * 160, kind: pick('rush'), x: cx + side * row * 34, rush: true });
+          }
+        } else if (g.role === 'rush') {
           // 돌진 떼: 붉은 띠 경고 → 한쪽 방어선으로 몰려 옴(2~3줄). side 'alt' = 왼쪽·오른쪽 번갈아
           const cx = g.side === 'alt' ? this.view.x + this.view.width * (bi % 2 === 0 ? 0.25 : 0.75) : this.view.x + this.view.width * (rnd() < 0.5 ? 0.25 : 0.75);
           const mm = Math.round(m * DEF_TUNE.rushCountMult);
@@ -736,10 +787,11 @@ export class Defense implements DefenseMode, CardOwner {
         } else if (g.role === 'tank' || g.role === 'ranged') {
           // 앞을 막는 적은 가로 한 줄(앞), 원거리는 1.5초 뒤 같은 자리 뒤에서
           for (let k = 0; k < m; k++) q.push({ at: t, kind: pick(g.role), x: this.view.x + 90 + (k + 0.5) * ((this.view.width - 180) / m) });
-          // 중갑 군단: 탱커 줄 바로 뒤에 잡몹 무리
+          // 중갑 군단: 탱커 줄 바로 뒤에 잡몹 무리(behind가 있으면 그 수만큼 — 방패벽 뒤에 숨어 따라옴)
           if (g.role === 'tank') {
             const kind = pick('chase');
-            this.pushPack(q, Math.max(8, m * 2), t + 700, this.view.centerX, () => kind, this.view.width - 200);
+            const nb = g.behind != null ? Math.round(cnt(g.behind) * DEF_TUNE.packCountMult / at.length) : Math.max(8, m * 2);
+            if (nb > 0) this.pushPack(q, nb, t + 700, this.view.centerX, () => kind, this.view.width - 200);
           }
         } else {
           for (let k = 0; k < m; k++) q.push({ at: t + k * 250, kind: pick(g.role), x: x() });
@@ -834,8 +886,10 @@ export class Defense implements DefenseMode, CardOwner {
     }
   }
 
-  hitFx(e: Enemy, _amount: number, crit: boolean, tag: string): void {
-    if (!this.ended) this.atk?.hit(e, crit, tag);
+  hitFx(e: Enemy, amount: number, crit: boolean, tag: string): void {
+    if (this.ended) return;
+    this.atk?.hit(e, crit, tag);
+    this.syn?.onHit(this.attackerOf(tag), e, amount, tag, e.lastHitColors);
   }
 
   realTick(raw: number): void {
@@ -940,6 +994,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.fx2?.update(delta);
     this.atk?.update(this.atkDragons);
     this.strike?.update();
+    this.syn?.update();
     if (this.ended) return;
     this.updateBosses();
     this.drawUi();
@@ -1279,6 +1334,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (!this.ended) {
       this.atk?.kill(e, this.t);
       this.chainBoom(e);
+      this.syn?.onKill(this.opts.ids.findIndex((id) => PALETTE[id] === e.lastHitColors), e);
     }
     if (!this.ended) this.fx2?.onKill();
     if (!this.ended) this.cards.onKill(e.def.rank, e.x, e.y);
@@ -1346,8 +1402,64 @@ export class Defense implements DefenseMode, CardOwner {
 
   /** 세 드래곤 공격 간격 배율(광폭화 0.5 = 공속 2배) */
   private setHaste(m: number): void {
-    this.s.basic.hasteMult = m;
-    for (const b of this.subs) b.basic.hasteMult = m;
+    this.hasteBase = m;
+    this.applyHaste();
+  }
+
+  private applyHaste(): void {
+    const m = this.hasteBase;
+    this.s.basic.hasteMult = m * (this.syn?.haste(0) ?? 1);
+    this.subs.forEach((b, i) => (b.basic.hasteMult = m * (this.syn?.haste(i + 1) ?? 1)));
+  }
+
+  /** 자리 배율(기획 세마리조작 0절): 가운데 칸 100%, 옆 칸 subDmg. 배율은 드래곤이 아니라 자리에 붙음 */
+  slotK(i: number): number {
+    const seg = this.ctl?.seg ?? [1, 0, 2];
+    return seg[i] === 1 ? 1 : DEF_TUNE.subDmg;
+  }
+
+  /** 착지 순간: 메인 공격력 자리 배율, 보조 필살기 주기(게이지 비율 유지), 공속(공명) 다시 맞춤 */
+  private applySlots(): void {
+    const s = this.s;
+    const k = this.slotK(0);
+    if (k !== this.mainSlotK) {
+      s.stats.attack *= k / this.mainSlotK;
+      this.mainSlotK = k;
+    }
+    this.subs.forEach((b, i) => {
+      const sig = b.sig as Any;
+      if (!sig) return;
+      sig.baseMs ??= sig.cooldownMs / DEF_TUNE.subUltCd;
+      const target = sig.baseMs * (this.slotK(i + 1) === 1 ? 1 : DEF_TUNE.subUltCd) * (this.syn?.ultCd(i + 1) ?? 1);
+      const frac = sig.cooldownMs > 0 ? Math.max(0, sig.cd) / sig.cooldownMs : 0;
+      sig.cooldownMs = target;
+      sig.cd = frac * target;
+    });
+    this.applyHaste();
+  }
+
+  private onSwap(_i: number, _j: number): void {
+    this.syn?.recompute(this.ctl?.seg ?? [1, 0, 2]);
+    this.applySlots();
+  }
+
+  /** 자리 바꾸기 중 공격 멈춤 */
+  private stopAttack(ba: BasicAttack, ms: number): void {
+    const b = ba as Any;
+    b.timer = Math.max(b.timer ?? 0, ms);
+  }
+
+  /** 태그로 때린 드래곤 찾기(0 메인, 1·2 보조, -1 시너지 자체 피해) */
+  private attackerOf(tag: string): number {
+    if (tag.startsWith('syn:')) return -1;
+    if (tag.startsWith('sub0:')) return 1;
+    if (tag.startsWith('sub1:')) return 2;
+    return 0;
+  }
+
+  /** 방패(정면 피해 감소)를 무시하는 공격: 3타·폭발·연쇄 폭발·화상(기획 세마리조작 4절 제안) */
+  ignoreGuard(tag: string): boolean {
+    return /strike|explosion|blast|chainBoom|burn/.test(tag);
   }
 
   /** 조준 중 게임 30% 속도(배속 버튼 값과 곱함) */
@@ -1441,6 +1553,8 @@ export class Defense implements DefenseMode, CardOwner {
       wallByPat: Object.fromEntries([...this.wallByPat].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => [k, Math.round((v / this.lineMax) * 100)])),
       midLeft: this.midLeft,
       lingerCleared: this.lingerCleared,
+      synergy: this.syn?.summary(),
+      control: this.ctl ? { ...this.ctl.stat } : undefined,
       wallBy: Object.fromEntries([...this.wallBy].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => [k, Math.round((v / this.lineMax) * 100)])),
       lastWaveSec: this.wave >= this.lastWave ? Math.round(this.waveT / 1000) : 0,
       wallPattern: Math.round((this.wallLog.pattern / this.lineMax) * 100),

@@ -2260,7 +2260,7 @@ export class GameScene extends Phaser.Scene {
     // 전용 액티브 고정 피해(flat)는 DPS에 이미 공격력·보너스가 들어 있어 특성·감전·분노를 다시 곱하지 않는다(v1.3)
     const res = resolveDamage(this.stats, { ...spec, bonus: spec.flat != null ? 1 : this.damageBonus(enemy, spec) });
     // 7단계 방어형·보호막: 정면(또는 전체) 피해 감소. 1단계 적은 해당 없음(배율 1)
-    const guard = enemy.guardFactor(this.player.x, this.player.y);
+    const guard = this.defense?.ignoreGuard?.(spec.tag ?? spec.source) ? 1 : enemy.guardFactor(this.player.x, this.player.y);
     const amount = guard === 1 ? res.amount : Math.round(res.amount * guard * 10) / 10;
     const crit = res.crit;
     const tag = spec.tag ?? spec.source;

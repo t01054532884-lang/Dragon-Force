@@ -1,9 +1,10 @@
 /**
- * 챕터 2 조작할 이유(관리자팀 12/21, 제작자 "가운데 용만 움직이고 나머지 둘은 갇혀 있어서 조작할 이유가 없다"):
- * - 세 마리 모두 조작: 드래곤을 탭하면 선택(발밑 금색 고리), 조이스틱은 선택한 드래곤을 움직임
- * - 끌어서 자리 바꾸기: 드래곤을 끌어 다른 드래곤 칸에 놓으면 두 드래곤이 칸을 바꿈
- * - 집중 공격: 적을 탭하면 세 마리가 몇 초 동안 그 적을 먼저 노림(BasicAttack.focus)
- * 방어선은 세 칸(왼쪽·가운데·오른쪽)으로 나뉘고, 각 드래곤은 자기 칸 안에서만 움직임(겹침 없음).
+ * 챕터 2 조작할 이유(관리자팀 12/21 제작자 결정 + 기획팀 세마리조작 2·3절) [임시]:
+ * - 방어선 세 칸. 드래곤 탭 = 선택(발밑 금색 고리), 조이스틱은 선택한 드래곤을 자기 칸 안에서 움직임(겹침 없음)
+ * - 자리 바꾸기: 끌어서 다른 칸에 놓으면 두 드래곤이 포물선으로 맞바꿈(0.35초, 그 둘만 0.4초 공격 멈춤), 쿨다운 8초(칸 밑 막대),
+ *   필살기 쓰는 중·상자 연출 중에는 못 바꿈. 착지 순간 onSwap → 자리 배율·시너지 다시 계산
+ * - 집중 공격: 적을 짧게 탭 → 5초(또는 죽을 때까지) 세 마리가 먼저 노림(BasicAttack.focus), 끝나고 2초 재사용,
+ *   적 발밑 회전 조준 표식(점점 옅어짐) + 세 드래곤 머리 위 화살표. 봇은 엘리트·보스가 나오면 지정
  * 덱 포트리스의 격자 설치·손패·보급 규칙은 넣지 않음.
  */
 import Phaser from 'phaser';
@@ -12,40 +13,51 @@ import { BasicAttack } from '../systems/BasicAttack';
 import { playSfx } from '../systems/Sfx';
 
 export const CONTROL_RULES = {
-  /** 집중 공격 시간(ms), 탭으로 인정하는 적까지 거리(px) */
-  focusMs: 4000,
-  focusPickPx: 70,
-  /** 탭 판정: 누른 시간·움직인 거리 */
+  focusMs: 5000,
+  focusCdMs: 2000,
+  /** 탭 판정: 적 반지름 + 이만큼, 누른 시간·움직인 거리 */
+  focusPickPad: 12,
   tapMs: 280,
   tapPx: 16,
-  /** 보조 드래곤 조이스틱 이동 속도 배율(메인 이동 속도 기준) */
+  swapCdMs: 8000,
+  swapJumpMs: 350,
+  swapStopMs: 400,
+  swapJumpPx: 70,
   subSpeed: 1,
 };
 
 export interface ControlDragon {
-  /** 화면에 보이는 그림(탭·끌기 대상) */
   obj: Phaser.GameObjects.Image;
   getX(): number;
   setX(x: number): void;
   size: number;
+  /** 공격 잠깐 멈춤(ms) */
+  stop(ms: number): void;
 }
 
 export class DefenseControl {
   /** 드래곤 순서(0 메인, 1·2 보조) → 칸(0 왼쪽, 1 가운데, 2 오른쪽) */
   seg = [1, 0, 2];
   sel = 0;
-  private drag = -1;
-  private holdX: number[] = [];
+  drag = -1;
+  holdX: number[] = [];
+  private jumping = new Set<number>();
   private ring?: Phaser.GameObjects.Image;
   private mark?: Phaser.GameObjects.Image;
+  private arrows: Phaser.GameObjects.Image[] = [];
+  private cdBars: Phaser.GameObjects.Image[] = [];
   private focusLeft = 0;
-  readonly stat = { selects: 0, swaps: 0, focus: 0 };
+  private focusCd = 0;
+  private swapCd = 0;
+  readonly stat = { selects: 0, swaps: 0, swapBlocked: 0, focus: 0, focusBlocked: 0 };
 
   constructor(
-    private s: Phaser.Scene,
+    private s: Phaser.Scene & { enemies: Phaser.GameObjects.Group; mode: string },
     private ds: ControlDragon[],
     private lane: () => { x: number; w: number },
     private speed: () => number,
+    private onSwap: (i: number, j: number) => void,
+    private bot = false,
   ) {
     ds.forEach((d, i) => {
       this.holdX[i] = d.getX();
@@ -56,7 +68,7 @@ export class DefenseControl {
         if (p.getDuration() <= CONTROL_RULES.tapMs) this.select(i);
       });
       d.obj.on('dragstart', () => {
-        this.drag = i;
+        if (!this.jumping.has(i)) this.drag = i;
       });
       d.obj.on('drag', (p: Phaser.Input.Pointer) => {
         if (this.drag !== i) return;
@@ -66,15 +78,22 @@ export class DefenseControl {
       });
       d.obj.on('dragend', () => this.drop(i));
     });
-    if (s.textures.exists('fx-reverse-ring')) {
-      this.ring = s.add.image(0, 0, 'fx-reverse-ring').setTint(0xffd34d).setAlpha(0.85).setDepth(11.5).setBlendMode(Phaser.BlendModes.ADD);
-      this.mark = s.add.image(0, 0, 'fx-reverse-ring').setTint(0xff3d3d).setDepth(12).setVisible(false);
-    }
-    // 적 탭 → 집중 공격
+    if (s.textures.exists('fx-reverse-ring')) this.ring = s.add.image(0, 0, 'fx-reverse-ring').setTint(0xffd34d).setAlpha(0.85).setDepth(11.5).setBlendMode(Phaser.BlendModes.ADD);
+    const markKey = s.textures.exists('ch2-focus-mark') ? 'ch2-focus-mark' : s.textures.exists('fx-reverse-ring') ? 'fx-reverse-ring' : null;
+    if (markKey) this.mark = s.add.image(0, 0, markKey).setDepth(5.5).setVisible(false);
+    if (s.textures.exists('ch2-focus-arrow')) this.arrows = ds.map(() => s.add.image(0, 0, 'ch2-focus-arrow').setOrigin(0.5, 0.2).setDepth(12).setVisible(false));
+    // 칸 밑 자리 바꾸기 쿨다운 막대
+    if (s.textures.exists('ui-bar-fill')) this.cdBars = [0, 1, 2].map(() => s.add.image(0, 0, 'ui-bar-fill').setOrigin(0, 0.5).setTint(0x9be7ff).setDepth(11.6).setVisible(false));
+    // 적 짧게 탭 → 집중 공격(누르고 끌기 = 이동)
     s.input.on('pointerup', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length || p.getDuration() > CONTROL_RULES.tapMs || p.getDistance() > CONTROL_RULES.tapPx) return;
       this.focusAt(p.worldX, p.worldY);
     });
+  }
+
+  private segX(seg: number): number {
+    const L = this.lane();
+    return L.x + (L.w / 3) * (seg + 0.5);
   }
 
   private bounds(i: number): [number, number] {
@@ -92,49 +111,121 @@ export class DefenseControl {
     playSfx(this.s, 'sfx-ui-tap');
   }
 
+  private canSwap(): boolean {
+    return this.swapCd <= 0 && this.s.mode === 'play' && this.jumping.size === 0;
+  }
+
   private drop(i: number): void {
     this.drag = -1;
     const L = this.lane();
     const x = this.ds[i].getX();
     const to = Phaser.Math.Clamp(Math.floor(((x - L.x) / L.w) * 3), 0, 2);
     const j = this.seg.indexOf(to);
-    if (j >= 0 && j !== i) {
-      // 칸 바꾸기: 상대는 내가 떠난 칸 가운데로 미끄러짐
-      const from = this.seg[i];
-      this.seg[i] = to;
-      this.seg[j] = from;
-      const cx = L.x + (L.w / 3) * (from + 0.5);
-      const dj = this.ds[j];
-      const t = { x: dj.getX() };
-      this.s.tweens.add({ targets: t, x: cx, duration: 220, ease: 'Quad.Out', onUpdate: () => { dj.setX(t.x); this.holdX[j] = t.x; } });
-      this.stat.swaps++;
-      playSfx(this.s, 'sfx-card-flip');
+    if (j >= 0 && j !== i && this.canSwap()) this.swap(i, j);
+    else {
+      if (j >= 0 && j !== i) this.stat.swapBlocked++;
+      this.jump(i, this.segX(this.seg[i]), 220); // 제자리로
     }
     this.select(i);
   }
 
-  private focusAt(x: number, y: number): void {
-    let best: Enemy | null = null;
-    let bd = CONTROL_RULES.focusPickPx;
-    for (const e of (this.s as Phaser.Scene & { enemies: Phaser.GameObjects.Group }).enemies.getChildren() as Enemy[]) {
-      if (!e.active) continue;
-      const d = Math.hypot(e.x - x, e.y - y) - e.def.radius;
-      if (d < bd) {
-        bd = d;
-        best = e;
-      }
-    }
-    if (!best) return;
-    BasicAttack.focus = best;
-    this.focusLeft = CONTROL_RULES.focusMs;
-    this.stat.focus++;
-    playSfx(this.s, 'sfx-ui-tap', { pitch: 0.7 });
+  /** 두 드래곤 맞바꿈(봇·시연에서도 부름) */
+  swap(i: number, j: number): boolean {
+    if (i === j || !this.canSwap()) return false;
+    const si = this.seg[i];
+    const sj = this.seg[j];
+    this.seg[i] = sj;
+    this.seg[j] = si;
+    this.swapCd = CONTROL_RULES.swapCdMs;
+    this.stat.swaps++;
+    this.ds[i].stop(CONTROL_RULES.swapStopMs);
+    this.ds[j].stop(CONTROL_RULES.swapStopMs);
+    let landed = 0;
+    const land = () => {
+      if (++landed < 2) return;
+      playSfx(this.s, 'sfx-fault-crack', { pitch: 1.6, vol: 0.6 });
+      this.onSwap(i, j);
+    };
+    this.jump(i, this.segX(sj), CONTROL_RULES.swapJumpMs, land);
+    this.jump(j, this.segX(si), CONTROL_RULES.swapJumpMs, land);
+    return true;
   }
 
-  /** 매 프레임: stick = 조이스틱 방향(-1~1), mainMoved = 메인이 물리로 이미 움직였는지 */
+  /** 포물선 점프: x는 직선, 그림만 위로 떴다 내려옴. 착지(게임 판정)는 게임 시계로 — 봇 빨리 감기에서도 같은 시간 */
+  private jump(i: number, toX: number, ms: number, done?: () => void): void {
+    const d = this.ds[i];
+    const x0 = d.getX();
+    const o = { k: 0 };
+    this.jumping.add(i);
+    const y0 = d.obj.y;
+    const tw = this.s.tweens.add({
+      targets: o, k: 1, duration: ms, ease: 'Sine.InOut',
+      onUpdate: () => {
+        if (!this.jumping.has(i)) return;
+        const x = x0 + (toX - x0) * o.k;
+        d.setX(x);
+        this.holdX[i] = x;
+        d.obj.y = y0 - Math.sin(o.k * Math.PI) * CONTROL_RULES.swapJumpPx * (ms / CONTROL_RULES.swapJumpMs);
+      },
+    });
+    this.s.time.delayedCall(ms, () => {
+      tw.stop();
+      d.setX(toX);
+      this.holdX[i] = toX;
+      d.obj.y = y0;
+      this.jumping.delete(i);
+      this.dust(toX, y0 + d.size * 0.3);
+      done?.();
+    });
+  }
+
+  private dust(x: number, y: number): void {
+    if (!this.s.textures.exists('fx-dot')) return;
+    for (let k = 0; k < 5; k++) {
+      const p = this.s.add.image(x, y, 'fx-dot').setTint(0xcbb79a).setAlpha(0.7).setDepth(11.3).setDisplaySize(14, 14);
+      const a = Math.PI + (k / 4) * Math.PI;
+      this.s.tweens.add({ targets: p, x: x + Math.cos(a) * 40, y: y + Math.sin(a) * 12, displayWidth: 34, displayHeight: 34, alpha: 0, duration: 380, onComplete: () => p.destroy() });
+    }
+  }
+
+  focusAt(x: number, y: number): boolean {
+    let best: Enemy | null = null;
+    for (const e of this.s.enemies.getChildren() as Enemy[]) {
+      if (!e.active) continue;
+      const k = e.viewScale ?? 1;
+      if (Math.hypot(e.x - x, e.y - y) > e.def.radius * k + CONTROL_RULES.focusPickPad) continue;
+      if (!best || e.y > best.y) best = e; // 겹치면 방어선에 가장 가까운 적
+    }
+    if (!best) return false;
+    return this.focus(best);
+  }
+
+  focus(e: Enemy): boolean {
+    if (this.focusLeft > 0 || this.focusCd > 0) {
+      this.stat.focusBlocked++;
+      if (this.mark?.visible) this.s.tweens.add({ targets: this.mark, x: this.mark.x + 6, duration: 40, yoyo: true, repeat: 2 });
+      return false;
+    }
+    BasicAttack.focus = e;
+    this.focusLeft = CONTROL_RULES.focusMs;
+    this.stat.focus++;
+    playSfx(this.s, 'sfx-ui-tap', { pitch: 1.5 });
+    return true;
+  }
+
+  private endFocus(): void {
+    BasicAttack.focus = null;
+    this.focusLeft = 0;
+    this.focusCd = CONTROL_RULES.focusCdMs;
+    this.mark?.setVisible(false);
+    for (const a of this.arrows) a.setVisible(false);
+  }
+
   update(dt: number, stickX: number): void {
+    if (this.swapCd > 0) this.swapCd -= dt;
+    if (this.focusCd > 0) this.focusCd -= dt;
     this.ds.forEach((d, i) => {
-      if (i === this.drag) return;
+      if (i === this.drag || this.jumping.has(i)) return;
       let x = d.getX();
       if (i === this.sel) {
         if (i !== 0) x += stickX * this.speed() * CONTROL_RULES.subSpeed * (dt / 1000);
@@ -147,18 +238,43 @@ export class DefenseControl {
     const sd = this.ds[this.sel];
     if (this.ring && sd) {
       const sz = sd.size * 1.15;
-      this.ring.setPosition(sd.getX(), sd.obj.y + sd.size * 0.18).setDisplaySize(sz, sz * 0.45).setRotation(0);
+      this.ring.setPosition(sd.getX(), sd.obj.y + sd.size * 0.18).setDisplaySize(sz, sz * 0.45);
     }
+    // 쿨다운 막대
+    const L = this.lane();
+    const r = Math.max(0, this.swapCd) / CONTROL_RULES.swapCdMs;
+    this.cdBars.forEach((b, slot) => {
+      const i = this.seg.indexOf(slot);
+      const d = this.ds[i];
+      if (!d || r <= 0) return void b.setVisible(false);
+      const w = L.w / 3 - 60;
+      b.setVisible(true).setPosition(L.x + (L.w / 3) * slot + 30, d.obj.y + d.size * 0.48).setDisplaySize(Math.max(2, w * r), 8);
+    });
+    // 집중 공격
     if (this.focusLeft > 0) {
       this.focusLeft -= dt;
       const f = BasicAttack.focus;
-      if (this.focusLeft <= 0 || !f || !f.active) {
-        BasicAttack.focus = null;
-        this.focusLeft = 0;
-        this.mark?.setVisible(false);
-      } else if (this.mark) {
-        const r = f.def.radius * 2.6 * (1 + 0.08 * Math.sin(this.s.time.now / 90));
-        this.mark.setVisible(true).setPosition(f.x, f.y).setDisplaySize(r, r).setAngle(this.s.time.now / 6);
+      if (this.focusLeft <= 0 || !f || !f.active) this.endFocus();
+      else {
+        const left = this.focusLeft / CONTROL_RULES.focusMs;
+        if (this.mark) {
+          const w = f.def.radius * 2 * (f.viewScale ?? 1) * 1.6;
+          this.mark.setVisible(true).setPosition(f.x, f.y + f.def.radius * 0.5).setDisplaySize(w, w * 0.6).setAngle(this.s.time.now * 0.04).setAlpha(0.35 + 0.65 * left);
+        }
+        this.arrows.forEach((a, i) => {
+          const d = this.ds[i];
+          const ang = Math.atan2(f.y - d.obj.y, f.x - d.getX());
+          a.setVisible(true).setPosition(d.getX(), d.obj.y - d.size * 0.62).setRotation(ang - Math.PI / 2).setDisplaySize(26, 34);
+        });
+      }
+    }
+    // 봇: 엘리트·보스가 나오면 지정(측정을 사람과 비슷하게)
+    if (this.bot && this.focusLeft <= 0 && this.focusCd <= 0) {
+      for (const e of this.s.enemies.getChildren() as Enemy[]) {
+        if (e.active && e.def.rank !== 'normal' && e.y > (this.s.cameras.main.scrollY + 120)) {
+          this.focus(e);
+          break;
+        }
       }
     }
   }
@@ -167,5 +283,6 @@ export class DefenseControl {
     BasicAttack.focus = null;
     this.ring?.destroy();
     this.mark?.destroy();
+    for (const o of [...this.arrows, ...this.cdBars]) o.destroy();
   }
 }

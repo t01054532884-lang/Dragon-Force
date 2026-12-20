@@ -30,4 +30,6 @@ export interface DefenseMode {
   realTick?(rawDelta: number): void;
   /** 타격감 2차(12/21): 적중 순간(지속 피해 제외) — 히트스톱·흔들림·치명타 연출 */
   hitFx?(e: Enemy, amount: number, crit: boolean, tag: string): void;
+  /** 이 공격은 방패(정면 피해 감소)를 무시 */
+  ignoreGuard?(tag: string): boolean;
 }
