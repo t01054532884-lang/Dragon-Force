@@ -1317,6 +1317,8 @@ function botCards(d: Defense): void {
     if (id === 'firestrike') return d.densest().n >= 10;
     if (id === 'berserk') return d.visible() >= 25 || ((d as Any).elite?.active ?? false);
     if (id === 'healcrystal') return (d as Any).lineHp < (d as Any).lineMax * 0.7;
+    // 비늘 장벽: 방어선이 절반 아래이거나 엘리트·보스가 살아 있고 적이 많을 때
+    if (id === 'barrier') return d.linePct() < 0.5 || (((d as Any).elite?.active ?? false) && d.visible() >= 15);
     if (id === 'ult') return d.visible() >= 20 || ((d as Any).elite?.active ?? false);
     return false;
   };
