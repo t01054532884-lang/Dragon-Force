@@ -231,6 +231,11 @@ export class GameScene extends Phaser.Scene {
   /** 드래곤 그림 층: 물리 몸체(this.player)를 따라다니는 탑다운 그림. 반동·피격 색은 여기에만 → 판정·좌표는 그대로 */
   private skin!: Phaser.GameObjects.Image;
   private skinScale = 1;
+  /** 그림 층 방향(표시만, 관리자팀 12/21): 이동 방향을 0.13초 동안 부드럽게 따라감 + 꺾을 때 기울기. player.rotation(판정·발사 기준)은 그대로 */
+  private skinRot = 0;
+  private skinBank = 0;
+  /** 드래곤 그림자(같은 그림을 검게, 진행 반대쪽 6px) — 챕터 1만 */
+  private skinShadow: Phaser.GameObjects.Image | null = null;
   /** 1.0.8 공격 모션(그림 층만): 발사 뒤 앞으로 튀어나감 남은 시간·방향 */
   private lungeLeft = 0;
   private fireAng = -Math.PI / 2;
@@ -484,6 +489,12 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.skinScale = this.skin.scaleX;
+    this.skinRot = 0;
+    this.skinBank = 0;
+    this.skinShadow = null;
+    if (this.skin !== this.player && !this.defense) {
+      this.skinShadow = this.add.image(this.skin.x, this.skin.y, this.skin.texture.key).setTint(0x000000).setAlpha(0.28).setDepth(9.8).setDisplaySize(SKIN_SIZE, SKIN_SIZE);
+    }
     {
       const sk = Progress.load().skins;
       makeSkinTextures(this, false);
@@ -1386,7 +1397,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 망토는 등 쪽(진행 방향 반대)으로 살짝 밀어 붙이고 펄럭임, 발자국은 26px 움직일 때마다 하나씩 남기고 0.7초에 사라짐 */
   private updateSkinFx(time: number): void {
-    const r = this.player.rotation;
+    const r = this.skin && this.skin !== this.player ? this.skin.rotation : this.player.rotation; // 그림 층 방향(부드럽게 도는 값)
     if (this.cape) {
       const back = SKIN_SIZE * 0.23;
       const moving = this.player.body ? (this.player.body as Phaser.Physics.Arcade.Body).speed > 10 : false;
@@ -1467,7 +1478,31 @@ export class GameScene extends Phaser.Scene {
           }
         }
       }
-      this.skin.setPosition(this.player.x + Math.cos(ang) * off, this.player.y + Math.sin(ang) * off).setRotation(this.player.rotation);
+      // 방향(표시만): 챕터 1 = 이동 방향으로 0.13초 동안 짧은 쪽으로 돌고, 꺾는 동안 ±10° 기울며 폭 0.92
+      // 챕터 2 = 메인은 늘 위를 보고 가로 속도만큼 ±12° 기울기(예전엔 옆으로 90° 돌아간 채 멈춰 있었음)
+      const wrap = Phaser.Math.Angle.Wrap;
+      const body = this.player.body as Phaser.Physics.Arcade.Body | null;
+      let bankMax: number;
+      let bankT: number;
+      if (this.defense) {
+        bankMax = Phaser.Math.DegToRad(12);
+        this.skinRot = 0;
+        bankT = Phaser.Math.Clamp((body?.velocity.x ?? 0) / Math.max(1, this.stats.speed), -1, 1) * bankMax;
+      } else {
+        bankMax = Phaser.Math.DegToRad(10);
+        const diff = wrap(this.player.rotation - this.skinRot);
+        this.skinRot = wrap(this.skinRot + diff * (1 - Math.exp(-rawDelta / 45)));
+        bankT = Phaser.Math.Clamp(diff / (Math.PI / 2), -1, 1) * bankMax;
+      }
+      this.skinBank += (bankT - this.skinBank) * (1 - Math.exp(-rawDelta / 70));
+      const shown = this.skinRot + this.skinBank;
+      this.skin.setPosition(this.player.x + Math.cos(ang) * off, this.player.y + Math.sin(ang) * off).setRotation(shown);
+      if (!this.tweens.isTweening(this.skin)) this.skin.setScale(this.skinScale * (1 - 0.08 * Math.min(1, Math.abs(this.skinBank) / bankMax)), this.skinScale);
+      if (this.skinShadow) {
+        // 머리 반대쪽(진행 반대)으로 6px + 살짝 아래 — 앞뒤가 읽히게
+        const back = shown - Math.PI / 2;
+        this.skinShadow.setPosition(this.skin.x - Math.cos(back) * 6, this.skin.y - Math.sin(back) * 6 + 4).setRotation(shown).setScale(this.skin.scaleX, this.skin.scaleY).setVisible(this.skin.visible).setDepth(this.skin.depth - 0.01);
+      }
     }
     this.updateSkinFx(_time);
     this.dmgNums?.update(rawDelta);
