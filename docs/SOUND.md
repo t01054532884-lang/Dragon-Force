@@ -138,3 +138,16 @@
 - 모두 mono 44.1kHz 128kbps, 최고 −3dB. 4종 2크레딧. 고른 이유·다른 후보는 `art-src/sfx-skills-1129/README.md`·`raw/`.
 - 음량(평균): 이빨 −24.8dB(fileVol 1.15) · 균열 −19.7(0.85) · 진화 −20.0(1.3, 전투 채널) · 깨짐 −21.2(1.0). 기준 sfx-hit −18.0 · sfx-ice-shard −23.8.
 - 나머지 새 스킬은 기존 소리를 빌려 씀(Sfx.ts SKILL_SFX·SKILL10_SFX).
+
+## 챕터 2 비늘 장벽 · 최후의 비늘 효과음 4종 (2026-12-20, 개발 2팀, 기획팀 요청)
+출처: Higgsfield MCP `mirelo_text_to_audio`(텍스트 → 효과음, AI 생성). 요청문은 일반 묘사만, 다른 게임 소리 참고 없음. 원본은 공유 노트 `ch2-scale-fx/`. 앞뒤를 자르고 끝을 부드럽게 줄인 뒤 음량을 맞춤(imageio_ffmpeg의 ffmpeg, loudnorm). mono 44.1kHz 96kbps, 최고 −2dB 근처.
+
+| 키 | 길이 | 언제 | 평균 음량 |
+|---|---|---|---|
+| sfx-scale-wall-rise.mp3 | 1.20초 | 비늘 장벽 발동(비늘이 아래에서 솟음) | −18.3dB |
+| sfx-scale-block.mp3 | 0.36초 | 장벽이 탄을 막을 때(자주 나므로 gap 80ms 이상 권장) | −24.5dB |
+| sfx-wall-crack-warn.mp3 | 1.20초 | 최후의 비늘: 방어선 금 + 경고음 두 번 | −20.1dB |
+| sfx-last-scale.mp3 | 0.95초 | 최후의 비늘: 금빛 비늘이 위에서 덮을 때(금 소리 0.25초 뒤) | −23.7dB |
+
+- 기준 sfx-hit −18.0 · sfx-scale-shatter −21.3이라 fileVol은 1.0으로 시작하면 됨.
+- 경고음 첫 생성분은 평균 −54dB로 너무 작아 한 번 다시 만듦. 5개 생성 3.75크레딧.
