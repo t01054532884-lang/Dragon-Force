@@ -60,6 +60,8 @@ export const STRIKE_RULES = {
   awakenSize: 1.35,
   awakenDmg: 1.3,
   breath: { r: 3.8 * M, arc: 1.0, coef: 1.1, blastR: 1.6 * M, blastCoef: 0.6 },
+  /** 외부 피드백 12/21: 3타 브레스 그림이 화면을 너무 덮음 → 판정 그대로, 그림만 작게(2장·최대 반지름의 0.6·짧게) */
+  breathArt: { n: 2, from: 0.3, grow: 0.3, scale: 1.1, ms: 220, gapMs: 60 },
   roar: { r: 3.0 * M, coef: 0.9, knock: 26 },
   blades: { len: 10 * M, w: 0.8 * M, coef: 0.9, spread: 0.32 },
   storm: { r: 2.2 * M, ticks: 3, tickMs: 400, coef: 0.45, slow: 0.35 },
@@ -210,12 +212,14 @@ export class DefenseStrike {
     }
     // 그림: 입에서 부채꼴 끝까지 3장이 차례로 뻗어 나감 + 줄기 입자
     const s = this.s;
-    for (let i = 0; i < 3; i++) {
-      const t = (i + 1) / 3;
-      const im = this.art(c.def.art, c.x + Math.cos(c.ang) * r * t * 0.85, c.y + Math.sin(c.ang) * r * t * 0.85, c.col[i % c.col.length], r * (0.45 + t * 0.5), r * (0.45 + t * 0.5), c.ang);
+    const BA = STRIKE_RULES.breathArt;
+    for (let i = 0; i < BA.n; i++) {
+      const t = (i + 1) / BA.n;
+      const sz = r * (BA.from + t * BA.grow);
+      const im = this.art(c.def.art, c.x + Math.cos(c.ang) * r * t * 0.7, c.y + Math.sin(c.ang) * r * t * 0.7, c.col[i % c.col.length], sz, sz, c.ang);
       if (!im) continue;
       im.setAlpha(0);
-      s.tweens.add({ targets: im, alpha: { from: 1, to: 0 }, scale: im.scale * 1.25, delay: i * 70, duration: 320, ease: 'Quad.Out', onComplete: () => im.destroy() });
+      s.tweens.add({ targets: im, alpha: { from: 1, to: 0 }, scale: im.scale * BA.scale, delay: i * BA.gapMs, duration: BA.ms, ease: 'Quad.Out', onComplete: () => im.destroy() });
     }
     for (let i = 0; i < 10; i++) {
       const a = c.ang + (Math.random() - 0.5) * arc;

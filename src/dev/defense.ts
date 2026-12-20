@@ -982,6 +982,19 @@ export class Defense implements DefenseMode, CardOwner {
     this.syn?.onHit(who, e, amount, tag, e.lastHitColors);
     this.evo?.onHit(who, crit);
     if (who >= 0 && this.opts.ids[who] === 'yellow' && tag.endsWith('basic')) this.yellowArc(who, e, amount);
+    if (e.noFillFlash) this.spotFlash(e, crit);
+  }
+
+  private spotAt = new WeakMap<Enemy, number>();
+  /** 엘리트·보스 피격: 몸 전체 대신 맞은 자리(몸 가장자리 아무 데나) 작은 섬광, 0.09초에 한 번 */
+  private spotFlash(e: Enemy, crit: boolean): void {
+    const s = this.s;
+    if (this.t - (this.spotAt.get(e) ?? -1e9) < 90 || !s.textures.exists('fx-impact-star')) return;
+    this.spotAt.set(e, this.t);
+    const a = Math.random() * Math.PI * 2;
+    const r = e.def.radius * (0.3 + Math.random() * 0.5);
+    const im = s.add.image(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r * 0.7, 'fx-impact-star').setTint(crit ? 0xffd34d : 0xffffff).setBlendMode(Phaser.BlendModes.ADD).setDepth(8.7).setDisplaySize(18, 18).setAlpha(0.95);
+    s.tweens.add({ targets: im, displayWidth: 52, displayHeight: 52, alpha: 0, angle: 30, duration: 120, ease: 'Quad.Out', onComplete: () => im.destroy() });
   }
 
   private yellowArcAt = [-1e9, -1e9, -1e9];
@@ -1333,6 +1346,7 @@ export class Defense implements DefenseMode, CardOwner {
       this.elite = e;
       this.eliteSpawned = true;
       this.bosses.push({ e, b, wave: this.wave, at: this.t, bar: this.makeBar(e) });
+      e.noFillFlash = true;
       if (b.rank === 'boss') this.fx2?.portrait(e, e.def.name);
       if (b.mini) {
         // 소형 엘리트: 크기 ×0.8, 돌진 패턴 하나만(돌진이 없으면 첫 패턴 하나)

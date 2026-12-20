@@ -53,6 +53,11 @@ export const ATK_RULES = {
   /** 트라우마 흔들림: 적중마다 쌓이고 초당 decay만큼 줄어듦, 흔들림 = maxPx × 트라우마² */
   /** 12/21 제작자 피드백: 일반 피격·처치는 흔들림 0, 강화(3타)·치명타·대량 처치만 */
   trauma: { hit: 0, crit: 0.1, strike: 0.14, kill: 0, mass: 0.55, decay: 1.4, maxPx: 10 },
+  /**
+   * 외부 피드백 12/21 연출 강약 순서: 기본은 작고 빠르게 < 3타 강화는 조금 크게 < 치명타는 짧은 금색 섬광, 화면 전체는 필살기만.
+   * basicNova: 바하무트 기본 브레스 그림(사거리 대비 최대 크기, ms) · darkPop: 암흑 구체 폭발(사거리 대비, 끌어모으기 때)
+   */
+  tier: { basicNova: 0.5, basicNovaMs: 160, darkPop: 0.45, darkPopPull: 0.8, critFrom: 28, critTo: 84, critMs: 150 },
   /** 같은 몹 히트스톱 최소 간격(ms, 연달아 멈춤 방지) */
   stopGapMs: 300,
 };
@@ -174,7 +179,7 @@ export class DefenseAttackFx implements AttackStyle {
       this.s.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, scale: breath ? 2.6 : 1.6, alpha: 0, duration: 230 + i * 12, ease: 'Quad.Out', onComplete: () => p.destroy() });
     }
     if (breath) this.darkOrb(h, x + Math.cos(angle) * range * 0.7, y + Math.sin(angle) * range * 0.7, range, spin);
-    if (breath && !spin) h.fx?.pop('fx-breath-nova', x + Math.cos(angle) * range * 0.6, y + Math.sin(angle) * range * 0.6, range * 0.4, range * 0.9, 240, { depth: 8.1, tint: col[0], alpha: 0.7, rot: angle });
+    if (breath && !spin) h.fx?.pop('fx-breath-nova', x + Math.cos(angle) * range * 0.6, y + Math.sin(angle) * range * 0.6, range * 0.3, range * ATK_RULES.tier.basicNova, ATK_RULES.tier.basicNovaMs, { depth: 8.1, tint: col[0], alpha: 0.6, rot: angle });
   }
 
   pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void {
@@ -310,9 +315,10 @@ export class DefenseAttackFx implements AttackStyle {
     }
     this.addTrauma(crit ? ATK_RULES.trauma.crit : strike ? ATK_RULES.trauma.strike : ATK_RULES.trauma.hit);
     if (crit && this.s.textures.exists('fx-impact-star')) {
-      // 치명타 강조: 금색 별빛이 크게 터짐
-      const st = this.s.add.image(e.x, e.y, 'fx-impact-star').setTint(0xffd34d).setBlendMode(Phaser.BlendModes.ADD).setDepth(8.8).setDisplaySize(40, 40);
-      this.s.tweens.add({ targets: st, displayWidth: 130, displayHeight: 130, angle: 45, alpha: 0, duration: 260, ease: 'Cubic.Out', onComplete: () => st.destroy() });
+      // 치명타 강조: 짧은 금색 섬광(외부 피드백 12/21: 크게 터지지 않게)
+      const T = ATK_RULES.tier;
+      const st = this.s.add.image(e.x, e.y, 'fx-impact-star').setTint(0xffd34d).setBlendMode(Phaser.BlendModes.ADD).setDepth(8.8).setDisplaySize(T.critFrom, T.critFrom);
+      this.s.tweens.add({ targets: st, displayWidth: T.critTo, displayHeight: T.critTo, angle: 45, alpha: 0, duration: T.critMs, ease: 'Cubic.Out', onComplete: () => st.destroy() });
     }
   }
 
@@ -350,7 +356,7 @@ export class DefenseAttackFx implements AttackStyle {
     s.tweens.add({
       targets: o, displayWidth: pull ? 110 : 70, displayHeight: pull ? 110 : 70, angle: 120, duration: pull ? 260 : 180, ease: 'Cubic.Out',
       onComplete: () => {
-        if (s.textures.exists('fx-void-burst')) h.fx?.pop('fx-void-burst', x, y, 40, pull ? range * 1.1 : range * 0.6, 260, { depth: 8.2, tint: 0xb388ff, spin: 0.6 });
+        if (s.textures.exists('fx-void-burst')) h.fx?.pop('fx-void-burst', x, y, 40, range * (pull ? ATK_RULES.tier.darkPopPull : ATK_RULES.tier.darkPop), 220, { depth: 8.2, tint: 0xb388ff, spin: 0.6 });
         o.destroy();
       },
     });

@@ -134,6 +134,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   private hitFlash = 0;
   /** 챕터 2 전투 개선 P0-4: 맞으면 그림 전체가 흰색으로 번쩍(채우기). 챕터 1은 false(색 곱하기 그대로) */
   static fillFlash = false;
+  /** true면 fillFlash여도 몸 전체 흰 번쩍임 없음(디펜스 엘리트·보스: 계속 맞아 늘 하얗게 보임 → 맞은 자리 섬광으로 대신, 외부 피드백 12/21) */
+  noFillFlash = false;
   private slowLeft = 0;
   private slowRatio = 0;
   private knockLeft = 0;
@@ -260,7 +262,7 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
       this.poseScaled = kv !== 1;
     }
     s.setTint(this.tintTopLeft);
-    if (Enemy.fillFlash) {
+    if (Enemy.fillFlash && !this.noFillFlash) {
       const on = this.hitFlash > HIT_FEEL.flashMs * 0.45;
       if (on) s.setTint(0xffffff);
       s.setTintMode(on ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY);
@@ -956,7 +958,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   /** 피해를 받는다. 죽으면 true. flash = 번쩍임 색(타격감 P0: 공격한 드래곤 속성색, 없으면 기존 붉은색) */
   hurt(amount: number, flash?: number): boolean {
     this.hp -= amount;
-    this.setTint(flash ?? 0xff6b6b);
+    // noFillFlash(디펜스 엘리트·보스): 계속 맞아 몸 색이 공격한 드래곤 색으로 늘 물들어 보임(파란 우르반이 황록색) → 색도 안 입힘
+    if (!this.noFillFlash) this.setTint(flash ?? 0xff6b6b);
     this.hitFlash = HIT_FEEL.flashMs;
     return this.hp <= 0;
   }
