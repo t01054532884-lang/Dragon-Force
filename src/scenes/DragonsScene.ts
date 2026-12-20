@@ -28,7 +28,7 @@ import { shownPower } from '../data/shown';
 const PER_PAGE = 10;
 
 /** 1.1.0 속성 칩 색(기획팀 12/10: 아이콘 대신 색 칩 + 글자, 속성마다 구분되게) */
-const ELEMENT_CHIP: Record<string, number> = {
+export const ELEMENT_CHIP: Record<string, number> = {
   fire: 0xff6a3d, ice: 0x9be7ff, lightning: 0xffe14d, poison: 0x8bdc4a, light: 0xfff4c2, dark: 0xb08cff, earth: 0xc8935a, wind: 0x7fffd4,
   water: 0x4aa8ff, arcane: 0xe07bff, sand: 0xe8c77a, steel: 0xb8c4d0, bloom: 0xff8fc8, sound: 0x5ce0e0, blood: 0xe0283c, mirror: 0xd8f0ff,
   time: 0xd4b84a, gravity: 0x8a7cff, aurora: 0x6dffb0, machine: 0xff9a40, forest: 0x3fbf5a, forge: 0xff7a1a, crystal: 0xc29bff, dragonking: 0xffc93c,
