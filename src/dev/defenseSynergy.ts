@@ -39,6 +39,8 @@ export const SYN_RULES = {
   wildfire: { r: 1.2 * M, burnCoef: 0.3, ms: 2000 },
   quake: { knock: 0.3, strikeStopMs: 200, knockPx: 5 },
   runebondUlt: 0.1,
+  /** 기획 7절 [임시]: 가운데 칸이 룬 결속을 받으면 게이지 대신 3타 피해 +10% */
+  runebondCenterStrike: 0.1,
   badgePx: 36,
   nameMs: 800,
 };
@@ -149,6 +151,11 @@ export class DefenseSynergy {
   /** 필살기 주기 배율(룬 결속 = 게이지 +10%) */
   ultCd(i: number): number {
     return this.has(i, 'runebond') ? 1 / (1 + SYN_RULES.runebondUlt) : 1;
+  }
+
+  /** 가운데 칸 드래곤의 3타 피해 배율(룬 결속) */
+  centerStrike(i: number): number {
+    return this.has(i, 'runebond') ? 1 + SYN_RULES.runebondCenterStrike : 1;
   }
 
   private near(x: number, y: number, r: number, skip?: Enemy): Enemy[] {

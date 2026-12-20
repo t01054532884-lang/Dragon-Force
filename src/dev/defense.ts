@@ -527,7 +527,7 @@ export class Defense implements DefenseMode, CardOwner {
         const tag = idx === 0 ? 'strike' : `sub${idx - 1}:strike`;
         this.strike!.add(idx, {
           id,
-          attack: () => stats.attack * (idx === 0 ? 1 : this.slotK(idx)),
+          attack: () => stats.attack * (idx === 0 ? 1 : this.slotK(idx)) * (this.slotK(idx) === 1 ? (this.syn?.centerStrike(idx) ?? 1) : 1),
           hit: (e, amount) => s.hitEnemy(e, { source: 'active', coef: 0, flat: amount, tag, colors: PALETTE[id] }),
           pos: () => (img ? { x: img.x, y: img.y } : { x: s.player.x, y: s.player.y }),
           awakened: () => !!this.fx2?.isAwakened(idx),
@@ -982,10 +982,11 @@ export class Defense implements DefenseMode, CardOwner {
       if (this.ended) return;
     }
     // 보조 드래곤
-    for (const b of this.subs) {
+    for (const [bi, b] of this.subs.entries()) {
       if (!this.stress.subs) continue;
       b.basic.update(delta);
-      if (DEF_TUNE.ultButton) {
+      // 기획 7절: 가운데 칸 드래곤은 필살기 자동 발동이 없음 → 게이지를 멈춰 보관, 옆으로 나가면 그 비율에서 다시 참
+      if (DEF_TUNE.ultButton && this.slotK(bi + 1) !== 1) {
         b.sig.update(delta);
         if (b.sig.ready && this.visible() >= 15) b.sig.cast();
       }
@@ -1430,7 +1431,7 @@ export class Defense implements DefenseMode, CardOwner {
       const sig = b.sig as Any;
       if (!sig) return;
       sig.baseMs ??= sig.cooldownMs / DEF_TUNE.subUltCd;
-      const target = sig.baseMs * (this.slotK(i + 1) === 1 ? 1 : DEF_TUNE.subUltCd) * (this.syn?.ultCd(i + 1) ?? 1);
+      const target = sig.baseMs * DEF_TUNE.subUltCd * (this.slotK(i + 1) === 1 ? 1 : (this.syn?.ultCd(i + 1) ?? 1));
       const frac = sig.cooldownMs > 0 ? Math.max(0, sig.cd) / sig.cooldownMs : 0;
       sig.cooldownMs = target;
       sig.cd = frac * target;
