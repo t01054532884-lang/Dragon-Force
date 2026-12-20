@@ -157,6 +157,10 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   private queue: Move[] = [];
   private moveLeft = -1;
   private patternCd = 1800;
+  /** 다음 공격까지 남은 시간(챕터 2 원거리형 쏘기 전 빛남) */
+  get patternLeft(): number {
+    return this.patternCd;
+  }
   private bossTurn = 0;
   // ── 7단계 공통 AI·패턴 상태 ──
   /** 패턴 위치를 고르는 난수(게임 장면이 시드로 만든 것으로 바꿔 끼운다 — 시드 재현) */

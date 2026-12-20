@@ -1,6 +1,18 @@
 // 영어 사전(scripts/i18n_build.py가 만든다 — 손으로 고쳐도 됨). 한국어 원문 → 영어. {0},{1}… = 실행 중 들어가는 값
 /* eslint-disable */
 export const EN: Record<string, string> = {
+ // 챕터 2 원거리형·자폭형·상황 웨이브·역할 태그(2026-12-21, 1팀 임시 — 2팀 검수)
+ "왼쪽에서 대군!": "Horde from the Left!",
+ "오른쪽에서 대군!": "Horde from the Right!",
+ "방패 부대!": "Shield Squad!",
+ "저격수!": "Snipers!",
+ "자폭병 접근!": "Bombers Incoming!",
+ "드래곤을 끌어 자리를 바꿔 보세요": "Drag a dragon to swap places",
+ "적을 탭하면 집중 공격!": "Tap an enemy to focus fire!",
+ "가까이 오기 전에!": "Before they get close!",
+ "광역": "AoE",
+ "단일": "Single",
+ "방패 깨기": "Shield Break",
  "상자": "Chest",
   // 1.1.0 용의 둥지 도장판(출석)
   "{0}주차 도장판": "Week {0} Stamp Board",

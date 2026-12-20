@@ -94,7 +94,84 @@ export function roleKinds(stageId: number): Record<Ch2Role, EnemyKind[]> {
  */
 export interface Ch2Group { role: Ch2Role; n: number; at?: number[]; burst?: boolean; side?: 'alt'; shape?: 'scatter' | 'v' | 'column' | 'diag'; behind?: number }
 export interface Ch2Boss { kind: EnemyKind; rank: 'elite1' | 'elite2' | 'boss'; stageId: number; hpMult?: number; phase1Only?: boolean; at: number; /** 소형 엘리트(2-1~2-5 2웨이브): 크기 ×0.8, 돌진 패턴 1개 */ mini?: boolean }
-export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' | 'elite' | 'ranged' | 'boss' }
+export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' | 'elite' | 'ranged' | 'boss'; mix?: Ch2Mix; sits?: Ch2Sit[] }
+
+// ───────── 몹 고유 행동(기획팀 12/21 몹행동 문서 1절) · 상황 웨이브(자리상황웨이브 문서 1절) [임시] ─────────
+export const MOB_RULES = {
+  /** 원거리형: 방어선 위 7m에서 멈춰 쏨, 쏘기 0.5초 전 빛남, 방어선을 맞히면 머리 위 "!" 2초, 체력 잡몹 ×1.5, 화면 최대 8 */
+  rangedStopM: 7, rangedGlowMs: 500, rangedMarkMs: 2000, rangedHp: 1.5, rangedMax: 8,
+  /** 자폭형: 잡몹 속도 ×1.3 곧장 방어선, 체력 잡몹 ×0.6, 3m 안에서 1.3배 부풀며 빨갛게 깜빡·삐(빨라짐), 닿으면 방어선 최대치 3% */
+  bomberSpeed: 1.3, bomberHp: 0.6, bomberMax: 6, bomberWarnM: 3, bomberSwell: 1.3, bomberWall: 0.03,
+  /** 미리 처치: 그 자리 1.2m 폭발, 주변 적에게 기본 공격 피해 50% */
+  bomberBlastM: 1.2, bomberBlast: 0.5,
+  /** 2-1~2-5 산호 새끼는 주황 tint · 크기 ×1.3(기획 정정: 가시 복어는 원거리로도 나와 헷갈림) */
+  bomberTint: 0xff9a3c, bomberSize: 1.3,
+  /** 상황 웨이브: 웨이브 시작 뒤 8초에 몰려옴, 3초 전 예고, 한쪽 몰림 20마리, 방패벽 6, 저격수 5, 자폭 돌격 떼 8×2 */
+  sitAt: 8000, sitWarnMs: 3000, sitSwarm: 20, sitShield: 6, sitShieldBehind: 12, sitSniper: 5, sitFront: 14, sitRush: 8, sitRushGap: 5000, sitBombers: 3,
+  /** 로그: 예고 뒤 10초 안에 자리를 바꿨는지, 예고부터 20초 동안 방어선 피해 */
+  sitSwapMs: 10000, sitWallMs: 20000,
+};
+
+/** 자폭형 그림(기존 텍스처 재사용) */
+export function bomberKind(n: number): EnemyKind {
+  return (n <= 5 ? 'coral_hatchling' : n <= 10 ? 'sand_wisp' : 'lantern_shade') as EnemyKind;
+}
+
+/** 웨이브 적 수 대비 원거리·자폭 비율(잡몹 자리에서 바꿔 총수 그대로). fixed는 비율 대신 정확한 수 */
+export interface Ch2Mix { ranged?: number; rangedFixed?: number; bomber?: number; bomberFixed?: number; bomberPack?: boolean }
+
+/** 몹행동 문서 1-3 표. w는 1부터. 보스·중간 보스 웨이브에는 자폭 없음 */
+export function ch2Mix(n: number, w: number): Ch2Mix | undefined {
+  const m: Ch2Mix = {};
+  if (n === 1) {
+    if (w === 3) m.rangedFixed = 2;
+  } else if (n === 2) {
+    if ([3, 6, 8].includes(w)) m.ranged = 0.08;
+  } else if (n <= 5) {
+    if ([3, 6, 8, 12].includes(w)) m.ranged = 0.09;
+    if ([4, 7].includes(w)) m.bomber = 0.05;
+    if (n === 3 && w === 4) m.bomberFixed = 3;
+  } else if (n <= 10) {
+    if ([6, 12].includes(w)) m.ranged = 0.15;
+    else if ([3, 8].includes(w)) m.ranged = 0.1;
+    if ([4, 7, 11].includes(w)) m.bomber = 0.08;
+    if (w === 7) m.bomberPack = true;
+  } else {
+    if ([6, 12].includes(w)) m.ranged = 0.2;
+    else if ([3, 8, 14].includes(w)) m.ranged = 0.15;
+    if ([4, 7, 11].includes(w)) m.bomber = 0.1;
+  }
+  if (w === CH2_RULES.midBossWave || w === CH2_RULES.bossWave) delete m.bomber, delete m.bomberFixed;
+  return Object.keys(m).length ? m : undefined;
+}
+
+/** 상황 A 한쪽 몰림 · B 몰림 + 반대쪽 소형 엘리트 · C 방패벽 · D 원거리 뒤 숨기 · E 자폭 섞인 양옆 돌격 */
+export type Ch2SitKind = 'A' | 'B' | 'C' | 'D' | 'E';
+export interface Ch2Sit { kind: Ch2SitKind; side: 'left' | 'right' | 'alt'; at: number; elite?: Ch2Boss; hint?: boolean }
+
+/** 자리상황웨이브 문서 1-3 표(2-1~2-10). [웨이브, 상황들, 몰리는 쪽] — 10·15웨이브(보스)에는 없음 */
+const SITS: Partial<Record<number, [number, Ch2SitKind[], Ch2Sit['side']?][]>> = {
+  1: [[4, ['A'], 'left'], [8, ['C']]],
+  2: [[4, ['A'], 'right'], [9, ['B']]],
+  3: [[4, ['E']], [8, ['C']]],
+  4: [[6, ['D']], [11, ['B']]],
+  5: [[4, ['B']], [12, ['D']]],
+  6: [[6, ['C']], [11, ['E']]],
+  7: [[4, ['B']], [9, ['D']]],
+  8: [[6, ['E']], [12, ['C', 'D']]],
+  9: [[4, ['A'], 'alt'], [11, ['B']]],
+  10: [[4, ['D']], [8, ['C', 'E']]],
+};
+
+/** 드래곤 역할 태그(자리상황웨이브 문서 1-1, 편대 화면 카드 아래 작은 글자 · 봇 상황 자리 바꾸기) */
+export type Ch2Tag = '광역' | '단일' | '방패 깨기' | '제어';
+export const CH2_TAGS: Record<Ch2Tag, readonly string[]> = {
+  광역: ['wind', 'sand', 'howl', 'arcane', 'aurora', 'yellow', 'bahamut', 'crimson', 'forge'],
+  단일: ['black', 'crystal', 'chrono', 'steel', 'red', 'white', 'mirror'],
+  '방패 깨기': ['red', 'forge', 'void', 'green', 'bloom', 'crystal', 'white', 'stone'],
+  제어: ['blue', 'water', 'stone', 'howl', 'silva', 'chrono'],
+};
+export const dragonTags = (id: string): Ch2Tag[] => (Object.keys(CH2_TAGS) as Ch2Tag[]).filter((t) => CH2_TAGS[t].includes(id));
 
 /** 15웨이브 틀(v0.4 4절·3-1 역할 비율, n은 적 수 배율 곱하기 전) [임시] */
 /**
@@ -190,7 +267,15 @@ export function ch2Stage(n: number): Ch2Stage {
     if (w === 14 && CH2_REGION_LAST.includes(n)) bosses.push({ kind: prev.eliteSpawns[0].eliteId as EnemyKind, rank: 'elite1', stageId: prev.id, at: 6000 });
     if (w === CH2_RULES.bossWave) bosses.push({ kind: st.bossId as EnemyKind, rank: 'boss', stageId, at: 3000 });
     const groups = n === 1 && EARLY_2_1[i] ? EARLY_2_1[i] : t.groups;
-    return { groups: groups.map((g) => ({ ...g })), bosses, warn: t.warn };
+    const sits: Ch2Sit[] = (SITS[n] ?? []).filter(([sw]) => sw === w).flatMap(([, kinds, side]) => kinds.map((kind) => {
+      // B: 몰리는 쪽은 단계마다 번갈아(홀수 오른쪽), 반대쪽에서 소형 엘리트(2웨이브 소형 엘리트와 같은 값)
+      const sd: Ch2Sit['side'] = side ?? (n % 2 ? 'right' : 'left');
+      const sit: Ch2Sit = { kind, side: sd, at: MOB_RULES.sitAt };
+      if (kind === 'B') sit.elite = { kind: e1, rank: 'elite1', stageId, at: MOB_RULES.sitAt, hpMult: CH2_RULES.miniEliteHp, mini: true };
+      if (n === 1 && kind === 'A') sit.hint = true;
+      return sit;
+    }));
+    return { groups: groups.map((g) => ({ ...g })), bosses, warn: t.warn, mix: ch2Mix(n, w), sits: sits.length ? sits : undefined };
   });
   return {
     n,

@@ -41,6 +41,7 @@ import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
 import { CH2_RULES, DEFENSE_STAGE_TUNE, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { DefenseMobs, type MobQ } from './defenseMobs';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -261,10 +262,12 @@ export interface DefenseResult {
   /** 남은 방어선 % */
   linePct: number;
   /** 방어선 피해 출처(원거리 비중 %) */
-  wall: { contact: number; ranged: number; elite: number; rangedPct: number };
+  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number };
   ult: number;
   levelUps: LevelUps['log'];
   rerolls?: LevelUps['rerollLog'];
+  /** 원거리형·자폭형·상황 웨이브 로그(defenseMobs.ts result) */
+  mobs?: Record<string, unknown>;
   build: ReturnType<LevelUps['summary']>;
   tune: Record<string, number | boolean>;
   minFps?: number;
@@ -295,9 +298,11 @@ export class Defense implements DefenseMode, CardOwner {
   private wave = 0;
   private waveT = 0;
   private spawned = 0;
-  private queue: { at: number; kind: EnemyKind | '__warn__'; x: number; rush?: boolean; elite?: boolean; boss?: Ch2Boss }[] = [];
+  private queue: MobQ[] = [];
+  /** 원거리형·자폭형·상황 웨이브(defenseMobs.ts) */
+  mobs?: DefenseMobs;
   /** 방어선이 받은 피해(출처별, 배율 곱한 뒤) */
-  readonly wallLog = { contact: 0, ranged: 0, elite: 0, pattern: 0 };
+  readonly wallLog = { contact: 0, ranged: 0, elite: 0, pattern: 0, bomber: 0 };
   /** 방어선 지속 피해 원(끌어당기기·우물 대신) */
   private zones: { x: number; r: number; left: number; dps: number; tick: number; src: Enemy; img: Phaser.GameObjects.Image | Phaser.GameObjects.Ellipse }[] = [];
   private dashHitAt = new WeakMap<Enemy, number>();
@@ -394,7 +399,8 @@ export class Defense implements DefenseMode, CardOwner {
     const keys = new Set<string>();
     for (const id of this.plan.stageIds) for (const e of STAGE_ART_READY.enemy[id] ?? []) keys.add(`art-e-${e}`);
     for (const id of this.opts.ids) keys.add(`top-${id}`);
-    for (const k of ['passive-clock', 'skill-meteor', 'fx-fire-ground', 'ui-bar-frame', 'ui-bar-fill']) keys.add(k);
+    for (const k of ['passive-clock', 'skill-meteor', 'fx-fire-ground', 'ui-bar-frame', 'ui-bar-fill', ...DefenseMobs.preloadKeys(this.opts.stage ?? 1)]) keys.add(k);
+    preloadSfx(scene, ['sfx-roulette-tick', 'sfx-explode']); // 자폭형 삐 소리·폭발
     this.extraArt = [...keys].filter((k) => ART_FILES[k] && !scene.textures.exists(k));
     preloadKeys(scene, [...keys]);
     DefenseFx.preload(scene, this.extraArt); // 타격감 2단계 그림(2팀 a53396c)
@@ -556,6 +562,22 @@ export class Defense implements DefenseMode, CardOwner {
       );
       scene.events.once('shutdown', () => this.ctl?.destroy());
     }
+    this.mobs = new DefenseMobs({
+      s,
+      view: this.view,
+      lineY: () => this.lineY,
+      lineMax: () => this.lineMax,
+      t: () => this.t,
+      wave: () => this.wave,
+      stage: this.opts.stage ?? 1,
+      ids: this.opts.ids,
+      ctl: () => this.ctl,
+      depthK: (y: number) => (this.depth ? this.depth.k(y) : 1),
+      basicAtk: () => s.stats.attack / this.mainSlotK,
+      hurtWall: (dmg: number, x: number, src: Enemy) => this.hurtWall(dmg, 'bomber', x, src, 'bomb'),
+      chaseKinds: () => this.plan.kinds.chase,
+    });
+    scene.events.once('shutdown', () => this.mobs?.destroy());
     // 옆자리 시너지(기획 세마리조작 1절)
     this.syn = new DefenseSynergy(s, this.opts.ids.map((id, i) => ({
       id,
@@ -817,6 +839,7 @@ export class Defense implements DefenseMode, CardOwner {
       const kind = pick('chase');
       this.pushPack(q, 12, b.at + 400, this.view.centerX + (bi % 2 ? 160 : 0), () => kind, 360);
     });
+    this.mobs?.shape(q, w, i, pick, rnd, span);
     q.sort((a2, b2) => a2.at - b2.at);
     this.queue = q;
   }
@@ -960,7 +983,18 @@ export class Defense implements DefenseMode, CardOwner {
         this.rushWarn(q.x);
         continue;
       }
-      this.spawn(q as { kind: EnemyKind; x: number; rush?: boolean; elite?: boolean; boss?: Ch2Boss });
+      if (q.kind === '__sit__') {
+        if (q.sit) this.mobs?.sitWarn(q.sit);
+        continue;
+      }
+      // 원거리 8 · 자폭 6 동시 상한: 넘으면 0.7초 뒤로
+      if (this.mobs && !this.mobs.allow(q)) {
+        q.at = this.waveT + 700;
+        const k = this.queue.findIndex((x) => x.at > q.at);
+        this.queue.splice(k < 0 ? this.queue.length : k, 0, q);
+        continue;
+      }
+      this.spawn(q as MobQ & { kind: EnemyKind });
     }
     // 웨이브 넘기기(약 30초마다 이어서)
     if (this.wave < this.lastWave && this.waveT >= DEF_TUNE.waveMs) {
@@ -996,7 +1030,7 @@ export class Defense implements DefenseMode, CardOwner {
       }
       if (e.y + e.def.radius * 0.5 < hitY) continue;
       if (e.def.rank === 'normal') {
-        this.damageLine(e);
+        if (!this.mobs?.bomberHit(e)) this.damageLine(e);
         this.leaked++;
         s.fx.burst(e.x, hitY, [0xffd08a, 0xff8a65, 0xffffff], 6, 30, 10);
         s.hitBars?.release?.(e);
@@ -1024,6 +1058,7 @@ export class Defense implements DefenseMode, CardOwner {
       }
     }
     this.updateZones(delta);
+    this.mobs?.update(delta);
     this.fx2?.update(delta);
     this.atk?.update(this.atkDragons);
     this.strike?.update();
@@ -1213,10 +1248,11 @@ export class Defense implements DefenseMode, CardOwner {
     return n;
   }
 
-  private spawn(q: { kind: EnemyKind; x: number; rush?: boolean; elite?: boolean; boss?: Ch2Boss }): void {
+  private spawn(q: { kind: EnemyKind; x: number; rush?: boolean; elite?: boolean; boss?: Ch2Boss; bomber?: boolean }): void {
     const s = this.s;
     const y = this.view.y - 30;
-    let hp = this.hpMult * (q.rush ? SWARM.rush.hp : 1);
+    const mm = this.mobs?.mods(q as MobQ) ?? { hp: 1, speed: 1 };
+    let hp = this.hpMult * (q.rush ? SWARM.rush.hp : 1) * mm.hp;
     const b = q.boss;
     if (b) {
       const st = STAGES.find((x) => x.id === b.stageId)!;
@@ -1228,8 +1264,9 @@ export class Defense implements DefenseMode, CardOwner {
     }
     const e = s.spawnEnemy(q.kind, q.x, y, hp) as Enemy;
     e.damageMult = this.dmgMult; // 14-9: 일반·엘리트·보스 모두 같은 기본 피해(MID_EASE eliteDmg·bossDmg 안 씀)
-    const base = q.rush ? SWARM.rush.speed : 1;
+    const base = (q.rush ? SWARM.rush.speed : 1) * mm.speed;
     this.baseSpeed.set(e, base);
+    this.mobs?.onSpawn(e, q as MobQ);
     e.speedMult = base * (this.slowLeft > 0 ? DEF_TUNE.hourglassSlow : 1) * (this.depth ? this.depth.k(y) : 1);
     if (b) {
       this.elite = e;
@@ -1270,6 +1307,8 @@ export class Defense implements DefenseMode, CardOwner {
   target(e: Enemy, _def: Phaser.Math.Vector2): Phaser.Math.Vector2 {
     const b = e.def.behavior as string;
     // 원거리는 목표와 거리가 keep + 80 안이면 멈춤(Enemy.step) → 목표를 방어선 80px 아래에 둬서 방어선 위 keep(5m)에서 멈추게
+    const ry = this.mobs?.rangedTargetY(e);
+    if (ry != null) return this.tgt.set(e.x, ry);
     if (b === 'ranged' || b === 'summoner') return this.tgt.set(e.x, this.lineY + 80);
     if (e.def.rank !== 'normal') {
       // 변경 6: keep(거리 유지) 엘리트·보스는 방어선 위 4m에서 멈추고, 40초가 지나면 방어선까지 내려와 붙음
@@ -1290,13 +1329,14 @@ export class Defense implements DefenseMode, CardOwner {
       if (sh.img.y < ys) return true;
       const dmg = sh.damage * (sh.src ? sh.src.damageMult : 1) * this.wallMult * (sh.barrage ? DEF_TUNE.barrageWallMult : 1);
       this.hurtWall(dmg, 'ranged', sh.img.x, sh.src, sh.barrage ? 'barrage' : 'shot');
+      this.mobs?.onShotHit(sh.src);
       s.fx.burst(sh.img.x, this.lineY, [0xffffff, 0x9be7ff], 4, 20, 8);
       sh.img.destroy();
       return !this.ended && false;
     });
   }
 
-  private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern', x: number, src?: Enemy | null, pat?: string): void {
+  private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern' | 'bomber', x: number, src?: Enemy | null, pat?: string): void {
     const s = this.s;
     // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
     if (this.barrierLeft > 0 || this.lastScaleLeft > 0) {
@@ -1320,6 +1360,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.wallLog[kind] += dmg;
     if (!this.lastScaleUsed && this.lineHp > 0 && this.lineHp < this.lineMax * DEF_TUNE.lastScaleAt) this.lastScale();
     this.waveWall[this.wave] = (this.waveWall[this.wave] ?? 0) + dmg;
+    this.mobs?.onWall(dmg);
     s.dmgNums?.add?.(x, this.lineY - 16, dmg, false, undefined, DEF_TUNE.wallNumTint); // 성벽이 받는 피해: 몹 피해 숫자(흰색)와 다른 색
     this.depth?.debris(x, this.lineY - 10);
     // 12/21: 성벽 일반 피격 흔들림은 거의 0(성벽 테두리 흔들림·금은 wallHitFx가 보여 줌)
@@ -1370,6 +1411,7 @@ export class Defense implements DefenseMode, CardOwner {
 
   onKill(e: Enemy): void {
     this.attached.delete(e);
+    if (!this.ended) this.mobs?.onKill(e);
     if (!this.ended) {
       this.atk?.kill(e, this.t);
       this.chainBoom(e);
@@ -1495,6 +1537,19 @@ export class Defense implements DefenseMode, CardOwner {
     this.botSwapT -= dt;
     if (this.botSwapT > 0) return;
     this.botSwapT = 1000;
+    // 상황 예고 뒤 10초: 태그가 맞는 드래곤을 그 칸으로(기획 상황웨이브 1-3 로그), 그동안 점수 맞바꿈은 쉼
+    const wants = this.mobs?.botWants() ?? [];
+    if (wants.length) {
+      const ids = this.opts.ids;
+      for (const w of wants) {
+        const i = c.seg.indexOf(w.slot);
+        if (i < 0 || DefenseMobs.hasTag(ids[i], w.tags)) continue;
+        const busy = new Set(wants.filter((x) => x !== w && DefenseMobs.hasTag(ids[c.seg.indexOf(x.slot)] ?? '', x.tags)).map((x) => x.slot));
+        const j = ids.findIndex((id, k) => k !== i && !busy.has(c.seg[k]) && DefenseMobs.hasTag(id, w.tags));
+        if (j >= 0 && c.swap(i, j)) break;
+      }
+      return;
+    }
     const L = { x: this.view.x, w: this.view.width };
     const near = [0, 0, 0];
     let tot = 0;
@@ -1663,10 +1718,11 @@ export class Defense implements DefenseMode, CardOwner {
       lastScale: this.lastScaleUsed,
       defPassive: { ...this.defPassive },
       linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
-      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10 },
+      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10 },
       ult: this.ultUsed,
       levelUps: this.lv.log,
       rerolls: this.lv.rerollLog,
+      mobs: this.mobs?.result(),
       build: this.lv.summary(),
       tune: { count: DEF_TUNE.defenseCountMult, wallDmg: DEF_TUNE.defenseWallDmgMult, wallCurve: this.wallMult / DEF_TUNE.defenseWallDmgMult, hp: DEF_TUNE.defenseHpMult, line: DEF_TUNE.lineHpMult, shotCap: LEVEL_RULES.shotCap, ultButton: DEF_TUNE.ultButton },
     };
