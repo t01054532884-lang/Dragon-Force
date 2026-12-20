@@ -663,9 +663,22 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     this.patternIdx++;
     this.patternCd = (this.def.patternGap ?? 3000) * (this.hp <= this.maxHp * 0.25 ? 0.85 : 1);
     // 14-15: 행동마다 패턴 종류(pat)와 묶음 번호(grp)를 적어 둠 — 디펜스가 남는 패턴을 패턴 종류로 다룸
+    const q0 = this.queue.length;
     const acts = this.runSpec(spec, toT, arena);
     const grp = ++Enemy.patSeq;
-    for (const a of acts) Object.assign(a, { pat: spec.t, grp });
+    const tag = { pat: spec.t, grp };
+    for (const a of acts) Object.assign(a, tag);
+    // 예고 뒤에 나오는 행동(onEnd)도 같은 꼬리표
+    for (let i = q0; i < this.queue.length; i++) {
+      const m = this.queue[i];
+      const f = m.onEnd;
+      if (!f) continue;
+      m.onEnd = () => {
+        const r = f();
+        if (r) for (const a of Array.isArray(r) ? r : [r]) if (!(a as { pat?: string }).pat) Object.assign(a, tag);
+        return r;
+      };
+    }
     return acts;
   }
 
