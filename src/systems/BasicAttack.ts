@@ -125,6 +125,10 @@ export class BasicAttack {
   hasteMult = 1;
   /** 챕터 2 디펜스 시험: 레벨업 강화를 쌓아 만든 레벨 데이터(있으면 Lv.1~7 표 대신 이것). 챕터 1은 안 씀 */
   override: BasicLevel | null = null;
+  /** 챕터 2 디펜스 짧은 사거리 2단계(기획 14-12): 사거리 안 엘리트·보스를 먼저 겨눔 */
+  preferRanked = false;
+  /** 같은 규칙: 엘리트·보스에게 주는 근접·음파 기본 공격 피해 배율 */
+  rankedMult = 1;
 
   constructor(
     private h: CombatHost,
@@ -723,7 +727,7 @@ export class BasicAttack {
         rg.n++;
         if (rg.stun) e.hardCc('stun', L.pulse?.stunMs ?? 500);
         // 고리는 보스·엘리트를 한 번만 지나가므로 ×1.6(봇 측정 10단계: 보스를 못 잡고 시간 초과)
-        this.h.hit(e, { source: 'basic', coef: L.coef * bonus * (e.rank === 'normal' ? 1 : 1.6), levelMod: L.levelMod, tag: 'basic-ring' });
+        this.h.hit(e, { source: 'basic', coef: L.coef * bonus * (e.rank === 'normal' ? 1 : 1.6 * this.rankedMult), levelMod: L.levelMod, tag: 'basic-ring' });
       }
       if (rg.r >= rg.max) {
         rg.g.destroy();
@@ -737,7 +741,7 @@ export class BasicAttack {
   private fireMelee(L: BasicLevel): boolean {
     const m = L.melee!;
     const range = this.area(m.range);
-    const target = this.selectDistinctFirst(range, 1)[0];
+    const target = (this.preferRanked && this.nearestRanked(range)) || this.selectDistinctFirst(range, 1)[0];
     if (!target) return false;
     this.volleyCount++;
     const { x, y } = this.h.player;
@@ -773,7 +777,7 @@ export class BasicAttack {
       if (d > range + e.def.radius) continue;
       const ea = Phaser.Math.Angle.Between(x, y, e.x, e.y);
       if (!spin && !dirs.some((a) => Math.abs(Phaser.Math.Angle.Wrap(ea - a)) <= m.arc / 2 + Math.atan2(e.def.radius, Math.max(1, d)))) continue;
-      const coef = L.coef * (spin ? 1.5 : 1) * this.focusHit(e, this.volleyCount, L, null);
+      const coef = L.coef * (spin ? 1.5 : 1) * this.focusHit(e, this.volleyCount, L, null) * (e.rank === 'normal' ? 1 : this.rankedMult);
       if (L.burn) e.burn(RED_BASIC.burn.perSec * (L.burnMult ?? 1), RED_BASIC.burn.ms, RED_BASIC.burn.maxStacks);
       this.h.hit(e, { source: 'basic', coef, levelMod: L.levelMod, tag: 'basic-melee' });
       this.drain(coef * L.levelMod);
@@ -918,6 +922,22 @@ export class BasicAttack {
 
   private tint(): number {
     return { 'bolt-water': 0x4fc3f7, 'bolt-rock': 0xb08d57 }[this.spec.texture] ?? 0xffffff;
+  }
+
+  /** 사거리 안 가장 가까운 엘리트·보스(없으면 null) */
+  private nearestRanked(range: number): Enemy | null {
+    const { x, y } = this.h.player;
+    let best: Enemy | null = null;
+    let bd = Infinity;
+    for (const e of this.h.enemies()) {
+      if (!e.active || e.rank === 'normal') continue;
+      const d = Phaser.Math.Distance.Between(x, y, e.x, e.y) - e.def.radius;
+      if (d <= range && d < bd) {
+        bd = d;
+        best = e;
+      }
+    }
+    return best;
   }
 
   private nearestTo(x: number, y: number, maxD: number, enemies: Enemy[], skip?: Set<number>): Enemy | null {

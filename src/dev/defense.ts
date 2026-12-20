@@ -10,7 +10,7 @@ import { DRAGONS, DRAGON_ORDER, DRAGON_RELEASED, type DragonId } from '../data/d
 import { ENEMIES, PATTERN, type EnemyKind } from '../data/enemies';
 import { STAGES, pace, rankHpMult } from '../data/stages';
 import { SWARM } from '../data/swarms';
-import { M, cooldownMult } from '../data/stats';
+import { M } from '../data/stats';
 import { shownValue } from '../data/shown';
 import { sigTier } from '../data/signature';
 import { hitsObstacle, outsideArena } from '../data/arenas';
@@ -21,7 +21,7 @@ import { Progress } from '../systems/Progress';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
 import type { CombatHost } from '../systems/CombatHost';
 import type { DefenseMode } from '../systems/defenseHook';
-import type { Enemy, EnemyAction } from '../objects/Enemy';
+import { isOmniPattern, type Enemy, type EnemyAction } from '../objects/Enemy';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
@@ -52,7 +52,7 @@ export const DEF_TUNE = {
    * 14-5~14-7 반영 뒤(단계마다 10판, 보스 체력 0.6, 2-10 제외): 0.07 31/40(78%) · 0.09 25/40(63%, 남은 방어선 22~73%) → 0.09
    * 14-9·14-10(MID_EASE 뺌·사방 탄막 ×0.4·짧은 사거리 ×1.5, 20단계 × 10판): 0.10 135/200(68%) · 0.12 118/200(59%) → 0.12 기준 [임시](14-11)
    */
-  defenseWallDmgMult: 0.12,
+  defenseWallDmgMult: 0.13,
   /** [변경 4] 필살기 버튼(대표님 12/18 확정: 없음 → 전술 카드로만, 보조 자동 필살기도 없음) */
   ultButton: false,
   /** 보조 드래곤 피해 = 보조 공격력 × 0.4 */
@@ -91,13 +91,15 @@ export const DEF_TUNE = {
   barrageWallMult: 0.4,
   keepEliteHp: 0.7,
   /** 14-11: 디펜스 엘리트 체력 × 0.8(거리 유지 엘리트는 × 0.7 × 0.8). 보스는 그대로 */
-  defenseEliteHpMult: 0.8,
+  defenseEliteHpMult: 0.65,
   dashGapMs: 1500,
   /** 끌어당기기·우물 → 그 자리 방어선 지속 피해 원: 초당 접촉 피해 × 이 값, 반지름 */
   zoneDps: 0.5,
   zoneR: 1.6 * M,
   /** 중간 보스는 페이즈 1 패턴 중 앞의 2개만 */
   midBossPatterns: 2,
+  /** 14-12: 디펜스 소환 수 배율(올림) */
+  summonMult: 0.5,
   /** 보스 체력 손잡이(마지막 웨이브 목표 60~90초): 1.0은 112~128초 · 0.75는 67~112초 → 0.6 [임시] 56~94초(14-7) */
   defenseBossHpMult: 0.6,
 };
@@ -458,8 +460,7 @@ export class Defense implements DefenseMode, CardOwner {
         heal: () => {},
       } as CombatHost;
       sub.basic = new BasicAttack(host, DRAGONS[id].basic, NO_TRAITS, built.perm);
-      // 디펜스는 액티브 스킬이 없어서 마력 증폭(skillDamageMult)이 보조 필살기 피해에 붙는다(관리자팀·기획팀 12/20)
-      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * DEF_TUNE.subDmg * s.stats.skillDamageMult, () => {}, sigTier(built.own?.level ?? 1));
+      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * DEF_TUNE.subDmg, () => {}, sigTier(built.own?.level ?? 1));
       // 시작하자마자 쓰지 않게: 쿨타임 절반부터
       (sub.sig as Any).cd = (sub.sig as Any).cooldownMs * 0.5;
       this.subs.push(sub);
@@ -646,8 +647,7 @@ export class Defense implements DefenseMode, CardOwner {
       if (!this.stress.subs) continue;
       b.basic.update(delta);
       if (DEF_TUNE.ultButton) {
-        // 고대의 시계(cooldownMult): 디펜스에서는 보조 필살기 재사용 대기를 줄임(하한 0.4배는 공용 규칙 그대로)
-        b.sig.update(delta / cooldownMult(s.stats));
+        b.sig.update(delta);
         if (b.sig.ready && this.visible() >= 15) b.sig.cast();
       }
     }
@@ -661,8 +661,12 @@ export class Defense implements DefenseMode, CardOwner {
   // ───────── 변경 6(14-5): 패턴을 방어선용으로 ─────────
   adaptAction(e: Enemy, act: EnemyAction): EnemyAction | null {
     const ly = this.lineY;
-    const sm = act.kind === 'summon' ? this.stageTune?.summon?.[e.kind] : undefined;
-    if (act.kind === 'summon' && sm != null) return { ...act, count: Math.min(act.count, sm) };
+    // 14-12: 디펜스 소환 수 절반(올림) — rift_apostle 3 → 2, somnir 2페이즈 4 → 2
+    if (act.kind === 'summon') {
+      const sm = this.stageTune?.summon?.[e.kind];
+      const half = Math.ceil(act.count * DEF_TUNE.summonMult);
+      return { ...act, count: sm != null ? Math.min(half, sm) : half };
+    }
     const clampX = (x: number) => Phaser.Math.Clamp(x, this.view.x + 40, this.view.right - 40);
     switch (act.kind) {
       case 'circleHit': return { ...act, x: clampX(act.x), y: ly };
@@ -830,7 +834,11 @@ export class Defense implements DefenseMode, CardOwner {
       this.eliteSpawned = true;
       this.bosses.push({ e, b, wave: this.wave, at: this.t, bar: this.makeBar(e) });
       if (b.rank === 'boss') this.fx2?.portrait(e, e.def.name);
-      if (b.phase1Only) e.patternMax = DEF_TUNE.midBossPatterns;
+      if (b.phase1Only) {
+        e.patternMax = DEF_TUNE.midBossPatterns;
+        // 14-12: 중간 보스는 전방위 탄막(궤도·방사·나선)을 안 씀 → 그다음 겨눈 패턴으로
+        e.patternDrop = isOmniPattern;
+      }
       const skip = this.stageTune?.dropPatterns?.[b.kind];
       if (skip) e.patternSkip = skip;
       const final = this.opts.stage ? b.rank === 'boss' && !b.phase1Only : true;
@@ -1001,7 +1009,7 @@ export class Defense implements DefenseMode, CardOwner {
     s.fx.pop('fx-fire-ground', x, y, r * 0.5 * v, r * 2 * v, 520, { depth: 4.95, alpha: 0.95 });
     s.fx.explode(x, y, r * v, 0xff7a1a);
     playSfx(s, 'sfx-explode');
-    const amt = s.stats.attack * DEF_TUNE.bombMult * s.stats.skillDamageMult; // 마력 증폭(flat 피해라 직접 곱함)
+    const amt = s.stats.attack * DEF_TUNE.bombMult;
     for (const e of [...(s.enemies.getChildren() as Enemy[])]) {
       if (!e.active) continue;
       if (Math.hypot(e.x - x, e.y - y) <= r + e.def.radius) s.hitEnemy(e, { source: 'active', coef: 0, flat: amt, tag: 'bomb' });

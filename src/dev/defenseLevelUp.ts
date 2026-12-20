@@ -15,12 +15,6 @@ import { ribbon, text as ktext, badge } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { COLOR, TYPE } from '../ui/theme';
 
-/** 디펜스는 액티브 스킬이 없어서 두 패시브를 보조 필살기에 걸고 설명도 바꿈(관리자팀·기획팀 12/20) */
-export const DEFENSE_PASSIVE_TEXT: Record<string, string> = {
-  amp: '보조 필살기와 카드 피해 8% 증가',
-  clock: '보조 필살기 재사용 대기 5% 감소',
-};
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 
@@ -29,6 +23,10 @@ export const LEVEL_RULES = {
   /** 14-10: 기본 공격 사거리가 이보다 짧으면 디펜스에서 × shortReachMult */
   shortReach: 5 * M,
   shortReachMult: 1.5,
+  /** 14-12 짧은 사거리 2단계: 사거리 안 엘리트·보스 먼저 + 그들에게 기본 공격 피해 ×1.3 */
+  shortReachRankedMult: 1.3,
+  /** 챕터 2에서 레벨업 카드로 안 나오는 공용 패시브(액티브 스킬이 없어 효과 없음, 제작자 12/20) */
+  noPassives: ['amp', 'clock'] as string[],
   /** 종류 비중: 기본 공격 강화 · 공용 패시브 · 공용 액티브(디펜스에서 뺌) */
   weights: { basic: 75, passive: 25, active: 0 },
   /** 발사 수 상한(Q25: 7, 5로 바꿀 수 있게) */
@@ -142,6 +140,8 @@ export class LevelUps {
         if (base.melee) base.melee = { ...base.melee, range: base.melee.range * LEVEL_RULES.shortReachMult };
         if (base.pulse) base.pulse = { ...base.pulse, radius: base.pulse.radius * LEVEL_RULES.shortReachMult };
         b.override = base;
+        b.preferRanked = true;
+        b.rankedMult = LEVEL_RULES.shortReachRankedMult;
       }
       b.spec = { ...baseSpec };
       return { id, name: DRAGONS[id].short, ba, base, baseSpec, baseTraits: { ...b.traits }, shape: shapeOf(base), n: {} };
@@ -228,7 +228,7 @@ export class LevelUps {
     const rnd = () => this.s.rng.frac() as number;
     const W = LEVEL_RULES.weights;
     this.offers++;
-    const passives = UPGRADES.filter((u) => u.kind === 'passive' && (this.s.upgradeLevels.get(u.id) ?? 0) < u.maxLevel);
+    const passives = UPGRADES.filter((u) => u.kind === 'passive' && !LEVEL_RULES.noPassives.includes(u.id) && (this.s.upgradeLevels.get(u.id) ?? 0) < u.maxLevel);
     const out: Offer[] = [];
     const usedD = new Set<DragonId>();
     const usedUp = new Set<string>();
@@ -312,7 +312,7 @@ export class LevelUps {
         card.add(badge(s, -100, -58, '패시브', 0x22b8a8));
         card.add(ktext(s, -20, -58, `${next}/${o.u.maxLevel}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, -16, `${i + 1}. ${o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-        card.add(ktext(s, -140, 32, DEFENSE_PASSIVE_TEXT[o.u.id] ?? o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
+        card.add(ktext(s, -140, 32, o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
       }
       card.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.pick(i));
     });

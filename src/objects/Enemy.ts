@@ -56,6 +56,11 @@ const ART_SCALE = 3.6;
 /** 부채꼴 탄 사이 최소 각도(rad) — 0.3rad(약 17°)면 6m 거리에서 탄 사이 약 90px(드래곤 판정 지름 약 50px) */
 export const FAN_MIN_GAP = 0.3;
 
+/** 전방위 탄막 패턴(궤도·방사·나선): 나선, 궤도 구체, n방향 직선, 방사형 투사체 */
+export function isOmniPattern(s: PatternSpec): boolean {
+  return s.t === 'spiral' || s.t === 'orbs' || s.t === 'lineRadial' || (s.t === 'projectile' && !!s.radial);
+}
+
 export class Enemy extends Phaser.Physics.Arcade.Image {
   private static nextUid = 0;
   declare body: Phaser.Physics.Arcade.Body;
@@ -79,6 +84,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   patternMax = 0;
   /** 챕터 2 디펜스 단계 보정: 안 쓰는 패턴 종류 */
   patternSkip: string[] | null = null;
+  /** 이 조건에 맞는 패턴은 목록에서 뺌(챕터 2 디펜스 중간 보스: 전방위 탄막) */
+  patternDrop: ((s: PatternSpec) => boolean) | null = null;
   /** 원형·직선 공격 뒤 짧은 지연 2차 공격 */
   echo = false;
   /** 원형 공격 뒤 위험 지대가 남음 */
@@ -627,7 +634,22 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     const melee = (s: PatternSpec) => s.t === 'charge' || s.t === 'cone' || s.t === 'shockwave' || s.t === 'ring' || s.t === 'teleport' || s.t === 'shield' || s.t === 'lineRadial' || s.t === 'ringWaves' || (s.t === 'area' && s.at === 'self');
     const picked = f ? full.filter((s) => s.t === 'summon' || (f === 'melee' ? melee(s) : !melee(s))) : full;
     const list0 = picked.length ? picked : full;
-    const list1 = this.patternSkip ? list0.filter((sp) => !this.patternSkip!.includes(sp.t)) : list0;
+    const list1a = this.patternSkip ? list0.filter((sp) => !this.patternSkip!.includes(sp.t)) : list0;
+    // 뺄 패턴 자리는 그 뒤의 다음 패턴으로(이미 들어간 것·slowZone 제외: 디펜스에서 slowZone은 공격이 없음)
+    let list1 = list1a;
+    const drop = this.patternDrop;
+    if (drop) {
+      const out: PatternSpec[] = [];
+      list1a.forEach((sp, i) => {
+        if (!drop(sp)) {
+          if (!out.includes(sp)) out.push(sp);
+          return;
+        }
+        const r = list1a.slice(i + 1).find((x) => !drop(x) && x.t !== 'slowZone' && !out.includes(x));
+        if (r) out.push(r);
+      });
+      if (out.length) list1 = out;
+    }
     const list = this.patternMax > 0 ? list1.slice(0, this.patternMax) : list1;
     if (list.length === 0) {
       this.patternCd = 99999;

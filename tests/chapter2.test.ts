@@ -63,13 +63,17 @@ it('단계 보정 없음(14-10): 2-10도 원래 구성, 사방 탄막은 공통 
   for (let n = 1; n <= 20; n++) expect(DEFENSE_STAGE_TUNE[n]).toBeUndefined();
 });
 
-describe('디펜스 패시브(12/20 관리자팀)', () => {
-  it('마력 증폭·고대의 시계는 디펜스 설명이 따로 있다', async () => {
-    const src = (await import('node:fs')).readFileSync('src/dev/defense.ts', 'utf8');
-    expect(src).toContain('* s.stats.skillDamageMult');
-    expect(src).toContain('b.sig.update(delta / cooldownMult(s.stats))');
-    const lv = (await import('node:fs')).readFileSync('src/dev/defenseLevelUp.ts', 'utf8');
-    expect(lv).toMatch(/amp: '.+'/);
-    expect(lv).toMatch(/clock: '.+'/);
+describe('14-12·패시브 제외(12/20)', () => {
+  it('챕터 2 레벨업에서 마력 증폭·고대의 시계가 빠지고 짧은 사거리 2단계 값이 있다', async () => {
+    const fs = await import('node:fs');
+    const lv = fs.readFileSync('src/dev/defenseLevelUp.ts', 'utf8');
+    expect(lv).toContain("noPassives: ['amp', 'clock']");
+    expect(lv).toContain('!LEVEL_RULES.noPassives.includes(u.id)');
+    expect(lv).toContain('shortReachRankedMult: 1.3');
+    const d = fs.readFileSync('src/dev/defense.ts', 'utf8');
+    expect(d).toContain('defenseWallDmgMult: 0.13');
+    expect(d).toContain('defenseEliteHpMult: 0.65');
+    expect(d).toContain('summonMult: 0.5');
+    expect(d).not.toContain('cooldownMult(s.stats)');
   });
 });
