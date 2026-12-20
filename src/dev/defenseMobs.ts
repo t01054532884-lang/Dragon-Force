@@ -435,7 +435,7 @@ export class DefenseMobs {
     if (!from || !to) return;
     s.time.delayedCall(1100, () => s.banner?.('드래곤을 끌어 자리를 바꿔 보세요', '#ffffff'));
     const ghost = s.add.image(from.x, from.y, from.texture.key).setScale(from.scaleX, from.scaleY).setAlpha(0).setDepth(890);
-    const finger = s.textures.exists('ch2-hint-finger') ? s.add.image(from.x + 20, from.y + 30, 'ch2-hint-finger').setDepth(891).setAlpha(0) : null;
+    const finger = s.textures.exists('ch2-hint-finger') ? s.add.image(from.x, from.y, 'ch2-hint-finger').setOrigin(0.2, 0.15).setDepth(891).setAlpha(0) : null;
     const loop = (n: number) => {
       if (n <= 0 || !ghost.active) {
         ghost.destroy();
@@ -443,7 +443,7 @@ export class DefenseMobs {
         return;
       }
       ghost.setPosition(from.x, from.y).setAlpha(0.6);
-      finger?.setPosition(from.x + 20, from.y + 30).setAlpha(1);
+      finger?.setPosition(from.x, from.y).setAlpha(1);
       s.tweens.add({ targets: finger ? [ghost, finger] : ghost, x: `+=${to.x - from.x}`, y: `+=${to.y - from.y}`, duration: 900, ease: 'Sine.InOut', onComplete: () => {
         s.tweens.add({ targets: finger ? [ghost, finger] : ghost, alpha: 0, duration: 250, onComplete: () => loop(n - 1) });
       } });

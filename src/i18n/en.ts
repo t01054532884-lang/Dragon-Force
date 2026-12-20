@@ -2,7 +2,7 @@
 /* eslint-disable */
 export const EN: Record<string, string> = {
  // 챕터 2 진화 상자·에픽(2026-12-21, 1팀 임시 — 2팀 검수)
- "{0} {1}!": "{0} {1}!",
+ "{0} 진화: {1}!": "{0} evolved: {1}!",
  "진화할 드래곤을 골라요": "Choose a dragon to evolve",
  "엘리트를 잡으면 진화!": "Defeat an elite to evolve!",
  "꿰뚫는 별창": "Piercing Star Lance",

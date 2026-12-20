@@ -197,7 +197,7 @@ export class DefenseEvo {
     this.done.push({ w: this.h.wave() + 1, id: p.e.id, dragon: p.d.id });
     this.marks.get(p.i)?.destroy();
     this.marks.delete(p.i);
-    this.h.s.banner?.(`${p.d.name} ${p.e.name}!`, '#ffd54f');
+    this.h.s.banner?.(`${p.d.name} 진화: ${p.e.name}!`, '#ffd54f');
   }
 
   // ───────── 진화 효과 ─────────
