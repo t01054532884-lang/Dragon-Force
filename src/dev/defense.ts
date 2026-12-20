@@ -44,6 +44,7 @@ import { CH2_RULES, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type 
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
+import { setFormationLaunch } from '../scenes/FormationScene';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -2173,6 +2174,8 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
 
 export function installDefense(game: Phaser.Game): void {
   game.scene.add('defense-pick', DefensePickScene, false);
+  // 2팀 출전 편대 화면(d129f5e): ids = [주력, 왼쪽, 오른쪽] → startDefense ids[0] 메인 · 보조 SUB_X 0.2·0.8 순서
+  setFormationLaunch((g, ids, stage) => startDefense(g, ids, { stage }));
   const w = window as Any;
   w.__defenseTune = DEF_TUNE;
   w.__mobRules = MOB_RULES;
