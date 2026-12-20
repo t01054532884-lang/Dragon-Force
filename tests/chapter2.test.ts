@@ -73,6 +73,10 @@ describe('14-12·패시브 제외(12/20)', () => {
     const d = fs.readFileSync('src/dev/defense.ts', 'utf8');
     expect(d).toContain('defenseWallDmgMult: 0.13');
     expect(d).toContain('defenseEliteHpMult: 0.65');
+    // 14-14: 보스 체력 1.0, 단계 곡선 0.85 + 0.03 × (n − 1)
+    expect(d).toContain('defenseBossHpMult: 1.0');
+    expect(d).toContain('wallCurveBase: 0.85');
+    expect(d).toContain('wallCurveStep: 0.03');
     expect(d).toContain('summonMult: 0.5');
     expect(d).not.toContain('cooldownMult(s.stats)');
   });

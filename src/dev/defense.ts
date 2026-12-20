@@ -112,8 +112,11 @@ export const DEF_TUNE = {
   awaken: true,
   /** 14-12: 디펜스 소환 수 배율(올림) */
   summonMult: 0.5,
-  /** 보스 체력 손잡이(마지막 웨이브 목표 60~90초): 1.0은 112~128초 · 0.75는 67~112초 → 0.6 [임시] 56~94초(14-7) */
-  defenseBossHpMult: 0.6,
+  /** 보스 체력 손잡이(마지막 웨이브 목표 60~90초). 14-14: 다 켠 상태에서 0.6은 28~53초라 1.0 [임시] */
+  defenseBossHpMult: 1.0,
+  /** 14-14 단계 곡선: 방어선 피해 배율 = 기준값 × (base + step × (n − 1)), n은 2-n. 2-1 ×0.85 · 2-10 ×1.12 · 2-20 ×1.42 */
+  wallCurveBase: 0.85,
+  wallCurveStep: 0.03,
 };
 
 /** 그림을 읽을 단계(21~24 잡몹·앞을 막는 적·원거리 + 26 양탄자 주술사) */
@@ -277,6 +280,11 @@ export class Defense implements DefenseMode, CardOwner {
   /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
   private get stageTune() {
     return this.opts.stage ? DEFENSE_STAGE_TUNE[this.opts.stage] : undefined;
+  }
+  /** 방어선 피해 배율(기준값 × 단계 곡선). 시험 판(단계 없음)은 기준값 그대로 */
+  private get wallMult(): number {
+    const n = this.opts.stage;
+    return DEF_TUNE.defenseWallDmgMult * (n ? DEF_TUNE.wallCurveBase + DEF_TUNE.wallCurveStep * (n - 1) : 1);
   }
   /** 판 시작 뒤 ms(봇: 엘리트가 20초 넘게 살아 있는지) */
   get now(): number {
@@ -732,7 +740,7 @@ export class Defense implements DefenseMode, CardOwner {
     else if (act.kind === 'ringHit') { hit = Math.abs(act.y - ly) < act.outer; x = act.x; }
     else if (act.kind === 'coneHit') { hit = ly - act.y <= act.r && Math.sin(act.angle) > 0; x = act.x + Math.cos(act.angle) * (ly - act.y) / Math.max(0.2, Math.sin(act.angle)); }
     else if (act.kind === 'lineHit') { hit = ly - act.y <= act.length && Math.sin(act.angle) > 0; x = act.x + Math.cos(act.angle) * (ly - act.y) / Math.max(0.2, Math.sin(act.angle)); }
-    if (hit) this.hurtWall(dmg * DEF_TUNE.defenseWallDmgMult, e.def.rank === 'normal' ? 'ranged' : 'pattern', Phaser.Math.Clamp(x, this.view.x, this.view.right), e);
+    if (hit) this.hurtWall(dmg * this.wallMult, e.def.rank === 'normal' ? 'ranged' : 'pattern', Phaser.Math.Clamp(x, this.view.x, this.view.right), e);
   }
 
   private addZone(x: number, ms: number, src: Enemy): void {
@@ -754,7 +762,7 @@ export class Defense implements DefenseMode, CardOwner {
       // 0.5초마다 한 번(숫자가 매 프레임 뜨지 않게)
       if ((z.tick -= delta) <= 0) {
         z.tick += 500;
-        this.hurtWall(z.dps * 0.5 * DEF_TUNE.defenseWallDmgMult, 'pattern', z.x, z.src);
+        this.hurtWall(z.dps * 0.5 * this.wallMult, 'pattern', z.x, z.src);
       }
       return !this.ended;
     });
@@ -915,7 +923,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (!s.enemyShots?.length) return;
     s.enemyShots = (s.enemyShots as Any[]).filter((sh) => {
       if (sh.img.y < ys) return true;
-      const dmg = sh.damage * (sh.src ? sh.src.damageMult : 1) * DEF_TUNE.defenseWallDmgMult * (sh.barrage ? DEF_TUNE.barrageWallMult : 1);
+      const dmg = sh.damage * (sh.src ? sh.src.damageMult : 1) * this.wallMult * (sh.barrage ? DEF_TUNE.barrageWallMult : 1);
       this.hurtWall(dmg, 'ranged', sh.img.x, sh.src);
       s.fx.burst(sh.img.x, this.lineY, [0xffffff, 0x9be7ff], 4, 20, 8);
       sh.img.destroy();
@@ -955,7 +963,7 @@ export class Defense implements DefenseMode, CardOwner {
   }
 
   private damageLine(e: Enemy): void {
-    const dmg = (e.def.contactDamage ?? 8) * (e.damageMult ?? 1) * DEF_TUNE.defenseWallDmgMult;
+    const dmg = (e.def.contactDamage ?? 8) * (e.damageMult ?? 1) * this.wallMult;
     this.hurtWall(dmg, e.def.rank === 'normal' ? 'contact' : 'elite', e.x, e);
   }
 
@@ -1142,7 +1150,7 @@ export class Defense implements DefenseMode, CardOwner {
       ult: this.ultUsed,
       levelUps: this.lv.log,
       build: this.lv.summary(),
-      tune: { count: DEF_TUNE.defenseCountMult, wallDmg: DEF_TUNE.defenseWallDmgMult, hp: DEF_TUNE.defenseHpMult, line: DEF_TUNE.lineHpMult, shotCap: LEVEL_RULES.shotCap, ultButton: DEF_TUNE.ultButton },
+      tune: { count: DEF_TUNE.defenseCountMult, wallDmg: DEF_TUNE.defenseWallDmgMult, wallCurve: this.wallMult / DEF_TUNE.defenseWallDmgMult, hp: DEF_TUNE.defenseHpMult, line: DEF_TUNE.lineHpMult, shotCap: LEVEL_RULES.shotCap, ultButton: DEF_TUNE.ultButton },
     };
   }
 
