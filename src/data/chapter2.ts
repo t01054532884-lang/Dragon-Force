@@ -98,8 +98,9 @@ export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' 
 
 // ───────── 몹 고유 행동(기획팀 12/21 몹행동 문서 1절) · 상황 웨이브(자리상황웨이브 문서 1절) [임시] ─────────
 export const MOB_RULES = {
-  /** 원거리형: 방어선 위 7m에서 멈춰 쏨, 쏘기 0.5초 전 빛남, 방어선을 맞히면 머리 위 "!" 2초, 체력 잡몹 ×1.5, 화면 최대 8 */
-  rangedStopM: 7, rangedGlowMs: 500, rangedMarkMs: 2000, rangedHp: 1.5, rangedMax: 8,
+  /** 원거리형: 방어선 위 5m에서 멈춰 쏨, 쏘기 0.5초 전 빛남, 방어선을 맞히면 머리 위 "!" 2초, 체력 잡몹과 같음, 화면 최대 8
+   *  12/21 첫 측정: 7m·체력 ×1.5로 2-1~2-5 봇 통과 85% → 30%(원거리 방어선 피해 2.2배) → 5m·×1.0으로 75% */
+  rangedStopM: 5, rangedGlowMs: 500, rangedMarkMs: 2000, rangedHp: 1.0, rangedMax: 8,
   /** 자폭형: 잡몹 속도 ×1.3 곧장 방어선, 체력 잡몹 ×0.6, 3m 안에서 1.3배 부풀며 빨갛게 깜빡·삐(빨라짐), 닿으면 방어선 최대치 3% */
   bomberSpeed: 1.3, bomberHp: 0.6, bomberMax: 6, bomberWarnM: 3, bomberSwell: 1.3, bomberWall: 0.03,
   /** 미리 처치: 그 자리 1.2m 폭발, 주변 적에게 기본 공격 피해 50% */

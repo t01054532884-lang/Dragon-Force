@@ -40,7 +40,7 @@ import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
-import { CH2_RULES, DEFENSE_STAGE_TUNE, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_RULES, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
@@ -2093,9 +2093,10 @@ function botCards(d: Defense): void {
   }
 }
 
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE> }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES> }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   if (o.tune) Object.assign(DEF_TUNE, o.tune);
+  if (o.mob) Object.assign(MOB_RULES, o.mob);
   return new Promise((resolve) => {
     let res: DefenseResult | null = null;
     const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, depth: o.depth, stage: o.stage, bot: true, onEnd: (r) => (res = r) });
@@ -2125,7 +2126,9 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
             const sc = (o: Any) => (o.kind === 'basic' ? pr[o.up.id] ?? 3 : 1);
             const ch = d.lv.current;
             const best = Math.max(...ch.map(sc));
-            d.lv.pick(ch.findIndex((o) => sc(o) === best));
+            // pick 'rec'(12/21 측정·영상): 사람처럼 '추천' 카드가 있으면 그것(진화 재료 포함), 없으면 위 우선순위
+            const rec = o.pick === 'rec' ? d.lv.recommend(ch) : -1;
+            d.lv.pick(rec >= 0 ? rec : ch.findIndex((o) => sc(o) === best));
           }
           if (s.mode === 'choose' && !d.lv?.current) {
             const ch = s.currentChoices as Any[];
@@ -2172,6 +2175,7 @@ export function installDefense(game: Phaser.Game): void {
   game.scene.add('defense-pick', DefensePickScene, false);
   const w = window as Any;
   w.__defenseTune = DEF_TUNE;
+  w.__mobRules = MOB_RULES;
   w.__defenseCards = DEF_CARDS;
   w.__cardRules = CARD_RULES;
   w.__levelRules = LEVEL_RULES;

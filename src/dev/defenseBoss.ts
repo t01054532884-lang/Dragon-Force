@@ -50,6 +50,8 @@ interface Track {
   turn: number;
   weakUntil: number;
   mark?: Phaser.GameObjects.Image;
+  /** 예고 중인 강타(게임 시간 t로 떨어짐 — 봇 headlessStep에서도 같게) */
+  slam?: { at: number; x: number; y: number; segW: number; warn?: Phaser.GameObjects.Image };
 }
 
 export class DefenseBoss {
@@ -62,6 +64,13 @@ export class DefenseBoss {
   /** 매 프레임: 살아 있는 보스들(rank boss) */
   update(bosses: { e: Enemy; mid: boolean }[]): void {
     const t = this.h.t();
+    // 쓰러지거나 물러난 보스: 예고·약점 표시 지움
+    for (const [e, k] of this.tr) {
+      if (e.active) continue;
+      k.slam?.warn?.destroy();
+      k.mark?.destroy();
+      this.tr.delete(e);
+    }
     for (const { e, mid } of bosses) {
       if (!e.active) continue;
       let k = this.tr.get(e);
@@ -72,6 +81,7 @@ export class DefenseBoss {
           k.mark = undefined;
         } else k.mark.setPosition(e.x, e.y - e.def.radius * 0.2);
       }
+      if (k.slam && t >= k.slam.at) this.land(e, k);
       if (t < k.next) continue;
       k.next = t + (mid ? BOSS_RULES.midEveryMs : BOSS_RULES.everyMs);
       if (k.turn++ % 2 === 0) this.slam(e, k);
@@ -98,13 +108,21 @@ export class DefenseBoss {
     this.stat.slams++;
     s.banner('강타가 떨어져요! 자리를 바꾸세요', '#ff8a65');
     playSfx(s, 'sfx-warn');
+    k.slam = { at: h.t() + BOSS_RULES.warnMs, x, y, segW };
     if (!s.textures.exists('ch2-fx-urban-crack-warn')) return;
     const w = s.add.image(x, y, 'ch2-fx-urban-crack-warn').setDepth(6.5).setDisplaySize(segW * 0.95, segW * 0.5).setAlpha(0.25);
+    k.slam.warn = w;
     this.live.push(w);
     s.tweens.add({ targets: w, alpha: { from: 0.25, to: 0.9 }, duration: 250, yoyo: true, repeat: Math.floor(BOSS_RULES.warnMs / 500) - 1 });
-    s.time.delayedCall(BOSS_RULES.warnMs, () => {
-      w.destroy();
-      if (!e.active) return;
+  }
+
+  private land(e: Enemy, k: Track): void {
+    const h = this.h;
+    const s = h.s;
+    const { x, y, segW, warn } = k.slam!;
+    k.slam = undefined;
+    warn?.destroy();
+    {
       // 그 칸에 있는 드래곤: 공격 봉쇄
       for (let i = 0; i < 3; i++) {
         if (Math.abs(h.dragonX(i) - x) < segW / 2) {
@@ -125,7 +143,7 @@ export class DefenseBoss {
         k.mark = m;
         s.tweens.add({ targets: m, scale: m.scale * 1.15, duration: 300, yoyo: true, repeat: -1 });
       }
-    });
+    }
   }
 
   private summon(e: Enemy, mid: boolean): void {
