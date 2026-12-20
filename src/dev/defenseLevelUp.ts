@@ -35,6 +35,13 @@ export const LEVEL_RULES = {
   everyoneWithin: 3,
 };
 
+/** 디펜스에서만 바뀌는 공용 패시브(요청서 10절 5, 12/20): 이름·설명·효과를 디펜스 쪽으로 */
+export const DEFENSE_PASSIVES: Record<string, { name: string; text: string; key: 'wall' | 'scale' | 'giant' }> = {
+  heart: { name: '용의 성벽', text: '방어선 최대 5% 증가', key: 'wall' },
+  scale: { name: '비늘 방벽', text: '방어선이 받는 피해 4% 감소', key: 'scale' },
+  wings: { name: '거인 사냥', text: '엘리트와 보스에게 주는 피해 10% 증가', key: 'giant' },
+};
+
 /** 공격 모양(엔진이 쓰는 값으로 판별) */
 export type Shape = 'bullet' | 'returning' | 'seed' | 'turret' | 'plant' | 'pulse' | 'melee';
 export function shapeOf(L: BasicLevel): Shape {
@@ -311,8 +318,9 @@ export class LevelUps {
         const next = (s.upgradeLevels.get(o.u.id) ?? 0) + 1;
         card.add(badge(s, -100, -58, '패시브', 0x22b8a8));
         card.add(ktext(s, -20, -58, `${next}/${o.u.maxLevel}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
-        card.add(ktext(s, -140, -16, `${i + 1}. ${o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-        card.add(ktext(s, -140, 32, o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
+        const dp = DEFENSE_PASSIVES[o.u.id];
+        card.add(ktext(s, -140, -16, `${i + 1}. ${dp ? dp.name : o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
+        card.add(ktext(s, -140, 32, dp ? dp.text : o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
       }
       card.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.pick(i));
     });
@@ -329,7 +337,9 @@ export class LevelUps {
     } else {
       const next = (s.upgradeLevels.get(o.u.id) ?? 0) + 1;
       const before = s.stats.maxHp;
-      o.u.apply?.(s.stats, next);
+      const dp = DEFENSE_PASSIVES[o.u.id];
+      if (dp) s.defense?.addDefPassive?.(dp.key);
+      else o.u.apply?.(s.stats, next);
       s.hp += s.stats.maxHp - before;
       s.upgradeLevels.set(o.u.id, next);
     }

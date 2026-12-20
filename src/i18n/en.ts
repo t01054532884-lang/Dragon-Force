@@ -3001,4 +3001,16 @@ export const EN: Record<string, string> = {
   "엘리트 웨이브!": "Elite wave!",
   "대규모 웨이브!": "Big wave!",
   "{0} 각성!": "{0} awakened!",
+  // 챕터 2 카드·디펜스 패시브(요청서 10절, 개발 1팀 12/20)
+  "비늘 장벽": "Scale Barrier",
+  "3초 피해 0": "No damage 3s",
+  "3초 동안 방어선이\n피해를 받지 않아요.": "The wall takes no damage\nfor 3 seconds.",
+  "방어선 HP를 최대치의\n10%만큼 채워요.\n한 판에 2장까지 나와요.": "Restores 10% of the\nwall's max HP.\nUp to 2 per run.",
+  "비늘 장벽! 3초 동안 방어선 보호": "Scale Barrier! Wall protected for 3s",
+  "최후의 비늘! 2초 보호": "Last Scale! 2s shield",
+  "용의 성벽": "Dragon Rampart",
+  "방어선 최대 5% 증가": "Wall max HP +5%",
+  "방어선이 받는 피해 4% 감소": "Wall damage taken -4%",
+  "거인 사냥": "Giant Hunter",
+  "엘리트와 보스에게 주는 피해 10% 증가": "Damage to elites and bosses +10%",
 };

@@ -65,7 +65,16 @@ export const DEF_TUNE = {
   berserkMs: 5000,
   berserkHaste: 0.5,
   /** 회복의 수정: 방어선 최대 HP의 15% */
-  healPct: 0.15,
+  healPct: 0.1, // 요청서 10절(12/20): 15% → 10%
+  /** 비늘 장벽 카드: 방어선 피해 0 시간 */
+  barrierMs: 3000,
+  /** 자동 최후의 비늘: 방어선이 처음 이 비율 아래로 떨어지면 보호막 lastScaleMs 한 번 */
+  lastScaleAt: 0.2,
+  lastScaleMs: 2000,
+  /** 디펜스 패시브 교체(요청서 10절 5): 용의 성벽 방어선 최대 +5%/레벨, 비늘 방벽 방어선 피해 −4%/레벨, 거인 사냥 엘리트·보스 피해 +10%/레벨 */
+  wallPerLv: 0.05,
+  scalePerLv: 0.04,
+  giantPerLv: 0.1,
   /** 엘리트가 붙어 있으면 2초마다 접촉 피해 */
   eliteTickMs: 2000,
   waveMs: 30_000,
@@ -186,6 +195,9 @@ export interface DefenseResult {
   powerK: number;
   depth: boolean;
   cards: CardBar['log'];
+  /** 자동 최후의 비늘 발동 여부 */
+  lastScale: boolean;
+  defPassive: { wall: number; scale: number; giant: number };
   /** 남은 방어선 % */
   linePct: number;
   /** 방어선 피해 출처(원거리 비중 %) */
@@ -211,6 +223,13 @@ export class Defense implements DefenseMode, CardOwner {
   private depth: Depth | null = null;
   cards!: CardBar;
   private berserkLeft = 0;
+  /** 비늘 장벽·최후의 비늘 남은 시간(게임 시간) */
+  private barrierLeft = 0;
+  private lastScaleLeft = 0;
+  private lastScaleUsed = false;
+  /** 디펜스 전용 패시브 레벨(용의 성벽·비늘 방벽·거인 사냥) */
+  readonly defPassive = { wall: 0, scale: 0, giant: 0 };
+  private lineBase = 0;
   private ultUsed = 0;
   private wave = 0;
   private waveT = 0;
@@ -347,6 +366,14 @@ export class Defense implements DefenseMode, CardOwner {
     }
     this.lineMax = (s.stats.maxHp + this.subs.reduce((t, b) => t + b.stats.maxHp, 0)) * DEF_TUNE.lineHpMult;
     this.lineHp = this.lineMax;
+    this.lineBase = this.lineMax;
+    // 거인 사냥(디펜스 패시브): 엘리트·보스에게 주는 모든 피해 +10%/레벨
+    const hitOrig = s.hitEnemy.bind(s);
+    s.hitEnemy = (e: Enemy, spec: Any) => {
+      const k = e.rank === 'normal' || !this.defPassive.giant ? 1 : 1 + DEF_TUNE.giantPerLv * this.defPassive.giant;
+      if (k === 1) return hitOrig(e, spec);
+      return hitOrig(e, spec.flat != null ? { ...spec, flat: spec.flat * k } : { ...spec, bonus: (spec.bonus ?? 1) * k });
+    };
     // 첫 전투 안내·단계 HUD(웨이브 n/3·제한 시간)는 디펜스에 안 맞아 숨김
     // (tutDone은 튜토리얼 완료를 저장하므로 쓰지 않고 직접 닫음 — 디펜스는 저장 없음)
     if (s.tut) {
@@ -600,6 +627,8 @@ export class Defense implements DefenseMode, CardOwner {
     // 모래시계·광폭화·카드(대기 타이머·조준 자동)
     if (this.slowLeft > 0 && (this.slowLeft -= delta) <= 0) for (const e of s.enemies.getChildren() as Enemy[]) e.clearTint();
     if (this.berserkLeft > 0 && (this.berserkLeft -= delta) <= 0) this.setHaste(1);
+    if (this.barrierLeft > 0) this.barrierLeft -= delta;
+    if (this.lastScaleLeft > 0) this.lastScaleLeft -= delta;
     this.cards.update(delta, delta / (s.timeScale || 1));
     if (this.ended || s.mode !== 'play') return;
     this.shotsToWall();
@@ -890,6 +919,10 @@ export class Defense implements DefenseMode, CardOwner {
 
   private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern', x: number, src?: Enemy | null): void {
     const s = this.s;
+    // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
+    if (this.barrierLeft > 0 || this.lastScaleLeft > 0) return;
+    // 비늘 방벽(디펜스 패시브): 방어선 피해 −4%/레벨
+    dmg *= Math.max(0, 1 - DEF_TUNE.scalePerLv * this.defPassive.scale);
     // 안전장치(변경 6): 한 방 12%(최종 보스 15%) · 최근 1초 합 17%
     dmg = Math.min(dmg, this.lineMax * (src && src === this.finalBoss ? DEF_TUNE.bossHitCap : DEF_TUNE.hitCap));
     this.recent = this.recent.filter((x) => this.t - x.t < 1000);
@@ -901,6 +934,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.wallBy.set(who, (this.wallBy.get(who) ?? 0) + dmg);
     this.lineHp -= dmg;
     this.wallLog[kind] += dmg;
+    if (!this.lastScaleUsed && this.lineHp > 0 && this.lineHp < this.lineMax * DEF_TUNE.lastScaleAt) this.lastScale();
     this.waveWall[this.wave] = (this.waveWall[this.wave] ?? 0) + dmg;
     s.dmgNums?.add?.(x, this.lineY - 16, dmg, false);
     this.depth?.debris(x, this.lineY - 10);
@@ -962,6 +996,11 @@ export class Defense implements DefenseMode, CardOwner {
     } else if (c.id === 'hourglass') {
       this.slowLeft = DEF_TUNE.hourglassMs;
       playSfx(s, 'sfx-warn', { pitch: 1.6 });
+    } else if (c.id === 'barrier') {
+      this.barrierLeft = DEF_TUNE.barrierMs;
+      s.banner('비늘 장벽! 3초 동안 방어선 보호', '#9be7ff');
+      playSfx(s, 'sfx-shield', { pitch: 1.1 });
+      this.wallGlow(0x9be7ff, DEF_TUNE.barrierMs);
     } else if (c.id === 'healcrystal') {
       const add = Math.min(this.lineMax - this.lineHp, this.lineMax * DEF_TUNE.healPct);
       this.lineHp += add;
@@ -1017,6 +1056,40 @@ export class Defense implements DefenseMode, CardOwner {
   }
 
   /** 봇: 가장 빽빽한 곳 */
+  linePct(): number {
+    return this.lineMax > 0 ? Math.max(0, this.lineHp / this.lineMax) : 1;
+  }
+
+  /** 디펜스 전용 패시브 한 단계(용의 성벽은 늘어난 만큼 지금 HP도 채움) */
+  addDefPassive(k: 'wall' | 'scale' | 'giant'): void {
+    this.defPassive[k]++;
+    if (k === 'wall') {
+      const before = this.lineMax;
+      this.lineMax = this.lineBase * (1 + DEF_TUNE.wallPerLv * this.defPassive.wall);
+      this.lineHp += this.lineMax - before;
+    }
+  }
+
+  /** 자동 최후의 비늘(요청서 10절 4): 방어선이 처음 20% 아래로 → 2초 보호막 한 번 + 금 가는 연출·경고음 */
+  private lastScale(): void {
+    const s = this.s;
+    this.lastScaleUsed = true;
+    this.lastScaleLeft = DEF_TUNE.lastScaleMs;
+    s.banner('최후의 비늘! 2초 보호', '#ff8a80');
+    playSfx(s, 'sfx-warn', { pitch: 0.8 });
+    s.cameras.main.shake(260, 0.006);
+    for (let k = 0; k < 8; k++) this.depth?.debris(this.view.x + 40 + (k / 7) * (this.view.width - 80), this.lineY - 10);
+    this.wallGlow(0xff8a80, DEF_TUNE.lastScaleMs);
+  }
+
+  /** 방어선 위로 보호막 빛(그림: fx-ult-veil을 띠로 얇게) */
+  private wallGlow(tint: number, ms: number): void {
+    const sc = this.s as Phaser.Scene;
+    if (!sc.textures.exists('fx-ult-veil')) return;
+    const im = sc.add.image(this.view.centerX, this.lineY - 20, 'fx-ult-veil').setDisplaySize(this.view.width, 120).setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setDepth(6.8).setAlpha(0);
+    sc.tweens.add({ targets: im, alpha: 0.75, duration: 150, yoyo: true, hold: Math.max(0, ms - 450), onComplete: () => im.destroy() });
+  }
+
   densest(): { x: number; y: number; n: number } {
     const es = (this.s.enemies.getChildren() as Enemy[]).filter((e) => e.active && this.view.contains(e.x, e.y));
     let best = { x: this.view.centerX, y: this.view.centerY, n: 0 };
@@ -1064,6 +1137,8 @@ export class Defense implements DefenseMode, CardOwner {
       powerK: +this.powerK.toFixed(3),
       depth: this.depthOn,
       cards: this.cards.log,
+      lastScale: this.lastScaleUsed,
+      defPassive: { ...this.defPassive },
       linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
       wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10 },
       ult: this.ultUsed,

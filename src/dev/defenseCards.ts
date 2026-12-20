@@ -10,7 +10,7 @@ import { COLOR, TYPE } from '../ui/theme';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 
-export type CardId = 'berserk' | 'firestrike' | 'hourglass' | 'healcrystal' | 'ult';
+export type CardId = 'berserk' | 'firestrike' | 'hourglass' | 'healcrystal' | 'barrier' | 'ult';
 export interface CardDef {
   id: CardId;
   name: string;
@@ -29,7 +29,9 @@ export const DEF_CARDS: CardDef[] = [
   { id: 'berserk', name: '광폭화', short: '5초 공속 2배', detail: '세 드래곤의 공격 속도가\n5초 동안 2배가 돼요.', weight: 30, aim: false, icon: 'ch2-item-berserk' },
   { id: 'firestrike', name: '화염 폭격', short: '찍은 곳 폭발', detail: '찍은 곳 반지름 3m에\n메인 공격력 800% 피해를 줘요.\n탭하면 조준, 3초 지나면 적이 많은 곳에 자동.', weight: 30, aim: true, icon: 'ch2-item-firestrike' },
   { id: 'hourglass', name: '시간의 모래시계', short: '적만 느리게', detail: '5초 동안 적의 이동과\n공격 속도가 절반이 돼요.\n드래곤은 그대로예요.', weight: 20, aim: false, icon: 'ch2-item-hourglass' },
-  { id: 'healcrystal', name: '회복의 수정', short: '방어선 회복', detail: '방어선 HP를 최대치의\n15%만큼 채워요.', weight: 20, aim: false, icon: 'ch2-item-healcrystal' },
+  { id: 'healcrystal', name: '회복의 수정', short: '방어선 회복', detail: '방어선 HP를 최대치의\n10%만큼 채워요.\n한 판에 2장까지 나와요.', weight: 20, aim: false, icon: 'ch2-item-healcrystal' },
+  // 요청서 10절(12/20): 3초 동안 방어선 피해 0. 방어선 30% 이하면 가중치 ×2. 아이콘은 2팀 그림 전까지 글자 칸
+  { id: 'barrier', name: '비늘 장벽', short: '3초 피해 0', detail: '3초 동안 방어선이\n피해를 받지 않아요.', weight: 20, aim: false, icon: 'ch2-item-barrier' },
   // [변경 4] 메인 드래곤 필살기(버튼 대신 카드로만). 시험 가중치 10(정식 5). 아이콘은 판마다 메인 드래곤 필살기 그림(sig-<id>)으로 바꿔 낌
   { id: 'ult', name: '필살기', short: '메인 필살기', detail: '메인 드래곤의 필살기가\n한 번 나가요.', weight: 10, aim: false, icon: 'sig-red' },
 ];
@@ -37,14 +39,19 @@ export const DEF_CARDS: CardDef[] = [
 /** 규칙 상수(대표님 답에 따라 바꿀 곳) */
 export const CARD_RULES = {
   /** 일반 적 이만큼(무작위) 잡을 때마다 1장. 엘리트는 확정 1장 */
-  killsPer: [25, 35] as [number, number],
+  killsPer: [80, 100] as [number, number], // 요청서 10절(12/20): 25~35 → 80~100, 목표 판당 12~15장
   slots: 4,
   holdMs: 400,
   /** 칸이 가득 찼을 때: 'wait' 대기 칸(변경 2) · 'discard' 버림 · 'replaceOldest' 가장 오래된 카드와 교체 */
   whenFull: 'wait' as 'wait' | 'discard' | 'replaceOldest',
   waitMs: 5000,
   /** 3-4-2 카드 간격: 한 장 나오면 이 시간(게임 시간) 동안 다음 카드 안 나옴 */
-  gapMs: 8000,
+  gapMs: 20000, // 요청서 10절: 8초 → 20초
+  /** 회복의 수정 판당 최대 장수 */
+  healMax: 2,
+  /** 방어선이 이 비율 이하면 비늘 장벽 가중치 × barrierLowMult */
+  barrierLow: 0.3,
+  barrierLowMult: 2,
   /** 간격·대기 중 잡은 엘리트 카드 예약 최대 */
   eliteHold: 2,
   aimSlow: 0.3,
@@ -62,6 +69,8 @@ export interface CardOwner {
   applyCard(c: CardDef, x?: number, y?: number): void;
   densest(): { x: number; y: number; n: number };
   setAimSlow(on: boolean): void;
+  /** 방어선 남은 비율(0~1) */
+  linePct(): number;
 }
 
 type Which = number | 'wait';
@@ -73,7 +82,7 @@ export class CardBar {
   aiming: { card: CardDef; which: Which; left: number; x: number; y: number } | null = null;
   info: Phaser.GameObjects.GameObject[] | null = null;
   readonly log = {
-    got: 0, used: {} as Record<string, number>, dropped: 0, waited: 0, waitIn: 0, waitLost: 0, aimAuto: 0, aimCancel: 0,
+    got: 0, used: {} as Record<string, number>, gotBy: {} as Record<string, number>, dropped: 0, waited: 0, waitIn: 0, waitLost: 0, aimAuto: 0, aimCancel: 0,
     /** 카드가 나온 게임 시각(초)·출처·간 곳 — 끝 기준 17 확인용 */
     emits: [] as { t: number; src: 'normal' | 'elite'; to: 'slot' | 'wait' | 'drop' }[],
     /** 대기 중이라 세지 않은 처치 */
@@ -114,10 +123,17 @@ export class CardBar {
     return a + Math.floor(this.s.rng.frac() * (b - a + 1));
   }
 
+  /** 지금 뽑을 때의 가중치(회복은 판당 healMax장, 방어선이 낮으면 비늘 장벽 ×2) */
+  weightOf(c: CardDef): number {
+    if (c.id === 'healcrystal' && (this.log.gotBy.healcrystal ?? 0) >= CARD_RULES.healMax) return 0;
+    if (c.id === 'barrier' && this.o.linePct() <= CARD_RULES.barrierLow) return c.weight * CARD_RULES.barrierLowMult;
+    return c.weight;
+  }
+
   pick(): CardDef {
-    const tot = DEF_CARDS.reduce((t, c) => t + c.weight, 0);
+    const tot = DEF_CARDS.reduce((t, c) => t + this.weightOf(c), 0);
     let r = this.s.rng.frac() * tot;
-    for (const c of DEF_CARDS) if ((r -= c.weight) < 0) return c;
+    for (const c of DEF_CARDS) if ((r -= this.weightOf(c)) < 0) return c;
     return DEF_CARDS[0];
   }
 
@@ -232,6 +248,7 @@ export class CardBar {
 
   gain(c: CardDef, x?: number, y?: number): 'slot' | 'wait' | 'drop' {
     this.log.got++;
+    this.log.gotBy[c.id] = (this.log.gotBy[c.id] ?? 0) + 1;
     let to: 'slot' | 'wait' | 'drop' = 'slot';
     if (this.hand.length < CARD_RULES.slots) {
       this.hand.push(c);

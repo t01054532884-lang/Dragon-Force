@@ -77,3 +77,21 @@ describe('14-12·패시브 제외(12/20)', () => {
     expect(d).not.toContain('cooldownMult(s.stats)');
   });
 });
+
+describe('요청서 10절 카드·패시브(12/20)', () => {
+  it('카드 빈도·회복·비늘 장벽·최후의 비늘·디펜스 패시브 값', async () => {
+    const fs = await import('node:fs');
+    const c = fs.readFileSync('src/dev/defenseCards.ts', 'utf8');
+    expect(c).toContain('killsPer: [80, 100]');
+    expect(c).toContain('gapMs: 20000');
+    expect(c).toContain('healMax: 2');
+    expect(c).toMatch(/id: 'barrier'.*weight: 20/);
+    const d = fs.readFileSync('src/dev/defense.ts', 'utf8');
+    expect(d).toContain('healPct: 0.1,');
+    expect(d).toContain('barrierMs: 3000');
+    expect(d).toContain('lastScaleAt: 0.2');
+    expect(d).toContain('lastScaleMs: 2000');
+    const lv = fs.readFileSync('src/dev/defenseLevelUp.ts', 'utf8');
+    for (const id of ['heart', 'scale', 'wings']) expect(lv).toContain(`  ${id}: { name:`);
+  });
+});
