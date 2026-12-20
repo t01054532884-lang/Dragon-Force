@@ -148,6 +148,9 @@ export const DEF_TUNE = {
   rushCountMult: 1.5,
   /** 방어선 HP 막대(화면 좌표): 성벽 앞면 위, 폭 */
   wallBarY: 1052,
+  /** 보스전 위쪽 고정 체력 막대(외부 피드백 12/21 P1-6): 웨이브 글자(y 104)·배속·일시정지 버튼(y 140) 아래, 가운데 440px */
+  bossBarY: 200,
+  bossBarW: 440,
   wallBarW: 420,
   /** 세 마리 조작·끌어서 자리 바꾸기·적 탭 집중 공격(false = 예전처럼 메인만) */
   control: true,
@@ -749,6 +752,18 @@ export class Defense implements DefenseMode, CardOwner {
       b.x = a.x + a.width + 10;
       this.ui.stage = [a, b];
     }
+    // 외부 피드백 12/21 P1-6: 보스전 위쪽 고정 체력 막대(이름·페이즈·%), 일반 웨이브 HUD 아래
+    {
+      const y = DEF_TUNE.bossBarY;
+      const W = DEF_TUNE.bossBarW;
+      const bg = s.add.image(360, y, 'ui-bar-frame').setDisplaySize(W + 16, 30).setScrollFactor(0).setDepth(D + 1);
+      const fill = s.add.image(360 - W / 2, y, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(W, 18).setScrollFactor(0).setDepth(D + 2);
+      const name = ktext(s, 360 - W / 2, y - 24, '', TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5).setScrollFactor(0).setDepth(D + 2);
+      const phase = ktext(s, 360 + W / 2, y - 24, '', TYPE.tiny, COLOR.gold, true, true).setOrigin(1, 0.5).setScrollFactor(0).setDepth(D + 2);
+      const pct = ktext(s, 360, y, '', TYPE.tiny, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 3);
+      this.ui.boss = { all: [bg, fill, name, phase, pct], fill, name, phase, pct, key: '' };
+      for (const o of this.ui.boss.all) o.setVisible(false);
+    }
     // 전술 카드 칸 4개 + 대기 칸(요청서 3-4·3-4-1)
     this.cards = new CardBar(this);
     this.drawUi();
@@ -769,7 +784,9 @@ export class Defense implements DefenseMode, CardOwner {
     const head = `웨이브 ${this.wave + 1}/${this.plan.waves.length}`;
     // 외부 피드백 12/21: 중간 보스는 다음 웨이브로 넘어가도 계속 싸움(의도) → 위 HUD에 '중간 보스 생존'
     const midLeft = !!boss && !!boss.b.phase1Only && this.wave > boss.wave;
-    this.ui.wave.setText(midLeft ? `${head}  중간 보스 생존` : boss ? `${head}  ${boss.e.def.name}` : this.wave >= this.lastWave ? head : `${head}  ${left}초`);
+    this.drawBossBar();
+    // 보스 이름·체력은 아래 고정 막대에 → 웨이브 HUD는 웨이브만
+    this.ui.wave.setText(midLeft ? `${head}  중간 보스 생존` : boss ? head : this.wave >= this.lastWave ? head : `${head}  ${left}초`);
     this.depth?.wallState(r);
   }
 
@@ -1280,6 +1297,34 @@ export class Defense implements DefenseMode, CardOwner {
     const pct = ktext(s, e.x, e.y, '100%', TYPE.caption, COLOR.text, true, true).setOrigin(0.5, 1).setDepth(61).setScale(0.8);
     fill.setData('w', w);
     return { bg, fill, pct };
+  }
+
+  /** 위쪽 고정 보스 체력 막대: 최종 보스 우선, 없으면 중간 보스. 엘리트는 머리 위 막대만 */
+  private drawBossBar(): void {
+    const ui = this.ui.boss;
+    if (!ui) return;
+    const live = this.bosses.filter((x) => x.e.active && x.b.rank === 'boss');
+    const x = live.find((v) => !v.b.phase1Only) ?? live[0];
+    if (!x) {
+      if (ui.key) for (const o of ui.all) o.setVisible(false);
+      ui.key = '';
+      return;
+    }
+    const e = x.e;
+    const mid = !!x.b.phase1Only;
+    const r = Math.max(0, e.hp / e.maxHp);
+    const p = Math.ceil(r * 100);
+    const ph = mid ? '중간 보스' : e.phase >= 3 ? '최종 페이즈' : `${e.phase}페이즈`;
+    const key = `${e.kind}|${ph}`;
+    if (ui.key !== key) {
+      ui.key = key;
+      for (const o of ui.all) o.setVisible(true);
+      ui.name.setText(e.def.name);
+      ui.phase.setText(ph);
+      ui.fill.setTint(mid ? 0xff9100 : e.phase >= 2 ? 0xd500f9 : 0xff1744);
+    }
+    ui.fill.setDisplaySize(Math.max(1, DEF_TUNE.bossBarW * r), 18);
+    if (ui.pct.getData('p') !== p) ui.pct.setData('p', p).setText(`${p}%`);
   }
 
   /** 보스 페이즈(감독 StageDirector를 안 돌리므로 여기서): 중간 보스는 페이즈 1만 */

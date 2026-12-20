@@ -3050,6 +3050,9 @@ export const EN: Record<string, string> = {
   "웨이브 {0}/{1}  {2}": "Wave {0}/{1}  {2}",
   "웨이브 {0}/{1}  중간 보스 생존": "Wave {0}/{1}  Mid-boss alive",
   "중간 보스가 아직 살아 있어요!": "Mid-boss still alive!",
+  "{0}페이즈": "Phase {0}",
+  "최종 페이즈": "Final Phase",
+  "중간 보스": "Mid-boss",
   // 챕터 2 타격감 2단계(개발 1팀 12/20)
   "연속": "Combo",
   "보스 웨이브!": "Boss wave!",
