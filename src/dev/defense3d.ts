@@ -38,7 +38,9 @@ export function art3dFromUrl(): boolean {
 
 const ENEMY_ART_SCALE = 3.6;
 
-function enemyKey(e: Enemy): string {
+function enemyKey(e: Enemy): string | null {
+  // 보스(중간 보스 포함)는 자기 그림 그대로: 등장 배너 초상(art-e-*)과 실제 모습이 같아야 함(외부 피드백 12/21: 우르반 배너는 파란 골렘인데 실제는 황금 공성 거인)
+  if (e.def.rank === 'boss') return null;
   if (e.def.rank !== 'normal') return `ch2-3d-siege_${ART3D_RULES.siegeView}`;
   const b = e.def.behavior;
   const role = b === 'tank' ? 'shield' : b === 'ranged' ? 'archer' : b === 'summoner' ? 'mage' : 'knight';
@@ -57,7 +59,7 @@ export class Art3d {
       if (!e.active || !e.skin || this.done.has(e)) continue;
       this.done.add(e);
       const key = enemyKey(e);
-      if (!s.textures.exists(key)) continue;
+      if (!key || !s.textures.exists(key)) continue;
       const src = s.textures.get(key).getSourceImage() as { width: number; height: number };
       const h = e.def.radius * ENEMY_ART_SCALE * ART3D_RULES.enemyFill;
       e.skin.setTexture(key).setDisplaySize((h * src.width) / src.height, h);

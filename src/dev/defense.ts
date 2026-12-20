@@ -332,6 +332,8 @@ export class Defense implements DefenseMode, CardOwner {
   private elite: Enemy | null = null;
   private eliteSpawned = false;
   /** 이 판 웨이브·역할별 적(챕터 2 단계표 또는 시험 맵) */
+  /** 지금 떠 있는 'n웨이브' 가운데 글자(다음 웨이브 시작 때 지움) */
+  private waveBanner: Phaser.GameObjects.Text | null = null;
   readonly plan: { waves: Ch2Wave[]; kinds: Record<Role, EnemyKind[]>; sceneStage: number; label: string; stageIds: number[] };
   /** 엘리트·보스(웨이브 표의 bosses) — 머리 위 체력 막대·페이즈 관리 */
   readonly bosses: { e: Enemy; b: Ch2Boss; wave: number; at: number; bar?: { bg: Phaser.GameObjects.Image; fill: Phaser.GameObjects.Image; pct: Phaser.GameObjects.Text } }[] = [];
@@ -765,8 +767,18 @@ export class Defense implements DefenseMode, CardOwner {
     const left = Math.max(0, Math.ceil((DEF_TUNE.waveMs - this.waveT) / 1000));
     const boss = this.bosses.find((x) => x.e.active);
     const head = `웨이브 ${this.wave + 1}/${this.plan.waves.length}`;
-    this.ui.wave.setText(boss ? `${head}  ${boss.e.def.name}` : this.wave >= this.lastWave ? head : `${head}  ${left}초`);
+    // 외부 피드백 12/21: 중간 보스는 다음 웨이브로 넘어가도 계속 싸움(의도) → 위 HUD에 '중간 보스 생존'
+    const midLeft = !!boss && !!boss.b.phase1Only && this.wave > boss.wave;
+    this.ui.wave.setText(midLeft ? `${head}  중간 보스 생존` : boss ? `${head}  ${boss.e.def.name}` : this.wave >= this.lastWave ? head : `${head}  ${left}초`);
     this.depth?.wallState(r);
+  }
+
+  /** 가운데 글자를 띄우고 그 글자 오브젝트를 돌려줌(GameScene.banners 마지막) */
+  private bannerOf(text: string, color: string): Phaser.GameObjects.Text | null {
+    const s = this.s as Any;
+    s.banner(text, color);
+    const list = (s.banners ?? []) as Phaser.GameObjects.Text[];
+    return list[list.length - 1] ?? null;
   }
 
   // ───────── 웨이브 ─────────
@@ -861,14 +873,21 @@ export class Defense implements DefenseMode, CardOwner {
     }
     // 타격감 2단계: 보스·중간 보스·엘리트·대규모 웨이브는 경고 띠(줄무늬 그림), 나머지는 웨이브 글자
     const big = this.bigWave(i);
+    // 외부 피드백 12/21: 위 HUD는 9웨이브인데 가운데엔 지난 '8웨이브' 글자가 남아 있었음 → 새 웨이브가 시작되면 지난 웨이브 글자는 바로 지움
+    if (this.waveBanner?.active) {
+      s.tweens.killTweensOf(this.waveBanner);
+      this.waveBanner.destroy();
+    }
+    this.waveBanner = null;
     // 화면배치안 3: 마지막 웨이브는 빨간 띠 "마지막 웨이브! 몬스터가 광폭해요" + 화면 가장자리 붉은 맥박(몹 강화는 측정 뒤)
     if (i === this.lastWave && this.opts.stage) {
       this.fx2?.warnBand('마지막 웨이브! 몬스터가 광폭해요', true);
       this.edgePulse();
     } else if (big) this.fx2?.warnBand(big.msg, big.boss);
-    else if (i > 0 && !w.groups.some((g) => g.burst)) s.banner(`${i + 1}웨이브`, '#ffd54f');
-    else if (i === 0) s.banner('1웨이브', '#ffd54f');
+    else if (i > 0 && !w.groups.some((g) => g.burst)) this.waveBanner = this.bannerOf(`${i + 1}웨이브`, '#ffd54f');
+    else if (i === 0) this.waveBanner = this.bannerOf('1웨이브', '#ffd54f');
     this.awakenAt(i);
+    if (this.bosses.some((x) => x.e.active && x.b.phase1Only)) this.waveBanner = this.bannerOf('중간 보스가 아직 살아 있어요!', '#ff8a65');
     w.bosses.forEach((b, bi) => {
       q.push({ at: b.at, kind: b.kind, x: this.view.centerX + (bi % 2 ? 160 : 0), elite: true, boss: b });
       // 보스 군단: 보스·엘리트와 함께 잡몹 무리
