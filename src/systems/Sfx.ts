@@ -28,6 +28,8 @@ export const SFX_FILES: string[] = [
   'sfx-warn', 'sfx-boss-appear', 'sfx-victory', 'sfx-defeat', 'sfx-battle-start', 'sfx-cape-unfurl', 'sfx-upgrade',
   // 1.0.5 전투 스킬 4종 — 관리자팀 Higgsfield Mirelo(2026-11-29, 2크레딧), 원본·후보 art-src/sfx-skills-1129/
   'sfx-fang-snap', 'sfx-fault-crack', 'sfx-evolve', 'sfx-scale-shatter',
+  // 챕터 2 비늘 장벽·최후의 비늘 4종 — 2팀 Higgsfield Mirelo(2026-12-20), 출처 docs/SOUND.md
+  'sfx-scale-wall-rise', 'sfx-scale-block', 'sfx-wall-crack-warn', 'sfx-last-scale',
 ];
 /** 보상·화면 소리(로비에서 미리 읽어 상점·보상·드래곤 화면이 같이 쓴다) */
 export const UI_SFX_FILES = ['sfx-reward', 'sfx-reward-rare', 'sfx-claim', 'sfx-essence', 'sfx-dragon-unlock', 'sfx-day7', 'sfx-ui-confirm', 'sfx-ui-error',
@@ -78,6 +80,10 @@ const RECIPES: Record<string, Recipe> = {
   'sfx-fang-snap': { ch: 'battle', gap: 150, f0: 700, f1: 200, ms: 120, wave: 'square', gain: 0.03, noise: 0.4, fileVol: 1.15 },
   'sfx-fault-crack': { ch: 'battle', gap: 400, f0: 200, f1: 80, ms: 300, wave: 'triangle', gain: 0.04, noise: 0.8, fileVol: 0.85 },
   'sfx-evolve': { ch: 'battle', gap: 800, f0: 660, f1: 1320, ms: 400, wave: 'triangle', gain: 0.05, fileVol: 1.3 },
+  'sfx-scale-wall-rise': { ch: 'battle', gap: 300, f0: 300, f1: 900, ms: 300, wave: 'triangle', gain: 0.04, fileVol: 1.0 },
+  'sfx-scale-block': { ch: 'battle', gap: 80, f0: 1200, f1: 500, ms: 90, wave: 'square', gain: 0.025, noise: 0.4, fileVol: 1.0 },
+  'sfx-wall-crack-warn': { ch: 'battle', gap: 600, f0: 220, f1: 90, ms: 400, wave: 'sawtooth', gain: 0.05, noise: 0.5, fileVol: 1.0 },
+  'sfx-last-scale': { ch: 'battle', gap: 600, f0: 700, f1: 1400, ms: 300, wave: 'sine', gain: 0.04, fileVol: 1.0 },
   'sfx-scale-shatter': { ch: 'battle', gap: 300, f0: 1800, f1: 600, ms: 200, wave: 'triangle', gain: 0.03, noise: 0.6, fileVol: 1.0 },
   'sfx-thunder-breath': { ch: 'battle', gap: 90, f0: 900, f1: 200, ms: 140, wave: 'sawtooth', gain: 0.03, noise: 0.5 },
   'sfx-wing-wind': { ch: 'battle', gap: 90, f0: 400, f1: 700, ms: 160, wave: 'sine', gain: 0.03, noise: 0.6 },

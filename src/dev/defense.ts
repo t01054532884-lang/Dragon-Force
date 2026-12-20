@@ -28,12 +28,13 @@ import { button as kbutton, text as ktext } from '../ui/kit';
 import { COLOR, TYPE } from '../ui/theme';
 import { PALETTE } from '../fx/BattleFx';
 import { DefenseFx, FX2 } from './defenseFx';
+import { SCALE_FX_ART, SCALE_FX_SFX, ScaleFx } from './defenseScaleFx';
 import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
-import { playSfx } from '../systems/Sfx';
+import { playSfx, preloadSfx } from '../systems/Sfx';
 import { CH2_RULES, DEFENSE_STAGE_TUNE, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -107,6 +108,8 @@ export const DEF_TUNE = {
   zoneR: 1.6 * M,
   /** 중간 보스는 페이즈 1 패턴 중 앞의 2개만 */
   midBossPatterns: 2,
+  /** 각성(웨이브 5·10, 공격력 +30%·그림 베기). 측정에서 끄고 비교할 수 있게 */
+  awaken: true,
   /** 14-12: 디펜스 소환 수 배율(올림) */
   summonMult: 0.5,
   /** 보스 체력 손잡이(마지막 웨이브 목표 60~90초): 1.0은 112~128초 · 0.75는 67~112초 → 0.6 [임시] 56~94초(14-7) */
@@ -270,6 +273,7 @@ export class Defense implements DefenseMode, CardOwner {
   private kinds: EnemyKind[] = [];
   private t = 0;
   private fx2?: DefenseFx;
+  private scaleFx?: ScaleFx;
   /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
   private get stageTune() {
     return this.opts.stage ? DEFENSE_STAGE_TUNE[this.opts.stage] : undefined;
@@ -316,7 +320,8 @@ export class Defense implements DefenseMode, CardOwner {
     preloadKeys(scene, [...keys]);
     DefenseFx.preload(scene, this.extraArt); // 타격감 2단계 그림(2팀 a53396c)
     // 2팀 챕터 2 그림(public/art/ch2): 카드 칸·아이콘·정보 창·조준 + 깊이감(배경·성벽·그림자)
-    const ch2: Record<string, string> = Object.fromEntries(ALL_CARD_ART.map((k) => [k, `art/ch2/${k}.webp`]));
+    const ch2: Record<string, string> = { ...Object.fromEntries(ALL_CARD_ART.map((k) => [k, `art/ch2/${k}.webp`])), ...SCALE_FX_ART };
+    preloadSfx(scene, SCALE_FX_SFX);
     if (this.depthOn) Object.assign(ch2, DEPTH_ART);
     if (this.art3dOn) Object.assign(ch2, ART3D);
     for (const [k, file] of Object.entries(ch2)) {
@@ -400,6 +405,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.makeUi();
     // 타격감 2단계(관리자팀 12/20): 물들임·연속 처치·초상 컷·경고 띠·배속·각성, 큰 수 줄임 표기
     this.fx2 = new DefenseFx(s, !!this.opts.bot);
+    this.scaleFx = new ScaleFx(s, this.view, this.lineY);
     this.fx2.setup(() => this.applyTime());
     DamageNumbers.abbrev = true;
     DamageNumbers.burstKey = 'ui-dmg-burst';
@@ -770,7 +776,7 @@ export class Defense implements DefenseMode, CardOwner {
 
   /** 각성(변경 5): 웨이브 5를 끝내면 메인, 10을 끝내면 보조 둘(시험 맵은 3웨이브 뒤 모두) */
   private awakenAt(i: number): void {
-    if (!this.fx2) return;
+    if (!this.fx2 || !DEF_TUNE.awaken) return;
     const s = this.s;
     const test = !this.opts.stage;
     const who = test ? (i === 3 ? [0, 1, 2] : []) : i === FX2.awakenWaves[0] ? [0] : i === FX2.awakenWaves[1] ? [1, 2] : [];
@@ -920,7 +926,10 @@ export class Defense implements DefenseMode, CardOwner {
   private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern', x: number, src?: Enemy | null): void {
     const s = this.s;
     // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
-    if (this.barrierLeft > 0 || this.lastScaleLeft > 0) return;
+    if (this.barrierLeft > 0 || this.lastScaleLeft > 0) {
+      if (this.barrierLeft > 0) this.scaleFx?.block(x, this.lineY - 20, this.t);
+      return;
+    }
     // 비늘 방벽(디펜스 패시브): 방어선 피해 −4%/레벨
     dmg *= Math.max(0, 1 - DEF_TUNE.scalePerLv * this.defPassive.scale);
     // 안전장치(변경 6): 한 방 12%(최종 보스 15%) · 최근 1초 합 17%
@@ -999,8 +1008,7 @@ export class Defense implements DefenseMode, CardOwner {
     } else if (c.id === 'barrier') {
       this.barrierLeft = DEF_TUNE.barrierMs;
       s.banner('비늘 장벽! 3초 동안 방어선 보호', '#9be7ff');
-      playSfx(s, 'sfx-shield', { pitch: 1.1 });
-      this.wallGlow(0x9be7ff, DEF_TUNE.barrierMs);
+      this.scaleFx?.wallUp(DEF_TUNE.barrierMs);
     } else if (c.id === 'healcrystal') {
       const add = Math.min(this.lineMax - this.lineHp, this.lineMax * DEF_TUNE.healPct);
       this.lineHp += add;
@@ -1076,18 +1084,8 @@ export class Defense implements DefenseMode, CardOwner {
     this.lastScaleUsed = true;
     this.lastScaleLeft = DEF_TUNE.lastScaleMs;
     s.banner('최후의 비늘! 2초 보호', '#ff8a80');
-    playSfx(s, 'sfx-warn', { pitch: 0.8 });
-    s.cameras.main.shake(260, 0.006);
     for (let k = 0; k < 8; k++) this.depth?.debris(this.view.x + 40 + (k / 7) * (this.view.width - 80), this.lineY - 10);
-    this.wallGlow(0xff8a80, DEF_TUNE.lastScaleMs);
-  }
-
-  /** 방어선 위로 보호막 빛(그림: fx-ult-veil을 띠로 얇게) */
-  private wallGlow(tint: number, ms: number): void {
-    const sc = this.s as Phaser.Scene;
-    if (!sc.textures.exists('fx-ult-veil')) return;
-    const im = sc.add.image(this.view.centerX, this.lineY - 20, 'fx-ult-veil').setDisplaySize(this.view.width, 120).setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setDepth(6.8).setAlpha(0);
-    sc.tweens.add({ targets: im, alpha: 0.75, duration: 150, yoyo: true, hold: Math.max(0, ms - 450), onComplete: () => im.destroy() });
+    this.scaleFx?.lastScale(DEF_TUNE.lastScaleMs);
   }
 
   densest(): { x: number; y: number; n: number } {

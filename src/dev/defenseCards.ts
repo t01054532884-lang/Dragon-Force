@@ -30,8 +30,8 @@ export const DEF_CARDS: CardDef[] = [
   { id: 'firestrike', name: '화염 폭격', short: '찍은 곳 폭발', detail: '찍은 곳 반지름 3m에\n메인 공격력 800% 피해를 줘요.\n탭하면 조준, 3초 지나면 적이 많은 곳에 자동.', weight: 30, aim: true, icon: 'ch2-item-firestrike' },
   { id: 'hourglass', name: '시간의 모래시계', short: '적만 느리게', detail: '5초 동안 적의 이동과\n공격 속도가 절반이 돼요.\n드래곤은 그대로예요.', weight: 20, aim: false, icon: 'ch2-item-hourglass' },
   { id: 'healcrystal', name: '회복의 수정', short: '방어선 회복', detail: '방어선 HP를 최대치의\n10%만큼 채워요.\n한 판에 2장까지 나와요.', weight: 20, aim: false, icon: 'ch2-item-healcrystal' },
-  // 요청서 10절(12/20): 3초 동안 방어선 피해 0. 방어선 30% 이하면 가중치 ×2. 아이콘은 2팀 그림 전까지 글자 칸
-  { id: 'barrier', name: '비늘 장벽', short: '3초 피해 0', detail: '3초 동안 방어선이\n피해를 받지 않아요.', weight: 20, aim: false, icon: 'ch2-item-barrier' },
+  // 요청서 10절(12/20): 3초 동안 방어선 피해 0. 방어선 30% 이하면 가중치 ×2. 아이콘·연출 2팀 d897912
+  { id: 'barrier', name: '비늘 장벽', short: '3초 피해 0', detail: '3초 동안 방어선이\n피해를 받지 않아요.', weight: 20, aim: false, icon: 'ch2-item-scalewall' },
   // [변경 4] 메인 드래곤 필살기(버튼 대신 카드로만). 시험 가중치 10(정식 5). 아이콘은 판마다 메인 드래곤 필살기 그림(sig-<id>)으로 바꿔 낌
   { id: 'ult', name: '필살기', short: '메인 필살기', detail: '메인 드래곤의 필살기가\n한 번 나가요.', weight: 10, aim: false, icon: 'sig-red' },
 ];
