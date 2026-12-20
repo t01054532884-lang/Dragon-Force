@@ -158,6 +158,12 @@ export class GameScene extends Phaser.Scene {
   private eliteNames: Phaser.GameObjects.Text[] = [];
   /** 보스 2마리 체력 막대 틀 그림(ui-boss-bar, 어려움 요청서 6 ⑤) — 그림이 있을 때만 */
   private bossFrames: Phaser.GameObjects.Image[] = [];
+  /** HUD 엘리트 칸 아이콘(그 단계 엘리트 그림 축소, 상태는 tint) — 경쟁작 2 비교표 ① */
+  private eliteIcons: Phaser.GameObjects.Image[] = [];
+  /** 보스가 처음 HUD에 잡힌 시각(체력 막대 0 → 가득 0.6초 차오름, 표시만) — 비교표 ② */
+  private bossBarBorn = new WeakMap<object, number>();
+  /** 레벨업 화면 "내 스킬" 판(카드 선택 위에 겹침) — 비교표 ③ */
+  private ownedLayer: Phaser.GameObjects.GameObject[] = [];
   private items!: Phaser.Physics.Arcade.Group;
   /** 아이템 전용 난수: 적 생성 난수와 분리해 기존 시드의 적 등장이 그대로 재현되게 함 */
   private itemRng!: Phaser.Math.RandomDataGenerator;
@@ -302,6 +308,7 @@ export class GameScene extends Phaser.Scene {
     preloadSfx(this, BATTLE_SFX_FILES); // 전투 효과음(실제 실행 경로에서만 읽음 — 기획 13.2)
     preloadMusic(this, ['bgm-battle', 'bgm-boss']);
     preloadUlt(this, did); // 필살기 영상(받은 드래곤만)·공통 배경
+    if (!this.textures.exists('fx-fault-crack')) this.load.image('fx-fault-crack', 'art/fx/fx-fault-crack.webp'); // 몹 등장 예고 바닥 금(비교표 ④)
     this.defense?.preload(this);
   }
 
@@ -375,6 +382,9 @@ export class GameScene extends Phaser.Scene {
     this.bossTexts = [];
     this.eliteNames = [];
     this.bossFrames = [];
+    this.eliteIcons = [];
+    this.bossBarBorn = new WeakMap();
+    this.ownedLayer = [];
     this.itemRng = new Phaser.Math.RandomDataGenerator([`${this.seed}:items`]);
     this.shieldUntil = 0;
     this.itemLog = { drop: {}, pick: {}, shieldBlocks: 0 };
@@ -944,9 +954,18 @@ export class GameScene extends Phaser.Scene {
 
     // 엘리트 슬롯(마름모 2개): 회색 대기 · 주황 등장 · 녹색 처치 · 붉은색 흡수
     const slotColor = { pending: 0x555555, warning: 0xffb74d, alive: 0xffb74d, killed: 0x3ddc84, absorbed: 0xff1744 };
+    // 비교표 ①: 칸마다 그 단계 엘리트 그림을 작게(상태 색은 tint). 그림이 없을 때만 예전 마름모
     d.eliteSlots.forEach((st, i) => {
       const cx = 600 + i * 40;
       const cy = 80;
+      const kind = d.stage.eliteSpawns[i]?.eliteId;
+      const tex = kind ? ENEMIES[kind]?.texture : undefined;
+      if (tex && this.textures.exists(tex)) {
+        if (!this.eliteIcons[i]) this.eliteIcons[i] = this.add.image(cx, cy, tex).setScrollFactor(0).setDepth(UI_DEPTH + 0.5);
+        const ic = this.eliteIcons[i];
+        ic.setScale(34 / Math.max(ic.width, ic.height)).setTint(st === 'pending' ? 0x555555 : slotColor[st]).setAlpha(st === 'pending' ? 0.75 : 1);
+        return;
+      }
       g.fillStyle(slotColor[st]).fillTriangle(cx, cy - 14, cx + 12, cy, cx - 12, cy).fillTriangle(cx, cy + 14, cx + 12, cy, cx - 12, cy);
     });
 
@@ -967,7 +986,10 @@ export class GameScene extends Phaser.Scene {
         const x0 = framed ? fcx - 384 * fk + (k === 1 ? 768 - 674 : 118) * fk : two ? 20 + k * 350 : 20; // 오른쪽 틀은 좌우 반전 → 빈 자리도 반전
         const by = framed ? 253 - 83.5 * fk + 77 * fk : 240; // 막대 윗변
         const bh = framed ? 52 * fk : 26;
-        const r = b.active ? Phaser.Math.Clamp(b.hp / b.maxHp, 0, 1) : 0;
+        // 비교표 ②: 처음 나올 때 0.6초[임시] 동안 0 → 지금 체력까지 차오름(표시만, 체력 값은 그대로)
+        if (b.active && !this.bossBarBorn.has(b)) this.bossBarBorn.set(b, this.elapsed);
+        const fill = Phaser.Math.Clamp((this.elapsed - (this.bossBarBorn.get(b) ?? -1e9)) / 600, 0, 1);
+        const r = b.active ? Phaser.Math.Clamp(b.hp / b.maxHp, 0, 1) * Phaser.Math.Easing.Quadratic.Out(fill) : 0;
         g.fillStyle(COLOR.outline, 0.9).fillRoundedRect(x0, by, w, bh, framed ? 4 : 8);
         if (r > 0) g.fillStyle(d.enraged || b.patternSpeed > 1.05 ? 0xff1744 : 0xc62828).fillRoundedRect(x0 + 3, by + 3, Math.max(8, (w - 6) * r), bh - 6, framed ? 3 : 6);
         g.fillStyle(0xffffff).fillRect(x0 + 3 + (w - 6) * (b.def.phaseAt ?? 0.6) - 2, by - 2, 4, bh + 4);
@@ -1311,10 +1333,12 @@ export class GameScene extends Phaser.Scene {
     if (boss) this.cameras.main.shake(300, 0.003);
   }
 
-  /** 등장 위치 경고: 바닥에 깜박이는 원 + 화면 밖이면 가장자리 화살표 */
+  /** 등장 위치 경고: 바닥 금 그림이 깜박임(비교표 ④, 색은 tint) + 화면 밖이면 가장자리 화살표. 그림이 없을 때만 예전 원 */
   private warnSpawn(x: number, y: number, ms: number, color: number): void {
-    const c = this.add.circle(x, y, 70, color, 0.2).setStrokeStyle(6, color, 0.9).setDepth(3);
-    this.tweens.add({ targets: c, scale: 1.3, alpha: 0.5, yoyo: true, repeat: -1, duration: 400 });
+    const c = this.textures.exists('fx-fault-crack')
+      ? this.add.image(x, y, 'fx-fault-crack').setDisplaySize(160, 160).setTint(color).setAlpha(0.85).setDepth(3)
+      : this.add.circle(x, y, 70, color, 0.2).setStrokeStyle(6, color, 0.9).setDepth(3);
+    this.tweens.add({ targets: c, scaleX: c.scaleX * 1.2, scaleY: c.scaleY * 1.2, alpha: 0.45, yoyo: true, repeat: -1, duration: 400 });
     this.hazards.push({ left: ms, run: () => c.destroy(), objs: [c] });
     this.edgeArrows.push({ x, y, until: this.elapsed + ms, color });
   }
@@ -2737,7 +2761,28 @@ export class GameScene extends Phaser.Scene {
       card.setAlpha(0).setX(360 + 40);
       this.tweens.add({ targets: card, alpha: 1, x: 360, duration: 160, delay: 60 + i * 60, ease: 'Quad.Out' });
     });
+    // 비교표 ③: 카드 아래 작은 "내 스킬" 버튼(첫 카드 안내 판 1075~ 위, 카드 3장 배치는 그대로) → 보유 스킬 판을 겹쳐 띄움
+    add(kitButton(this, 360, 1036, 200, 56, '내 스킬', () => this.openOwnedSkills(), { kind: 'secondary', size: TYPE.caption }).root.setDepth(UI_DEPTH + 12));
     this.currentChoices = choices;
+  }
+
+  /** 레벨업 화면의 "내 스킬" 판 — 카드 선택은 멈춘 채 위에 겹치고, 닫으면 그대로 카드 선택 */
+  private openOwnedSkills(): void {
+    if (this.mode !== 'choose' || this.ownedLayer.length) return;
+    const oy = offY(this);
+    const add = <T extends Phaser.GameObjects.GameObject & { setScrollFactor: (n: number) => T; setDepth: (n: number) => T }>(o: T): T => {
+      this.ownedLayer.push(o);
+      (o as unknown as { y: number }).y += oy;
+      return o.setScrollFactor(0).setDepth(UI_DEPTH + 40);
+    };
+    const close = () => {
+      this.ownedLayer.forEach((o) => o.destroy());
+      this.ownedLayer = [];
+    };
+    add(this.add.rectangle(360, 640, 720, fullH(this), 0x10131f, 0.75)).setInteractive().on('pointerdown', close);
+    add(plate(this, 360, 640, 668, 860, { r: 28 })).setInteractive(); // 판 안을 눌러도 닫히지 않게
+    this.drawOwnedSkills(add, 270);
+    add(kitButton(this, 360, 1010, 260, 80, '닫기', close, { kind: 'cta', size: TYPE.heading }).root);
   }
 
   private pickChoice(index: number): void {
@@ -2765,6 +2810,8 @@ export class GameScene extends Phaser.Scene {
         this.choiceQueue.splice(1, 0, 'evoBonus'); // 진화 보너스 창을 바로 다음에(한 번)
       }
     }
+    this.ownedLayer.forEach((o) => o.destroy());
+    this.ownedLayer = [];
     this.choiceLayer.forEach((o) => o.destroy());
     this.choiceLayer = [];
     this.currentChoices = [];
@@ -3236,29 +3283,7 @@ export class GameScene extends Phaser.Scene {
     add(kitButton(this, 210, 302, 290, 88, '계속하기', () => this.closePause(), { kind: 'cta', size: TYPE.heading }).root);
     add(kitButton(this, 510, 302, 290, 88, '포기하기', () => this.drawPause(true), { kind: 'danger', size: TYPE.heading }).root);
 
-    // 얻은 스킬: 기본 공격·액티브 먼저, 그다음 패시브. 두 줄 배치, 그림 + 이름 + 레벨
-    add(ktext(this, 360, 392, '이번 판에 얻은 스킬', TYPE.body, COLOR.gold, true, true).setOrigin(0.5));
-    const owned = UPGRADES.filter((u) => u.kind !== 'filler' && (this.upgradeLevels.get(u.id) ?? 0) > 0)
-      .sort((a, b) => (a.kind === 'passive' ? 1 : 0) - (b.kind === 'passive' ? 1 : 0));
-    if (owned.length === 0) add(ktext(this, 360, 470, '아직 얻은 스킬이 없어요', TYPE.caption, COLOR.textSub, true).setOrigin(0.5));
-    owned.forEach((u, i) => {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const cx = col === 0 ? 205 : 515;
-      const cy = 464 + row * 80;
-      const lv = this.upgradeLevels.get(u.id) ?? 0;
-      const kc = KIND_COLOR[u.kind];
-      const g = add(this.add.graphics());
-      g.fillStyle(0x221d36, 1).fillRoundedRect(cx - 148, cy - 36, 296, 72, 16);
-      g.lineStyle(3, kc, 0.9).strokeRoundedRect(cx - 148, cy - 36, 296, 72, 16);
-      const key = upgradeIcon(u, this.dragon.id);
-      if (key && this.textures.exists(key)) add(this.add.image(cx - 110, cy, key).setDisplaySize(58, 58));
-      else add(this.add.text(cx - 110, cy, u.icon, { fontFamily: 'sans-serif', fontSize: '40px' }).setOrigin(0.5));
-      const evo = u.kind === 'active' ? evoOf(u.id) : undefined;
-      const evolved = !!evo && (this.upgradeLevels.get(evo.id) ?? 0) > 0;
-      add(ktext(this, cx - 70, cy - 13, evolved ? evo!.name : u.name, 21, evolved ? COLOR.gold : COLOR.text, true, true).setOrigin(0, 0.5));
-      add(ktext(this, cx - 70, cy + 17, `${KIND_LABEL[u.kind]} · Lv.${lv}${lv >= u.maxLevel ? ' (최대)' : `/${u.maxLevel}`}`, 16, COLOR.textSub, true).setOrigin(0, 0.5));
-    });
+    this.drawOwnedSkills(add, 392);
 
     // 맨 아래: 효과음·배경 음악 따로 켜기/끄기(설정 저장은 진행 저장과 따로)
     const st = loadSettings();
@@ -3284,6 +3309,33 @@ export class GameScene extends Phaser.Scene {
     toggleRow(1120, '화면 흔들림', shake, () => {
       saveSettings({ ...loadSettings(), shake: !shake });
       this.drawPause(false);
+    });
+  }
+
+  /** 이번 판에 얻은 스킬 판(일시정지 화면 가운데 · 레벨업 "내 스킬"이 같이 씀). y0 = 제목 줄 */
+  private drawOwnedSkills(add: <T extends Phaser.GameObjects.GameObject & { setScrollFactor: (n: number) => T; setDepth: (n: number) => T }>(o: T) => T, y0: number): void {
+    // 얻은 스킬: 기본 공격·액티브 먼저, 그다음 패시브. 두 줄 배치, 그림 + 이름 + 레벨
+    add(ktext(this, 360, y0, '이번 판에 얻은 스킬', TYPE.body, COLOR.gold, true, true).setOrigin(0.5));
+    const owned = UPGRADES.filter((u) => u.kind !== 'filler' && (this.upgradeLevels.get(u.id) ?? 0) > 0)
+      .sort((a, b) => (a.kind === 'passive' ? 1 : 0) - (b.kind === 'passive' ? 1 : 0));
+    if (owned.length === 0) add(ktext(this, 360, y0 + 78, '아직 얻은 스킬이 없어요', TYPE.caption, COLOR.textSub, true).setOrigin(0.5));
+    owned.forEach((u, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const cx = col === 0 ? 205 : 515;
+      const cy = y0 + 72 + row * 80;
+      const lv = this.upgradeLevels.get(u.id) ?? 0;
+      const kc = KIND_COLOR[u.kind];
+      const g = add(this.add.graphics());
+      g.fillStyle(0x221d36, 1).fillRoundedRect(cx - 148, cy - 36, 296, 72, 16);
+      g.lineStyle(3, kc, 0.9).strokeRoundedRect(cx - 148, cy - 36, 296, 72, 16);
+      const key = upgradeIcon(u, this.dragon.id);
+      if (key && this.textures.exists(key)) add(this.add.image(cx - 110, cy, key).setDisplaySize(58, 58));
+      else add(this.add.text(cx - 110, cy, u.icon, { fontFamily: 'sans-serif', fontSize: '40px' }).setOrigin(0.5));
+      const evo = u.kind === 'active' ? evoOf(u.id) : undefined;
+      const evolved = !!evo && (this.upgradeLevels.get(evo.id) ?? 0) > 0;
+      add(ktext(this, cx - 70, cy - 13, evolved ? evo!.name : u.name, 21, evolved ? COLOR.gold : COLOR.text, true, true).setOrigin(0, 0.5));
+      add(ktext(this, cx - 70, cy + 17, `${KIND_LABEL[u.kind]} · Lv.${lv}${lv >= u.maxLevel ? ' (최대)' : `/${u.maxLevel}`}`, 16, COLOR.textSub, true).setOrigin(0, 0.5));
     });
   }
 

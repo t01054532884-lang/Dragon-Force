@@ -3124,4 +3124,5 @@ export const EN: Record<string, string> = {
   "승급! ★{0}": "Promoted! ★{0}",
   "필살기 성장 {0}": "Ultimate Growth {0}",
   "필살기 {0}": "Ultimate {0}",
+  "내 스킬": "My Skills", // 레벨업 화면 버튼(개발 2팀 12/21)
 };
