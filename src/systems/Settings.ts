@@ -24,7 +24,7 @@ export interface Settings {
   bigNum?: BigNumState;
 }
 
-/** 저장된 값이 없을 때: 기기 언어가 한국어면 한국어, 번체 중국어(대만·홍콩)면 번체, 그 밖은 영어(토스 앱은 한국 전용이라 한국어) */
+/** 저장된 값이 없을 때: 기기 언어가 한국어면 한국어, 일본어면 일본어, 번체 중국어(대만·홍콩)면 번체, 그 밖은 영어(토스 앱은 한국 전용이라 한국어) */
 function deviceLang(): Lang {
   if (PLATFORM === 'toss') return 'ko';
   const l = typeof navigator !== 'undefined' ? (navigator.languages?.[0] ?? navigator.language ?? 'ko') : 'ko';

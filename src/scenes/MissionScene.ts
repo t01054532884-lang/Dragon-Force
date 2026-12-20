@@ -186,7 +186,10 @@ export class MissionScene extends Phaser.Scene {
       const y = y0 + i * gap;
       this.A(matPlate(this, 360, y, 664, h, 'wood', { gold: done && !claimed, dim: claimed }));
       this.rewardBox(84, y, missionIcon(m), claimed);
-      this.A(text(this, 140, y - 24, `[${PERIOD_LABEL[m.period]}] ${m.text}`, 19, claimed ? COLOR.textDim : COLOR.text, true, true).setOrigin(0, 0.5));
+      const title = text(this, 140, y - 24, `[${PERIOD_LABEL[m.period]}] ${m.text}`, 19, claimed ? COLOR.textDim : COLOR.text, true, true).setOrigin(0, 0.5);
+      // 이름이 길면(일본어·영어, 한국어 "연구소, 드래곤, 룬, 장비 중…"도) 오른쪽 이동 버튼(왼쪽 끝 558)에 닿지 않게 줄인다(2026-12-21)
+      if (title.width > 410) title.setScale(410 / title.width);
+      this.A(title);
       this.A(progressBar(this, 330, y + 18, 380, 18, prog / m.goal, claimed ? 0x4a5577 : done ? COLOR.ok : COLOR.violet, `${prog.toLocaleString()} / ${m.goal.toLocaleString()}`).root);
       const label = claimed ? '✔' : done ? '받기' : '이동';
       const b = this.keep(button(this, 616, y, 116, 64, label, () => (done ? this.claimMission(m) : this.scene.start('lobby')), {
@@ -468,7 +471,9 @@ export class MissionScene extends Phaser.Scene {
     g.lineStyle(2, COLOR.gold, dim ? 0.3 : 0.9).strokeRoundedRect(x - 37, y - 37, 74, 74, 12);
     if (this.textures.exists(r.image)) this.A(this.add.image(x, y - 8, r.image).setDisplaySize(46, 46).setAlpha(dim ? 0.4 : 1));
     else this.A(text(this, x, y - 8, r.emoji, 32).setOrigin(0.5).setAlpha(dim ? 0.4 : 1));
-    this.A(text(this, x, y + 24, r.amount, 16, dim ? COLOR.textDim : COLOR.text, true, true).setOrigin(0.5));
+    const amt = text(this, x, y + 24, r.amount, 16, dim ? COLOR.textDim : COLOR.text, true, true).setOrigin(0.5);
+    if (amt.width > 92) amt.setScale(92 / amt.width); // 보상 칸 폭 안에(일본어 "アクティビティ" 등, 2026-12-21)
+    this.A(amt);
   }
 
   private pop(word: string): void {

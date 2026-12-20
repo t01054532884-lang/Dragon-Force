@@ -12,11 +12,11 @@ afterAll(() => setLang('ko'));
 describe('휴대폰 언어 → 게임 언어', () => {
   it('번체 지역만 zh-TW, 간체·그 밖은 영어, 한국어는 한국어', () => {
     for (const l of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW', 'zh-Hant-HK', 'zh_TW']) expect(langFromLocale(l)).toBe('zh-TW');
-    for (const l of ['zh', 'zh-CN', 'zh-Hans', 'zh-Hans-CN', 'zh-SG', 'en-US', 'ja-JP', 'vi-VN', 'fr', '', undefined]) expect(langFromLocale(l)).toBe('en');
+    for (const l of ['zh', 'zh-CN', 'zh-Hans', 'zh-Hans-CN', 'zh-SG', 'en-US', 'vi-VN', 'fr', '', undefined]) expect(langFromLocale(l)).toBe('en');
     for (const l of ['ko', 'ko-KR']) expect(langFromLocale(l)).toBe('ko');
   });
-  it('설정 버튼은 한국어 → English → 繁體中文 → 한국어', () => {
-    expect([nextLang('ko'), nextLang('en'), nextLang('zh-TW')]).toEqual(['en', 'zh-TW', 'ko']);
+  it('설정 버튼은 한국어 → English → 繁體中文 → 日本語 → 한국어', () => {
+    expect([nextLang('ko'), nextLang('en'), nextLang('zh-TW'), nextLang('ja')]).toEqual(['en', 'zh-TW', 'ja', 'ko']);
     expect(next2).toBe(nextLang);
   });
 });

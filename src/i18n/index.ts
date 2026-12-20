@@ -202,6 +202,12 @@ function translate(s: string): string {
     const core = s.trim();
     if (core !== s && DICT[core] !== undefined) out = lead + DICT[core] + tail;
   }
+  // "[일일] 문장"처럼 앞에 [구분]이 붙은 조합 문장: 구분과 문장을 따로 번역(2026-12-21 일본어 공개 점검 — 미션 제목이 번체·일본어에서 한국어로 남음)
+  if (out === undefined) {
+    const bm = /^\[([^\]\n]+)\] ([^\n]+)$/.exec(s);
+    const two = bm ? `[${translate(bm[1])}] ${translate(bm[2])}` : null;
+    if (two !== null && !KO.test(two)) out = two; // 한국어가 남으면 아래 틀("[골드 구매] {0}" 등)에 맡김
+  }
   // 여러 줄 문장은 틀보다 줄 나누기를 먼저(틀의 자리가 여러 줄을 삼켜 반만 번역되는 것 방지, 2026-11-26)
   if (out === undefined && s.includes('\n')) {
     const whole = viaTemplate(s);
@@ -252,6 +258,14 @@ export function installTextTranslation(P: typeof Phaser): void {
   const cjk = LANG_CJK.has(lang);
   if (proto.__i18n) return;
   proto.__i18n = true;
+  // 한자·가나: 글자를 만든 뒤에 줄바꿈 폭을 정하는 화면(상점 상자 설명 등)도 글자 단위 줄바꿈으로(2026-12-21 일본어 공개 점검 — 장비 상자 설명이 한 줄로 넘쳐 잘림)
+  if (cjk) {
+    const wp = P.GameObjects.Text.prototype as unknown as { setWordWrapWidth: (w: number | null, adv?: boolean) => unknown };
+    const origWrap = wp.setWordWrapWidth;
+    wp.setWordWrapWidth = function (this: unknown, w: number | null, adv?: boolean) {
+      return origWrap.call(this, w, adv ?? (translating() && w != null ? true : undefined));
+    };
+  }
   const orig = proto.setText;
   proto.setText = function (this: unknown, v: string | string[]) {
     if (translating() && v != null) {
