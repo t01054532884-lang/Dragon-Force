@@ -15,7 +15,7 @@ import { matPanel } from '../ui/material';
 import { popPurchase, redrawOnPay, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { FONT, gameNow, devMode } from '../ui/widgets';
-import { tr } from '../i18n';
+import { getLang, tr } from '../i18n';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
 import { playSfx, preloadSfx } from '../systems/Sfx';
 
@@ -441,8 +441,9 @@ export class SkinScene extends Phaser.Scene {
       if (sl.center) m.body(this.add.text(name.x + name.width + 8, y, '대표', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: '#b45309' }).setOrigin(0, 0.5));
       m.body(this.add.text(248, y, o.picked ? '받았어요' : `${o.pct.toFixed(2)}%`, { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: o.picked ? '#8a7560' : '#9a3412' }).setOrigin(1, 0.5));
     });
-    // 스토어 현지 가격이 셋 다 있으면 그 문자열(₩900·NT$30 등), 없으면 지금처럼 '900원'
-    const localPrice = R.keyTiers.every((t) => storePrice(t.productId));
+    // 스토어 현지 가격이 셋 다 있으면 그 문자열(₩900·NT$30 등), 없으면 지금처럼 '900원'.
+    // 해외(한국어가 아닌 언어)는 원화를 보이지 않음: 받기 전 '…', 15초 지나면 '가격 불러오는 중'(priceText, 제작자 2026-12-20)
+    const localPrice = getLang() !== 'ko' || R.keyTiers.every((t) => storePrice(t.productId));
     const k = R.keyTiers.map((t) => priceText(t.productId));
     const n = R.keyTiers.map((t) => priceKrw(t.productId).toLocaleString());
     const notes = [

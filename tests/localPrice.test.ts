@@ -12,7 +12,8 @@ afterEach(() => {
   vi.resetModules();
 });
 
-describe('게임 안 가격 표시', () => {
+// 첫 테스트가 Purchases·i18n·상품표를 처음 불러와 느린 컴퓨터에서 15초를 넘길 때가 있어 넉넉히(2026-12-20)
+describe('게임 안 가격 표시', { timeout: 60_000 }, () => {
   it('iOS: 스토어 가격을 받으면 그 문자열, 못 받은 상품은 원화', async () => {
     const P = await load('ios');
     expect(P.priceText('ruby_550')).toBe(`₩${P.priceKrw('ruby_550').toLocaleString()}`);
@@ -88,6 +89,35 @@ describe('해외: 원화를 보이지 않음(2026-12-20 기획팀)', () => {
     setLang('en');
     expect(P.priceLocked('ruby_550')).toBe(false);
     expect(P.priceText('ruby_550')).toBe(`₩${P.priceKrw('ruby_550').toLocaleString()}`);
+    setLang('ko');
+  });
+});
+
+// 2026-12-20 제작자 결정 "해외에서도 스토어 현지 가격으로": 영어·번체·일본어 사전의 가격 문장은 ₩ 없이 {0}(현지 가격 문자열)을 받는다.
+// 토스 문장(한국에서만 보임)만 예외.
+describe('해외 사전: 가격 문장에 ₩가 남지 않음', { timeout: 60_000 }, () => {
+  it('en · zh-TW · ja 사전 값에 ₩는 토스 문장에만', async () => {
+    const dicts = {
+      en: (await import('../src/i18n/en')).EN,
+      'zh-TW': (await import('../src/i18n/zh-TW')).ZH_TW,
+      ja: (await import('../src/i18n/ja')).JA,
+    } as Record<string, Record<string, string>>;
+    for (const [lang, d] of Object.entries(dicts)) {
+      const left = Object.entries(d).filter(([k, v]) => v.includes('₩') && !k.includes('토스'));
+      expect(left, lang).toEqual([]);
+    }
+  });
+  it('스토어 가격 문자열을 넣은 열쇠·패스 문장은 그 언어 + 현지 가격 그대로', async () => {
+    const { registerDict, setLang, tr } = await import('../src/i18n');
+    registerDict('zh-TW', (await import('../src/i18n/zh-TW')).ZH_TW);
+    registerDict('ja', (await import('../src/i18n/ja')).JA);
+    setLang('zh-TW');
+    expect(tr('열쇠 가격은 이번 주 첫 번째 NT$30, 두 번째 NT$60, 세 번째부터 NT$170')).toBe('本週鑰匙價格：第1把NT$30、第2把NT$60、第3把起NT$170');
+    expect(tr('신규 패스\nNT$330')).toBe('新巨龍通行證\nNT$330');
+    setLang('ja');
+    expect(tr('바하무트 패스\n¥4,900')).toBe('バハムートパス\n¥4,900');
+    setLang('en');
+    expect(tr('열쇠 가격은 이번 주 첫 번째 $0.99, 두 번째 $1.99, 세 번째부터 $4.99')).not.toMatch(/₩|원/);
     setLang('ko');
   });
 });

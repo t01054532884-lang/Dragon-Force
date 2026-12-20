@@ -99,23 +99,23 @@
 | P10 | 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 유료 상품은 결제 서버 확인 뒤 지급돼요 | If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn Paid items are delivered after server verification | 受け取った有料商品を使っていなければ7日以内に購入の撤回を申請できます。使用・開封した商品は撤回が制限されます 有料商品は決済サーバーの確認後に付与されます | 받은 유료 상품을 사용하지 않았다면 7일 이내에 구매 철회를 신청할 수 있습니다. 사용·개봉한 상품은 철회가 제한됩니다 유료 상품은 결제 서버 확인 후 지급됩니다 |
 | P11 | 쓰거나 연 상품은 철회가 제한돼요<br>유료 상품은 결제 서버 확인 뒤 지급돼요 | used or opened items can't be withdrawn<br>Paid items are delivered after server verification | 使用・開封した商品は撤回が制限されます<br>有料商品は決済サーバーの確認後に付与されます | 사용·개봉한 상품은 철회가 제한됩니다<br>유료 상품은 결제 서버 확인 후 지급됩니다 |
 | P12 | 쓰거나 연 상품은 철회가 제한돼요 유료 상품은 결제 서버 확인 뒤 지급돼요 | used or opened items can't be withdrawn Paid items are delivered after server verification | 使用・開封した商品は撤回が制限されます 有料商品は決済サーバーの確認後に付与されます | 사용·개봉한 상품은 철회가 제한됩니다 유료 상품은 결제 서버 확인 후 지급됩니다 |
-| P13 | 결제는 토스 인앱결제로 진행돼요<br>환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br> | Payments use Toss in-app payments<br>Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br> | 決済はToss アプリ内決済で行われます<br>返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br> | 결제는 토스 인앱결제로 이루어집니다<br>환불: iPhone은 Apple 지원(고객센터), Android는 토스 앱의 '환불받기'<br> |
-| P14 | 결제는 토스 인앱결제로 진행돼요 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br> | Payments use Toss in-app payments Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br> | 決済はToss アプリ内決済で行われます 返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br> | 결제는 토스 인앱결제로 이루어집니다 환불: iPhone은 Apple 지원(고객센터), Android는 토스 앱의 '환불받기'<br> |
+| P13 | 결제는 토스 인앱결제로 진행돼요<br>환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br> | Payments use Toss in-app payments<br>Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br> | 決済はTossアプリ内決済で行われます<br>返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br> | 결제는 토스 앱 내 결제로 진행돼요<br>환불: iPhone은 Apple 지원, Android는 토스 앱의 '환불받기'<br> |
+| P14 | 결제는 토스 인앱결제로 진행돼요 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br> | Payments use Toss in-app payments Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br> | 決済はTossアプリ内決済で行われます 返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br> | 결제는 토스 앱 내 결제로 진행돼요 환불: iPhone은 Apple 지원, Android는 토스 앱의 '환불받기'<br> |
 | P15 | 미성년자는 보호자 동의 후 구매해 주세요<br>받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Minors need guardian consent before purchasing<br>If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 未成年の方は保護者の同意を得てから購入してください<br>受け取った有料商品を使っていなければ7日以内に<br>購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 미성년자는 보호자 동의를 받은 뒤 구매해 주세요<br>받은 유료 상품을 사용하지 않았다면 7일 이내에<br>구매 철회를 신청할 수 있습니다. 사용·개봉한 상품은 철회가 제한됩니다 |
 | P16 | 미성년자는 보호자 동의 후 구매해 주세요 받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Minors need guardian consent before purchasing If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 未成年の方は保護者の同意を得てから購入してください 受け取った有料商品を使っていなければ7日以内に<br>購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 미성년자는 보호자 동의를 받은 뒤 구매해 주세요 받은 유료 상품을 사용하지 않았다면 7일 이내에<br>구매 철회를 신청할 수 있습니다. 사용·개봉한 상품은 철회가 제한됩니다 |
-| P17 | 결제는 토스 인앱결제로 진행돼요<br>환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br>미성년자는 보호자 동의 후 구매해 주세요<br>받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments<br>Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br>Minors need guardian consent before purchasing<br>If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はToss アプリ内決済で行われます<br>返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br>未成年の方は保護者の同意を得てから購入してください<br>受け取った有料商品を使っていなければ7日以内に<br>購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 결제는 토스 인앱결제로 이루어집니다<br>환불: iPhone은 Apple 지원(고객센터), Android는 토스 앱의 '환불받기'<br>미성년자는 보호자 동의를 받은 뒤 구매해 주세요<br>받은 유료 상품을 사용하지 않았다면 7일 이내에<br>구매 철회를 신청할 수 있습니다. 사용·개봉한 상품은 철회가 제한됩니다 |
-| P18 | 결제는 토스 인앱결제로 진행돼요 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br>미성년자는 보호자 동의 후 구매해 주세요 받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br>Minors need guardian consent before purchasing If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はToss アプリ内決済で行われます 返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br>未成年の方は保護者の同意を得てから購入してください 受け取った有料商品を使っていなければ7日以内に<br>購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 결제는 토스 인앱결제로 이루어집니다 환불: iPhone은 Apple 지원(고객센터), Android는 토스 앱의 '환불받기'<br>미성년자는 보호자 동의를 받은 뒤 구매해 주세요 받은 유료 상품을 사용하지 않았다면 7일 이내에<br>구매 철회를 신청할 수 있습니다. 사용·개봉한 상품은 철회가 제한됩니다 |
-| P19 | 결제는 토스 인앱결제로 진행돼요<br>환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요<br>받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments<br>Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing<br>If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はToss アプリ内決済で行われます<br>返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」 未成年の方は保護者の同意を得てから購入してください<br>受け取った有料商品を使っていなければ7日以内に購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 결제는 토스 인앱결제로 이루어집니다<br>환불: iPhone은 Apple 지원(고객센터), Android는 토스 앱의 '환불받기' 미성년자는 보호자 동의를 받은 뒤 구매해 주세요<br>받은 유료 상품을 사용하지 않았다면 7일 이내에 구매 철회를 신청할 수 있습니다. 사용·개봉한 상품은 철회가 제한됩니다 |
-| P20 | 결제는 토스 인앱결제로 진행돼요 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はToss アプリ内決済で行われます 返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」 未成年の方は保護者の同意を得てから購入してください 受け取った有料商品を使っていなければ7日以内に購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 결제는 토스 인앱결제로 이루어집니다 환불: iPhone은 Apple 지원(고객센터), Android는 토스 앱의 '환불받기' 미성년자는 보호자 동의를 받은 뒤 구매해 주세요 받은 유료 상품을 사용하지 않았다면 7일 이내에 구매 철회를 신청할 수 있습니다. 사용·개봉한 상품은 철회가 제한됩니다 |
-| P21 | 열쇠 가격은 이번 주 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원 | Key price this week: 1st ₩{0}, 2nd ₩{1}, 3rd and later ₩{2} | 今週の鍵の価格：1個目 ₩{0}、2個目 ₩{1}、3個目以降 ₩{2} | 이번 주 열쇠 가격: 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원 |
-| P22 | 새 판이 오면 다시 첫 번째 가격부터예요 | A new board resets the price | 新ラウンドになると、また1個目の価格に戻ります | 새 라운드가 되면 다시 첫 번째 가격으로 돌아갑니다 |
+| P17 | 결제는 토스 인앱결제로 진행돼요<br>환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br>미성년자는 보호자 동의 후 구매해 주세요<br>받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments<br>Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br>Minors need guardian consent before purchasing<br>If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はTossアプリ内決済で行われます<br>返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br>未成年の方は保護者の同意を得てから購入してください<br>受け取った有料商品を使っていなければ7日以内に<br>購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 결제는 토스 앱 내 결제로 진행돼요<br>환불: iPhone은 Apple 지원, Android는 토스 앱의 '환불받기'<br>미성년자는 보호자의 동의를 받은 후 구매해 주세요<br>받은 유료 상품을 사용하지 않았다면 7일 이내에<br>구매 철회를 신청할 수 있어요. 사용·개봉한 상품은 철회가 제한돼요 |
+| P18 | 결제는 토스 인앱결제로 진행돼요 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br>미성년자는 보호자 동의 후 구매해 주세요 받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br>Minors need guardian consent before purchasing If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はTossアプリ内決済で行われます 返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br>未成年の方は保護者の同意を得てから購入してください 受け取った有料商品を使っていなければ7日以内に<br>購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 결제는 토스 앱 내 결제로 진행돼요 환불: iPhone은 Apple 지원, Android는 토스 앱의 '환불받기'<br>미성년자는 보호자의 동의를 받은 후 구매해 주세요 받은 유료 상품을 사용하지 않았다면 7일 이내에<br>구매 철회를 신청할 수 있어요. 사용·개봉한 상품은 철회가 제한돼요 |
+| P19 | 결제는 토스 인앱결제로 진행돼요<br>환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요<br>받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments<br>Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing<br>If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はTossアプリ内決済で行われます<br>返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」 未成年の方は保護者の同意を得てから購入してください<br>受け取った有料商品を使っていなければ7日以内に購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 결제는 토스 앱 내 결제로 진행돼요<br>환불: iPhone은 Apple 지원, Android는 토스 앱의 '환불받기' 미성년자는 보호자의 동의를 받은 후 구매해 주세요<br>받은 유료 상품을 사용하지 않았다면 7일 이내에 구매 철회를 신청할 수 있어요. 사용·개봉한 상품은 철회가 제한돼요 |
+| P20 | 결제는 토스 인앱결제로 진행돼요 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はTossアプリ内決済で行われます 返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」 未成年の方は保護者の同意を得てから購入してください 受け取った有料商品を使っていなければ7日以内に購入の撤回を申請できます。使用・開封した商品は撤回が制限されます | 결제는 토스 앱 내 결제로 진행돼요 환불: iPhone은 Apple 지원, Android는 토스 앱의 '환불받기' 미성년자는 보호자의 동의를 받은 후 구매해 주세요 받은 유료 상품을 사용하지 않았다면 7일 이내에 구매 철회를 신청할 수 있어요. 사용·개봉한 상품은 철회가 제한돼요 |
+| P21 | 열쇠 가격은 이번 주 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원 | Key price this week: 1st {0}, 2nd {1}, 3rd and later {2} | 今週の鍵の価格：1個目 {0}、2個目 {1}、3個目以降 {2} | 이번 주 열쇠 가격: 첫 번째 {0}, 두 번째 {1}, 세 번째부터 {2} |
+| P22 | 새 판이 오면 다시 첫 번째 가격부터예요 | A new board resets the price | 新ラウンドになると、また1個目の価格から始まります | 새 회차가 되면 다시 첫 번째 가격부터 시작해요 |
 | P23 | 행동력 구매 | Buy Energy | スタミナ購入 | 행동력(스태미나) 구매 |
 | P24 | 개인정보처리방침 | Privacy Policy | プライバシーポリシー | 개인정보처리방침 |
 | P25 | 이용약관 | Terms of Service | 利用規約 | 이용약관 |
 | P26 | Apple 연결은 App Store 앱에서 할 수 있어요 | Apple linking is available in the App Store app | Apple連携はApp Store版アプリで行えます | Apple 연동은 App Store판 앱에서 할 수 있습니다 |
 | P27 | [골드 구매] {0} | [Gold Purchase] {0} | [ゴールド購入] {0} | [골드 구매] {0} |
-| P28 | {0}원 | ₩{0} | ₩{0} | {0}원 |
-| P29 | · 열쇠 1개({0}원)로 1회. 뽑힌 칸은 다시 나오지 않고, 남은 칸의 가중치로 확률을 다시 나눕니다. | · 1 Key (₩{0}) per spin. Drawn slots won't appear again; odds are recalculated from the remaining slots' weights. | ・ 鍵1個（₩{0}）で1回。当たったマスは二度と出ず、残りのマスの重みで確率を分け直します。 | · 열쇠 1개({0}원)로 1회. 당첨된 칸은 다시 나오지 않고, 남은 칸의 가중치로 확률을 다시 나눕니다. |
+| P28 | {0}원 | {0} | {0} | {0} |
+| P29 | · 열쇠 1개({0}원)로 1회. 뽑힌 칸은 다시 나오지 않고, 남은 칸의 가중치로 확률을 다시 나눕니다. | · 1 Key ({0}) per spin. Drawn slots won't appear again; odds are recalculated from the remaining slots' weights. | ・ 鍵1個（{0}）で1回。当たったマスは二度と出ず、残りのマスの重みで確率を分け直します。 | · 열쇠 1개({0})로 1회. 당첨된 칸은 다시 나오지 않고, 남은 칸의 가중치로 확률을 다시 나눕니다. |
 | P30 | 결제 사용자 전환 실패 | Payment user switch failed | 決済ユーザーの切り替えに失敗 | 결제 사용자 전환 실패 |
 | P31 | 결제 승인을 기다리는 중이에요. 승인되면 자동으로 지급돼요 | Payment pending approval. It will be delivered automatically once approved | 決済の承認待ちです。承認されると自動で付与されます | 결제 승인 대기 중입니다. 승인되면 자동으로 지급됩니다 |
 | P32 | 결제 실패 | Payment Failed | 決済失敗 | 결제 실패 |
@@ -145,17 +145,17 @@
 | P56 | 루비 구매는 App Store 앱에서 할 수 있어요 | Buy Rubies in the App Store app | ルビーの購入はApp Storeアプリで行えます | 루비 구매는 App Store 앱에서 할 수 있습니다 |
 | P57 | 루비는 게임 보상과 App Store 구매로 얻을 수 있어요. | Get Rubies from game rewards and App Store purchases. | ルビーはゲーム報酬とApp Storeでの購入で入手できます。 | 루비는 게임 보상과 App Store 구매로 얻을 수 있습니다. |
 | P58 | 미성년자는 보호자 동의 후 구매해 주세요 | Minors need guardian consent before purchasing | 未成年の方は保護者の同意を得てから購入してください | 미성년자는 보호자 동의를 받은 뒤 구매해 주세요 |
-| P59 | 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, | If you haven't used a paid item, you can request a withdrawal within 7 days; | 受け取った有料商品を未使用の場合、7日以内に申込みの撤回を請求でき、 | 받은 유료 상품이 미사용인 경우 7일 이내에 청약 철회를 청구할 수 있으며, |
-| P60 | 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고,<br>쓰거나 연 상품은 철회가 제한돼요 · 유료 상품은 결제 서버 확인 뒤 지급돼요 | If you haven't used a paid item, you can request a withdrawal within 7 days;<br>used or opened items can't be withdrawn · Paid items are delivered after server verification | 受け取った有料商品を未使用の場合、7日以内に申込みの撤回を請求でき、<br>使用・開封した商品は撤回が制限されます・有料商品は決済サーバーの確認後に付与されます | 받은 유료 상품이 미사용인 경우 7일 이내에 청약 철회를 청구할 수 있으며,<br>사용·개봉한 상품은 철회가 제한됩니다 · 유료 상품은 결제 서버 확인 후 지급됩니다 |
-| P61 | 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 · 유료 상품은 결제 서버 확인 뒤 지급돼요 | If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn · Paid items are delivered after server verification | 受け取った有料商品を未使用の場合、7日以内に申込みの撤回を請求でき、使用・開封した商品は撤回が制限されます・有料商品は決済サーバーの確認後に付与されます | 받은 유료 상품이 미사용인 경우 7일 이내에 청약 철회를 청구할 수 있으며,사용·개봉한 상품은 철회가 제한됩니다 · 유료 상품은 결제 서버 확인 후 지급됩니다 |
+| P59 | 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, | If you haven't used a paid item, you can request a withdrawal within 7 days; | 受け取った有料商品を未使用の場合、7日以内に購入の撤回を申請でき、 | 받은 유료 상품을 사용하지 않은 경우 7일 이내에 구매 철회를 신청할 수 있고, |
+| P60 | 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고,<br>쓰거나 연 상품은 철회가 제한돼요 · 유료 상품은 결제 서버 확인 뒤 지급돼요 | If you haven't used a paid item, you can request a withdrawal within 7 days;<br>used or opened items can't be withdrawn · Paid items are delivered after server verification | 受け取った有料商品を未使用の場合、7日以内に購入の撤回を申請でき、<br>使用・開封した商品は撤回が制限されます・有料商品は決済サーバーの確認後に付与されます | 받은 유료 상품을 사용하지 않은 경우 7일 이내에 구매 철회를 신청할 수 있고,<br>사용·개봉한 상품은 철회가 제한돼요·유료 상품은 결제 서버 확인 후 지급돼요 |
+| P61 | 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 · 유료 상품은 결제 서버 확인 뒤 지급돼요 | If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn · Paid items are delivered after server verification | 受け取った有料商品を未使用の場合、7日以内に購入の撤回を申請でき、使用・開封した商品は撤回が制限されます・有料商品は決済サーバーの確認後に付与されます | 받은 유료 상품을 사용하지 않은 경우 7일 이내에 구매 철회를 신청할 수 있고, 사용·개봉한 상품은 철회가 제한돼요·유료 상품은 결제 서버 확인 후 지급돼요 |
 | P62 | 복원 완료 | Restored | 復元完了 | 복원 완료 |
 | P63 | 복원 완료 · {0} | Restored · {0} | 復元完了・{0} | 복원 완료 · {0} |
 | P64 | 복원하지 못했어요. 잠시 뒤 다시 시도해 주세요 | Couldn't restore. Please try again shortly | 復元できませんでした。しばらくしてから再度お試しください | 복원하지 못했습니다. 잠시 후 다시 시도해 주세요 |
 | P65 | 복원할 결제가 없어요 | No purchases to restore | 復元できる購入がありません | 복원할 수 있는 구매가 없습니다 |
 | P66 | 상품 | Product | 商品 | 상품 |
 | P67 | 상품 정보 불러오기 실패 | Couldn't load product info | 商品情報の読み込みに失敗 | 상품 정보 불러오기 실패 |
-| P68 | 스킨 룰렛 열쇠 첫 구매 | Skin Roulette Key (1st this week) | スキンルーレットの鍵（初回購入） | 스킨 룰렛 열쇠(첫 구매) |
-| P69 | · 열쇠 가격은 이번 주 판에서 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원. 새 판이 오면 다시 첫 번째 가격부터. | · Key price on this week's board: 1st ₩{0}, 2nd ₩{1}, then ₩{2} each. Resets to the 1st price when the board changes. | ・鍵の価格は今週のボードで1回目₩{0}、2回目₩{1}、3回目以降₩{2}。新ラウンドになると1回目の価格に戻ります。 | · 열쇠 가격은 이번 주 보드에서 1회차 {0}원, 2회차 {1}원, 3회차부터 {2}원. 새 라운드가 되면 1회차 가격으로 돌아갑니다. |
+| P68 | 스킨 룰렛 열쇠 첫 구매 | Skin Roulette Key (1st this week) | スキンルーレットの鍵（1個目） | 스킨 룰렛 열쇠(첫 번째) |
+| P69 | · 열쇠 가격은 이번 주 판에서 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원. 새 판이 오면 다시 첫 번째 가격부터. | · Key price on this week's board: 1st {0}, 2nd {1}, then {2} each. Resets to the 1st price when the board changes. | ・鍵の価格は今週のラウンドで1個目{0}、2個目{1}、3個目以降{2}。新ラウンドになると、また1個目の価格から始まります。 | ·열쇠 가격은 이번 주 회차에서 첫 번째 {0}, 두 번째 {1}, 세 번째부터 {2}예요. 새 회차가 되면 다시 첫 번째 가격부터 시작해요. |
 | P70 | 열쇠 가격이 바뀌었어요. 다시 눌러 주세요 | The Key price changed. Please tap again | 鍵の価格が変更されました。もう一度タップしてください | 열쇠 가격이 변경되었습니다. 다시 한 번 눌러 주세요 |
 | P71 | 이 가격의 열쇠는 준비 중이에요 | This Key price isn't available yet | この価格の鍵は準備中です | 이 가격의 열쇠는 준비 중입니다 |
 | P72 | 스토어 복원 실패(서버 장부는 계속 확인) | Store restore failed (server records still checked) | ストアの復元に失敗（サーバー記録は引き続き確認） | 스토어 복원 실패(서버 기록은 계속 확인) |
@@ -174,19 +174,19 @@
 | P85 | 결제·환불은 Google Play 정책을 따라요 | Payments and refunds follow Google Play policy | お支払い・返金はGoogle Playのポリシーに従います | 결제·환불은 Google Play 정책을 따릅니다 |
 | P86 | {0} 선택 완료 (구매 전에는 바꿀 수 있어요) | {0} chosen (you can change it before buying) | {0}を選択しました（購入前は変更できます） | {0}을(를) 선택했습니다(구매 전에는 변경할 수 있습니다) |
 | P87 | 신규 패스를 구매하면 받을 수 있어요 | Buy the New Pass to claim this | 新パスを購入すると受け取れます | 신규 패스를 구매하면 받을 수 있습니다 |
-| P88 | 신규 패스<br>{0}원 | New Pass<br>₩{0} | 新パス<br>₩{0} | 신규 패스<br>{0}원 |
-| P89 | 바하무트 패스<br>{0}원 | Bahamut Pass<br>₩{0} | バハムートパス<br>₩{0} | 바하무트 패스<br>{0}원 |
+| P88 | 신규 패스<br>{0}원 | New Pass<br>{0} | 新パス<br>{0} | 신규 패스<br>{0} |
+| P89 | 바하무트 패스<br>{0}원 | Bahamut Pass<br>{0} | バハムートパス<br>{0} | 바하무트 패스<br>{0} |
 | P90 | 구매 내역 | Purchase History | 購入履歴 | 구매 내역 |
-| P91 | 루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요. | Rubies can be earned in-game or purchased with Toss in-app payments. | ルビーはゲーム内報酬とToss アプリ内決済で入手できます。 | 루비는 게임 내 보상과 토스 인앱결제로 얻을 수 있습니다. |
+| P91 | 루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요. | Rubies can be earned in-game or purchased with Toss in-app payments. | ルビーはゲーム内報酬とTossアプリ内決済で入手できます。 | 루비는 게임 내 보상과 토스 앱 내 결제로 얻을 수 있어요. |
 | P92 | 구매 내역이 없어요 | No purchases yet | 購入履歴はありません | 구매 내역이 없습니다 |
 | P93 | 구매 내역을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요 | Couldn't load purchase history. Please try again later | 購入履歴を読み込めませんでした。しばらくしてからもう一度お試しください | 구매 내역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요 |
 | P94 | 환불됨 | Refunded | 返金済み | 환불 완료 |
 | P95 | 지금은 결제할 수 없어요. 잠시 뒤 다시 시도해 주세요 | Payments aren't available right now. Please try again later | 現在決済できません。しばらくしてからもう一度お試しください | 지금은 결제할 수 없습니다. 잠시 후 다시 시도해 주세요 |
-| P96 | 결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br> | Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br> | 決済はTossアプリ内決済で行われます・返金：iPhoneはApple サポート、AndroidはTossアプリの「返金を受ける」<br> | 결제는 토스 인앱결제로 이루어집니다 · 환불: iPhone은 Apple 지원(고객센터), Android는 토스 앱의 '환불받기'<br> |
-| P97 | 미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Minors need guardian consent before purchasing · If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 未成年の方は保護者の同意を得てから購入してください・受け取った有料商品を使用していない場合、7日以内に<br>申込みの撤回を請求できます。使用または開封した商品は撤回が制限されます | 미성년자는 보호자 동의를 받은 뒤 구매해 주세요 · 받은 유료 상품을 사용하지 않은 경우 7일 이내에<br>청약 철회를 청구할 수 있습니다. 사용하거나 개봉한 상품은 철회가 제한됩니다 |
-| P98 | 결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br>미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br>Minors need guardian consent before purchasing · If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はTossアプリ内決済で行われます・返金：iPhoneはApple サポート、AndroidはTossアプリの「返金を受ける」<br>未成年の方は保護者の同意を得てから購入してください・受け取った有料商品を使用していない場合、7日以内に<br>申込みの撤回を請求できます。使用または開封した商品は撤回が制限されます | 결제는 토스 인앱결제로 이루어집니다 · 환불: iPhone은 Apple 지원(고객센터), Android는 토스 앱의 '환불받기'<br>미성년자는 보호자 동의를 받은 뒤 구매해 주세요 · 받은 유료 상품을 사용하지 않은 경우 7일 이내에<br>청약 철회를 청구할 수 있습니다. 사용하거나 개봉한 상품은 철회가 제한됩니다 |
-| P99 | 결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing · If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はTossアプリ内決済で行われます・返金：iPhoneはApple サポート、AndroidはTossアプリの「返金を受ける」 未成年の方は保護者の同意を得てから購入してください・受け取った有料商品を使用していない場合、7日以内に申込みの撤回を請求できます。使用または開封した商品は撤回が制限されます | 결제는 토스 인앱결제로 이루어집니다 · 환불: iPhone은 Apple 지원(고객센터), Android는 토스 앱의 '환불받기' 미성년자는 보호자 동의를 받은 뒤 구매해 주세요 · 받은 유료 상품을 사용하지 않은 경우 7일 이내에 청약 철회를 청구할 수 있습니다. 사용하거나 개봉한 상품은 철회가 제한됩니다 |
-| P100 | {0}! 토스 포인트 {1}원을 받았어요 | {0}! You received {1} Toss points | {0}！Tossポイント₩{1}を受け取りました | {0}! 토스 포인트 {1}원을 받았습니다 |
+| P96 | 결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br> | Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br> | 決済はTossアプリ内決済で行われます・返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br> | 결제는 토스 앱 내 결제로 진행돼요·환불: iPhone은 Apple 지원, Android는 토스 앱의 '환불받기'<br> |
+| P97 | 미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Minors need guardian consent before purchasing · If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 未成年の方は保護者の同意を得てから購入してください・受け取った有料商品を使用していない場合、7日以内に<br>購入の撤回を申請できます。使用または開封した商品は撤回が制限されます | 미성년자는 보호자의 동의를 받은 후 구매해 주세요·받은 유료 상품을 사용하지 않은 경우 7일 이내에<br>구매 철회를 신청할 수 있어요. 사용 또는 개봉한 상품은 철회가 제한돼요 |
+| P98 | 결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br>미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br>Minors need guardian consent before purchasing · If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はTossアプリ内決済で行われます・返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」<br>未成年の方は保護者の同意を得てから購入してください・受け取った有料商品を使用していない場合、7日以内に<br>購入の撤回を申請できます。使用または開封した商品は撤回が制限されます | 결제는 토스 앱 내 결제로 진행돼요·환불: iPhone은 Apple 지원, Android는 토스 앱의 '환불받기'<br>미성년자는 보호자의 동의를 받은 후 구매해 주세요·받은 유료 상품을 사용하지 않은 경우 7일 이내에<br>구매 철회를 신청할 수 있어요. 사용 또는 개봉한 상품은 철회가 제한돼요 |
+| P99 | 결제는 토스 인앱결제로 진행돼요 · 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요 · 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments · Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing · If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn | 決済はTossアプリ内決済で行われます・返金：iPhoneはAppleサポート、AndroidはTossアプリの「返金を受ける」 未成年の方は保護者の同意を得てから購入してください・受け取った有料商品を使用していない場合、7日以内に購入の撤回を申請できます。使用または開封した商品は撤回が制限されます | 결제는 토스 앱 내 결제로 진행돼요·환불: iPhone은 Apple 지원, Android는 토스 앱의 '환불받기' 미성년자는 보호자의 동의를 받은 후 구매해 주세요·받은 유료 상품을 사용하지 않은 경우 7일 이내에 구매 철회를 신청할 수 있어요. 사용 또는 개봉한 상품은 철회가 제한돼요 |
+| P100 | {0}! 토스 포인트 {1}원을 받았어요 | {0}! You received {1} Toss points | {0}！Tossポイントを{1}ポイント受け取りました | {0}! 토스 포인트 {1}포인트를 받았어요 |
 | P101 | 결제를 준비하고 있어요. 잠시 뒤 다시 눌러 주세요 | Getting payments ready. Please tap again in a moment | 決済を準備しています。少ししてからもう一度タップしてください | 결제를 준비하고 있습니다. 잠시 후 다시 눌러 주세요 |
 | P102 | 지금은 결제할 수 없어요 | Payments aren't available right now | 現在決済できません | 지금은 결제할 수 없습니다 |
 | P103 | 열쇠 가격은 이번 주 첫 번째 {0}, 두 번째 {1}, 세 번째부터 {2} | Key price this week: 1st {0}, 2nd {1}, 3rd and later {2} | 今週の鍵の価格：1個目 {0}、2個目 {1}、3個目以降 {2} | 이번 주 열쇠 가격: 첫 번째 {0}, 두 번째 {1}, 세 번째부터 {2} |
@@ -205,6 +205,16 @@
 | P116 | 광고 생략권 적용 | Ad Skip active | 広告スキップ券適用 | 광고 건너뛰기권 적용 |
 | P117 | 이 구매는 여러 계정으로 옮겨져 더 복원할 수 없어요. 고객센터로 문의해 주세요 | This purchase has moved between too many accounts to restore again. Please contact support | この購入は複数のアカウント間で移動されたため、これ以上復元できません。サポートまでお問い合わせください | 이 구매는 여러 계정 사이에서 옮겨졌기 때문에 더 이상 복원할 수 없습니다. 고객센터(지원)로 문의해 주세요 |
 | P118 | 광고 없이 체력을 가득 채워<br>이 자리에서 다시 싸울 수 있어요 | Get back up with full HP<br>right here, no ad needed | 広告なしでHPを全回復し<br>この場で再び戦えます | 광고 없이 HP를 모두 회복하고<br>이 자리에서 다시 싸울 수 있습니다 |
+
+**자체 역번역에서 이미 찾은 확인할 점** (AI에 붙여 넣을 때는 빼도 돼요):
+- P21: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P28: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P29: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P68: 이번 주 1번째 열쇠라는 뜻으로 1個目(관리자팀 결정, 初回購入은 평생 첫 구매로 읽힘)
+- P69: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P88: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P89: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P100: 토스 포인트는 ₩ 없이 ポイント로(관리자팀 결정)
 
 ## 나머지 문장 — 파트 1~16 (화면별)
 각 파트는 12,000자 안팎이에요. 파트 하나씩 붙여 넣어 주세요.
@@ -280,7 +290,7 @@
 | 44 | 연결 {0}, 간격 {1} | Link {0}, Interval {1} | 連結{0}、間隔{1} |
 | 45 | 연결 {0} | Link {0} | 連結{0} |
 | 46 | 토스 | Toss | Toss |
-| 47 | 단계 | Tier | ステージ |
+| 47 | 단계 | Tier | 段階 |
 | 48 | 계속 | Continue | 続ける |
 | 49 | 결과 | Result | 結果 |
 | 50 | 토스로 로그인 | Toss login | Tossでログイン |
@@ -439,7 +449,7 @@
 | 198 | 영웅 | Epic | エピック |
 | 199 | 오늘 | Today | 今日 |
 | 200 | 오늘 보상: {0} | Today's Reward: {0} | 本日の報酬：{0} |
-| 201 | 우편함 | Mailbox | 郵便箱 |
+| 201 | 우편함 | Mailbox | プレゼントボックス |
 | 202 | 운영자 | Admin | 運営 |
 | 203 | 이 Apple ID에는 이미 저장된 기록이 있어요. | This Apple ID already has saved progress. | このApple IDにはすでに保存データがあります。 |
 | 204 | 이 Apple ID에는 이미 저장된 기록이 있어요.<br>그 계정으로 바꿔 이어서 할까요? | This Apple ID already has saved progress.<br>Switch to that account and continue? | このApple IDにはすでに保存データがあります。<br>そのアカウントに切り替えて続けますか？ |
@@ -568,7 +578,7 @@
 | 320 | 확인하는 중… | Checking… | 確認中… |
 | 321 |  · 천공 균열 {0}/{1} |  · Sky Rift {0}/{1} |  ・ 天空の亀裂 {0}/{1} |
 | 322 | {0} · 천공 균열 지대 {1}/{2} | {0} · Sky Rift {1}/{2} | {0}・天空の亀裂地帯 {1}/{2} |
-| 323 | 쉬움 20단계 클리어 시 열려요 | Unlocks after clearing Easy Stage 20 | イージー ステージ20クリアで開放 |
+| 323 | 쉬움 20단계 클리어 시 열려요 | Unlocks after clearing Easy Stage 20 | イージー ステージ20クリアで解放 |
 | 324 | 룬 찾기 | Rune Hunt | ルーン探し |
 | 325 | 던전 | Dungeons | ダンジョン |
 | 326 | 지난 던전 판의 보상을 받았어요 | You received the rewards from your last dungeon run | 前回のダンジョンの報酬を受け取りました |
@@ -576,8 +586,8 @@
 | 328 | 입장 | Enter | 入場 |
 | 329 | {0}단계 · {1}/{2}번째 · {3}점 | Tier {0} · Strike {1}/{2} · {3} pts | 段階{0}・{1}/{2}回目・{3}点 |
 | 330 | 남은 {0}회 | {0} left | 残り{0}回 |
-| 331 | {0}이 열렸어요! | {0} is now open! | {0}が開放されました！ |
-| 332 | 던전 {0}곳이 열렸어요! | {0} dungeons are now open! | ダンジョン{0}か所が開放されました！ |
+| 331 | {0}이 열렸어요! | {0} is now open! | {0}が解放されました！ |
+| 332 | 던전 {0}곳이 열렸어요! | {0} dungeons are now open! | ダンジョン{0}か所が解放されました！ |
 | 333 | 처음 한 번은 행동력 없이 연습할 수 있어요 | Your first run is a free practice (no Energy) | 最初の1回はスタミナなしで練習できます |
 | 334 | 바로 가기 | Go now | 今すぐ行く |
 | 335 | 포기 | Give Up | リタイア |
@@ -596,7 +606,7 @@
 | 348 | 화면을 누르면 보상을 받아요 | Tap the screen to get your rewards | 画面をタップして報酬を受け取りましょう |
 | 349 | {0} {1}/{2} · 행동력 {3} | {0} {1}/{2} · Energy {3} | {0} {1}/{2}・スタミナ {3} |
 | 350 | 행동력 {0} | Energy {0} | スタミナ {0} |
-| 351 | {0} {1}% 가치 | {0} {1}% Value | {0} {1}%の価値 |
+| 351 | {0} {1}% 가치 | {0} {1}% Value | {0} {1}%お得 |
 | 352 | {0}일 {1}시간 | {0}d {1}h | {0}日{1}時間 |
 | 353 | {0}시간 | {0}h | {0}時間 |
 
@@ -646,7 +656,7 @@
 | 393 | 가시 꽃 | Thorn Bloom | トゲの花 |
 | 394 | 가시 정원 | Thorn Garden | トゲの庭園 |
 | 395 | 각도 | Angle | 角度 |
-| 396 | 갈래 |  forks | 方向 |
+| 396 | 갈래 |  forks | 本 |
 | 397 | 강철 | Steel | 鋼鉄 |
 | 398 | 강철 원반 | Steel Disc | 鋼鉄の円盤 |
 | 399 | 강화! | Upgraded! | 強化！ |
@@ -712,7 +722,7 @@
 | 452 | 독 폭발 | Poison Burst | 毒爆発 |
 | 453 | 독구름 | Poison Cloud | 毒雲 |
 | 454 | 독의 폭우 | Toxic Downpour | 毒の豪雨 |
-| 455 | 둔화 | Slow | 鈍足 |
+| 455 | 둔화 | Slow | スロー |
 | 456 | 드래곤 메테오 | Dragon Meteor | ドラゴンメテオ |
 | 457 | 드래곤 보기 | View Dragon | ドラゴンを見る |
 | 458 | 드래곤 오브 | Dragon Orb | ドラゴンオーブ |
@@ -766,8 +776,8 @@
 | 506 | 보유 스킬 중 하나를 골라 레벨을 올리세요 | Pick one of your skills to level up | 所持スキルを1つ選んでレベルを上げてください |
 | 507 | 보이드 | Void | ヴォイド |
 | 508 | 보장 | Guaranteed | 保証 |
-| 509 | 보주 | Orbs | 宝珠 |
-| 510 | 보호막 | Shield | バリア |
+| 509 | 보주 | Orbs | オーブ |
+| 510 | 보호막 | Shield | シールド |
 | 511 | 분노 | Rage | 怒り |
 | 512 | 분열 | Split | 分裂 |
 | 513 | 불의 파도 | Wave of Flame | 炎の波 |
@@ -846,7 +856,7 @@
 | 586 | 음파 | Sonic | 音波 |
 | 587 | 음파 고리 | Sonic Ring | 音波リング |
 | 588 | 이번 판에 얻은 스킬 | Skills gained this run | 今回のプレイで獲得したスキル |
-| 589 | 일반 | Common | ノーマル |
+| 589 | 일반 | Common | コモン |
 | 590 | 자루 |  swords | 本 |
 | 591 | 잔존 엘리트: {0} | Remaining Elites: {0} | 残りのエリート：{0} |
 | 592 | 장착 | Equip | 装備する |
@@ -972,7 +982,7 @@
 | 705 | 취약 | Vulnerable | 脆弱 |
 | 706 | 회오리 | Cyclones | 竜巻 |
 | 707 | 반지름 | Radius | 半径 |
-| 708 | 구슬 | Orbs | 玉 |
+| 708 | 구슬 | Orbs | オーブ |
 | 709 | 충돌 | Hits | 衝突 |
 | 710 | 길이 | Length | 長さ |
 | 711 | 고리 | Rings | 輪 |
@@ -990,7 +1000,7 @@
 | 723 | 회오리 2개 | 2 cyclones | 竜巻2個 |
 | 724 | 회오리 {0}개 | {0} cyclones | 竜巻{0}個 |
 | 725 | 고리 {0}개 | {0} rings | 輪{0}個 |
-| 726 | 구슬 {0}개 | {0} orbs | 玉{0}個 |
+| 726 | 구슬 {0}개 | {0} orbs | オーブ{0}個 |
 | 727 | 충돌 {0}회 | {0} hits | 衝突{0}回 |
 | 728 | 취약 {0} | Vulnerable {0} | 脆弱{0} |
 | 729 | 반지름 {0} | Radius {0} | 半径 {0} |
@@ -1074,7 +1084,7 @@
 | 797 |   전설 정수의 상자 전체 확률은 {0} (정수 {1}% × 전설 {2}%) |   Overall chance of Legendary Essence per chest: {0} (Essence {1}% × Legendary {2}%) |   レジェンドエッセンスの宝箱全体の確率は {0}（エッセンス {1}% × レジェンド {2}%） |
 | 798 |   정수 {0} {1}% → 상자 전체 {2} ({3} 각 {4}) |   Essence {0} {1}% → overall {2} ({3} each {4}) |   エッセンス {0} {1}% → 宝箱全体 {2}（{3} 各 {4}） |
 | 799 |   중복 정수 → 조각 {0}/{1}/{2}/{3} · 레드는 정수·조각 대상 아님 |   Duplicate Essence → Shards {0}/{1}/{2}/{3} · Red is not eligible for Essence or Shards |   重複エッセンス → かけら {0}/{1}/{2}/{3}・レッドはエッセンス・かけらの対象外 |
-| 800 |   카드: 일반 {0}·희귀 {1}·영웅 {2}·전설 {3}장(레드 포함) · 조각(등급 공통): {4} |   Cards: Common {0} · Rare {1} · Epic {2} · Legendary {3} (incl. Red) · Shards (any rarity): {4} |   カード：ノーマル{0}・レア{1}・エピック{2}・レジェンド{3}枚（レッドを含む）・かけら（等級共通）：{4} |
+| 800 |   카드: 일반 {0}·희귀 {1}·영웅 {2}·전설 {3}장(레드 포함) · 조각(등급 공통): {4} |   Cards: Common {0} · Rare {1} · Epic {2} · Legendary {3} (incl. Red) · Shards (any rarity): {4} |   カード：コモン{0}・レア{1}・エピック{2}・レジェンド{3}枚（レッドを含む）・かけら（等級共通）：{4} |
 | 801 |  (보장) |  (Guaranteed) |  （確定） |
 | 802 |  특혜 |  Deal |  特典 |
 | 803 | (보장) | (Guaranteed) | （確定） |
@@ -1128,7 +1138,7 @@
 | 851 | 무료 받기 | Claim Free | 無料で受け取る |
 | 852 | 무료 일일 선물 | Free Daily Gift | 無料デイリーギフト |
 | 853 | 가진 드래곤 정수는 조각이 돼요 | Essence of owned dragons becomes shards | 所持ドラゴンのエッセンスはかけらになります |
-| 854 | 정수 1개는 조각으로 일반 {0}개, 희귀 {1}개, 영웅 {2}개, 전설 {3}개 | 1 essence gives shards: Common {0}, Rare {1}, Epic {2}, Legendary {3} | エッセンス1個はかけらに：ノーマル{0}個、レア{1}個、エピック{2}個、レジェンド{3}個 |
+| 854 | 정수 1개는 조각으로 일반 {0}개, 희귀 {1}개, 영웅 {2}개, 전설 {3}개 | 1 essence gives shards: Common {0}, Rare {1}, Epic {2}, Legendary {3} | エッセンス1個はかけらに：コモン{0}個、レア{1}個、エピック{2}個、レジェンド{3}個 |
 | 855 | 보너스 +{0} | Bonus +{0} | ボーナス +{0} |
 | 856 | 보너스 루비 포함 | Bonus Rubies Included | ボーナスルビー込み |
 | 857 | 보장: 매 {0}회째 희귀 이상 정수(희귀:영웅:전설 = {1}:{2}:{3}), {4}회째 전설 정수 — 그 회차 결과를 대신함 | Guarantee: every {0}th pull gives Rare+ Essence (Rare:Epic:Legendary = {1}:{2}:{3}), every {4}th gives Legendary Essence — replaces that pull's result | 保証：{0}回ごとにレア以上のエッセンス（レア:エピック:レジェンド = {1}:{2}:{3}）、{4}回目はレジェンドエッセンス — その回の結果と置き換わります |
@@ -1155,9 +1165,9 @@
 
 | # | 한국어 | English | 日本語 |
 |---|---|---|---|
-| 874 | 카드: 일반 {0}·희귀 {1}·영웅 {2}·전설 {3}장(레드 포함) · 조각(등급 공통): {4} | Cards: Common {0} · Rare {1} · Epic {2} · Legendary {3} (incl. Red) · Shards (any rarity): {4} | カード：ノーマル{0}・レア{1}・エピック{2}・レジェンド{3}枚（レッド含む）・かけら（等級共通）：{4} |
-| 875 | 특혜 | Deal | お得 |
-| 876 | 패키지 · 특혜 | Packages · Deals | パッケージ・お得 |
+| 874 | 카드: 일반 {0}·희귀 {1}·영웅 {2}·전설 {3}장(레드 포함) · 조각(등급 공통): {4} | Cards: Common {0} · Rare {1} · Epic {2} · Legendary {3} (incl. Red) · Shards (any rarity): {4} | カード：コモン{0}・レア{1}・エピック{2}・レジェンド{3}枚（レッド含む）・かけら（等級共通）：{4} |
+| 875 | 특혜 | Deal | 特典 |
+| 876 | 패키지 · 특혜 | Packages · Deals | パッケージ・特典 |
 | 877 | 확률 · 보장 안내 | Odds · Guarantees | 確率・保証のご案内 |
 | 878 | 확률·보장 안내 | Odds·Guarantees | 確率・保証のご案内 |
 | 879 | 희귀 이상 보장 | Rare+ Guaranteed | レア以上確定 |
@@ -1258,7 +1268,7 @@
 | 959 | 오늘 도장 찍기 | Stamp Today | 今日のスタンプを押す |
 | 960 |  — 잠김 |  — Locked |  — ロック中 |
 | 961 | 5단계마다 특별 상자 | Special chest every 5 stages | 5ステージごとに特別宝箱 |
-| 962 | {0} {1}단계를 모두 클리어하면 열립니다 | Unlocks after clearing all {0} Stage {1} | {0} ステージ{1}をすべてクリアすると開放されます |
+| 962 | {0} {1}단계를 모두 클리어하면 열립니다 | Unlocks after clearing all {0} Stage {1} | {0} ステージ{1}をすべてクリアすると解放されます |
 | 963 | — 잠김 | — Locked | — ロック中 |
 | 964 | 내일 또 만나요 | See you tomorrow | また明日会いましょう |
 | 965 | 다음 업데이트에서 열립니다 | Unlocks in the next update | 次のアップデートで解放されます |
@@ -1374,7 +1384,7 @@
 | # | 한국어 | English | 日本語 |
 |---|---|---|---|
 | 1055 | 시즌 없음 · 한 번 사면 계속 · 30레벨까지 | No season · Buy once, keep forever · Up to Lv.30 | シーズンなし・一度買えばずっと有効・30レベルまで |
-| 1056 | {0} 패스가 열렸어요 | {0} Pass unlocked | {0}パスが開放されました |
+| 1056 | {0} 패스가 열렸어요 | {0} Pass unlocked | {0}パスが解放されました |
 | 1057 | 시즌 종료까지 {0}일 {1}시간 | Season ends in {0}d {1}h | シーズン終了まで{0}日{1}時間 |
 | 1058 | 다음 보상까지 | Next reward | 次の報酬まで |
 | 1059 | 다음 보상까지<br>{0}P | Next reward<br>{0}P | 次の報酬まで<br>{0}P |
@@ -1421,13 +1431,13 @@
 | 1100 | 신규 패스 ✔ | New Pass ✔ | 新パス ✔ |
 | 1101 | 바하무트 ✔ | Bahamut ✔ | バハムート ✔ |
 | 1102 | 전설 확정 해금 | Guaranteed Legendary | レジェンド確定解放 |
-| 1103 | {0}% 가치 · 전설 확정 해금 | {0}% Value · Guaranteed Legendary | {0}%の価値・レジェンド確定解放 |
+| 1103 | {0}% 가치 · 전설 확정 해금 | {0}% Value · Guaranteed Legendary | {0}%お得・レジェンド確定解放 |
 | 1104 | 신규 패스<br>{0} | New Pass<br>{0} | 新パス<br>{0} |
 | 1105 | 신규 드래곤 패스 Lv.{0} | New Dragon Pass Lv.{0} | 新ドラゴンパス Lv.{0} |
 | 1106 | 신규 드래곤 패스 보상 | New Dragon Pass Rewards | 新ドラゴンパス報酬 |
 | 1107 | 먼저 해금할 영웅을 골라 주세요 | Choose a hero to unlock first | 先に解放する英雄を選んでください |
 | 1108 | 바하무트가 합류했어요! | Bahamut has joined you! | バハムートが仲間になりました！ |
-| 1109 | 신규 패스가 열렸어요 | New Pass unlocked | 新パスが開放されました |
+| 1109 | 신규 패스가 열렸어요 | New Pass unlocked | 新パスが解放されました |
 | 1110 | 시즌마다 레벨을 올려 무료 패스 보상을 받으세요 | Level up each season to claim free pass rewards | シーズンごとにレベルを上げて無料パス報酬を受け取りましょう |
 | 1111 | 계정 레벨을 올려 무료 루비 보상을 받으세요 | Raise your account level to claim free ruby rewards | アカウントレベルを上げて無料ルビー報酬を受け取りましょう |
 | 1112 | 토스 앱을 최신 버전으로 업데이트하면 유료 패스를 살 수 있어요 | Update the Toss app to the latest version to buy premium passes | Tossアプリを最新バージョンに更新すると有料パスを購入できます |
@@ -1438,13 +1448,13 @@
 | # | 한국어 | English | 日本語 |
 |---|---|---|---|
 | 1114 | 열쇠 {0}개, 받지 못한 칸은 초기화 때 사라져요 | {0} keys. Unclaimed slots vanish at reset | 鍵{0}個、受け取っていないマスはリセット時に消えます |
-| 1115 | 다음 1번 확률, 지금 판 기준 | Odds of the next spin on this board | 次の1回の確率（現在の盤面基準） |
+| 1115 | 다음 1번 확률, 지금 판 기준 | Odds of the next spin on this board | 次の1回の確率（現在のラウンド基準） |
 | 1116 | 열쇠 1개로 1번 돌려요 | 1 key gives 1 spin | 鍵1個で1回まわせます |
 | 1117 | 뽑힌 칸은 다시 나오지 않고, 남은 칸끼리 확률을 다시 나눠요 | A won slot never repeats; odds are re-split among the rest | 当たったマスは二度と出ず、残りのマスで確率を分け直します |
-| 1118 | 열쇠 9개면 이 판의 9칸을 모두 받아요 | 9 keys win all 9 slots | 鍵が9個あれば、この盤面の9マスをすべて受け取れます |
+| 1118 | 열쇠 9개면 이 판의 9칸을 모두 받아요 | 9 keys win all 9 slots | 鍵が9個あれば、このラウンドの9マスをすべて受け取れます |
 | 1119 | 매주 월요일 0시 한국 시간에 새 판이 와요 | A new board arrives every Monday 00:00 KST | 毎週月曜0時（韓国時間）に新ラウンドが始まります |
 | 1120 | 남은 열쇠는 그대로, 받지 못한 칸은 사라져요 | Keys stay; unclaimed slots vanish | 残った鍵はそのまま、受け取っていないマスは消えます |
-| 1121 | 가진 스킨이 판에 오면 그 칸은 루비 {0}개로 바뀌어요 | A skin you own becomes {0} rubies | 持っているスキンが盤面に出ると、そのマスはルビー{0}個に変わります |
+| 1121 | 가진 스킨이 판에 오면 그 칸은 루비 {0}개로 바뀌어요 | A skin you own becomes {0} rubies | 持っているスキンがラウンドに出ると、そのマスはルビー{0}個に変わります |
 | 1122 | 영웅 정수는 영웅 드래곤 중 하나가 같은 확률로 나와요 | Epic essence picks one epic dragon at equal odds | エピックエッセンスは、エピックドラゴンのうち1体が同じ確率で出ます |
 | 1123 | 그 드래곤이 없으면 해금, 있으면 조각이에요 | Unlocks it, or gives shards if owned | そのドラゴンがいなければ解放、いればかけらになります |
 | 1124 | 추첨과 열쇠 수는 서버가 정해서 앱 저장을 되돌려도 같아요 | Draws and keys are kept on the server | 抽選と鍵の数はサーバーが決めるため、アプリのデータを戻しても変わりません |
@@ -1453,7 +1463,7 @@
 | 1127 | [개발용] 열쇠 +1 | [Dev] Key +1 | [開発用] 鍵 +1 |
 | 1128 | {0} ({1} × {2}칸) | {0} ({1} × {2} slots) | {0}（{1} × {2}マス） |
 | 1129 | 스킨 열쇠 | Skin Key | スキンの鍵 |
-| 1130 | 열쇠가 없어요. 열쇠를 사면 돌릴 수 있어요 | No keys. Buy a key to spin | 鍵がありません。鍵を買うと回せます |
+| 1130 | 열쇠가 없어요. 열쇠를 사면 돌릴 수 있어요 | No keys. Buy a key to spin | 鍵がありません。鍵を購入すると回せます |
 | 1131 | 다음 주 새 판 | New Board Next Week | 来週新ラウンド |
 | 1132 | 대표 망토 | Featured Cape | 注目のマント |
 | 1133 | 루비 {0}(보유 스킨) | {0} Rubies (owned skin) | ルビー {0}（所持スキン） |
@@ -1485,7 +1495,7 @@
 | 1154 | 용의 하늘길 | Dragon Skyway | 竜の空路 |
 | 1155 | 룬 던전 | Rune Dungeon | ルーンダンジョン |
 | 1156 | 매일 자정·매주 월요일 0시(한국 시간) 초기화<br>다음 초기화까지 {0} · 주간 {1} | Resets daily at midnight and Mondays 00:00 (KST)<br>Next reset in {0} · Weekly {1} | 毎日0時・毎週月曜0時（韓国時間）にリセット<br>次のリセットまで {0}・週間 {1} |
-| 1157 | {0}/{1}단계 열림{2} | Tiers open: {0}/{1}{2} | {0}/{1}段階 開放{2} |
+| 1157 | {0}/{1}단계 열림{2} | Tiers open: {0}/{1}{2} | {0}/{1}段階 解放{2} |
 | 1158 | 새로 열림 | NEW | NEW |
 | 1159 | 오늘 횟수를 모두 썼어요 | No runs left today | 本日の回数をすべて使いました |
 | 1160 | 이번 주 횟수를 모두 썼어요 | No runs left this week | 今週の回数をすべて使いました |
@@ -1529,7 +1539,7 @@
 | 1193 | 공격 간격 | Attack Interval | 攻撃間隔 |
 | 1194 | 그림자 늑대 | Shadow Wolf | 影狼 |
 | 1195 | 독액탄 | Venom Bolt | 毒液弾 |
-| 1196 | 둔화 세기 | Slow Strength | 鈍足の強さ |
+| 1196 | 둔화 세기 | Slow Strength | スローの強さ |
 | 1197 | 물탄 | Water Bolt | 水弾 |
 | 1198 | 바위탄 | Boulder Shot | 岩弾 |
 | 1199 | 반사 광탄 | Ricochet Light Bolt | 反射光弾 |
@@ -1552,7 +1562,7 @@
 | 1209 | 용의 눈 | Dragon's Eye | 竜の眼 |
 | 1210 | 월광송곳니 | Moonfang | 月光の牙 |
 | 1211 | 이동속도 | Move Speed | 移動速度 |
-| 1212 | 중력 구슬 | Gravity Orb | 重力の玉 |
+| 1212 | 중력 구슬 | Gravity Orb | 重力のオーブ |
 | 1213 | 진홍 낫 | Crimson Scythe | 真紅の鎌 |
 | 1214 | 철갑 멧돼지 | Ironclad Boar | 鉄甲猪 |
 | 1215 | 철갑어미 | Ironclad Matriarch | 鉄甲の母 |
@@ -1619,7 +1629,7 @@
 | 1271 | 석화의 눈길 | Petrifying Gaze | 石化の眼差し |
 | 1272 | 용의 이빨 | Dragon Fang | 竜の牙 |
 | 1273 | 떠도는 회오리 | Roaming Cyclone | 漂う竜巻 |
-| 1274 | 도탄 구슬 | Ricochet Orb | 跳弾の玉 |
+| 1274 | 도탄 구슬 | Ricochet Orb | 跳弾のオーブ |
 | 1275 | 새끼 용 | Wyrmling | 子竜 |
 | 1276 | 대지 균열 | Fault Line | 大地の亀裂 |
 | 1277 | 역류 파동 | Reverse Wave | 逆流の波動 |
@@ -1632,15 +1642,15 @@
 | 1284 | 처형 | Execute | 処刑 |
 | 1285 | 도탄 | Ricochet | 跳弾 |
 | 1286 | 반지름 {0}, 초당 {1} | Radius {0}, {1}/s | 半径{0}、毎秒{1} |
-| 1287 | 새끼 {0}마리 | {0} wyrmlings | 子竜{0}匹 |
+| 1287 | 새끼 {0}마리 | {0} wyrmlings | 子竜{0}体 |
 | 1288 | 이 기능을 쓰려면 토스 앱을 최신 버전으로 업데이트해 주세요 | Please update the Toss app to the latest version to use this | この機能を使うにはTossアプリを最新バージョンに更新してください |
 | 1289 | 추천 코드 보상 | Promo code reward | 招待コード報酬 |
 | 1290 | 폭풍 해협 | Storm Strait | 嵐の海峡 |
 | 1291 | 신기루 사막 | Mirage Desert | 蜃気楼の砂漠 |
 | 1292 | 균열의 핵 | Rift Core | 亀裂の核 |
-| 1293 | 쉬움 20단계를 깨면 열려요 | Clear Easy Stage 20 to unlock | イージー ステージ20をクリアすると開放 |
-| 1294 | 어려움 20단계를 깨면 열려요 | Clear Hard Stage 20 to unlock | ハード ステージ20をクリアすると開放 |
-| 1295 | 매우 어려움 10단계를 깨면 열려요 | Clear Very Hard Stage 10 to unlock | ナイトメア ステージ10をクリアすると開放 |
+| 1293 | 쉬움 20단계를 깨면 열려요 | Clear Easy Stage 20 to unlock | イージー ステージ20をクリアすると解放 |
+| 1294 | 어려움 20단계를 깨면 열려요 | Clear Hard Stage 20 to unlock | ハード ステージ20をクリアすると解放 |
+| 1295 | 매우 어려움 10단계를 깨면 열려요 | Clear Very Hard Stage 10 to unlock | ナイトメア ステージ10をクリアすると解放 |
 | 1296 | 크리스마스 출석 보정 | Christmas Check-in Make-up | クリスマスログインボーナス補填 |
 | 1297 | iOS 출시 전 지난 날 보상 ({0}일) | Rewards for days before the iOS launch ({0} days) | iOSリリース前の日の報酬（{0}日分） |
 | 1298 | 토스 다시 연결 실패 | Toss reconnect failed | Toss再接続失敗 |
@@ -2042,7 +2052,7 @@
 | # | 한국어 | English | 日本語 |
 |---|---|---|---|
 | 1644 | 운석 {0}개, 피해 {1}, 간격 {2} | {0} meteors, {1} damage, every {2} | 隕石{0}個、ダメージ{1}、間隔{2} |
-| 1645 | 파편 {0}개, 피해 {1}, 둔화 {2} | {0} shards, {1} damage, {2} Slow | 破片{0}個、ダメージ{1}、鈍足{2} |
+| 1645 | 파편 {0}개, 피해 {1}, 둔화 {2} | {0} shards, {1} damage, {2} Slow | 破片{0}個、ダメージ{1}、スロー{2} |
 | 1646 | 용왕의 턱 | Dragon King's Jaw | 竜王の顎 |
 | 1647 | 메두사의 원 | Medusa Circle | メドゥーサの輪 |
 | 1648 | 대협곡 | Great Rift | 大峡谷 |
@@ -2062,14 +2072,14 @@
 | 1655 | {0}마다 반지름 {1} 고리가 안쪽으로 오므라들며 지나간 적 {2} | Every {0}, a {1} ring shrinks inward, dealing {2} to enemies it passes | {0}ごとに半径{1}の輪が内側へ縮み、通過した敵に{2} |
 | 1656 | {0}마다 적 많은 방향으로 {1} 균열({2}), 끝에 돌기둥 + 밀쳐냄 | Every {0}, a {1} fissure toward the most enemies ({2}), ending in a rock pillar that knocks back | {0}ごとに敵の多い方向へ{1}の亀裂（{2}）、先端に石柱 + ノックバック |
 | 1657 | {0}마다 적 많은 쪽으로 떠도는 회오리({1}), 초당 {2} + 끌어당김 | Every {0}, a cyclone ({1}) drifts toward crowds: {2}/s + pull | {0}ごとに敵の多い方へ漂う竜巻（{1}）、毎秒{2} + 引き寄せ |
-| 1658 | {0}마다 적·벽에 튕기는 구슬(최대 {1}회, {2}) | Every {0}, an orb that bounces off enemies and walls (up to {1} hits, {2}) | {0}ごとに敵・壁で跳ね返る玉（最大{1}回、{2}） |
+| 1658 | {0}마다 적·벽에 튕기는 구슬(최대 {1}회, {2}) | Every {0}, an orb that bounces off enemies and walls (up to {1} hits, {2}) | {0}ごとに敵・壁で跳ね返るオーブ（最大{1}回、{2}） |
 | 1659 | {0}마다 체력이 가장 많은 적과 사슬 연결(초당 {1}), 사슬에 닿은 적 초당 30% | Every {0}, tethers the highest-HP enemy ({1}/s); enemies touching the chain take 30%/s | {0}ごとに体力が最も多い敵と鎖でつながる（毎秒{1}）、鎖に触れた敵に毎秒30% |
 | 1660 | {0}마다 최대 HP {1} 보호막, 깨지면 비늘 파편 {2}개({3}) | Every {0}, a shield of {1} Max HP; when it breaks, {2} scale shards ({3}) | {0}ごとに最大HP{1}のシールド、壊れると鱗の破片{2}個（{3}） |
 | 1661 | 같은 엘리트·보스 3번째 물기마다 ×2, 준 피해 2% 흡혈(판당 최대 HP 30%까지) | Every 3rd bite on the same elite/boss deals ×2; heals 2% of damage dealt (up to 30% Max HP per run) | 同じエリート・ボスへの3回目の噛みつきごとに×2、与えたダメージの2%を吸収（1回のバトルで最大HP30%まで） |
 | 1662 | 고리 {0}개({1} 간격), 피해 {2} | {0} rings ({1} apart), Damage {2} | 輪{0}個（{1}間隔）、ダメージ{2} |
 | 1663 | 고리 2개(0.7초 간격), 피해 {0} | 2 rings (0.7s apart), Damage {0} | 輪2個（0.7秒間隔）、ダメージ{0} |
 | 1664 | 고리 3개, 안쪽으로 갈수록 피해 증가(중심 최대 +50%) | 3 rings; more damage toward the center (up to +50%) | 輪3個、内側ほどダメージ増加（中心で最大+50%） |
-| 1665 | 구슬 2개, 피해 {0} | 2 orbs, Damage {0} | 玉2個、ダメージ{0} |
+| 1665 | 구슬 2개, 피해 {0} | 2 orbs, Damage {0} | オーブ2個、ダメージ{0} |
 | 1666 | 균열 2갈래 | 2 fissures | 亀裂2本 |
 | 1667 | 균열 3갈래, 끝 돌기둥이 3초 동안 적을 막음 | 3 fissures; end pillars block enemies for 3s | 亀裂3本、先端の石柱が3秒間敵をふさぐ |
 | 1668 | 독 띠가 사라질 때 띠를 따라 차례로 독 폭발(100%) + 중독 | When the poison trail fades, it bursts along its path (100%) + Poison | 毒の帯が消えるとき、帯に沿って順に毒爆発（100%）+ 毒 |
@@ -2083,9 +2093,9 @@
 | 1676 | 빛줄기가 두 바퀴, 석화 2.5초 | Beam sweeps twice, Petrify 2.5s | 光線が2周、石化2.5秒 |
 | 1677 | 사슬 2줄 | 2 chains | 鎖2本 |
 | 1678 | 사슬이 끊기지 않고, 끝날 때 대상 자리 2m 폭발(300%), 사슬에 닿은 일반 적 0.5초 속박 | Chains never break; 2m burst at the target when they end (300%); normal enemies touching a chain are rooted 0.5s | 鎖が切れず、終了時に対象の位置で2m爆発（300%）、鎖に触れた通常の敵を0.5秒拘束 |
-| 1679 | 새끼 용 1마리가 {0}마다 날아가 물고 돌아옴({1}) | A wyrmling flies out every {0} to bite and returns ({1}) | 子竜1匹が{0}ごとに飛んでいき、噛みついて戻る（{1}） |
-| 1680 | 새끼 용 2마리 | 2 wyrmlings | 子竜2匹 |
-| 1681 | 새끼 용 3마리 | 3 wyrmlings | 子竜3匹 |
+| 1679 | 새끼 용 1마리가 {0}마다 날아가 물고 돌아옴({1}) | A wyrmling flies out every {0} to bite and returns ({1}) | 子竜1体が{0}ごとに飛んでいき、噛みついて戻る（{1}） |
+| 1680 | 새끼 용 2마리 | 2 wyrmlings | 子竜2体 |
+| 1681 | 새끼 용 3마리 | 3 wyrmlings | 子竜3体 |
 | 1682 | 새끼 용이 함께 10마리 처치할 때마다 피해 +10%(최대 +50%) | +10% damage per 10 kills by wyrmlings (up to +50%) | 子竜が合計10体倒すたびにダメージ+10%（最大+50%） |
 | 1683 | 연쇄 마지막 적 위에 2초 뇌운, 0.5초마다 낙뢰(80%) | A thundercloud over the last chained enemy for 2s, striking every 0.5s (80%) | 連鎖の最後の敵の上に2秒間雷雲、0.5秒ごとに落雷（80%） |
 | 1684 | 운석이 떨어질 때 파편 6개가 사방으로 튐(각 60%) | On impact, 6 shards fly outward (60% each) | 隕石が落ちると破片6個が四方へ飛び散る（各60%） |
@@ -2094,7 +2104,7 @@
 | 1687 | 체력 {0} 이하 일반 적 처형, 취약 12% | Executes normal enemies at {0} HP or less, 12% Vulnerable | 体力{0}以下の通常の敵を処刑、脆弱12% |
 | 1688 | 초당 피해 {0}, 연결된 적 취약 10% | DPS {0}, tethered enemy 10% Vulnerable | 毎秒ダメージ{0}、つながった敵に脆弱10% |
 | 1689 | 튕길 때마다 피해 +10%(최대 +50%), 충돌 최대 7회, 마지막에 가까운 적에게 한 번 더 | +10% damage per bounce (up to +50%), up to 7 hits, then one more bounce to a nearby enemy | 跳ね返るたびにダメージ+10%（最大+50%）、衝突最大7回、最後に近くの敵へもう1回 |
-| 1690 | 파편이 2명 관통, 둔화된 적에 맞으면 파편 2개로 갈라짐(각 50%) | Shards pierce 2 enemies; on hitting a slowed enemy, split into 2 (50% each) | 破片が2体貫通、鈍足した敵に当たると破片2個に分裂（各50%） |
+| 1690 | 파편이 2명 관통, 둔화된 적에 맞으면 파편 2개로 갈라짐(각 50%) | Shards pierce 2 enemies; on hitting a slowed enemy, split into 2 (50% each) | 破片が2体貫通、スローした敵に当たると破片2個に分裂（各50%） |
 | 1691 | 피해 {0}, 0.3초 뒤 한 번 더, 처형 한 번에 2마리, 취약 15% | Damage {0}, bites again after 0.3s, executes up to 2 at once, 15% Vulnerable | ダメージ{0}、0.3秒後にもう1回、一度に2体まで処刑、脆弱15% |
 | 1692 | 피해 {0}, 출격 드래곤 속성 상태이상 | Damage {0}, applies your dragon's element effect | ダメージ{0}、出撃ドラゴンの属性状態異常 |
 | 1693 | 회오리 최대 3개, 둘이 닿으면 큰 회오리 하나로 합체 | Up to 3 cyclones; two that touch merge into one big cyclone | 竜巻最大3個、2つが触れると大きな竜巻1つに合体 |
@@ -2119,7 +2129,7 @@
 | 1707 | HP 70% 이상인 적에게 피해 +20% | +20% damage to enemies at or above 70% HP | HP70%以上の敵へのダメージ +20% |
 | 1708 | 가장 가까운 적 쪽으로 모래 3발 부채꼴(각 45%, 짧은 사거리) + 약화(적 공격 피해 −15%, 2초) | 3-shot sand cone toward the nearest enemy (45% each, short range) + Weaken (enemy damage −15%, 2s) | 最も近い敵の方向へ砂を3発扇状に発射（各45%、短射程）+ 弱体化（敵の攻撃ダメージ −15%、2秒） |
 | 1709 | 가장 가까운 적 쪽으로 반원 베기(3m, 110%) — 범위 안 모든 적 | Half-circle slash toward the nearest enemy (3m, 110%) — hits all enemies in range | 最も近い敵に向けて半円斬り（3m、110%）— 範囲内の敵すべてに命中 |
-| 1710 | 가장 가까운 적에게 얼음탄 1발, 맞은 적 30% 둔화(1.5초) | 1 ice bolt at the nearest enemy; Slows it by 30% (1.5s) | 最も近い敵に氷弾1発、命中した敵を30%鈍足（1.5秒） |
+| 1710 | 가장 가까운 적에게 얼음탄 1발, 맞은 적 30% 둔화(1.5초) | 1 ice bolt at the nearest enemy; Slows it by 30% (1.5s) | 最も近い敵に氷弾1発、命中した敵を30%スロー（1.5秒） |
 | 1711 | 감전: 맞은 적이 2초 동안 모든 피해를 10% 더 받음 | Shock: hit enemies take 10% more damage from all sources for 2s | 感電：命中した敵が2秒間すべてのダメージを10%多く受ける |
 | 1712 | 고리 2겹(각 63%) | 2 rings (63% each) | リング2重（各63%） |
 | 1713 | 고리 간격 1.3 → 1.15초 | Ring interval 1.3 → 1.15s | リング間隔 1.3 → 1.15秒 |
@@ -2131,19 +2141,19 @@
 | 1719 | 관통·추가 피해 | Pierce · Bonus Damage | 貫通・追加ダメージ |
 | 1720 | 관통·회복 | Pierce · Healing | 貫通・回復 |
 | 1721 | 광탄 2발(각 78%) | 2 light bolts (78% each) | 光弾2発（各78%） |
-| 1722 | 구슬 2개(각 100%) | 2 orbs (100% each) | 玉2個（各100%） |
-| 1723 | 구슬 크기 +15% · 관통 2회 | Orb size +15% · Pierce 2 | 玉のサイズ+15%・貫通2回 |
+| 1722 | 구슬 2개(각 100%) | 2 orbs (100% each) | オーブ2個（各100%） |
+| 1723 | 구슬 크기 +15% · 관통 2회 | Orb size +15% · Pierce 2 | オーブのサイズ+15%・貫通2回 |
 | 1724 | 그린 드래곤 | Green Dragon | グリーンドラゴン |
 | 1725 | 근거리 산탄·약화 | Close-Range Spread · Weaken | 近距離散弾・弱体化 |
 | 1726 | 근접 베기·흡수 | Melee Slash · Lifesteal | 近接斬り・吸収 |
-| 1727 | 기본 공격 둔화 지속시간 +15% | Basic Attack Slow duration +15% | 通常攻撃の鈍足持続時間+15% |
+| 1727 | 기본 공격 둔화 지속시간 +15% | Basic Attack Slow duration +15% | 通常攻撃のスロー持続時間+15% |
 | 1728 | 기본 공격 재사용 대기시간 −10% | Basic Attack cooldown −10% | 通常攻撃の再使用待機時間−10% |
 | 1729 | 기본 공격 처치 시 2% 확률로 최대 HP 1% 회복 | Basic Attack kills have a 2% chance to heal 1% max HP | 通常攻撃で倒すと2%の確率で最大HPの1%回復 |
-| 1730 | 기절: 12% 확률로 0.8초 기절(엘리트·보스는 강한 둔화) | Stun: 12% chance to Stun for 0.8s (strong Slow on Elites/Bosses) | 気絶：12%の確率で0.8秒気絶（エリート・ボスは強い鈍足） |
+| 1730 | 기절: 12% 확률로 0.8초 기절(엘리트·보스는 강한 둔화) | Stun: 12% chance to Stun for 0.8s (strong Slow on Elites/Bosses) | 気絶：12%の確率で0.8秒気絶（エリート・ボスは強いスロー） |
 | 1731 | 넉백 강화 | Stronger Knockback | ノックバック強化 |
 | 1732 | 넉백 강화: 맞은 적을 밀어냄 | Stronger Knockback: pushes hit enemies away | ノックバック強化：命中した敵を押し出す |
 | 1733 | 넉백·방어 | Knockback · Defense | ノックバック・防御 |
-| 1734 | 느리고 묵직한 중력 구슬 1개(130%), 관통 1회 | 1 slow, heavy gravity orb (130%), Pierce 1 | 遅く重い重力玉1個（130%）、貫通1回 |
+| 1734 | 느리고 묵직한 중력 구슬 1개(130%), 관통 1회 | 1 slow, heavy gravity orb (130%), Pierce 1 | 遅く重い重力オーブ1個（130%）、貫通1回 |
 | 1735 | 다중 투사체·연사 | Multi-Shot · Rapid Fire | 複数弾・連射 |
 | 1736 | 던지는 간격 1.4 → 1.2초 | Throw interval 1.4 → 1.2s | 投げる間隔 1.4 → 1.2秒 |
 | 1737 | 독 지속 +25% | Poison duration +25% | 毒の持続 +25% |
@@ -2153,18 +2163,18 @@
 | 1741 | 독액탄 3발(각 55%) | 3 venom bolts (55% each) | 毒液弾3発（各55%） |
 | 1742 | 되돌아오는 원반 피해 +20% | Returning disc damage +20% | 戻ってくる円盤のダメージ +20% |
 | 1743 | 되돌아오는 원반·관통 | Returning Disc · Pierce | 戻ってくる円盤・貫通 |
-| 1744 | 둔화 강화: 45%, 2초 | Stronger Slow: 45%, 2s | 鈍足強化：45%、2秒 |
-| 1745 | 둔화: 맞은 적 25% 느려짐(1.5초) | Slow: hit enemies are 25% slower (1.5s) | 鈍足：命中した敵が25%遅くなる（1.5秒） |
-| 1746 | 둔화·감속 | Slow · Deceleration | 鈍足・減速 |
-| 1747 | 둔화·빙결 | Slow · Freeze | 鈍足・凍結 |
-| 1748 | 둔화된 적에게 추가 피해 +20% | +20% damage to Slowed enemies | 鈍足状態の敵への追加ダメージ +20% |
+| 1744 | 둔화 강화: 45%, 2초 | Stronger Slow: 45%, 2s | スロー強化：45%、2秒 |
+| 1745 | 둔화: 맞은 적 25% 느려짐(1.5초) | Slow: hit enemies are 25% slower (1.5s) | スロー：命中した敵が25%遅くなる（1.5秒） |
+| 1746 | 둔화·감속 | Slow · Deceleration | スロー・減速 |
+| 1747 | 둔화·빙결 | Slow · Freeze | スロー・凍結 |
+| 1748 | 둔화된 적에게 추가 피해 +20% | +20% damage to Slowed enemies | スロー状態の敵への追加ダメージ +20% |
 | 1749 | 드래곤 둘레로 퍼지는 음파 고리(3.2m, 85%): 닿은 모든 적에게 한 번씩(엘리트·보스 ×1.6) | Sonic ring spreading around the dragon (3.2m, 85%): hits every enemy it touches once (Elites/Bosses ×1.6) | ドラゴンの周囲に広がる音波の輪（3.2m、85%）：触れたすべての敵に1回ずつ（エリート・ボス ×1.6） |
 | 1750 | 마력탄 2발(각 70%) | 2 arcane bolts (70% each) | 魔力弾2発（各70%） |
 | 1751 | 마력탄 3발(각 60%) | 3 arcane bolts (60% each) | 魔力弾3発（各60%） |
 | 1752 | 맞힌 자리 1.2m 중력 파편(40%) | 1.2m gravity shards at the impact point (40%) | 命中地点に1.2mの重力の破片（40%） |
 | 1753 | 모래 4발(각 40%) | 4 sand shots (40% each) | 砂4発（各40%） |
 | 1754 | 모래 5발(각 36%) | 5 sand shots (36% each) | 砂5発（各36%） |
-| 1755 | 묵직한 구슬·블랙홀 | Heavy Orb · Black Hole | 重い玉・ブラックホール |
+| 1755 | 묵직한 구슬·블랙홀 | Heavy Orb · Black Hole | 重いオーブ・ブラックホール |
 | 1756 | 묵직한 바위탄 1발(120%), 맞은 적을 밀어냄 | 1 heavy boulder shot (120%) that knocks hit enemies back | 重い岩弾1発（120%）、命中した敵を押し返す |
 | 1757 | 물탄 1발 | 1 water bolt | 水弾1発 |
 | 1758 | 물탄 2발(각 80%) | 2 water bolts (80% each) | 水弾2発（各80%） |
@@ -2182,7 +2192,7 @@
 | 1770 | 블랙 드래곤 | Black Dragon | ブラックドラゴン |
 | 1771 | 빙하 드래곤 | Glacier Dragon | グレイシャードラゴン |
 | 1772 | 블룸 드래곤 | Bloom Dragon | ブルームドラゴン |
-| 1773 | 빙결: 10% 확률로 1초 얼림(엘리트·보스는 강한 둔화) | Freeze: 10% chance to Freeze for 1s (strong Slow on Elites/Bosses) | 氷結：10%の確率で1秒凍結（エリート・ボスは強い鈍足） |
+| 1773 | 빙결: 10% 확률로 1초 얼림(엘리트·보스는 강한 둔화) | Freeze: 10% chance to Freeze for 1s (strong Slow on Elites/Bosses) | 氷結：10%の確率で1秒凍結（エリート・ボスは強いスロー） |
 | 1774 | 빛살 3발(각 58%) | 3 rays (58% each) | 光線3発（各58%） |
 | 1775 | 빛탄 1발 | 1 light bolt | 光弾1発 |
 | 1776 | 빛탄 2발(각 80%) | 2 light bolts (80% each) | 光弾2発（各80%） |
@@ -2259,7 +2269,7 @@
 | 1840 | 진화 — 충격파: 맞은 자리 1.8m 충격파(60%) + 밀쳐냄 | Evolution — Shockwave: 1.8m shockwave at the impact point (60%) + knockback | 進化 — 衝撃波：命中地点に1.8mの衝撃波（60%）+ ノックバック |
 | 1841 | 진화 — 터진 자리에 꽃 3초: 드래곤이 닿으면 최대 HP 1% 회복(판당 20회) | Evolution — a flower blooms for 3s where it bursts: touching it heals 1% max HP (20 times per run) | 進化 — 弾けた場所に花が3秒：ドラゴンが触れると最大HPの1%回復（1プレイ20回まで） |
 | 1842 | 진화 — 튕겨도 피해가 줄지 않음 | Evolution — no damage loss on ricochet | 進化 — 跳ね返ってもダメージが減らない |
-| 1843 | 진화 — 파도: 4초마다 드래곤 주위 3.2m 파도(100%) + 둔화·밀쳐냄 | Evolution — Tidal Wave: every 4s, a 3.2m wave around the dragon (100%) + Slow & knockback | 進化 — 大波：4秒ごとにドラゴンの周囲3.2mに波（100%）+ 鈍足・ノックバック |
+| 1843 | 진화 — 파도: 4초마다 드래곤 주위 3.2m 파도(100%) + 둔화·밀쳐냄 | Evolution — Tidal Wave: every 4s, a 3.2m wave around the dragon (100%) + Slow & knockback | 進化 — 大波：4秒ごとにドラゴンの周囲3.2mに波（100%）+ スロー・ノックバック |
 | 1844 | 진화 — 회전 칼날: 드래곤 주위를 도는 칼날 2개(45%) | Evolution — Spinning Blades: 2 blades orbit the dragon (45%) | 進化 — 回転刃：ドラゴンの周りを回る刃2個（45%） |
 | 1845 | 처치 시 파편: 기본 공격으로 처치하면 암흑 파편 3개(각 50%) | Shards on kill: Basic Attack kills release 3 dark shards (50% each) | 撃破時の破片：通常攻撃で倒すと暗黒の破片3個（各50%） |
 | 1846 | 천둥의 문장 | Thunder Crest | 雷の紋章 |
@@ -2267,7 +2277,7 @@
 | 1848 | 추적 강화: 더 빠르고 날카롭게 꺾임 | Better Homing: faster, sharper turns | 追尾強化：より速く鋭く曲がる |
 | 1849 | 추적 마력탄 | Homing Arcane Bolt | 追尾魔力弾 |
 | 1850 | 추적 빛살·극광 휩쓸기 | Homing Rays · Aurora Sweep | 追尾光線・オーロラスイープ |
-| 1851 | 충격파: 맞은 자리 1.2m 물보라(35%) + 둔화 | Shockwave: 1.2m splash at the impact point (35%) + Slow | 衝撃波：命中地点に1.2mの水しぶき（35%）+ 鈍足 |
+| 1851 | 충격파: 맞은 자리 1.2m 물보라(35%) + 둔화 | Shockwave: 1.2m splash at the impact point (35%) + Slow | 衝撃波：命中地点に1.2mの水しぶき（35%）+ スロー |
 | 1852 | 칼날 2개(각 60%) | 2 blades (60% each) | 刃2個（各60%） |
 | 1853 | 칼날 3개(각 52%) | 3 blades (52% each) | 刃3個（各52%） |
 | 1854 | 칼날 4개(각 46%) | 4 blades (46% each) | 刃4個（各46%） |
@@ -2367,20 +2377,20 @@
 | 1936 | 드래곤을 따라다니는 4.4m 독구름 5초, 머문 적마다 초당 피해 {0}초치, 중독까지 | A 4.4m poison cloud follows you for 5s, {0}s of DPS to each enemy inside, plus Poison | ドラゴンについてくる4.4mの毒雲を5秒、中にいる敵ごとに秒間ダメージ{0}秒分、さらに毒 |
 | 1937 | 빨리 달리며 주변 공격 | Dash and hit nearby enemies | 素早く駆けながら周囲を攻撃 |
 | 1938 | 연출 뒤 화면 속 일반 몬스터는 모두 처치, 엘리트와 보스는 피해 ×{0}, 재사용 {1}분 | Defeats all normal monsters on screen, elites and bosses take ×{0} damage, {1} min cooldown | 演出の後、画面内の通常モンスターはすべて撃破、エリートとボスはダメージ×{0}、再使用{1}分 |
-| 1939 | 적이 가장 많은 쪽으로 길이 10m 폭 6m, 적마다 초당 피해 {0}초치, 2초 동안 30% 느리게 | Toward the most enemies, 10m long and 6m wide, {0}s of DPS each, 30% slow for 2s | 敵が最も多い方向に長さ10m・幅6m、敵ごとに秒間ダメージ{0}秒分、2秒間30%鈍足 |
+| 1939 | 적이 가장 많은 쪽으로 길이 10m 폭 6m, 적마다 초당 피해 {0}초치, 2초 동안 30% 느리게 | Toward the most enemies, 10m long and 6m wide, {0}s of DPS each, 30% slow for 2s | 敵が最も多い方向に長さ10m・幅6m、敵ごとに秒間ダメージ{0}秒分、2秒間30%スロー |
 | 1940 | 적이 가장 많은 쪽으로 길이 12m 폭 4.5m 관통, 적마다 초당 피해 {0}초치, 모두 합쳐 최대 {1}초치 | Pierces toward the most enemies, 12m long and 4.5m wide, {0}s of DPS each, up to {1}s in total | 敵が最も多い方向に長さ12m・幅4.5m貫通、敵ごとに秒間ダメージ{0}秒分、合計最大{1}秒分 |
 | 1941 | 적이 가장 많은 쪽으로 길이 16m 폭 6.4m, 적마다 초당 피해 {0}초치, 화상까지 | Toward the most enemies, 16m long and 6.4m wide, {0}s of DPS each, plus Burn | 敵が最も多い方向に長さ16m・幅6.4m、敵ごとに秒間ダメージ{0}秒分、さらに火傷 |
-| 1942 | 적이 가장 많은 쪽으로 길이 8.5m 폭 7.6m 파도, 적마다 초당 피해 {0}초치, 밀쳐내고 3초 동안 40% 느리게 | A wave toward the most enemies, 8.5m long and 7.6m wide, {0}s of DPS each, pushes back and slows 40% for 3s | 敵が最も多い方向に長さ8.5m・幅7.6mの波、敵ごとに秒間ダメージ{0}秒分、押し返して3秒間40%鈍足 |
+| 1942 | 적이 가장 많은 쪽으로 길이 8.5m 폭 7.6m 파도, 적마다 초당 피해 {0}초치, 밀쳐내고 3초 동안 40% 느리게 | A wave toward the most enemies, 8.5m long and 7.6m wide, {0}s of DPS each, pushes back and slows 40% for 3s | 敵が最も多い方向に長さ8.5m・幅7.6mの波、敵ごとに秒間ダメージ{0}秒分、押し返して3秒間40%スロー |
 | 1943 | 주변 4.5m 적마다 초당 피해 {0}초치, 준 피해의 10% 회복, 최대 HP 25%까지 | {0}s of DPS to each enemy within 4.5m, heal 10% of damage dealt, up to 25% max HP | 周囲4.5mの敵ごとに秒間ダメージ{0}秒分、与ダメージの10%回復、最大HPの25%まで |
 | 1944 | 주변 4곳에 가시 꽃 8초, 다가온 적을 1.5초 묶고 꽃마다 3번까지 초당 피해 2초치 | 4 thorn flowers around you for 8s, root enemies for 1.5s and deal 2s of DPS, up to 3 times per flower | 周囲4か所に棘の花を8秒、近づいた敵を1.5秒拘束し、花ごとに3回まで秒間ダメージ2秒分 |
-| 1945 | 주변 5.2m 음파 3겹, 적마다 3겹 합쳐 초당 피해 {0}초치, 일반 적은 1.5초 기절하고 밀려남, 엘리트와 보스는 3초 동안 30% 느리게 | 3 sound waves within 5.2m, {0}s of DPS each over all 3, normal enemies are stunned 1.5s and pushed back, elites and bosses slowed 30% for 3s | 周囲5.2mに音波3重、敵ごとに3重合わせて秒間ダメージ{0}秒分、通常の敵は1.5秒気絶して押し返される、エリートとボスは3秒間30%鈍足 |
+| 1945 | 주변 5.2m 음파 3겹, 적마다 3겹 합쳐 초당 피해 {0}초치, 일반 적은 1.5초 기절하고 밀려남, 엘리트와 보스는 3초 동안 30% 느리게 | 3 sound waves within 5.2m, {0}s of DPS each over all 3, normal enemies are stunned 1.5s and pushed back, elites and bosses slowed 30% for 3s | 周囲5.2mに音波3重、敵ごとに3重合わせて秒間ダメージ{0}秒分、通常の敵は1.5秒気絶して押し返される、エリートとボスは3秒間30%スロー |
 | 1946 | 주변 5.5m 적마다 초당 피해 {0}초치, 밀쳐내고 나무 파편이 범위 밖 적에게도 튐 | {0}s of DPS to each enemy within 5.5m, pushes back, and wood shards fly to enemies outside | 周囲5.5mの敵ごとに秒間ダメージ{0}秒分、押し返し、木の破片が範囲外の敵にも飛ぶ |
-| 1947 | 주변 5.6m 적마다 초당 피해 {0}초치, 일반 적은 2.5초 얼고 4초 동안 50% 느려짐 | {0}s of DPS to each enemy within 5.6m, normal enemies freeze 2.5s and slow 50% for 4s | 周囲5.6mの敵ごとに秒間ダメージ{0}秒分、通常の敵は2.5秒凍結し4秒間50%鈍足 |
+| 1947 | 주변 5.6m 적마다 초당 피해 {0}초치, 일반 적은 2.5초 얼고 4초 동안 50% 느려짐 | {0}s of DPS to each enemy within 5.6m, normal enemies freeze 2.5s and slow 50% for 4s | 周囲5.6mの敵ごとに秒間ダメージ{0}秒分、通常の敵は2.5秒凍結し4秒間50%スロー |
 | 1948 | 주변 5.8m 충격파, 적마다 초당 피해 {0}초치, 밀쳐냄 | A 5.8m shockwave, {0}s of DPS each, pushes back | 周囲5.8mに衝撃波、敵ごとに秒間ダメージ{0}秒分、押し返す |
-| 1949 | 주변 5m 모래 늪 6초, 안의 적은 50% 느려지고 주는 피해 −20%, 머문 적마다 초당 피해 {0}초치 | A 5m quicksand for 6s, enemies inside slow 50% and deal −20% damage, {0}s of DPS each | 周囲5mに流砂を6秒、中の敵は50%鈍足・与ダメージ−20%、中にいる敵ごとに秒間ダメージ{0}秒分 |
+| 1949 | 주변 5m 모래 늪 6초, 안의 적은 50% 느려지고 주는 피해 −20%, 머문 적마다 초당 피해 {0}초치 | A 5m quicksand for 6s, enemies inside slow 50% and deal −20% damage, {0}s of DPS each | 周囲5mに流砂を6秒、中の敵は50%スロー・与ダメージ−20%、中にいる敵ごとに秒間ダメージ{0}秒分 |
 | 1950 | 주변 5m 적마다 초당 피해 {0}초치, 모두 합쳐 최대 {1}초치, 화상까지 | {0}s of DPS to each enemy within 5m, up to {1}s in total, plus Burn | 周囲5mの敵ごとに秒間ダメージ{0}秒分、合計最大{1}秒分、さらに火傷 |
 | 1951 | 주변 6.2m 적마다 초당 피해 {0}초치, 3초 감전 | {0}s of DPS to each enemy within 6.2m, Shock for 3s | 周囲6.2mの敵ごとに秒間ダメージ{0}秒分、3秒感電 |
-| 1952 | 주변을 느리게, 일반 적은 얼림 | Slow nearby enemies, freeze normal ones | 周囲を鈍足に、通常の敵は凍結 |
+| 1952 | 주변을 느리게, 일반 적은 얼림 | Slow nearby enemies, freeze normal ones | 周囲をスローに、通常の敵は凍結 |
 | 1953 | 최대 HP {0}% 회복, {1}초 동안 받는 피해 −{2}%, 주변 3m 밀쳐냄 | Heal {0}% max HP, take −{2}% damage for {1}s, push back within 3m | 最大HPの{0}%回復、{1}秒間被ダメージ−{2}%、周囲3mを押し返す |
 | 1954 | 적이 많은 곳에 시계 폭탄, 3초 뒤 2.6m 폭발, 적마다 초당 피해 2.5초치 | A clock bomb where enemies gather explodes 3s later in 2.6m for 2.5s of DPS each | 敵の多い場所へ時計爆弾、3秒後に2.6m爆発、敵ごとに秒間ダメージ2.5秒分 |
 | 1955 | 적이 많은 곳에 3m 블랙홀 2.5초, 일반 적을 가운데로 끌어당기며 적마다 초당 피해 4초치, 엘리트와 보스는 안 끌려옴 | A 3m black hole for 2.5s where enemies gather, pulls normal enemies in for 4s of DPS each, elites and bosses are not pulled | 敵の多い場所へ3mのブラックホールを2.5秒、通常の敵を中心へ引き寄せ敵ごとに秒間ダメージ4秒分、エリートとボスは引き寄せられない |
@@ -2420,21 +2430,21 @@
 | 1984 | 경험치 획득량 +6% | XP gain +6% | 経験値獲得量+6% |
 | 1985 | 공격 범위 +6% | Attack Range +6% | 攻撃範囲+6% |
 | 1986 | 0.3초 뒤 화염 한 번 더 | One more blast 0.3s later | 0.3秒後にもう一度火炎 |
-| 1987 | 가까운 적에게 얼음 파편, 피해 {0}, 맞으면 {1} 느려짐 | Ice shard at the nearest enemy, damage {0}, slows {1} on hit | 近くの敵に氷の破片、ダメージ{0}、命中すると{1}鈍足 |
+| 1987 | 가까운 적에게 얼음 파편, 피해 {0}, 맞으면 {1} 느려짐 | Ice shard at the nearest enemy, damage {0}, slows {1} on hit | 近くの敵に氷の破片、ダメージ{0}、命中すると{1}スロー |
 | 1988 | 범위와 각도 +20% | Area and angle +20% | 範囲と角度+20% |
 | 1989 | 스킬 재사용 대기 −5%, 기본 공격은 빼고 | Skill cooldown −5%, not Basic Attack | スキルの再使用待機−5%（通常攻撃を除く） |
 | 1990 | 스킬 피해 +8%, 기본 공격은 빼고 | Skill damage +8%, not Basic Attack | スキルダメージ+8%（通常攻撃を除く） |
 | 1991 | 적 {0}마리 사이를 튀는 번개, 피해 {1} | Lightning bounces between {0} enemies, damage {1} | 敵{0}体の間を跳ねる雷、ダメージ{1} |
 | 1992 | 주위를 도는 보주 1개, 닿으면 피해 {0} | 1 orb circles you, damage {0} on touch | 周囲を回るオーブ1個、触れるとダメージ{0} |
 | 1993 | 최대 HP +10%, 늘어난 만큼 회복 | Max HP +10%, heals the added amount | 最大HP+10%、増えた分を回復 |
-| 1994 | 치명타 확률 +3%, 치명타는 150% 피해 | Crit chance +3%, crits deal 150% damage | 会心率+3%、会心は150%ダメージ |
+| 1994 | 치명타 확률 +3%, 치명타는 150% 피해 | Crit chance +3%, crits deal 150% damage | クリティカル率+3%、クリティカルは150%ダメージ |
 | 1995 | 피해 {0}, 범위와 밀쳐내기 증가, 간격 {1} | Damage {0}, more area and push, interval {1} | ダメージ{0}、範囲と押し返しが増加、間隔{1} |
 | 1996 | 화상, 3초 동안 초당 공격력 20%, 3번까지 겹침 | Burn, 20% ATK per second for 3s, stacks up to 3 | 火傷、3秒間毎秒攻撃力の20%、3回まで重なる |
 | 1997 | {0}마다 앞쪽으로 화염, 피해 {1} | Fire ahead every {0}, damage {1} | {0}ごとに前方へ火炎、ダメージ{1} |
 | 1998 | {0}마다 적이 몰린 곳에 운석, 피해 {1} | Meteor where enemies gather every {0}, damage {1} | {0}ごとに敵が集まった場所へ隕石、ダメージ{1} |
 | 1999 | {0}마다 주변 회오리로 적을 밀쳐냄, 피해 {1} | Whirlwind pushes nearby enemies every {0}, damage {1} | {0}ごとに周囲の竜巻で敵を押し返す、ダメージ{1} |
 | 2000 | 받는 피해 −4% | Damage Taken −4% | 被ダメージ −4% |
-| 2001 | 보주 {0}개, 피해 {1}, 더 빠르게 회전 | {0} orbs, {1} damage, faster spin | 宝珠{0}個、ダメージ{1}、より速く回転 |
+| 2001 | 보주 {0}개, 피해 {1}, 더 빠르게 회전 | {0} orbs, {1} damage, faster spin | オーブ{0}個、ダメージ{1}、より速く回転 |
 | 2002 | 용의 만찬 | Dragon's Feast | 竜の晩餐 |
 | 2003 | 이동 속도 +5% | Move Speed +5% | 移動速度 +5% |
 | 2004 | 체력 30% 회복 | Restore 30% HP | HP30%回復 |
@@ -2463,7 +2473,7 @@
 | 2017 | 골드 획득 보너스 | Gold bonus | ゴールド獲得ボーナス |
 | 2018 | 공격 주기 −8% | Attack cycle −8% | 攻撃周期−8% |
 | 2019 | 낮은 HP에서 공격력 증가 | ATK up at low HP | HPが低いと攻撃力アップ |
-| 2020 | 둔화 세기 +30% | Slow strength +30% | 鈍足の強さ +30% |
+| 2020 | 둔화 세기 +30% | Slow strength +30% | スローの強さ +30% |
 | 2021 | 마력 폭발 | Arcane Burst | 魔力爆発 |
 | 2022 | 맹독의 낙인 | Toxic Brand | 猛毒の烙印 |
 | 2023 | 번개 연쇄 횟수 증가 | More lightning chains | 雷の連鎖回数増加 |
@@ -2477,7 +2487,7 @@
 | 2031 | 일부 스킬 추가 발동 | Some skills trigger extra | 一部スキルが追加発動 |
 | 2032 | 일정 시간 공격력 증가 | ATK up for a duration | 一定時間攻撃力アップ |
 | 2033 | 일정 확률 HP 회복 | Chance to restore HP | 一定確率でHP回復 |
-| 2034 | 적 둔화 강화 | Stronger enemy Slow | 敵の鈍足強化 |
+| 2034 | 적 둔화 강화 | Stronger enemy Slow | 敵のスロー強化 |
 | 2035 | 전투 골드 +10% | Battle Gold +10% | 戦闘ゴールド +10% |
 | 2036 | 주변 광역 피해 | AoE damage around you | 周囲に範囲ダメージ |
 | 2037 | 중독 시간 +50% | Poison duration +50% | 毒の時間 +50% |
@@ -2554,12 +2564,12 @@
 | # | 한국어 | English | 日本語 |
 |---|---|---|---|
 | 2093 | 가시뿌리 폭발(6방향 직선) | Thornroot Burst (6-way lines) | 棘根の爆発（6方向直線） |
-| 2094 | 눈보라 강림(주변 7곳·둔화) | Blizzard Descent (7 spots around · Slow) | 吹雪降臨（周囲7か所・鈍足） |
+| 2094 | 눈보라 강림(주변 7곳·둔화) | Blizzard Descent (7 spots around · Slow) | 吹雪降臨（周囲7か所・スロー） |
 | 2095 | 달그림자 소용돌이(회전 탄막 3번) | Moonshadow Vortex (3 spinning barrages) | 月影の渦（回転弾幕3回） |
 | 2096 | 마수왕의 포효(연속 고리 3번) | Beast King's Roar (3 rings in a row) | 魔獣王の咆哮（連続リング3回） |
 | 2097 | 망령 진군(연속 고리 3번) | Wraith March (3 rings in a row) | 亡霊進軍（連続リング3回） |
 | 2098 | 봉인 해방(연속 고리 4번) | Seal Release (4 rings in a row) | 封印解放（連続リング4回） |
-| 2099 | 빙결 가시길(이어지는 얼음 가시 6곳·둔화) | Frost Spike Trail (6 ice spikes in a line · Slow) | 氷結の棘道（連なる氷の棘6か所・鈍足） |
+| 2099 | 빙결 가시길(이어지는 얼음 가시 6곳·둔화) | Frost Spike Trail (6 ice spikes in a line · Slow) | 氷結の棘道（連なる氷の棘6か所・スロー） |
 | 2100 | 서리 팔방검(8방향 직선) | Frost Eightfold Blade (8-way lines) | 霜の八方剣（8方向直線） |
 | 2101 | 수정 공명(연속 고리 3번) | Crystal Resonance (3 rings in a row) | 水晶共鳴（連続リング3回） |
 | 2102 | 영혼 소용돌이(회전 탄막 3번) | Soul Vortex (3 spinning barrages) | 魂の渦（回転弾幕3回） |
@@ -2570,7 +2580,7 @@
 | 2107 | 저주의 행렬(이어지는 저주 폭발 7곳) | Procession of Curses (7 curse blasts in a line) | 呪いの行列（連なる呪い爆発7か所） |
 | 2108 | 전군 돌격(드래곤 쪽으로 이어지는 폭격 6곳) | All-Out Charge (6 strikes toward the dragon) | 全軍突撃（ドラゴンへ連なる爆撃6か所） |
 | 2109 | 태양 광휘(8방향 빛줄기) | Solar Radiance (8-way light beams) | 太陽の光輝（8方向光線） |
-| 2110 | 포자 대폭발(주변 6곳·둔화) | Spore Burst (6 spots around · Slow) | 胞子大爆発（周囲6か所・鈍足） |
+| 2110 | 포자 대폭발(주변 6곳·둔화) | Spore Burst (6 spots around · Slow) | 胞子大爆発（周囲6か所・スロー） |
 | 2111 | 피의 울부짖음(고리 충격파) | Blood Howl (ring shockwave) | 血の咆哮（リング衝撃波） |
 | 2112 | 화염 팔방참(8방향 직선) | Flame Eightfold Slash (8-way lines) | 炎の八方斬（8方向直線） |
 | 2113 | 엇갈린 닻(진자 5번) | Crossed Anchors (5 swings) | 交差する錨（振り子5回） |
@@ -2734,7 +2744,7 @@
 | 2239 | 4번째 공격마다 2.2m 빛 폭발(130%) | Every 4th attack: 2.2m light blast (130%) | 4回目の攻撃ごとに2.2mの光爆発（130%） |
 | 2240 | 4번째 공격마다 2.2m 빛 폭발(150%) | Every 4th attack: 2.2m light blast (150%) | 4回目の攻撃ごとに2.2mの光爆発（150%） |
 | 2241 | 4번째 공격마다 2.2m 시간 폭발(140%) | Every 4th attack: 2.2m time blast (140%) | 4回目の攻撃ごとに2.2mの時間爆発（140%） |
-| 2242 | 4번째 공격마다 2.2m 얼음 폭발(120%) + 둔화 | Every 4th attack: 2.2m ice blast (120%) + Slow | 4回目の攻撃ごとに2.2mの氷爆発（120%）+ 鈍足 |
+| 2242 | 4번째 공격마다 2.2m 얼음 폭발(120%) + 둔화 | Every 4th attack: 2.2m ice blast (120%) + Slow | 4回目の攻撃ごとに2.2mの氷爆発（120%）+ スロー |
 | 2243 | 4번째 공격마다 2.2m 폭풍(110%) | Every 4th attack: 2.2m storm (110%) | 4回目の攻撃ごとに2.2mの嵐（110%） |
 | 2244 | 4번째 공격마다 2.4m 극광 폭발(150%) | Every 4th attack: 2.4m aurora blast (150%) | 4回目の攻撃ごとに2.4mの極光爆発（150%） |
 | 2245 | 4번째 공격마다 2.4m 꽃 폭발(150%) + 속박 | Every 4th attack: 2.4m flower blast (150%) + Root | 4回目の攻撃ごとに2.4mの花爆発（150%）+ 拘束 |
@@ -2743,7 +2753,7 @@
 | 2248 | 4번째 공격마다 2.4m 진홍 폭발(160%) | Every 4th attack: 2.4m crimson blast (160%) | 4回目の攻撃ごとに2.4mの真紅爆発（160%） |
 | 2249 | 4번째 공격마다 2.6m 음파 폭발(140%) | Every 4th attack: 2.6m sonic blast (140%) | 4回目の攻撃ごとに2.6mの音波爆発（140%） |
 | 2250 | 4번째 공격마다 2.6m 중력 폭발(160%) | Every 4th attack: 2.6m gravity blast (160%) | 4回目の攻撃ごとに2.6mの重力爆発（160%） |
-| 2251 | 4번째 공격마다 2.6m 해일(120%) + 둔화 | Every 4th attack: 2.6m tidal wave (120%) + Slow | 4回目の攻撃ごとに2.6mの津波（120%）+ 鈍足 |
+| 2251 | 4번째 공격마다 2.6m 해일(120%) + 둔화 | Every 4th attack: 2.6m tidal wave (120%) + Slow | 4回目の攻撃ごとに2.6mの津波（120%）+ スロー |
 | 2252 | 4번째 공격마다 첫 적중 지점 2m 폭발(120%) + 화상 | Every 4th attack: 2m blast at first hit (120%) + Burn | 4回目の攻撃ごとに最初の命中地点で2mの爆発（120%）+ 火傷 |
 | 2253 | 4초마다 3.4m 파도(100%) | Every 4s: 3.4m wave (100%) | 4秒ごとに3.4mの波（100%） |
 | 2254 | 5번째 공격마다 2.4m 모래 폭발(160%) + 약화 | Every 5th attack: 2.4m sand blast (160%) + Weaken | 5回目の攻撃ごとに2.4mの砂爆発（160%）+ 弱体化 |
@@ -2769,9 +2779,9 @@
 | 2274 | 광탄 +1 | Light Shot +1 | 光弾+1 |
 | 2275 | 광탄 +1발 | Light Shot +1 | 光弾+1発 |
 | 2276 | 광탄 피해↑ | Light Shot DMG↑ | 光弾ダメージ↑ |
-| 2277 | 구슬 +1 | Orb +1 | 玉+1 |
-| 2278 | 구슬 +1개 | Orb +1 | 玉+1個 |
-| 2279 | 구슬 피해↑ | Orb DMG↑ | 玉ダメージ↑ |
+| 2277 | 구슬 +1 | Orb +1 | オーブ+1 |
+| 2278 | 구슬 +1개 | Orb +1 | オーブ+1個 |
+| 2279 | 구슬 피해↑ | Orb DMG↑ | オーブダメージ↑ |
 | 2280 | 극광 몸 | Aurora Body | 極光の体 |
 | 2281 | 극광 폭발 | Aurora Burst | 極光爆発 |
 | 2282 | 기본 공격 피해 +10% | Basic Attack DMG +10% | 通常攻撃ダメージ+10% |
@@ -2793,9 +2803,9 @@
 | 2298 | 독 확산 | Poison Spread | 毒拡散 |
 | 2299 | 독액탄 +1 | Venom Shot +1 | 毒液弾 +1 |
 | 2300 | 독액탄 +1발 | Venom Shot +1 | 毒液弾 +1発 |
-| 2301 | 둔화 세기 +20% | Slow strength +20% | 鈍足の強さ +20% |
-| 2302 | 둔화·빙결 시간 +30% | Slow·Freeze duration +30% | 鈍足・凍結時間 +30% |
-| 2303 | 둔화↑ | Slow↑ | 鈍足↑ |
+| 2301 | 둔화 세기 +20% | Slow strength +20% | スローの強さ +20% |
+| 2302 | 둔화·빙결 시간 +30% | Slow·Freeze duration +30% | スロー・凍結時間 +30% |
+| 2303 | 둔화↑ | Slow↑ | スロー↑ |
 | 2304 | 드래곤 주위 회전 칼날 2개(40%) | 2 spinning blades around the dragon (40%) | ドラゴンの周りを回る刃2つ（40%） |
 | 2305 | 마력 피해↑ | Arcane DMG↑ | 魔力ダメージ↑ |
 | 2306 | 마력탄 +1 | Arcane Shot +1 | 魔力弾 +1 |
@@ -3041,7 +3051,7 @@
 
 | # | 한국어 | English | 日本語 |
 |---|---|---|---|
-| 2522 | 가고일이 6초마다 랜덤 위치에 거미줄(둔화) | Gargoyles cast webs at random spots every 6s (Slow) | ガーゴイルが6秒ごとにランダムな位置にクモの巣（鈍足） |
+| 2522 | 가고일이 6초마다 랜덤 위치에 거미줄(둔화) | Gargoyles cast webs at random spots every 6s (Slow) | ガーゴイルが6秒ごとにランダムな位置にクモの巣（スロー） |
 | 2523 | 가로등이 6초마다 영혼 파동 | Lamps release a spirit pulse every 6s | 街灯が6秒ごとに魂の波動 |
 | 2524 | 가시덩굴이 엉킨 낮은 덤불 울타리 | Low hedge tangled with thorny vines | イバラが絡まった低い茂みの垣根 |
 | 2525 | 거미줄에 덮인 가고일 석상 | Web-covered gargoyle statue | クモの巣に覆われたガーゴイル像 |
@@ -3051,7 +3061,7 @@
 | 2529 | 독가시 덤불 | Poison thorn bush | 毒トゲの茂み |
 | 2530 | 무너진 왕궁 벽 | Collapsed palace wall | 崩れた王宮の壁 |
 | 2531 | 병영의 깃발 무기 거치대 | Barracks banner weapon rack | 兵舎の旗付き武器掛け |
-| 2532 | 봉인 기둥이 7초마다 따라오는 봉인 구슬 | Seal pillars fire a homing seal orb every 7s | 封印の柱が7秒ごとに追尾する封印の玉 |
+| 2532 | 봉인 기둥이 7초마다 따라오는 봉인 구슬 | Seal pillars fire a homing seal orb every 7s | 封印の柱が7秒ごとに追尾する封印のオーブ |
 | 2533 | 불에 그을린 마른 고목 그루터기 | Charred dead tree stump | 焼け焦げた枯れ木の切り株 |
 | 2534 | 불을 머금은 용 석상 | Fire-breathing dragon statue | 炎を宿した竜の石像 |
 | 2535 | 불타는 쇠 화로 기둥 | Burning iron brazier pillar | 燃える鉄の火鉢の柱 |
@@ -3064,14 +3074,14 @@
 | 2542 | 쓰러진 고목 둥치 | Fallen old tree trunk | 倒れた古木の幹 |
 | 2543 | 얼어붙은 바위 | Frozen rock | 凍った岩 |
 | 2544 | 얼음 결정 벽 | Ice crystal wall | 氷の結晶の壁 |
-| 2545 | 얼음 동상이 5초마다 고드름(둔화) | Ice statues drop icicles every 5s (Slow) | 氷の像が5秒ごとにつらら（鈍足） |
+| 2545 | 얼음 동상이 5초마다 고드름(둔화) | Ice statues drop icicles every 5s (Slow) | 氷の像が5秒ごとにつらら（スロー） |
 | 2546 | 오벨리스크가 6초마다 별빛 6방향 | Obelisks fire starlight in 6 directions every 6s | オベリスクが6秒ごとに6方向へ星の光 |
 | 2547 | 용 석상이 5초마다 화염구 | Dragon statues shoot a fireball every 5s | 竜の石像が5秒ごとに火の玉 |
 | 2548 | 저주받은 왕의 석상 | Cursed king's statue | 呪われた王の石像 |
 | 2549 | 창을 든 흑기사 석상 | Black Knight statue with a spear | 槍を持つ黒騎士の石像 |
 | 2550 | 태양 거울 기둥 | Sun mirror pillar | 太陽の鏡の柱 |
 | 2551 | 태양 거울이 5초마다 빛줄기(직선) | Sun mirrors fire a light beam every 5s (line) | 太陽の鏡が5秒ごとに光線（直線） |
-| 2552 | 토템 근처는 동상 피해 · 6초마다 발밑에 눈더미(둔화) | Frostbite damage near totems · Snow pile at your feet every 6s (Slow) | トーテムの近くは凍傷ダメージ・6秒ごとに足元に雪だまり（鈍足） |
+| 2552 | 토템 근처는 동상 피해 · 6초마다 발밑에 눈더미(둔화) | Frostbite damage near totems · Snow pile at your feet every 6s (Slow) | トーテムの近くは凍傷ダメージ・6秒ごとに足元に雪だまり（スロー） |
 | 2553 | 황금 부조 석벽 | Golden relief stone wall | 黄金のレリーフの石壁 |
 | 2554 | 흑기사 석상이 6초마다 창 찌르기(직선) | Black Knight statues thrust a spear every 6s (line) | 黒騎士の石像が6秒ごとに槍で突く（直線） |
 
@@ -3118,7 +3128,7 @@
 |---|---|---|---|
 | 2572 | 총 획득({0}) | Total ({0}) | 合計獲得（{0}） |
 | 2573 | 카드 +{0}장  ·  보유 {1}G | Cards +{0}  ·  Owned {1}G | カード +{0}枚  ・  所持 {1}G |
-| 2574 | 보유한 드래곤의 정수는 조각으로 자동 변환: 일반 {0} · 희귀 {1} · 영웅 {2} · 전설 {3}개 | Essence of owned dragons auto-converts to Shards: Common {0} · Rare {1} · Epic {2} · Legendary {3} | 所持しているドラゴンのエッセンスはかけらに自動変換：ノーマル{0}・レア{1}・エピック{2}・レジェンド{3}個 |
+| 2574 | 보유한 드래곤의 정수는 조각으로 자동 변환: 일반 {0} · 희귀 {1} · 영웅 {2} · 전설 {3}개 | Essence of owned dragons auto-converts to Shards: Common {0} · Rare {1} · Epic {2} · Legendary {3} | 所持しているドラゴンのエッセンスはかけらに自動変換：コモン{0}・レア{1}・エピック{2}・レジェンド{3}個 |
 | 2575 | 이미 보유 — {0} 정수를 또 얻으면 조각 {1}개로 자동 변환(승급에 사용) | Owned — extra {0} Essence auto-converts to {1} Shards (used for Star Up) | 所持済み — {0}エッセンスを再び入手すると、かけら{1}個に自動変換（昇級に使用） |
 | 2576 | 받았어요 ✔ | Claimed ✔ | 受け取りました ✔ |
 | 2577 | 지났어요 | Missed | 期限切れ |
@@ -3128,7 +3138,7 @@
 | 2581 | +{0}장 | +{0} Cards | +{0}枚 |
 | 2582 | 연출 뒤 화면 안 일반 몬스터 모두 처치 · 엘리트·보스 피해 ×{0} · 재사용 {1}분 | After the cutscene, kills all regular monsters on screen · Elite/Boss DMG ×{0} · Cooldown {1} min | 演出後、画面内の通常モンスターをすべて撃破・エリート・ボスへのダメージ ×{0}・再使用 {1}分 |
 | 2583 | HP 회복·짧은 피해 감소 | HP restore · brief DMG reduction | HP回復・短時間の被ダメージ軽減 |
-| 2584 | [장비 상자] 일반 {0}% · 희귀 {1}% · 영웅 {2}% · 전설 {3}% · 장비 8종 균등 | [Gear Chest] Common {0}% · Rare {1}% · Epic {2}% · Legendary {3}% · 8 gear types, equal odds | [装備宝箱] ノーマル {0}%・レア {1}%・エピック {2}%・レジェンド {3}%・装備8種均等 |
+| 2584 | [장비 상자] 일반 {0}% · 희귀 {1}% · 영웅 {2}% · 전설 {3}% · 장비 8종 균등 | [Gear Chest] Common {0}% · Rare {1}% · Epic {2}% · Legendary {3}% · 8 gear types, equal odds | [装備宝箱] コモン {0}%・レア {1}%・エピック {2}%・レジェンド {3}%・装備8種均等 |
 | 2585 | {0} / {1}회 | {0} / {1} | {0} / {1}回 |
 | 2586 | {0} {1}개 · ▲ 강화 가능 | {0} ×{1} · ▲ Upgradable | {0} {1}個・▲ 強化可能 |
 | 2587 | {0} 룬 | {0} Rune | {0} ルーン |
@@ -3147,12 +3157,12 @@
 | 2600 | {0}회 | {0}x | {0}回 |
 | 2601 | · 매주 월요일 0시(한국 시간)에 새 판으로 바뀝니다. 남은 열쇠는 그대로이고, 받지 못한 칸은 사라집니다. | · The board resets every Monday at 00:00 (KST). Unused keys stay; unclaimed slots are lost. | ・ 毎週月曜0時（韓国時間）に新ラウンドに切り替わります。残った鍵はそのままで、受け取っていないマスは消えます。 |
 | 2602 | · 스킨은 꾸미기 전용이며 능력치는 없습니다. | · Skins are cosmetic only and grant no stats. | ・ スキンは見た目専用で、能力値はありません。 |
-| 2603 | · 열쇠 9개면 이 판의 9칸을 모두 받습니다. | · With 9 Keys you get all 9 slots on this board. | ・ 鍵が9個あれば、この盤面の9マスをすべて受け取れます。 |
+| 2603 | · 열쇠 9개면 이 판의 9칸을 모두 받습니다. | · With 9 Keys you get all 9 slots on this board. | ・ 鍵が9個あれば、このラウンドの9マスをすべて受け取れます。 |
 | 2604 | · 영웅 드래곤 정수: 영웅 드래곤 중 하나(같은 확률). 없으면 해금, 있으면 조각. | · Epic Dragon Essence: one of the Epic dragons (equal chance). Unlocks it if you don't have it; otherwise gives Shards. | ・ エピックドラゴンエッセンス：エピックドラゴンのうち1体（同じ確率）。いなければ解放、いればかけら。 |
-| 2605 | · 이미 가진 스킨이 판에 오면 그 칸은 루비 {0}로 바뀝니다. | · If a skin you already own is on the board, that slot becomes {0} Rubies. | ・ すでに持っているスキンが盤面に出ると、そのマスはルビー{0}に変わります。 |
+| 2605 | · 이미 가진 스킨이 판에 오면 그 칸은 루비 {0}로 바뀝니다. | · If a skin you already own is on the board, that slot becomes {0} Rubies. | ・ すでに持っているスキンがラウンドに出ると、そのマスはルビー{0}に変わります。 |
 | 2606 | · 추첨과 열쇠 수는 서버에서 처리해요(앱 저장을 되돌려도 결과는 바뀌지 않아요). | · Draws and key counts are handled on the server (restoring app data won't change results). | ・ 抽選と鍵の数はサーバーで処理します（アプリのデータを戻しても結果は変わりません）。 |
 | 2607 | — 출시 예정 | — Coming Soon | — 近日公開 |
-| 2608 | 가까운 적에게 얼음 파편 ({0}), 맞으면 {1} 느려짐 | Ice shards at nearby enemies ({0}), slows by {1} on hit | 近くの敵にアイスシャード（{0}）、命中すると{1}鈍足 |
+| 2608 | 가까운 적에게 얼음 파편 ({0}), 맞으면 {1} 느려짐 | Ice shards at nearby enemies ({0}), slows by {1} on hit | 近くの敵にアイスシャード（{0}）、命中すると{1}スロー |
 | 2609 | 강화 1회(연구소·드래곤·룬·장비) | 1 Upgrade (Lab · Dragon · Rune · Gear) | 強化1回（研究所・ドラゴン・ルーン・装備） |
 | 2610 | 같은 장비·같은 등급 재료가 모자라요(잠금·장착 제외) | Not enough matching gear of the same grade (locked/equipped excluded) | 同じ装備・同じ等級の素材が足りません（ロック・装備中を除く） |
 | 2611 | 개 |  pcs | 個 |
@@ -3169,10 +3179,10 @@
 | 2615 | 경고 — 우두머리가 다가온다 | Warning — A boss approaches | 警告 — ボスが迫っている |
 | 2616 | 공격력 {0} · HP {1} · 속도 {2} | ATK {0} · HP {1} · Speed {2} | 攻撃力{0}・HP{1}・速度{2} |
 | 2617 | 광역: 적이 가장 많은 방향으로 12m·폭 4.5m 관통, 적마다 DPS×{0}초(합계 최대 {1}초) | AoE: 12m × 4.5m piercing toward the densest enemies, DPS×{0}s per enemy (max {1}s total) | 範囲：敵が最も多い方向に12m・幅4.5m貫通、敵ごとにDPS×{0}秒（合計最大{1}秒） |
-| 2618 | 광역: 적이 가장 많은 방향으로 8.5m·폭 7.6m, 적마다 DPS×{0}초 + 밀쳐냄·40% 둔화 3초 | AoE: 8.5m × 7.6m toward the densest enemies, DPS×{0}s per enemy + knockback · 40% Slow 3s | 範囲：敵が最も多い方向に8.5m・幅7.6m、敵ごとにDPS×{0}秒＋吹き飛ばし・40%鈍足3秒 |
+| 2618 | 광역: 적이 가장 많은 방향으로 8.5m·폭 7.6m, 적마다 DPS×{0}초 + 밀쳐냄·40% 둔화 3초 | AoE: 8.5m × 7.6m toward the densest enemies, DPS×{0}s per enemy + knockback · 40% Slow 3s | 範囲：敵が最も多い方向に8.5m・幅7.6m、敵ごとにDPS×{0}秒＋吹き飛ばし・40%スロー3秒 |
 | 2619 | 광역: 주변 4.5m, 적마다 DPS×{0}초 + 준 피해의 10% 회복(최대 HP 25%까지) | AoE: 4.5m around, DPS×{0}s per enemy + heal 10% of DMG dealt (up to 25% max HP) | 範囲：周囲4.5m、敵ごとにDPS×{0}秒＋与ダメージの10%回復（最大HPの25%まで） |
-| 2620 | 광역: 주변 5.2m 음파 3겹, 적마다 DPS×{0}초(3겹 합) + 일반 적 1.5초 기절·밀쳐냄, 엘리트·보스 30% 둔화 3초 | AoE: 3 sonic rings 5.2m around, DPS×{0}s per enemy (all 3) + regular enemies 1.5s Stun · knockback, Elite/Boss 30% Slow 3s | 範囲：周囲5.2mに音波3重、敵ごとにDPS×{0}秒（3重合計）＋通常の敵は1.5秒気絶・吹き飛ばし、エリート・ボスは30%鈍足3秒 |
-| 2621 | 광역: 주변 5.6m, 적마다 DPS×{0}초 + 일반 적 2.5초 빙결·50% 둔화 4초 | AoE: 5.6m around, DPS×{0}s per enemy + regular enemies 2.5s Freeze · 50% Slow 4s | 範囲：周囲5.6m、敵ごとにDPS×{0}秒＋通常の敵は2.5秒凍結・50%鈍足4秒 |
+| 2620 | 광역: 주변 5.2m 음파 3겹, 적마다 DPS×{0}초(3겹 합) + 일반 적 1.5초 기절·밀쳐냄, 엘리트·보스 30% 둔화 3초 | AoE: 3 sonic rings 5.2m around, DPS×{0}s per enemy (all 3) + regular enemies 1.5s Stun · knockback, Elite/Boss 30% Slow 3s | 範囲：周囲5.2mに音波3重、敵ごとにDPS×{0}秒（3重合計）＋通常の敵は1.5秒気絶・吹き飛ばし、エリート・ボスは30%スロー3秒 |
+| 2621 | 광역: 주변 5.6m, 적마다 DPS×{0}초 + 일반 적 2.5초 빙결·50% 둔화 4초 | AoE: 5.6m around, DPS×{0}s per enemy + regular enemies 2.5s Freeze · 50% Slow 4s | 範囲：周囲5.6m、敵ごとにDPS×{0}秒＋通常の敵は2.5秒凍結・50%スロー4秒 |
 | 2622 | 광역: 주변 5m, 적마다 DPS×{0}초(합계 최대 {1}초) + 화상 | AoE: 5m around, DPS×{0}s per enemy (max {1}s total) + Burn | 範囲：周囲5m、敵ごとにDPS×{0}秒（合計最大{1}秒）＋火傷 |
 | 2623 | 광역: 주변 6.2m, 적마다 DPS×{0}초 + 감전 3초 | AoE: 6.2m around, DPS×{0}s per enemy + Shock 3s | 範囲：周囲6.2m、敵ごとにDPS×{0}秒＋感電3秒 |
 | 2624 | 권 |  Ticket | 枚 |
@@ -3240,10 +3250,10 @@
 | 2686 | 전투 1회 출격(30초 이상) | Deploy in 1 battle (30s+) | 戦闘に1回出撃（30秒以上） |
 | 2687 | 전투 {0}판마다 룰렛 1회 ({1}초 이상, 포기 제외) | 1 spin every {0} battles ({1}s or longer, Give Up excluded) | 戦闘{0}回ごとにルーレット1回（{1}秒以上、リタイアを除く） |
 | 2688 | 정수·조각·카드 | Essence · Shards · Cards | エッセンス・かけら・カード |
-| 2689 | 주변 둔화·일반 적 빙결 | Nearby Slow · Freeze regular enemies | 周囲を鈍足・通常の敵を凍結 |
+| 2689 | 주변 둔화·일반 적 빙결 | Nearby Slow · Freeze regular enemies | 周囲をスロー・通常の敵を凍結 |
 | 2690 | 주위를 도는 보주 1개 (닿은 적 {0}) | 1 orb circling you (hits deal {0}) | 周りを回るオーブ1個（触れた敵に{0}） |
 | 2691 | 지속 피해: 드래곤을 따라다니는 4.4m 독구름 5초, 머문 적마다 총 DPS×{0}초 + 중독 | DoT: 4.4m poison cloud follows the dragon for 5s, DPS×{0}s total per enemy inside + Poison | 継続ダメージ：ドラゴンについて回る4.4mの毒の雲を5秒、中にいる敵ごとに合計DPS×{0}秒 + 毒 |
-| 2692 | 지속: 주변 5m 모래 늪 6초, 안의 적 50% 둔화·약화(공격 피해 −20%) + 머문 적마다 총 DPS×{0}초 | DoT: 5m sand mire around you for 6s, enemies inside 50% Slow · Weaken (attack DMG −20%) + DPS×{0}s total per enemy inside | 継続：周囲5mに砂の沼を6秒、中の敵を50%鈍足・弱体化（攻撃ダメージ −20%）+ 中にいる敵ごとに合計DPS×{0}秒 |
+| 2692 | 지속: 주변 5m 모래 늪 6초, 안의 적 50% 둔화·약화(공격 피해 −20%) + 머문 적마다 총 DPS×{0}초 | DoT: 5m sand mire around you for 6s, enemies inside 50% Slow · Weaken (attack DMG −20%) + DPS×{0}s total per enemy inside | 継続：周囲5mに砂の沼を6秒、中の敵を50%スロー・弱体化（攻撃ダメージ −20%）+ 中にいる敵ごとに合計DPS×{0}秒 |
 | 2693 | 첫 | First | 初 |
 | 2694 | 최고 단계 — 모든 성장 효과 적용 중 | Top tier — all growth effects active | 最高段階 — すべての成長効果が適用中 |
 | 2695 | 최고 이득 | Best Value | 一番お得 |
@@ -3290,16 +3300,16 @@
 | 2729 | 단일: 3초 동안 포탑 3대가 엘리트·보스 우선 집중 포격, 합계 DPS×{0}초 | Single: for 3s, 3 turrets focus fire (Elite/Boss first), DPS×{0}s total | 単体：3秒間、砲台3台がエリート・ボスを優先して集中砲撃、合計DPS×{0}秒 |
 | 2730 | 광역: 주변 5.5m, 적마다 DPS×{0}초 + 밀쳐냄 + 나무 파편이 범위 밖 적에게 튐 | Area: 5.5m around, DPS×{0}s per enemy + knockback + splinters fly to enemies outside | 範囲：周囲5.5m、敵ごとにDPS×{0}秒 + ノックバック + 木の破片が範囲外の敵へ飛ぶ |
 | 2731 | 광역: 주변 5.8m 충격파, 적마다 DPS×{0}초 + 밀쳐냄 | Area: 5.8m shockwave, DPS×{0}s per enemy + knockback | 範囲：周囲5.8mの衝撃波、敵ごとにDPS×{0}秒 + ノックバック |
-| 2732 | 광역: 적이 가장 많은 방향으로 10m·폭 6m, 적마다 DPS×{0}초 + 30% 둔화 2초 | Area: 10m × 6m toward the most enemies, DPS×{0}s per enemy + 30% Slow for 2s | 範囲：敵が最も多い方向へ10m・幅6m、敵ごとにDPS×{0}秒 + 30%鈍足2秒 |
+| 2732 | 광역: 적이 가장 많은 방향으로 10m·폭 6m, 적마다 DPS×{0}초 + 30% 둔화 2초 | Area: 10m × 6m toward the most enemies, DPS×{0}s per enemy + 30% Slow for 2s | 範囲：敵が最も多い方向へ10m・幅6m、敵ごとにDPS×{0}秒 + 30%スロー2秒 |
 | 2733 | 광역: 적이 가장 많은 방향으로 16m·폭 6.4m, 적마다 DPS×{0}초 + 화상 | Area: 16m × 6.4m toward the most enemies, DPS×{0}s per enemy + Burn | 範囲：敵が最も多い方向へ16m・幅6.4m、敵ごとにDPS×{0}秒 + 火傷 |
-| 2734 | 남은 {0}일 · {1} 무료 해금 · 최대 {2}% 가치 | {0}d left · Free {1} unlock · Up to {2}% value | 残り{0}日・{1}無料解放・最大{2}%の価値 |
+| 2734 | 남은 {0}일 · {1} 무료 해금 · 최대 {2}% 가치 | {0}d left · Free {1} unlock · Up to {2}% value | 残り{0}日・{1}無料解放・最大{2}%お得 |
 | 2735 | 6.0초마다 체력이 가장 많은 적과 사슬 연결(초당 60%), 사슬에 닿은 적 초당 30% | Every 6.0s, tethers the highest-HP enemy (60%/s); enemies touching the chain take 30%/s | 6.0秒ごとに体力が最も多い敵と鎖でつながる（毎秒60%）、鎖に触れた敵に毎秒30% |
 | 2736 | 12.0초마다 최대 HP 8% 보호막, 깨지면 비늘 파편 6개(80%) | Every 12.0s, a shield of 8% Max HP; when it breaks, 6 scale shards (80%) | 12.0秒ごとに最大HP8%のシールド、壊れると鱗の破片6個（80%） |
 | 2737 | 5.0초마다 둘레를 도는 빛줄기, 맞은 일반 적 석화 1.0초(취약 15%) + 50% | Every 5.0s, a beam sweeps around you: normal enemies hit are petrified for 1.0s (15% Vulnerable) + 50% | 5.0秒ごとに周囲を回る光線、当たった通常の敵を1.0秒石化（脆弱15%）+ 50% |
 | 2738 | 4.5초마다 8m 안 적을 물어 200% + 출혈(취약 8%, 4초) | Every 4.5s, bites an enemy within 8m for 200% + bleed (8% Vulnerable, 4s) | 4.5秒ごとに8m内の敵に噛みついて200% + 出血（脆弱8%、4秒） |
 | 2739 | 8.0초마다 적 많은 쪽으로 떠도는 회오리(7.0초), 초당 60% + 끌어당김 | Every 8.0s, a cyclone (7.0s) drifts toward crowds: 60%/s + pull | 8.0秒ごとに敵の多い方へ漂う竜巻（7.0秒）、毎秒60% + 引き寄せ |
-| 2740 | 4.0초마다 적·벽에 튕기는 구슬(최대 4회, 100%) | Every 4.0s, an orb that bounces off enemies and walls (up to 4 hits, 100%) | 4.0秒ごとに敵・壁で跳ね返る玉（最大4回、100%） |
-| 2741 | 새끼 용 1마리가 3.0초마다 날아가 물고 돌아옴(70%) | A wyrmling flies out every 3.0s to bite and returns (70%) | 子竜1匹が3.0秒ごとに飛んでいき、噛みついて戻る（70%） |
+| 2740 | 4.0초마다 적·벽에 튕기는 구슬(최대 4회, 100%) | Every 4.0s, an orb that bounces off enemies and walls (up to 4 hits, 100%) | 4.0秒ごとに敵・壁で跳ね返るオーブ（最大4回、100%） |
+| 2741 | 새끼 용 1마리가 3.0초마다 날아가 물고 돌아옴(70%) | A wyrmling flies out every 3.0s to bite and returns (70%) | 子竜1体が3.0秒ごとに飛んでいき、噛みついて戻る（70%） |
 | 2742 | 4.0초마다 적 많은 방향으로 9.0m 균열(120%), 끝에 돌기둥 + 밀쳐냄 | Every 4.0s, a 9.0m fissure toward the most enemies (120%), ending in a rock pillar that knocks back | 4.0秒ごとに敵の多い方向へ9.0mの亀裂（120%）、先端に石柱 + ノックバック |
 | 2743 | 6.0초마다 반지름 6.0m 고리가 안쪽으로 오므라들며 지나간 적 180% | Every 6.0s, a 6.0m ring shrinks inward, dealing 180% to enemies it passes | 6.0秒ごとに半径6.0mの輪が内側へ縮み、通過した敵に180% |
 | 2744 | 움직인 길에 독 띠(2.0초), 띠 위 적 초당 40% | Leaves a poison trail where you move (2.0s); enemies on it take 40%/s | 移動した道に毒の帯（2.0秒）、帯の上の敵に毎秒40% |

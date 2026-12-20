@@ -111,15 +111,15 @@
 | P18 | 결제는 토스 인앱결제로 진행돼요 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'<br>미성년자는 보호자 동의 후 구매해 주세요 받은 유료 상품을 쓰지 않았다면 7일 안에<br>청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app<br>Minors need guardian consent before purchasing If you haven't used a paid item, you can request<br>a withdrawal within 7 days; used or opened items can't be withdrawn | 透過 Toss App 內購付款 退款：iPhone 請洽 Apple 客服，Android 請至 Toss App 的「환불받기」（申請退款）<br>未成年人請在取得監護人同意後購買 若尚未使用已收到的付費商品，可在7天內<br>申請撤銷購買；已使用或已開啟的商品，撤銷會受到限制 | 토스 앱 인앱결제로 결제해요 환불: iPhone은 Apple 고객센터에 문의, Android는 토스 앱의 '환불받기'(환불 신청)으로<br>미성년자는 보호자의 동의를 받은 뒤 구매해 주세요 받은 유료 상품을 아직 쓰지 않았다면 7일 안에<br>구매 철회를 신청할 수 있고, 이미 쓰거나 연 상품은 철회가 제한돼요 |
 | P19 | 결제는 토스 인앱결제로 진행돼요<br>환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요<br>받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments<br>Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing<br>If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn | 透過 Toss App 內購付款<br>退款：iPhone 請洽 Apple 客服，Android 請至 Toss App 的「환불받기」（申請退款） 未成年人請在取得監護人同意後購買<br>若尚未使用已收到的付費商品，可在7天內申請撤銷購買；已使用或已開啟的商品，撤銷會受到限制 | 토스 앱 인앱결제로 결제해요<br>환불: iPhone은 Apple 고객센터에 문의, Android는 토스 앱의 '환불받기'(환불 신청)으로 미성년자는 보호자의 동의를 받은 뒤 구매해 주세요<br>받은 유료 상품을 아직 쓰지 않았다면 7일 안에 구매 철회를 신청할 수 있고, 이미 쓰거나 연 상품은 철회가 제한돼요 |
 | P20 | 결제는 토스 인앱결제로 진행돼요 환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기' 미성년자는 보호자 동의 후 구매해 주세요 받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요 | Payments use Toss in-app payments Refunds: iPhone via Apple Support, Android via 'Get a refund' in the Toss app Minors need guardian consent before purchasing If you haven't used a paid item, you can request a withdrawal within 7 days; used or opened items can't be withdrawn | 透過 Toss App 內購付款 退款：iPhone 請洽 Apple 客服，Android 請至 Toss App 的「환불받기」（申請退款） 未成年人請在取得監護人同意後購買 若尚未使用已收到的付費商品，可在7天內申請撤銷購買；已使用或已開啟的商品，撤銷會受到限制 | 토스 앱 인앱결제로 결제해요 환불: iPhone은 Apple 고객센터에 문의, Android는 토스 앱의 '환불받기'(환불 신청)으로 미성년자는 보호자의 동의를 받은 뒤 구매해 주세요 받은 유료 상품을 아직 쓰지 않았다면 7일 안에 구매 철회를 신청할 수 있고, 이미 쓰거나 연 상품은 철회가 제한돼요 |
-| P21 | 열쇠 가격은 이번 주 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원 | Key price this week: 1st ₩{0}, 2nd ₩{1}, 3rd and later ₩{2} | 本週鑰匙價格：第1把₩{0}、第2把₩{1}、第3把起₩{2} | 이번 주 열쇠 가격: 1번째 ₩{0}, 2번째 ₩{1}, 3번째부터 ₩{2} |
+| P21 | 열쇠 가격은 이번 주 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원 | Key price this week: 1st {0}, 2nd {1}, 3rd and later {2} | 本週鑰匙價格：第1把{0}、第2把{1}、第3把起{2} | 이번 주 열쇠 가격: 1번째 {0}, 2번째 {1}, 3번째부터 {2} |
 | P22 | 새 판이 오면 다시 첫 번째 가격부터예요 | A new board resets the price | 新一輪開始時，價格會從第1把重新計算 | 새 회차가 시작되면 가격은 1번째부터 다시 계산됩니다 |
 | P23 | 행동력 구매 | Buy Energy | 購買體力 | 체력 구매 |
 | P24 | 개인정보처리방침 | Privacy Policy | 隱私權政策 | 개인정보 보호정책 |
 | P25 | 이용약관 | Terms of Service | 服務條款 | 서비스 약관 |
 | P26 | Apple 연결은 App Store 앱에서 할 수 있어요 | Apple linking is available in the App Store app | 請在 App Store 版 App 中連結 Apple | App Store 버전 앱에서 Apple을 연결해 주세요 |
 | P27 | [골드 구매] {0} | [Gold Purchase] {0} | [金幣購買] {0} | [금화 구매] {0} |
-| P28 | {0}원 | ₩{0} | ₩{0} | ₩{0} |
-| P29 | · 열쇠 1개({0}원)로 1회. 뽑힌 칸은 다시 나오지 않고, 남은 칸의 가중치로 확률을 다시 나눕니다. | · 1 Key (₩{0}) per spin. Drawn slots won't appear again; odds are recalculated from the remaining slots' weights. | · 1把鑰匙（₩{0}）轉1次。抽中的格子不會再出現，機率會依剩餘格子的權重重新分配。 | · 열쇠 1개(₩{0})로 1번 돌려요. 뽑힌 칸은 다시 나오지 않고, 확률은 남은 칸의 가중치로 다시 나뉘어요. |
+| P28 | {0}원 | {0} | {0} | {0} |
+| P29 | · 열쇠 1개({0}원)로 1회. 뽑힌 칸은 다시 나오지 않고, 남은 칸의 가중치로 확률을 다시 나눕니다. | · 1 Key ({0}) per spin. Drawn slots won't appear again; odds are recalculated from the remaining slots' weights. | · 1把鑰匙（{0}）轉1次。抽中的格子不會再出現，機率會依剩餘格子的權重重新分配。 | · 열쇠 1개({0})로 1번 돌려요. 뽑힌 칸은 다시 나오지 않고, 확률은 남은 칸의 가중치로 다시 나뉘어요. |
 | P30 | 결제 사용자 전환 실패 | Payment user switch failed | 付款使用者切換失敗 | 결제 사용자 전환 실패 |
 | P31 | 결제 승인을 기다리는 중이에요. 승인되면 자동으로 지급돼요 | Payment pending approval. It will be delivered automatically once approved | 正在等待付款核准，核准後將自動發放 | 결제 승인을 기다리는 중입니다. 승인되면 자동으로 지급됩니다 |
 | P32 | 결제 실패 | Payment Failed | 付款失敗 | 결제 실패 |
@@ -159,7 +159,7 @@
 | P66 | 상품 | Product | 商品 | 상품 |
 | P67 | 상품 정보 불러오기 실패 | Couldn't load product info | 商品資訊載入失敗 | 상품 정보 불러오기 실패 |
 | P68 | 스킨 룰렛 열쇠 첫 구매 | Skin Roulette Key (1st this week) | 外觀輪盤鑰匙 首次購買 | 외형 룰렛 열쇠 첫 구매 |
-| P69 | · 열쇠 가격은 이번 주 판에서 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원. 새 판이 오면 다시 첫 번째 가격부터. | · Key price on this week's board: 1st ₩{0}, 2nd ₩{1}, then ₩{2} each. Resets to the 1st price when the board changes. | · 本週輪盤的鑰匙價格：第1把₩{0}、第2把₩{1}、第3把起每把₩{2}。新一輪開始時從第1把價格重新計算。 | · 이번 주 룰렛의 열쇠 가격: 1번째 ₩{0}, 2번째 ₩{1}, 3번째부터는 개당 ₩{2}. 새 회차가 시작되면 1번째 가격부터 다시 계산합니다. |
+| P69 | · 열쇠 가격은 이번 주 판에서 첫 번째 {0}원, 두 번째 {1}원, 세 번째부터 {2}원. 새 판이 오면 다시 첫 번째 가격부터. | · Key price on this week's board: 1st {0}, 2nd {1}, then {2} each. Resets to the 1st price when the board changes. | · 本週輪盤的鑰匙價格：第1把{0}、第2把{1}、第3把起每把{2}。新一輪開始時從第1把價格重新計算。 | · 이번 주 룰렛의 열쇠 가격: 1번째 {0}, 2번째 {1}, 3번째부터는 개당 {2}. 새 회차가 시작되면 1번째 가격부터 다시 계산합니다. |
 | P70 | 열쇠 가격이 바뀌었어요. 다시 눌러 주세요 | The Key price changed. Please tap again | 鑰匙價格已變更，請再按一次 | 열쇠 가격이 변경되었습니다. 다시 한 번 눌러 주세요 |
 | P71 | 이 가격의 열쇠는 준비 중이에요 | This Key price isn't available yet | 此價格的鑰匙準備中 | 이 가격의 열쇠는 준비 중입니다 |
 | P72 | 스토어 복원 실패(서버 장부는 계속 확인) | Store restore failed (server records still checked) | 商店購買恢復失敗（仍會持續確認伺服器紀錄） | 스토어 구매 복원 실패(서버 기록은 계속 확인해요) |
@@ -178,8 +178,8 @@
 | P85 | 결제·환불은 Google Play 정책을 따라요 | Payments and refunds follow Google Play policy | 付款與退款依照 Google Play 政策辦理 | 결제와 환불은 Google Play 정책에 따라 처리됩니다 |
 | P86 | {0} 선택 완료 (구매 전에는 바꿀 수 있어요) | {0} chosen (you can change it before buying) | 已選擇{0}（購買前仍可更換） | {0}을(를) 골랐어요(구매 전에는 바꿀 수 있어요) |
 | P87 | 신규 패스를 구매하면 받을 수 있어요 | Buy the New Pass to claim this | 購買新巨龍通行證即可領取 | 신규 드래곤 패스를 구매하면 받을 수 있어요 |
-| P88 | 신규 패스<br>{0}원 | New Pass<br>₩{0} | 新巨龍通行證<br>₩{0} | 신규 드래곤 패스<br>₩{0} |
-| P89 | 바하무트 패스<br>{0}원 | Bahamut Pass<br>₩{0} | 巴哈姆特通行證<br>₩{0} | 바하무트 통행증<br>₩{0} |
+| P88 | 신규 패스<br>{0}원 | New Pass<br>{0} | 新巨龍通行證<br>{0} | 신규 드래곤 패스<br>{0} |
+| P89 | 바하무트 패스<br>{0}원 | Bahamut Pass<br>{0} | 巴哈姆特通行證<br>{0} | 바하무트 통행증<br>{0} |
 | P90 | 구매 내역 | Purchase History | 購買紀錄 | 구매 기록 |
 | P91 | 루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요. | Rubies can be earned in-game or purchased with Toss in-app payments. | 紅寶石可透過遊戲獎勵與 Toss App 內購取得。 | 루비는 게임 보상과 토스 앱 인앱결제로 얻을 수 있어요. |
 | P92 | 구매 내역이 없어요 | No purchases yet | 沒有購買紀錄 | 구매 기록이 없습니다 |
@@ -217,6 +217,12 @@
 - P18: 토스 메뉴 이름은 한국 토스 앱 표기 그대로 「환불받기」, 뒤에 번체 뜻 (申請退款)
 - P19: 토스 메뉴 이름은 한국 토스 앱 표기 그대로 「환불받기」, 뒤에 번체 뜻 (申請退款)
 - P20: 토스 메뉴 이름은 한국 토스 앱 표기 그대로 「환불받기」, 뒤에 번체 뜻 (申請退款)
+- P21: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P28: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P29: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P69: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P88: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
+- P89: {n} = 스토어 현지 가격 문자열(제작자 결정 2026-12-20)
 - P96: 토스 메뉴 이름은 한국 토스 앱 표기 그대로 「환불받기」, 뒤에 번체 뜻 (申請退款)
 - P98: 토스 메뉴 이름은 한국 토스 앱 표기 그대로 「환불받기」, 뒤에 번체 뜻 (申請退款)
 - P99: 토스 메뉴 이름은 한국 토스 앱 표기 그대로 「환불받기」, 뒤에 번체 뜻 (申請退款)
