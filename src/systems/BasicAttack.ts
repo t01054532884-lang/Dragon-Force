@@ -97,7 +97,17 @@ interface Cloud {
  * 레드 드래곤은 기존 "추적 화염탄" 구현(기획서 v0.2 의사 코드)과 계산·순서가 똑같다:
  * 쿨다운 → 서로 다른 적 우선 대상 선정 → 대상이 없으면 '준비됨'으로 대기 → 발사 묶음 → 타이머 재설정.
  */
+/** 챕터 2 디펜스 공격 연출(dev/defenseAttackFx). 보기만 바꾸고 판정·피해는 그대로. 챕터 1은 null */
+export interface AttackStyle {
+  bullet(h: CombatHost, img: Phaser.GameObjects.Image, tex: string, big: boolean): (() => void) | void;
+  impact(h: CombatHost, x: number, y: number, tex: string, angle: number, big: boolean, e?: Enemy): void;
+  melee(h: CombatHost, x: number, y: number, angle: number, range: number, arc: number, tex: string, spin: boolean): void;
+  pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void;
+}
+
 export class BasicAttack {
+  /** 챕터 2 디펜스가 판 시작 때 넣고 끝날 때 null로 */
+  static style: AttackStyle | null = null;
   private timer = 0;
   private volleyCount = 0;
   private bullets: Bullet[] = [];
@@ -274,11 +284,12 @@ export class BasicAttack {
     if (L.spread && total > 1) spread = (index - (total - 1) / 2) * (L.spread / (total - 1)); // 샌드: 부채꼴로 고르게
     const angle = Phaser.Math.Angle.Between(x, y, target.x, target.y) + spread;
     const img = this.h.scene.add.image(x, y, this.spec.texture).setDepth(9).setRotation(angle).setScale((explode ? 1.6 : 1) * L.scale);
+    const styled = BasicAttack.style?.bullet(this.h, img, this.spec.texture, explode || blast);
     this.bullets.push({
       img, target, angle, speed: L.speed, homing: L.homing, life: this.spec.life, volley, explode, blast, bounceLeft: L.bounce ?? 0,
       pierceLeft: L.pierce, hitSet: new Set(), coef: L.coef, child: false, tag: 'basic', first: index === 0,
       // 레드 화염탄: 밝은 중심 + 짧은 꼬리(기획 7.2). 다른 드래곤은 확장 단계에서 속성 색으로
-      stopTrail: this.spec.texture === 'fireball' ? this.h.fx?.trail(img) : undefined,
+      stopTrail: styled ?? (this.spec.texture === 'fireball' ? this.h.fx?.trail(img) : undefined),
       ret: L.returning ? { dist: L.returning.dist, traveled: 0, back: false, mult: L.returning.mult } : undefined,
     });
   }
@@ -373,6 +384,7 @@ export class BasicAttack {
     const ramp = this.traits.pierceRamp ? 1 + this.traits.pierceRamp * Math.max(0, b.hitSet.size - 1) : 1;
     const focus = b.child ? 1 : this.focusHit(e, b.volley.index, L, enemies);
     this.h.hit(e, { source: 'basic', coef: b.coef * ramp * focus, levelMod: L.levelMod, sameVolley: same, tag: b.tag });
+    if (!b.child) BasicAttack.style?.impact(this.h, ex, ey, this.spec.texture, b.angle, b.explode || b.blast, e);
     if (L.turret) this.h.fx?.burst(ex, ey, [0xffcc80, 0xffffff, 0x80cbc4], L.shots > 1 ? 6 : 4, 26, 11); // 기어스 포탄 착탄 불꽃
     else if (L.plant) this.h.fx?.burst(ex, ey, [0xc5e1a5, 0x9ccc65, 0xffffff], 3, 18, 9); // 실바 잎 적중
     if (b.explode && L.explosion) this.explode(ex, ey, L.explosion.radius, L.explosion.coef, L.explosion.color, enemies);
@@ -697,6 +709,7 @@ export class BasicAttack {
     this.volleyCount++;
     const stun = !!p.stunEvery && this.volleyCount % p.stunEvery === 0;
     for (let k = 0; k < p.layers; k++) this.rings.push({ r: 0, max, delay: k * 160, hit: new Set(), n: 0, stun, g: null });
+    BasicAttack.style?.pulse(this.h, x, y, max, this.spec.texture);
     this.h.onFire?.(0);
     return true;
   }
@@ -771,6 +784,7 @@ export class BasicAttack {
       }
     }
     this.h.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
+    BasicAttack.style?.melee(this.h, x, y, ang, range, m.arc, this.spec.texture, spin);
     for (const e of this.h.enemies()) {
       if (!e.active) continue;
       const d = Phaser.Math.Distance.Between(x, y, e.x, e.y);

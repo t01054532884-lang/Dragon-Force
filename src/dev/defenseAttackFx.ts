@@ -1,0 +1,284 @@
+/**
+ * 챕터 2 기본 공격 리뉴얼 1단계(관리자팀 12/21, 제작자 결정 · 영상 평가 3절):
+ * "작은 포탑이 총알 쏘는 느낌" → 드래곤이 쏘는 느낌.
+ * - 발사체: 그림 ×1.8 + 속성색 빛(ADD) + 속성 잔상(입자)
+ * - 공격 준비: 다음 공격 0.22초 전부터 입 앞에 마력이 모임
+ * - 반동: 쏜 반대 방향으로 몸이 살짝 밀렸다 돌아옴
+ * - 적중: 드래곤별 그림 폭발 + 파편(맞은 자리)
+ * - 브레스·베기·음파: 줄기 입자·충격파 그림을 더함
+ * 판정·피해·사거리는 그대로(보기만). 챕터 1은 BasicAttack.style이 null이라 아무것도 바뀌지 않는다.
+ */
+import Phaser from 'phaser';
+import { DRAGONS, type DragonId } from '../data/dragons';
+import { PALETTE } from '../fx/BattleFx';
+import type { AttackStyle } from '../systems/BasicAttack';
+import type { CombatHost } from '../systems/CombatHost';
+import type { Enemy } from '../objects/Enemy';
+
+export const ATK_RULES = {
+  /** 발사체 그림 크기 배율(판정 반지름은 그대로) */
+  bulletScale: 1.8,
+  /** 발사체 둘레 빛: 탄 그림 크기의 몇 배 */
+  glowSize: 3.2,
+  glowAlpha: 0.55,
+  /** 동시에 그리는 빛·잔상 상한(몹이 많을 때 성능) */
+  maxGlows: 48,
+  maxTrails: 36,
+  /** 공격 준비 표시 시작(다음 공격까지 남은 ms) */
+  chargeMs: 220,
+  /** 반동 거리(px)·시간 */
+  recoilPx: 7,
+  recoilMs: 110,
+  /** 적중 그림 크기(px, 큰 탄은 ×1.5) */
+  impactPx: 74,
+  /** 일반 몹 넉백(실제로 위로 밀림, px) — 전투 개선 P0-4 */
+  knockPx: 5,
+  /** 처치 연기·파편: 0.1초에 최대 몇 마리분(몹이 많을 때 성능) */
+  killFxPer100ms: 6,
+  /** 묶음 처치: 0.25초 안에 이만큼 쓰러지면 큰 충격파 한 번 */
+  massKill: 6,
+  massMs: 250,
+};
+
+/** 기본 공격 탄 그림 → 드래곤 */
+const TEX_TO_ID: Record<string, DragonId> = Object.fromEntries(
+  (Object.keys(DRAGONS) as DragonId[]).map((id) => [(DRAGONS[id].basic as { texture: string }).texture, id]),
+);
+
+/** 드래곤별 적중 그림(겹치는 속성도 모양이 다르게) */
+const IMPACT: Partial<Record<DragonId, string>> = {
+  red: 'fx-fire-ground', blue: 'fx-ice-crystal', yellow: 'fx-lightning-arc', green: 'fx-poison-cloud', white: 'fx-light-shield',
+  black: 'fx-shadow-orb', stone: 'fx-rock-wave', wind: 'fx-cyclone', water: 'fx-wave', arcane: 'fx-arcane-orb',
+  sand: 'fx-sand-pillar', steel: 'fx-impact-star', bloom: 'fx-bloom-burst', howl: 'fx-wave', crimson: 'fx-crescent-slash',
+  mirror: 'fx-mirror-bounce', chrono: 'fx-reverse-ring', void: 'fx-void-burst', aurora: 'fx-aurora-split', gears: 'fx-impact-star',
+  silva: 'shot-thorn', forge: 'fx-rock-wave', crystal: 'fx-ice-shard', bahamut: 'fx-breath-nova',
+};
+/** 탄 그림을 더 또렷한 그림으로 바꾸는 드래곤(윈드: 관통 바람 칼날) */
+const BULLET_ART: Partial<Record<DragonId, string>> = { wind: 'fx-wind-blade' };
+
+export const ATK_ART: Record<string, string> = Object.fromEntries(
+  [...new Set([...Object.values(IMPACT), ...Object.values(BULLET_ART), 'fx-debris-1', 'fx-debris-2', 'fx-debris-3'])].map((k) => [k, `art/fx/${k}.webp`]),
+);
+
+interface Glow { img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image }
+export interface AtkDragon { img: Phaser.GameObjects.Image; basic: { readyIn: number }; id: DragonId; angle: () => number; recoil?: { x: number; y: number } }
+
+export class DefenseAttackFx implements AttackStyle {
+  private glows: Glow[] = [];
+  private trails = 0;
+  private charge = new Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image>();
+  /** 측정용: 발사체 꾸밈·적중 연출 수 */
+  readonly stat = { bullets: 0, impacts: 0, breath: 0 };
+
+  constructor(private s: Phaser.Scene) {}
+
+  static preload(scene: Phaser.Scene, extra: string[]): void {
+    for (const [k, file] of Object.entries(ATK_ART)) {
+      if (scene.textures.exists(k)) continue;
+      scene.load.image(k, file);
+      extra.push(k);
+    }
+  }
+
+  private colors(tex: string): readonly number[] {
+    return PALETTE[TEX_TO_ID[tex] ?? 'red'] ?? PALETTE.red;
+  }
+
+  // ───────── AttackStyle(BasicAttack이 부름) ─────────
+  bullet(_h: CombatHost, img: Phaser.GameObjects.Image, tex: string, big: boolean): (() => void) | void {
+    const s = this.s;
+    const id = TEX_TO_ID[tex];
+    const col = this.colors(tex);
+    const art = id ? BULLET_ART[id] : undefined;
+    if (art && s.textures.exists(art)) img.setTexture(art).setDisplaySize(46, 46);
+    img.setScale(img.scale * ATK_RULES.bulletScale * (big ? 1.2 : 1));
+    this.stat.bullets++;
+    let glow: Phaser.GameObjects.Image | null = null;
+    if (this.glows.length < ATK_RULES.maxGlows && s.textures.exists('fx-dot')) {
+      const sz = Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize;
+      glow = s.add.image(img.x, img.y, 'fx-dot').setTint(col[1] ?? col[0]).setBlendMode(Phaser.BlendModes.ADD).setAlpha(ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
+      this.glows.push({ img, glow });
+    }
+    let em: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+    if (this.trails < ATK_RULES.maxTrails && s.textures.exists('fx-dot')) {
+      this.trails++;
+      em = s.add.particles(0, 0, 'fx-dot', {
+        follow: img, lifespan: 240, frequency: 18, quantity: 1, maxAliveParticles: 12,
+        scale: { start: 0.95 * (big ? 1.3 : 1), end: 0 }, alpha: { start: 0.85, end: 0 }, tint: [...col], blendMode: 'ADD',
+      }).setDepth(img.depth - 0.02);
+    }
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      if (glow) {
+        const g = glow;
+        this.glows = this.glows.filter((x) => x.glow !== g);
+        g.destroy();
+      }
+      if (em) {
+        const e = em;
+        this.trails--;
+        e.stop();
+        s.time.delayedCall(260, () => e.destroy());
+      }
+    };
+  }
+
+  impact(h: CombatHost, x: number, y: number, tex: string, angle: number, big: boolean, e?: Enemy): void {
+    // 넉백: 일반 몹만 맞은 방향으로 실제로 조금 밀림(엘리트·보스는 그림만 — GameScene nudge)
+    if (e && e.active && e.def.rank === 'normal') {
+      e.x += Math.cos(angle) * ATK_RULES.knockPx;
+      e.y += Math.sin(angle) * ATK_RULES.knockPx;
+    }
+    const id = TEX_TO_ID[tex];
+    const col = this.colors(tex);
+    const key = id ? IMPACT[id] : undefined;
+    const px = ATK_RULES.impactPx * (big ? 1.5 : 1);
+    this.stat.impacts++;
+    if (key && id === 'silva') this.vines(x, y, key, col);
+    else if (key) h.fx?.pop(key, x, y, px * 0.35, px, 260, { depth: 8, tint: col[0], spin: 0.8 });
+    // 맞은 방향으로 튀는 파편(속성색) + 흰 섬광
+    h.fx?.burst(x + Math.cos(angle) * 6, y + Math.sin(angle) * 6, [0xffffff, ...col], big ? 9 : 6, big ? 44 : 30, big ? 15 : 12);
+    if (big) this.debris(x, y, col);
+  }
+
+  melee(h: CombatHost, x: number, y: number, angle: number, range: number, arc: number, tex: string, spin: boolean): void {
+    const col = this.colors(tex);
+    const breath = tex === 'bolt-breath';
+    this.stat.breath++;
+    // 브레스·베기 줄기: 드래곤 입에서 부채꼴 끝까지 빛 입자가 흘러감
+    const n = spin ? 10 : breath ? 9 : 6;
+    for (let i = 0; i < n; i++) {
+      const a = spin ? (i / n) * Math.PI * 2 : angle + (Math.random() - 0.5) * arc;
+      const d = range * (0.75 + Math.random() * 0.3);
+      const p = this.s.add.image(x + Math.cos(a) * 20, y + Math.sin(a) * 20, 'fx-dot').setTint(col[i % col.length]).setBlendMode(Phaser.BlendModes.ADD).setDepth(8.2).setScale(breath ? 1.6 : 1.1);
+      this.s.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, scale: breath ? 2.6 : 1.6, alpha: 0, duration: 230 + i * 12, ease: 'Quad.Out', onComplete: () => p.destroy() });
+    }
+    if (breath && !spin) h.fx?.pop('fx-breath-nova', x + Math.cos(angle) * range * 0.6, y + Math.sin(angle) * range * 0.6, range * 0.4, range * 0.9, 240, { depth: 8.1, tint: col[0], alpha: 0.7, rot: angle });
+  }
+
+  pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void {
+    const col = this.colors(tex);
+    // 하울 포효: 바닥 충격파 그림 + 먼지
+    h.fx?.pop('fx-wave', x, y, max * 0.4, max * 2.2, 360, { depth: 7.9, tint: col[1] ?? col[0], alpha: 0.8, spin: 0.4 });
+    h.fx?.burst(x, y, [0xffffff, ...col], 10, max * 0.8, 14);
+  }
+
+  // ───────── 공격 준비·반동(디펜스가 매 프레임·발사 때 부름) ─────────
+  update(dragons: AtkDragon[]): void {
+    const s = this.s;
+    for (const g of this.glows) {
+      if (!g.img.active) continue;
+      g.glow.setPosition(g.img.x, g.img.y);
+    }
+    for (const d of dragons) {
+      if (!d.img.active) continue;
+      const t = d.basic.readyIn;
+      let c = this.charge.get(d.img);
+      if (t > 0 && t < ATK_RULES.chargeMs) {
+        const col = PALETTE[d.id] ?? PALETTE.red;
+        if (!c) {
+          c = s.add.image(d.img.x, d.img.y, 'fx-dot').setTint(col[0]).setBlendMode(Phaser.BlendModes.ADD).setDepth(d.img.depth + 0.02);
+          this.charge.set(d.img, c);
+        }
+        const k = 1 - t / ATK_RULES.chargeMs;
+        const a = d.angle();
+        c.setVisible(true).setPosition(d.img.x + Math.cos(a) * 30, d.img.y + Math.sin(a) * 30).setScale(0.4 + k * 1.3).setAlpha(0.35 + k * 0.6);
+      } else if (c) c.setVisible(false);
+    }
+  }
+
+  fired(d: AtkDragon, angle: number, recoil = true): void {
+    const s = this.s;
+    const img = d.img;
+    const c = this.charge.get(img);
+    if (c) c.setVisible(false);
+    if (!recoil) return; // 메인은 GameScene이 이미 눌림·돌진 연출을 함
+    // 반동: 그림만 쏜 반대쪽으로 밀렸다 돌아옴(좌표 기준점 recoil에 더해 둠 — 다음 반동이 겹쳐도 제자리로)
+    const r = d.recoil ?? (d.recoil = { x: 0, y: 0 });
+    const dx = -Math.cos(angle) * ATK_RULES.recoilPx;
+    const dy = -Math.sin(angle) * ATK_RULES.recoilPx;
+    const o = { k: 0 };
+    s.tweens.add({
+      targets: o, k: 1, duration: ATK_RULES.recoilMs, yoyo: true, ease: 'Quad.Out',
+      onUpdate: () => {
+        img.x += dx * o.k - r.x;
+        img.y += dy * o.k - r.y;
+        r.x = dx * o.k;
+        r.y = dy * o.k;
+      },
+      onComplete: () => {
+        img.x -= r.x;
+        img.y -= r.y;
+        r.x = 0;
+        r.y = 0;
+      },
+    });
+  }
+
+  // ───────── 처치(디펜스 onKill이 부름) ─────────
+  private killT = 0;
+  private killN = 0;
+  private mass: { t: number; xs: number[]; ys: number[] } = { t: 0, xs: [], ys: [] };
+
+  kill(e: Enemy, now: number): void {
+    const s = this.s;
+    if (now - this.killT > 100) {
+      this.killT = now;
+      this.killN = 0;
+    }
+    const col = e.lastHitColors ?? PALETTE.red;
+    if (this.killN++ < ATK_RULES.killFxPer100ms) {
+      // 연기 한 줌(회색, 위로 퍼짐) + 파편 2조각
+      const sz = e.def.radius * 2.4;
+      for (let i = 0; i < 2; i++) {
+        const p = s.add.image(e.x + (i - 0.5) * 10, e.y, 'fx-dot').setTint(0x8d8d8d).setAlpha(0.55).setDepth(6.4).setDisplaySize(sz * 0.6, sz * 0.6);
+        s.tweens.add({ targets: p, y: e.y - 22, displayWidth: sz * 1.5, displayHeight: sz * 1.5, alpha: 0, duration: 420, ease: 'Quad.Out', onComplete: () => p.destroy() });
+      }
+      this.debris(e.x, e.y, col, 2);
+    }
+    // 묶음 처치
+    if (now - this.mass.t > ATK_RULES.massMs) this.mass = { t: now, xs: [], ys: [] };
+    this.mass.xs.push(e.x);
+    this.mass.ys.push(e.y);
+    if (this.mass.xs.length === ATK_RULES.massKill) {
+      const cx = this.mass.xs.reduce((a, b) => a + b, 0) / this.mass.xs.length;
+      const cy = this.mass.ys.reduce((a, b) => a + b, 0) / this.mass.ys.length;
+      const im = s.textures.exists('fx-impact-star') ? s.add.image(cx, cy, 'fx-impact-star').setTint(col[0]).setDepth(8.6).setDisplaySize(60, 60) : null;
+      if (im) s.tweens.add({ targets: im, displayWidth: 240, displayHeight: 240, alpha: 0, angle: 40, duration: 380, ease: 'Cubic.Out', onComplete: () => im.destroy() });
+      s.cameras.main.shake(90, 0.004);
+    }
+  }
+
+  // ───────── 드래곤별 모양 ─────────
+  /** 실바: 맞은 적 발밑에서 가시덩굴 3갈래가 솟음 */
+  private vines(x: number, y: number, key: string, col: readonly number[]): void {
+    const s = this.s;
+    if (!s.textures.exists(key)) return;
+    for (let i = 0; i < 3; i++) {
+      const a = -Math.PI / 2 + (i - 1) * 0.5;
+      const v = s.add.image(x + (i - 1) * 10, y + 10, key).setOrigin(0.5, 1).setRotation(a + Math.PI / 2).setTint(col[i % col.length]).setDepth(8).setDisplaySize(16, 4);
+      s.tweens.add({ targets: v, displayHeight: 46, displayWidth: 20, duration: 140, ease: 'Back.Out', yoyo: true, hold: 120, onComplete: () => v.destroy() });
+    }
+  }
+
+  /** 큰 적중(폭발탄 등): 돌·파편 그림 3조각이 튐 */
+  private debris(x: number, y: number, col: readonly number[], n = 3): void {
+    const s = this.s;
+    for (let i = 0; i < n; i++) {
+      const key = `fx-debris-${i + 1}`;
+      if (!s.textures.exists(key)) continue;
+      const a = Math.random() * Math.PI * 2;
+      const p = s.add.image(x, y, key).setDisplaySize(18, 18).setTint(col[i % col.length]).setDepth(8);
+      s.tweens.add({ targets: p, x: x + Math.cos(a) * 44, y: y + Math.sin(a) * 44 - 16, angle: 360, alpha: 0, duration: 380, ease: 'Quad.Out', onComplete: () => p.destroy() });
+    }
+  }
+
+  destroy(): void {
+    for (const g of this.glows) g.glow.destroy();
+    this.glows = [];
+    for (const c of this.charge.values()) c.destroy();
+    this.charge.clear();
+  }
+}

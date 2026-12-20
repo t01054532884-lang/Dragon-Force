@@ -146,6 +146,9 @@ export class Depth {
     img.setScale(l.base * k);
   }
 
+  /** 전투 개선 P0-3: 등급별 그림 크기 배율(디펜스가 넣음) */
+  rankScale: Record<string, number> = {};
+
   // ───────── 그리기 직전 ─────────
   post(dragons: Phaser.GameObjects.Image[], basics: Any[]): void {
     const s = this.s;
@@ -153,11 +156,11 @@ export class Depth {
     for (const e of s.enemies.getChildren() as Enemy[]) {
       if (!e.active) continue;
       const k = this.k(e.y);
-      e.viewScale = k;
+      e.viewScale = k * (this.rankScale[e.def.rank] ?? 1);
       const top = (e.skin ?? e) as Phaser.GameObjects.Image;
       const dz = this.sort(e.y);
       if (top.depth !== dz) top.setDepth(dz);
-      this.shadow(e, e.x, e.y, e.def.radius, k);
+      this.shadow(e, e.x, e.y, e.def.radius, k * (this.rankScale[e.def.rank] ?? 1));
     }
     for (const d of dragons) if (d?.active) {
       const dz = this.sort(d.y) + 0.001;

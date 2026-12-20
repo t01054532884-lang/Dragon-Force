@@ -132,6 +132,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   }
   spawnedAtMs = 0;
   private hitFlash = 0;
+  /** 챕터 2 전투 개선 P0-4: 맞으면 그림 전체가 흰색으로 번쩍(채우기). 챕터 1은 false(색 곱하기 그대로) */
+  static fillFlash = false;
   private slowLeft = 0;
   private slowRatio = 0;
   private knockLeft = 0;
@@ -254,6 +256,11 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
       this.poseScaled = kv !== 1;
     }
     s.setTint(this.tintTopLeft);
+    if (Enemy.fillFlash) {
+      const on = this.hitFlash > HIT_FEEL.flashMs * 0.45;
+      if (on) s.setTint(0xffffff);
+      s.setTintMode(on ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY);
+    }
     this.aura?.setPosition(this.x, this.y + this.def.radius * 0.75);
   }
 
