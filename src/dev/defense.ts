@@ -41,6 +41,9 @@ import { CH2_RULES, DEFENSE_STAGE_TUNE, ch2Stage, type Ch2Boss, type Ch2Role, ty
 type Any = any;
 
 /** 조정값(콘솔 __defenseTune으로 바꿔 보기) */
+/** 14-15: 자리에 남는 패턴 종류(well=pull, tide=slowZone, 장판·pillars=area, geyser=march, pylon=lineRadial, brand) */
+const LINGER = new Set<string>(['pull', 'slowZone', 'area', 'march', 'lineRadial', 'brand']);
+
 export const DEF_TUNE = {
   /** [보충] 난이도 손잡이 3개: 적 체력 배율(defenseHpMult) */
   defenseHpMult: 1.0,
@@ -112,8 +115,14 @@ export const DEF_TUNE = {
   awaken: true,
   /** 14-12: 디펜스 소환 수 배율(올림) */
   summonMult: 0.5,
-  /** 보스 체력 손잡이(마지막 웨이브 목표 60~90초). 14-14: 다 켠 상태에서 0.6은 28~53초라 1.0 [임시] */
+  /** 보스 체력 손잡이(마지막 웨이브 목표 60~90초). 14-14: 다 켠 상태에서 0.6은 28~53초라 1.0 [임시]. 14-15: 최종 보스만 */
   defenseBossHpMult: 1.0,
+  /** 14-15: 중간 보스 체력(단계 데이터의 페이즈 1 ×0.6과 곱함) [임시] */
+  defenseMidHpMult: 0.6,
+  /** 14-15: 중간 보스가 이 시간 안에 안 죽으면 물러남(중간 상자 없음) */
+  midLeaveMs: 45_000,
+  /** 14-15: 남는 패턴(well·tide·area·geyser·pillars·pylon·brand)의 방어선 피해 배율, 보스당 동시 1묶음 */
+  lingerWallMult: 0.5,
   /** 14-14 단계 곡선: 방어선 피해 배율 = 기준값 × (base + step × (n − 1)), n은 2-n. 2-1 ×0.85 · 2-10 ×1.12 · 2-20 ×1.42 */
   wallCurveBase: 0.85,
   wallCurveStep: 0.03,
@@ -188,6 +197,11 @@ export interface DefenseResult {
   wallPattern: number;
   /** 방어선 피해를 낸 적 상위 6(최대 HP 대비 %) */
   wallBy: Record<string, number>;
+  /** 14-15: "rank:kind/패턴" → 방어선 최대 대비 % (상위 10) */
+  wallByPat: Record<string, number>;
+  /** 14-15: 45초 안에 못 잡아 물러난 중간 보스 수 */
+  midLeft: number;
+  lingerCleared: number;
   reason?: string;
   wave: number;
   sec: number;
@@ -253,6 +267,11 @@ export class Defense implements DefenseMode, CardOwner {
   private bornAt = new WeakMap<Enemy, number>();
   /** 방어선 피해를 낸 적(봇 분석) */
   readonly wallBy = new Map<string, number>();
+  /** 14-15: 보스·패턴 이름별 방어선 피해(봇 출력) */
+  readonly wallByPat = new Map<string, number>();
+  private lingerGrp = new Map<Enemy, number>();
+  private midLeft = 0;
+  private lingerCleared = 0;
   lv!: LevelUps;
   private lineHp = 0;
   private lineMax = 0;
@@ -710,6 +729,15 @@ export class Defense implements DefenseMode, CardOwner {
       const half = Math.ceil(act.count * DEF_TUNE.summonMult);
       return { ...act, count: sm != null ? Math.min(half, sm) : half };
     }
+    // 14-15: 보스가 남는 패턴을 새로 깔면 이전 묶음(장판·아직 안 터진 예고)은 사라짐
+    const tag = act as EnemyAction & { pat?: string; grp?: number };
+    if (tag.pat && tag.grp && LINGER.has(tag.pat) && e.def.rank === 'boss') {
+      const old = this.lingerGrp.get(e);
+      if (old !== tag.grp) {
+        this.lingerGrp.set(e, tag.grp);
+        if (old != null) this.clearLinger(e, old);
+      }
+    }
     const clampX = (x: number) => Phaser.Math.Clamp(x, this.view.x + 40, this.view.right - 40);
     switch (act.kind) {
       case 'circleHit': return { ...act, x: clampX(act.x), y: ly };
@@ -721,7 +749,7 @@ export class Defense implements DefenseMode, CardOwner {
         const tx = act.x + Math.cos(act.angle) * reach;
         return { ...act, angle: Math.atan2(ly - act.y, tx - act.x) };
       }
-      case 'mark': return { kind: 'circleHit', x: clampX(e.x), y: ly, r: act.r, ms: act.ms + 1000, damage: act.damage };
+      case 'mark': return { kind: 'circleHit', x: clampX(e.x), y: ly, r: act.r, ms: act.ms + 1000, damage: act.damage, pat: tag.pat, grp: tag.grp } as EnemyAction;
       case 'pull': {
         this.addZone(clampX(act.x), act.ms, e);
         return null;
@@ -740,7 +768,22 @@ export class Defense implements DefenseMode, CardOwner {
     else if (act.kind === 'ringHit') { hit = Math.abs(act.y - ly) < act.outer; x = act.x; }
     else if (act.kind === 'coneHit') { hit = ly - act.y <= act.r && Math.sin(act.angle) > 0; x = act.x + Math.cos(act.angle) * (ly - act.y) / Math.max(0.2, Math.sin(act.angle)); }
     else if (act.kind === 'lineHit') { hit = ly - act.y <= act.length && Math.sin(act.angle) > 0; x = act.x + Math.cos(act.angle) * (ly - act.y) / Math.max(0.2, Math.sin(act.angle)); }
-    if (hit) this.hurtWall(dmg * this.wallMult, e.def.rank === 'normal' ? 'ranged' : 'pattern', Phaser.Math.Clamp(x, this.view.x, this.view.right), e);
+    const pat = (act as { pat?: string }).pat;
+    const lm = pat && LINGER.has(pat) ? DEF_TUNE.lingerWallMult : 1;
+    if (hit) this.hurtWall(dmg * this.wallMult * lm, e.def.rank === 'normal' ? 'ranged' : 'pattern', Phaser.Math.Clamp(x, this.view.x, this.view.right), e, pat ?? act.kind);
+  }
+
+  /** 14-15: 한 보스의 이전 남는 패턴 묶음을 지움(끌어당김 장판 + 아직 안 터진 예고) */
+  private clearLinger(e: Enemy, grp: number): void {
+    const s = this.s as Phaser.Scene & Any;
+    this.zones = this.zones.filter((z) => (z.src === e ? (z.img.destroy(), false) : true));
+    if (!Array.isArray(s.hazards)) return;
+    s.hazards = (s.hazards as { src?: Enemy; grp?: number; objs: Phaser.GameObjects.GameObject[] }[]).filter((h) => {
+      if (h.src !== e || h.grp !== grp) return true;
+      for (const o of h.objs) if (o.active) o.destroy();
+      this.lingerCleared++;
+      return false;
+    });
   }
 
   private addZone(x: number, ms: number, src: Enemy): void {
@@ -762,7 +805,7 @@ export class Defense implements DefenseMode, CardOwner {
       // 0.5초마다 한 번(숫자가 매 프레임 뜨지 않게)
       if ((z.tick -= delta) <= 0) {
         z.tick += 500;
-        this.hurtWall(z.dps * 0.5 * this.wallMult, 'pattern', z.x, z.src);
+        this.hurtWall(z.dps * 0.5 * this.wallMult * DEF_TUNE.lingerWallMult, 'pattern', z.x, z.src, 'pull');
       }
       return !this.ended;
     });
@@ -820,6 +863,9 @@ export class Defense implements DefenseMode, CardOwner {
   /** 보스 페이즈(감독 StageDirector를 안 돌리므로 여기서): 중간 보스는 페이즈 1만 */
   private updateBosses(): void {
     const s = this.s;
+    // 14-15: 중간 보스가 45초 안에 안 죽으면 물러남(처치 아님 — 카드·상자 없음)
+    const leave = this.bosses.filter((x) => x.b.phase1Only && x.e.active && this.t - x.at > DEF_TUNE.midLeaveMs);
+    for (const x of leave) this.midRetreat(x.e);
     for (const { e, b, bar } of this.bosses) {
       if (!e.active) continue;
       if (bar) {
@@ -862,7 +908,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (b) {
       const st = STAGES.find((x) => x.id === b.stageId)!;
       const keepElite = b.rank !== 'boss' && !!ENEMIES[b.kind]?.keep;
-      hp = this.hpMult * rankHpMult(st, b.rank) * (b.rank === 'boss' ? pace(st.id).bossHp * DEF_TUNE.defenseBossHpMult : pace(st.id).eliteHp) * (b.hpMult ?? 1)
+      hp = this.hpMult * rankHpMult(st, b.rank) * (b.rank === 'boss' ? pace(st.id).bossHp * (b.phase1Only ? DEF_TUNE.defenseMidHpMult : DEF_TUNE.defenseBossHpMult) : pace(st.id).eliteHp) * (b.hpMult ?? 1)
         * (b.rank !== 'boss' ? DEF_TUNE.defenseEliteHpMult : 1) * (keepElite ? DEF_TUNE.keepEliteHp : 1) * (this.stageTune?.hp?.[b.kind] ?? 1);
       s.banner(b.rank === 'boss' ? (b.phase1Only ? '중간 보스 등장!' : '보스 등장!') : '엘리트 등장!', '#ff5252');
       playSfx(s, b.rank === 'boss' ? 'sfx-boss-appear' : 'sfx-warn');
@@ -924,14 +970,14 @@ export class Defense implements DefenseMode, CardOwner {
     s.enemyShots = (s.enemyShots as Any[]).filter((sh) => {
       if (sh.img.y < ys) return true;
       const dmg = sh.damage * (sh.src ? sh.src.damageMult : 1) * this.wallMult * (sh.barrage ? DEF_TUNE.barrageWallMult : 1);
-      this.hurtWall(dmg, 'ranged', sh.img.x, sh.src);
+      this.hurtWall(dmg, 'ranged', sh.img.x, sh.src, sh.barrage ? 'barrage' : 'shot');
       s.fx.burst(sh.img.x, this.lineY, [0xffffff, 0x9be7ff], 4, 20, 8);
       sh.img.destroy();
       return !this.ended && false;
     });
   }
 
-  private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern', x: number, src?: Enemy | null): void {
+  private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern', x: number, src?: Enemy | null, pat?: string): void {
     const s = this.s;
     // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
     if (this.barrierLeft > 0 || this.lastScaleLeft > 0) {
@@ -949,6 +995,8 @@ export class Defense implements DefenseMode, CardOwner {
     this.recent.push({ t: this.t, dmg });
     const who = src ? `${src.def.rank === 'normal' ? 'n' : src.def.rank}:${src.kind}` : kind;
     this.wallBy.set(who, (this.wallBy.get(who) ?? 0) + dmg);
+    const wp = `${who}/${pat ?? kind}`;
+    this.wallByPat.set(wp, (this.wallByPat.get(wp) ?? 0) + dmg);
     this.lineHp -= dmg;
     this.wallLog[kind] += dmg;
     if (!this.lastScaleUsed && this.lineHp > 0 && this.lineHp < this.lineMax * DEF_TUNE.lastScaleAt) this.lastScale();
@@ -964,7 +1012,18 @@ export class Defense implements DefenseMode, CardOwner {
 
   private damageLine(e: Enemy): void {
     const dmg = (e.def.contactDamage ?? 8) * (e.damageMult ?? 1) * this.wallMult;
-    this.hurtWall(dmg, e.def.rank === 'normal' ? 'contact' : 'elite', e.x, e);
+    this.hurtWall(dmg, e.def.rank === 'normal' ? 'contact' : 'elite', e.x, e, 'contact');
+  }
+
+  private midRetreat(e: Enemy): void {
+    const i = this.bosses.findIndex((x) => x.e === e);
+    if (i < 0) return;
+    const { bar } = this.bosses[i];
+    if (bar) for (const o of [bar.bg, bar.fill, bar.pct]) o.destroy();
+    this.bosses.splice(i, 1);
+    this.midLeft++;
+    e.setActive(false);
+    this.s.tweens.add({ targets: e, y: e.y - 120, alpha: 0, duration: 500, onComplete: () => e.destroy() });
   }
 
   onKill(e: Enemy): void {
@@ -1127,6 +1186,9 @@ export class Defense implements DefenseMode, CardOwner {
       stage: this.plan.label,
       waveWall: this.waveWall.map((v) => Math.round(((v ?? 0) / this.lineMax) * 1000) / 10),
       chest: { ...this.chest },
+      wallByPat: Object.fromEntries([...this.wallByPat].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => [k, Math.round((v / this.lineMax) * 100)])),
+      midLeft: this.midLeft,
+      lingerCleared: this.lingerCleared,
       wallBy: Object.fromEntries([...this.wallBy].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => [k, Math.round((v / this.lineMax) * 100)])),
       lastWaveSec: this.wave >= this.lastWave ? Math.round(this.waveT / 1000) : 0,
       wallPattern: Math.round((this.wallLog.pattern / this.lineMax) * 100),

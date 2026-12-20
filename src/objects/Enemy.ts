@@ -63,6 +63,8 @@ export function isOmniPattern(s: PatternSpec): boolean {
 
 export class Enemy extends Phaser.Physics.Arcade.Image {
   private static nextUid = 0;
+  /** 패턴 묶음 번호(14-15, 한 번 낸 패턴의 행동들이 같은 번호) */
+  static patSeq = 0;
   declare body: Phaser.Physics.Arcade.Body;
   readonly def: EnemyDef;
   /** 생성 순번. 거리가 같을 때 먼저 나온 적을 우선 노린다(기획서 v0.2 대상 선정 규칙). */
@@ -660,7 +662,11 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     if (spec.t === 'charge' && dist > 11 * M) return this.wait();
     this.patternIdx++;
     this.patternCd = (this.def.patternGap ?? 3000) * (this.hp <= this.maxHp * 0.25 ? 0.85 : 1);
-    return this.runSpec(spec, toT, arena);
+    // 14-15: 행동마다 패턴 종류(pat)와 묶음 번호(grp)를 적어 둠 — 디펜스가 남는 패턴을 패턴 종류로 다룸
+    const acts = this.runSpec(spec, toT, arena);
+    const grp = ++Enemy.patSeq;
+    for (const a of acts) Object.assign(a, { pat: spec.t, grp });
+    return acts;
   }
 
   private wait(): EnemyAction[] {

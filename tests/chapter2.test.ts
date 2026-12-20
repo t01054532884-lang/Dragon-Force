@@ -77,6 +77,11 @@ describe('14-12·패시브 제외(12/20)', () => {
     expect(d).toContain('defenseBossHpMult: 1.0');
     expect(d).toContain('wallCurveBase: 0.85');
     expect(d).toContain('wallCurveStep: 0.03');
+    // 14-15: 남는 패턴 ×0.5·보스당 1묶음, 중간 보스 체력 0.6·45초 뒤 물러남
+    expect(d).toContain('lingerWallMult: 0.5');
+    expect(d).toContain('defenseMidHpMult: 0.6');
+    expect(d).toContain('midLeaveMs: 45_000');
+    expect(d).toContain("const LINGER = new Set<string>(['pull', 'slowZone', 'area', 'march', 'lineRadial', 'brand'])");
     expect(d).toContain('summonMult: 0.5');
     expect(d).not.toContain('cooldownMult(s.stats)');
   });

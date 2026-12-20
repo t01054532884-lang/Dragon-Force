@@ -112,6 +112,8 @@ interface Hazard {
   objs: Phaser.GameObjects.GameObject[]; // 예고 그림(클리어 때 함께 지운다)
   /** 이 예고를 낸 적(1.0.8: 그 적이 죽거나 사라지면 예고·판정을 함께 지운다). 맵 기믹은 없음 */
   src?: Enemy;
+  /** 패턴 묶음 번호(14-15 디펜스: 보스가 남는 패턴을 새로 깔면 이전 묶음 예고를 지움) */
+  grp?: number;
 }
 
 /** 전투 드래곤 그림 크기(화면 80~100px — 그림 요청서 3). 충돌 범위(반지름 18)는 그대로 */
@@ -1968,7 +1970,8 @@ export class GameScene extends Phaser.Scene {
     this.doEnemyActionInner(e, act0);
     // 1.0.8: 이번에 생긴 예고·장판·끌림에 주인을 적어 두고, 주인이 사라지면 한꺼번에 지운다(엘리트·보스가 죽은 뒤 범위 도형이 남던 문제)
     let owned = false;
-    for (let i = h0; i < this.hazards.length; i++) if (!this.hazards[i].src) { this.hazards[i].src = e; owned = true; }
+    const grp = (act0 as { grp?: number }).grp;
+    for (let i = h0; i < this.hazards.length; i++) if (!this.hazards[i].src) { this.hazards[i].src = e; this.hazards[i].grp = grp; owned = true; }
     for (let i = z0; i < this.slowZones.length; i++) { this.slowZones[i].src = e; owned = true; }
     for (let i = p0; i < this.pulls.length; i++) { this.pulls[i].src = e; owned = true; }
     if ((owned || act0.kind === 'mark' || act0.kind === 'circleHit') && !this.fxOwners.has(e)) {
