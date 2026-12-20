@@ -3200,7 +3200,7 @@ export class GameScene extends Phaser.Scene {
     const add = <T extends Phaser.GameObjects.GameObject & { setScrollFactor: (n: number) => T; setDepth: (n: number) => T }>(o: T): T => {
       this.pauseLayer.push(o);
       (o as unknown as { y: number }).y += oy;
-      return o.setScrollFactor(0).setDepth(UI_DEPTH + 50);
+      return o.setScrollFactor(0).setDepth(UI_DEPTH + 1300); // 챕터 2 디펜스 화면 막대(900)보다 위
     };
     add(this.add.rectangle(360, 640, 720, fullH(this), 0x10131f, 0.7));
     // 시안 형식: 판 + 리본 제목 + 두께 있는 버튼
@@ -3266,17 +3266,22 @@ export class GameScene extends Phaser.Scene {
       add(kitButton(this, 540, y, 200, 72, on ? '켜짐' : '꺼짐', flip, { kind: on ? 'growth' : 'secondary', size: TYPE.body }).root);
     };
     const line = add(this.add.graphics());
-    line.fillStyle(COLOR.line, 1).fillRect(80, 950, 560, 3);
-    toggleRow(1010, '효과음', st.sound, () => {
+    line.fillStyle(COLOR.line, 1).fillRect(80, 905, 560, 3);
+    toggleRow(960, '효과음', st.sound, () => {
       saveSettings({ ...loadSettings(), sound: !st.sound });
       applySound(this.game);
       if (!st.sound) playSfx(this, 'sfx-ui-tap');
       this.drawPause(false);
     });
-    toggleRow(1100, '배경 음악', st.music, () => {
+    toggleRow(1040, '배경 음악', st.music, () => {
       saveSettings({ ...loadSettings(), music: !st.music });
       applySound(this.game);
       refreshMusic(this);
+      this.drawPause(false);
+    });
+    const shake = st.shake !== false;
+    toggleRow(1120, '화면 흔들림', shake, () => {
+      saveSettings({ ...loadSettings(), shake: !shake });
       this.drawPause(false);
     });
   }

@@ -18,6 +18,16 @@ import { EventScene } from './scenes/EventScene';
 import { SkinScene } from './scenes/SkinScene';
 import { GiftScene } from './scenes/GiftScene';
 import { TitleScene } from './scenes/TitleScene';
+import { shakeOn } from './systems/Settings';
+
+// 화면 흔들림 끄기(설정): 카메라 흔들림 호출을 한곳에서 막음(호출하는 곳이 50곳 넘음)
+{
+  const proto = Phaser.Cameras.Scene2D.Camera.prototype as unknown as { shake: (...a: unknown[]) => unknown };
+  const orig = proto.shake;
+  proto.shake = function (this: unknown, ...a: unknown[]) {
+    return shakeOn() ? orig.apply(this, a) : this;
+  };
+}
 import { DEMO, initPlatform, platform, PLATFORM } from './platform';
 import { installTossPerf } from './platform/tossPerf';
 import { patchFrameLimit } from './systems/frameLimit';

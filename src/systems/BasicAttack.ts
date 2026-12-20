@@ -254,6 +254,12 @@ export class BasicAttack {
   }
 
   /** 거리 우선, 같은 거리면 먼저 나온 적. 서로 다른 적을 먼저 배정하고 모자라면 같은 적에 다시 배정. */
+  /** 이 적이 기본 공격 사거리 안인지(챕터 2 집중 공격 "사거리 밖" 표시) */
+  reaches(e: Enemy): boolean {
+    const { x, y } = this.h.player;
+    return Phaser.Math.Distance.Between(x, y, e.x, e.y) <= this.spec.range;
+  }
+
   private selectDistinctFirst(range: number, count: number): Enemy[] {
     const { x, y } = this.h.player;
     const inRange = this.h

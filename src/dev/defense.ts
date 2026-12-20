@@ -25,7 +25,7 @@ import { Enemy, isOmniPattern, type EnemyAction } from '../objects/Enemy';
 import { HIT_FEEL } from '../fx/hitFeel';
 import { DefenseStrike } from './defenseStrike';
 import { DefenseControl } from './defenseControl';
-import { DefenseSynergy } from './defenseSynergy';
+import { DefenseSynergy, FAMILY, pairSyn } from './defenseSynergy';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
@@ -151,6 +151,10 @@ export const DEF_TUNE = {
   control: true,
   /** 옆자리 시너지(측정 때 켬/끔 비교) */
   synergy: true,
+  /** 녹화용: 봇이 아니어도 자리 바꾸기·집중 공격을 봇 규칙으로 */
+  ctlBot: false,
+  /** 성벽 피해 숫자 색(주황빛 빨강) */
+  wallNumTint: 0xff6e5a,
   /** P0-2 강화 기본기 켬(false = 예전 각성 공통 베기) */
   strike: true,
   /** 14-14 단계 곡선: 방어선 피해 배율 = 기준값 × (base + step × (n − 1)), n은 2-n. 2-1 ×0.85 · 2-10 ×1.12 · 2-20 ×1.42 */
@@ -539,13 +543,13 @@ export class Defense implements DefenseMode, CardOwner {
       this.ctl = new DefenseControl(
         s,
         [
-          { obj: s.skin, getX: () => s.player.x, setX: (x: number) => { s.player.x = x; s.skin.x = x; }, size: DEF_TUNE.mainSize, stop: (ms: number) => this.stopAttack(s.basic, ms) },
-          ...this.subs.map((b) => ({ obj: b.img, getX: () => b.img.x, setX: (x: number) => b.img.setX(x), size: DEF_TUNE.subSize, stop: (ms: number) => this.stopAttack(b.basic, ms) })),
+          { obj: s.skin, getX: () => s.player.x, setX: (x: number) => { s.player.x = x; s.skin.x = x; }, size: DEF_TUNE.mainSize, stop: (ms: number) => this.stopAttack(s.basic, ms), reaches: (e: Enemy) => s.basic.reaches(e) },
+          ...this.subs.map((b) => ({ obj: b.img, getX: () => b.img.x, setX: (x: number) => b.img.setX(x), size: DEF_TUNE.subSize, stop: (ms: number) => this.stopAttack(b.basic, ms), reaches: (e: Enemy) => b.basic.reaches(e) })),
         ],
         () => ({ x: this.view.x, w: this.view.width }),
         () => s.stats.speed,
         (i: number, j: number) => this.onSwap(i, j),
-        !!this.opts.bot,
+        !!this.opts.bot || DEF_TUNE.ctlBot,
       );
       scene.events.once('shutdown', () => this.ctl?.destroy());
     }
@@ -674,7 +678,7 @@ export class Defense implements DefenseMode, CardOwner {
     const bx = 360 - DEF_TUNE.wallBarW / 2;
     this.ui.barX = bx;
     if (s.textures.exists('ui-bar-frame') && s.textures.exists('ui-bar-fill')) {
-      this.ui.hpFill = s.add.image(bx, by, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(DEF_TUNE.wallBarW, 22).setScrollFactor(0).setDepth(D).setTint(0xff7043);
+      this.ui.hpFill = s.add.image(bx, by, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(DEF_TUNE.wallBarW, 22).setScrollFactor(0).setDepth(D).setTint(0x4caf50);
       this.ui.hpFrame = s.add.image(360, by, 'ui-bar-frame').setDisplaySize(DEF_TUNE.wallBarW + 20, 34).setScrollFactor(0).setDepth(D + 1);
     } else {
       this.ui.hpG = s.add.graphics().setScrollFactor(0).setDepth(D);
@@ -694,7 +698,7 @@ export class Defense implements DefenseMode, CardOwner {
   private drawUi(): void {
     const r = Math.max(0, this.lineHp / this.lineMax);
     const W = DEF_TUNE.wallBarW;
-    if (this.ui.hpFill) this.ui.hpFill.setDisplaySize(Math.max(1, W * r), 22).setTint(r > 0.5 ? 0xff7043 : r > 0.25 ? 0xff5722 : 0xd50000);
+    if (this.ui.hpFill) this.ui.hpFill.setDisplaySize(Math.max(1, W * r), 22).setTint(r > 0.5 ? 0x4caf50 : r > 0.25 ? 0xffd54f : 0xe53935); // 12/21: 50% 이하 노랑, 25% 이하 빨강
     else {
       const g = this.ui.hpG as Phaser.GameObjects.Graphics;
       const y0 = DEF_TUNE.wallBarY - 11;
@@ -905,8 +909,10 @@ export class Defense implements DefenseMode, CardOwner {
     const p = s.player;
     p.y = this.laneY;
     // 세 마리 모두 조작·자리 바꾸기(관리자팀 12/21): 방어선 세 칸, 각자 자기 칸 안에서만(겹침 없음)
-    if (this.ctl) this.ctl.update(delta, s.stickVec?.x ?? 0);
-    else {
+    if (this.ctl) {
+      this.ctl.update(delta, s.stickVec?.x ?? 0);
+      if (this.opts.bot || DEF_TUNE.ctlBot) this.botSwap(delta);
+    } else {
       const gap = (DEF_TUNE.mainSize + DEF_TUNE.subSize) * 0.5;
       p.x = Phaser.Math.Clamp(p.x, this.view.x + this.view.width * SUB_X[0] + gap, this.view.x + this.view.width * SUB_X[1] - gap);
     }
@@ -1282,9 +1288,9 @@ export class Defense implements DefenseMode, CardOwner {
     this.wallLog[kind] += dmg;
     if (!this.lastScaleUsed && this.lineHp > 0 && this.lineHp < this.lineMax * DEF_TUNE.lastScaleAt) this.lastScale();
     this.waveWall[this.wave] = (this.waveWall[this.wave] ?? 0) + dmg;
-    s.dmgNums?.add?.(x, this.lineY - 16, dmg, false);
+    s.dmgNums?.add?.(x, this.lineY - 16, dmg, false, undefined, DEF_TUNE.wallNumTint); // 성벽이 받는 피해: 몹 피해 숫자(흰색)와 다른 색
     this.depth?.debris(x, this.lineY - 10);
-    if (kind !== 'ranged') this.atk ? this.atk.addTrauma(0.12) : s.cameras.main.shake(80, 0.002);
+    // 12/21: 성벽 일반 피격 흔들림은 거의 0(성벽 테두리 흔들림·금은 wallHitFx가 보여 줌)
     this.wallHitFx(x);
     if (this.lineHp <= 0) {
       if (DEF_TUNE.noFail) this.lineHp = 1;
@@ -1442,6 +1448,51 @@ export class Defense implements DefenseMode, CardOwner {
   private onSwap(_i: number, _j: number): void {
     this.syn?.recompute(this.ctl?.seg ?? [1, 0, 2]);
     this.applySlots();
+  }
+
+  private botSwapT = 0;
+  /**
+   * 봇 자리 바꾸기(관리자팀 12/21: 상황에 맞게): 1초마다 세 가지 맞바꿈을 점수로 비교.
+   * 점수 = Σ 자리 배율 × 드래곤 원래 화력 × (1 + 그 칸 방어선 가까이 몹 체력 비중) + 시너지 수 × 0.15. 지금보다 10% 넘게 좋을 때만
+   */
+  private botSwap(dt: number): void {
+    const c = this.ctl!;
+    this.botSwapT -= dt;
+    if (this.botSwapT > 0) return;
+    this.botSwapT = 1000;
+    const L = { x: this.view.x, w: this.view.width };
+    const near = [0, 0, 0];
+    let tot = 0;
+    for (const e of this.s.enemies.getChildren() as Enemy[]) {
+      if (!e.active || e.y < this.lineY - 420) continue;
+      const slot = Phaser.Math.Clamp(Math.floor(((e.x - L.x) / L.w) * 3), 0, 2);
+      near[slot] += e.hp;
+      tot += e.hp;
+    }
+    if (tot <= 0) return;
+    const raw = [this.s.basic.singleTargetDps() / this.mainSlotK, ...this.subs.map((b) => b.basic.singleTargetDps())];
+    const score = (seg: number[]) => {
+      let v = 0;
+      seg.forEach((slot, i) => (v += (slot === 1 ? 1 : DEF_TUNE.subDmg) * (raw[i] ?? 0) * (1 + near[slot] / tot)));
+      const at = [0, 1, 2].map((sl) => seg.indexOf(sl));
+      let syn = 0;
+      if (DEF_TUNE.synergy) for (const [a, b] of [[at[0], at[1]], [at[1], at[2]]]) if (a >= 0 && b >= 0 && pairSyn(FAMILY[this.opts.ids[a]], FAMILY[this.opts.ids[b]])) syn++;
+      const base = raw.reduce((p, q) => p + q, 0) / raw.length;
+      return v + syn * 0.15 * base;
+    };
+    const cur = score(c.seg);
+    let best: [number, number] | null = null;
+    let bv = cur * 1.1;
+    for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) {
+      const seg = [...c.seg];
+      [seg[i], seg[j]] = [seg[j], seg[i]];
+      const v = score(seg);
+      if (v > bv) {
+        bv = v;
+        best = [i, j];
+      }
+    }
+    if (best) c.swap(best[0], best[1]);
   }
 
   /** 자리 바꾸기 중 공격 멈춤 */

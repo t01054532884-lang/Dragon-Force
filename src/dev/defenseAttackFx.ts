@@ -43,7 +43,10 @@ export const ATK_RULES = {
   stopMs: 35,
   stopStrikeMs: 70,
   /** 트라우마 흔들림: 적중마다 쌓이고 초당 decay만큼 줄어듦, 흔들림 = maxPx × 트라우마² */
-  trauma: { hit: 0.03, crit: 0.1, strike: 0.14, kill: 0.02, mass: 0.55, decay: 1.4, maxPx: 10 },
+  /** 12/21 제작자 피드백: 일반 피격·처치는 흔들림 0, 강화(3타)·치명타·대량 처치만 */
+  trauma: { hit: 0, crit: 0.1, strike: 0.14, kill: 0, mass: 0.55, decay: 1.4, maxPx: 10 },
+  /** 같은 몹 히트스톱 최소 간격(ms, 연달아 멈춤 방지) */
+  stopGapMs: 300,
 };
 
 /** 기본 공격 탄 그림 → 드래곤 */
@@ -269,6 +272,7 @@ export class DefenseAttackFx implements AttackStyle {
   private massText?: Phaser.GameObjects.Text;
   private trauma = 0;
   private shakeT = 0;
+  private stopAt = new WeakMap<Enemy, number>();
   addTrauma(v: number): void {
     this.trauma = Math.min(1, this.trauma + v);
   }
@@ -277,7 +281,11 @@ export class DefenseAttackFx implements AttackStyle {
   hit(e: Enemy, crit: boolean, tag: string): void {
     const strike = tag.endsWith('strike');
     const half = e.def.rank === 'normal' ? 1 : 0.5;
-    e.freeze((strike ? ATK_RULES.stopStrikeMs : ATK_RULES.stopMs) * half);
+    const now = this.s.time.now;
+    if (now - (this.stopAt.get(e) ?? -1e9) >= ATK_RULES.stopGapMs) {
+      this.stopAt.set(e, now);
+      e.freeze((strike ? ATK_RULES.stopStrikeMs : ATK_RULES.stopMs) * half);
+    }
     this.addTrauma(crit ? ATK_RULES.trauma.crit : strike ? ATK_RULES.trauma.strike : ATK_RULES.trauma.hit);
     if (crit && this.s.textures.exists('fx-impact-star')) {
       // 치명타 강조: 금색 별빛이 크게 터짐

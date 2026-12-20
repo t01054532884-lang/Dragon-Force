@@ -2959,6 +2959,7 @@ export const EN: Record<string, string> = {
  "들불": "Wildfire",
  "지진대": "Quake Zone",
  "룬 결속": "Rune Bond",
+ "화면 흔들림": "Screen Shake",
  "발사 개수": "Projectiles",
  "방어 성공!": "Defense Successful!",
  "방어선 HP를 최대치의\n15%만큼 채워요.": "Restores 15% of the\ndefense line's max HP.",

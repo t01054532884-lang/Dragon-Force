@@ -99,7 +99,7 @@ export class DamageNumbers {
   private lastAt = new WeakMap<object, number>();
   private clock = 0;
 
-  add(x: number, y: number, amount: number, crit: boolean, key?: object): void {
+  add(x: number, y: number, amount: number, crit: boolean, key?: object, tint?: number): void {
     if (!crit && key && DamageNumbers.mergeMs > 0) {
       // 합산: 같은 적의 살아 있는 일반 숫자가 mergeMs 안이면 거기에 더하고 살짝 튐
       const l = this.live.find((o) => o.key === key && !o.crit && o.age < DamageNumbers.mergeMs);
@@ -135,7 +135,7 @@ export class DamageNumbers {
     }
     const base = crit ? 0.8 * HIT_FEEL.critScale : 0.8; // 타격감 P0: 치명타만 1.4배(1.2 → 1.12)
     const jx = (Math.random() - 0.5) * 22;
-    t.setPosition(x + jx, y - 18).setTint(crit ? 0xffb02e : 0xffffff).setScale(crit ? base * 1.5 : base).setAlpha(1).setVisible(true).setActive(true);
+    t.setPosition(x + jx, y - 18).setTint(tint ?? (crit ? 0xffb02e : 0xffffff)).setScale(crit ? base * 1.5 : base).setAlpha(1).setVisible(true).setActive(true);
     t.setDepth(crit ? 51 : 50);
     this.live.push({ t, age: 0, life: crit ? 720 : 520, y0: y - 18, rise: crit ? 40 : 28, crit, base, key, sum: amount });
   }

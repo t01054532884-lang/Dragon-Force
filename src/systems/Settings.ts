@@ -12,6 +12,8 @@ export const SETTINGS_KEY = 'dragon-force:settings';
 export interface Settings {
   sound: boolean; // 효과음(파일·합성음 모두)
   music: boolean; // 배경 음악
+  /** 화면 흔들림(관리자팀 12/21 제작자 피드백): 끄면 모든 카메라 흔들림을 건너뜀 */
+  shake?: boolean;
   /** 이미 본 첫 플레이 안내(기획자 요청 6: 한 번 확인하면 다시 안 보임) */
   tips: string[];
   /** 언어(2026-11-25): 한국어 / English, 2026-12-19 번체 중국어 — 게임 글자 전체(src/i18n)와 필살기 외침 목소리. 처음엔 기기 언어를 따른다(토스는 늘 한국어) */
@@ -61,6 +63,7 @@ function parseSettings(raw: string | null): Settings {
       tips: Array.isArray(j.tips) ? j.tips.filter((t: unknown): t is string => typeof t === 'string') : [],
       lang: PLATFORM === 'toss' ? 'ko' : isLang(j.lang) ? j.lang : deviceLang(),
       ndPopHideUntil: typeof j.ndPopHideUntil === 'number' && Number.isFinite(j.ndPopHideUntil) ? j.ndPopHideUntil : 0,
+      ...(typeof j.shake === 'boolean' ? { shake: j.shake } : {}),
       ...(typeof j.dailyPopDay === 'string' ? { dailyPopDay: j.dailyPopDay } : {}),
       ...(j.bigNum === 'pending' || j.bigNum === 'done' ? { bigNum: j.bigNum } : {}),
     };
@@ -92,6 +95,8 @@ export function markTip(id: TipId): void {
 export const soundOn = (): boolean => current().sound;
 /** 필살기 외침 목소리 언어(소리 파일은 한국어·영어 두 벌 → 그 밖의 언어는 영어) */
 export const voiceLang = (): 'ko' | 'en' => assetLang(current().lang);
+/** 화면 흔들림을 해도 되는지(기본 켜짐, main.ts가 카메라 shake에서 확인) */
+export const shakeOn = (): boolean => current().shake !== false;
 /** 배경 음악을 틀어도 되는지(Music.ts가 확인) */
 export const musicOn = (): boolean => current().music;
 

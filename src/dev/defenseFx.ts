@@ -113,7 +113,7 @@ export class DefenseFx {
     const label = ktext(s, cx, cy - 14, '연속', 15, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 1).setVisible(false);
     const num = ktext(s, cx, cy + 6, '', 24, 0xffffff, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 1).setVisible(false);
     this.comboUi = { badge, label, num };
-    // 배속 버튼: 왼쪽 위
+    // 배속 버튼: 일시정지 옆(12/21 제작자 피드백)
     if (!this.bot) {
       try {
         const v = Number(localStorage.getItem(FX2.speedKey));
@@ -122,8 +122,8 @@ export class DefenseFx {
         /* 저장소 없음 */
       }
     }
-    const bx = 66;
-    const by = 236;
+    const bx = 578;
+    const by = 140;
     const bg = s.add.image(bx, by, s.textures.exists('ui-bar-frame') ? 'ui-bar-frame' : '__WHITE').setDisplaySize(104, 52).setScrollFactor(0).setDepth(D).setTint(0xffd08a).setInteractive({ useHandCursor: true });
     const lab = ktext(s, bx, by, '', 26, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 1);
     this.speedUi = { bg, label: lab };

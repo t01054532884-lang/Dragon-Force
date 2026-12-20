@@ -24,6 +24,11 @@ export const CONTROL_RULES = {
   swapStopMs: 400,
   swapJumpPx: 70,
   subSpeed: 1,
+  /** 이웃 드래곤과 최소 간격(px), 손 떼면 발판 중앙으로 돌아가는 빠르기(1초에 남은 거리의 몇 배) */
+  minGap: 12,
+  snapRate: 10,
+  /** 선택 표시: 청백색 고리 + 머리 위 화살표(공격·보호막의 금색 원과 구분) */
+  selTint: 0x8fe6ff,
 };
 
 export interface ControlDragon {
@@ -33,6 +38,8 @@ export interface ControlDragon {
   size: number;
   /** 공격 잠깐 멈춤(ms) */
   stop(ms: number): void;
+  /** 이 적이 기본 공격 사거리 안인지 */
+  reaches(e: Enemy): boolean;
 }
 
 export class DefenseControl {
@@ -46,7 +53,11 @@ export class DefenseControl {
   private mark?: Phaser.GameObjects.Image;
   private arrows: Phaser.GameObjects.Image[] = [];
   private cdBars: Phaser.GameObjects.Image[] = [];
+  private selArrow?: Phaser.GameObjects.Image;
+  private slots: Phaser.GameObjects.Image[] = [];
   private focusLeft = 0;
+  /** 집중 대상이 세 드래곤 모두의 사거리 밖 */
+  outOfRange = false;
   private focusCd = 0;
   private swapCd = 0;
   readonly stat = { selects: 0, swaps: 0, swapBlocked: 0, focus: 0, focusBlocked: 0 };
@@ -73,12 +84,18 @@ export class DefenseControl {
       d.obj.on('drag', (p: Phaser.Input.Pointer) => {
         if (this.drag !== i) return;
         const L = this.lane();
-        d.setX(Phaser.Math.Clamp(p.worldX, L.x + 30, L.x + L.w - 30));
+        const h = d.size * 0.5;
+        d.setX(Phaser.Math.Clamp(p.worldX, L.x + h, L.x + L.w - h));
         this.holdX[i] = d.getX();
       });
       d.obj.on('dragend', () => this.drop(i));
     });
-    if (s.textures.exists('fx-reverse-ring')) this.ring = s.add.image(0, 0, 'fx-reverse-ring').setTint(0xffd34d).setAlpha(0.85).setDepth(11.5).setBlendMode(Phaser.BlendModes.ADD);
+    if (s.textures.exists('fx-reverse-ring')) {
+      this.ring = s.add.image(0, 0, 'fx-reverse-ring').setTint(CONTROL_RULES.selTint).setTintMode(Phaser.TintModes.FILL).setAlpha(0.9).setDepth(11.5);
+      // 끄는 동안 놓을 수 있는 칸(발판 위 고리): 밝은 칸 = 지금 놓을 곳, 빨강 = 쿨다운
+      this.slots = [0, 1, 2].map(() => s.add.image(0, 0, 'fx-reverse-ring').setTintMode(Phaser.TintModes.FILL).setDepth(11.45).setVisible(false));
+    }
+    if (s.textures.exists('ch2-focus-arrow')) this.selArrow = s.add.image(0, 0, 'ch2-focus-arrow').setOrigin(0.5, 0.2).setTint(CONTROL_RULES.selTint).setTintMode(Phaser.TintModes.FILL).setDepth(12.1).setDisplaySize(30, 38);
     const markKey = s.textures.exists('ch2-focus-mark') ? 'ch2-focus-mark' : s.textures.exists('fx-reverse-ring') ? 'fx-reverse-ring' : null;
     if (markKey) this.mark = s.add.image(0, 0, markKey).setDepth(5.5).setVisible(false);
     if (s.textures.exists('ch2-focus-arrow')) this.arrows = ds.map(() => s.add.image(0, 0, 'ch2-focus-arrow').setOrigin(0.5, 0.2).setDepth(12).setVisible(false));
@@ -99,7 +116,7 @@ export class DefenseControl {
   private bounds(i: number): [number, number] {
     const L = this.lane();
     const w = L.w / 3;
-    const m = this.ds[i].size * 0.42;
+    const m = this.ds[i].size * 0.5 + CONTROL_RULES.minGap / 2;
     const a = L.x + w * this.seg[i];
     return [a + m, a + w - m];
   }
@@ -227,9 +244,16 @@ export class DefenseControl {
     this.ds.forEach((d, i) => {
       if (i === this.drag || this.jumping.has(i)) return;
       let x = d.getX();
-      if (i === this.sel) {
+      const moving = i === this.sel && Math.abs(stickX) > 0.05;
+      if (moving) {
         if (i !== 0) x += stickX * this.speed() * CONTROL_RULES.subSpeed * (dt / 1000);
-      } else if (i === 0) x = this.holdX[0]; // 선택 안 된 메인은 조이스틱에 안 움직임
+      } else {
+        // 손을 떼면(선택 안 됨 포함) 발판 중앙으로 부드럽게 정렬
+        if (i === 0) x = this.holdX[0];
+        const c = this.segX(this.seg[i]);
+        x += (c - x) * Math.min(1, CONTROL_RULES.snapRate * (dt / 1000));
+        if (Math.abs(c - x) < 0.5) x = c;
+      }
       const [lo, hi] = this.bounds(i);
       x = Phaser.Math.Clamp(x, lo, hi);
       d.setX(x);
@@ -239,7 +263,20 @@ export class DefenseControl {
     if (this.ring && sd) {
       const sz = sd.size * 1.15;
       this.ring.setPosition(sd.getX(), sd.obj.y + sd.size * 0.18).setDisplaySize(sz, sz * 0.45);
+      this.selArrow?.setPosition(sd.getX(), sd.obj.y - sd.size * 0.9 + Math.sin(this.s.time.now / 160) * 5);
     }
+    // 놓을 수 있는 칸 표시
+    const dd = this.drag >= 0 ? this.ds[this.drag] : null;
+    this.slots.forEach((im, slot) => {
+      if (!dd) return void im.setVisible(false);
+      const Lw = this.lane();
+      const over = Phaser.Math.Clamp(Math.floor(((dd.getX() - Lw.x) / Lw.w) * 3), 0, 2) === slot;
+      const own = this.seg[this.drag] === slot;
+      const ok = own || this.canSwap();
+      const sz = 150 * (over ? 1.15 : 1);
+      im.setVisible(true).setPosition(this.segX(slot), dd.obj.y + dd.size * 0.18).setDisplaySize(sz, sz * 0.45)
+        .setTint(ok ? 0x9cffb0 : 0xff5a5a).setAlpha(over ? 0.95 : 0.4);
+    });
     // 쿨다운 막대
     const L = this.lane();
     const r = Math.max(0, this.swapCd) / CONTROL_RULES.swapCdMs;
@@ -257,14 +294,19 @@ export class DefenseControl {
       if (this.focusLeft <= 0 || !f || !f.active) this.endFocus();
       else {
         const left = this.focusLeft / CONTROL_RULES.focusMs;
+        // 사거리 밖이면 드래곤은 자동 공격을 계속하고(BasicAttack.focus는 사거리 안일 때만 앞세움), 표식은 흐리게·회색
+        const reach = this.ds.map((d) => d.reaches(f));
+        const any = reach.some(Boolean);
+        this.outOfRange = !any;
         if (this.mark) {
           const w = f.def.radius * 2 * (f.viewScale ?? 1) * 1.6;
-          this.mark.setVisible(true).setPosition(f.x, f.y + f.def.radius * 0.5).setDisplaySize(w, w * 0.6).setAngle(this.s.time.now * 0.04).setAlpha(0.35 + 0.65 * left);
+          this.mark.setVisible(true).setPosition(f.x, f.y + f.def.radius * 0.5).setDisplaySize(w, w * 0.6).setAngle(this.s.time.now * (any ? 0.04 : 0.012))
+            .setAlpha((0.35 + 0.65 * left) * (any ? 1 : 0.45)).setTint(any ? 0xffffff : 0x9a9a9a);
         }
         this.arrows.forEach((a, i) => {
           const d = this.ds[i];
           const ang = Math.atan2(f.y - d.obj.y, f.x - d.getX());
-          a.setVisible(true).setPosition(d.getX(), d.obj.y - d.size * 0.62).setRotation(ang - Math.PI / 2).setDisplaySize(26, 34);
+          a.setVisible(true).setPosition(d.getX(), d.obj.y - d.size * 0.55).setRotation(ang - Math.PI / 2).setDisplaySize(26, 34).setAlpha(reach[i] ? 1 : 0.3);
         });
       }
     }
@@ -283,6 +325,7 @@ export class DefenseControl {
     BasicAttack.focus = null;
     this.ring?.destroy();
     this.mark?.destroy();
-    for (const o of [...this.arrows, ...this.cdBars]) o.destroy();
+    for (const o of [...this.arrows, ...this.cdBars, ...this.slots]) o.destroy();
+    this.selArrow?.destroy();
   }
 }
