@@ -24,6 +24,7 @@ import type { DefenseMode } from '../systems/defenseHook';
 import { Enemy, isOmniPattern, type EnemyAction } from '../objects/Enemy';
 import { HIT_FEEL } from '../fx/hitFeel';
 import { DefenseStrike } from './defenseStrike';
+import { DefenseControl } from './defenseControl';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
@@ -142,6 +143,11 @@ export const DEF_TUNE = {
   packRowMs: 320,
   /** 돌격 떼 수 배율(한쪽으로 몰려 옴) */
   rushCountMult: 1.5,
+  /** 방어선 HP 막대(화면 좌표): 성벽 앞면 위, 폭 */
+  wallBarY: 1052,
+  wallBarW: 420,
+  /** 세 마리 조작·끌어서 자리 바꾸기·적 탭 집중 공격(false = 예전처럼 메인만) */
+  control: true,
   /** P0-2 강화 기본기 켬(false = 예전 각성 공통 베기) */
   strike: true,
   /** 14-14 단계 곡선: 방어선 피해 배율 = 기준값 × (base + step × (n − 1)), n은 2-n. 2-1 ×0.85 · 2-10 ×1.12 · 2-20 ×1.42 */
@@ -158,6 +164,7 @@ const SCENE_STAGE = 24;
  * n = 적 수 배율 곱하기 전. role: chase 잡몹 · rush 돌진 묶음 · tank 앞줄 · ranged 뒷줄 · charge 돌진형 · mage 마법
  */
 type Role = Ch2Role;
+type PackShape = 'rows' | 'column' | 'side' | 'wedge';
 interface Group { role: Role; n: number; at?: number[]; burst?: boolean; side?: 'alt' }
 const ROLE_KINDS: Record<Role, EnemyKind[]> = {
   chase: ['drift_jelly', 'volt_eel', 'coral_lump', 'storm_gull'] as EnemyKind[],
@@ -321,6 +328,8 @@ export class Defense implements DefenseMode, CardOwner {
   private atkDragons: AtkDragon[] = [];
   /** P0-2 강화 기본기: 3번째 기본 공격마다 드래곤별 고유 공격(예전 각성 공통 베기 대신) */
   strike?: DefenseStrike;
+  /** 세 마리 조작·자리 바꾸기·집중 공격 */
+  ctl?: DefenseControl;
   private scaleFx?: ScaleFx;
   /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
   private get stageTune() {
@@ -374,6 +383,10 @@ export class Defense implements DefenseMode, CardOwner {
     DefenseFx.preload(scene, this.extraArt); // 타격감 2단계 그림(2팀 a53396c)
     DefenseAttackFx.preload(scene, this.extraArt);
     DefenseStrike.preload(scene, this.extraArt);
+    if (!scene.textures.exists('fx-fault-crack')) {
+      scene.load.image('fx-fault-crack', 'art/fx/fx-fault-crack.webp');
+      this.extraArt.push('fx-fault-crack');
+    }
     // 2팀 챕터 2 그림(public/art/ch2): 카드 칸·아이콘·정보 창·조준 + 깊이감(배경·성벽·그림자)
     const ch2: Record<string, string> = { ...Object.fromEntries(ALL_CARD_ART.map((k) => [k, `art/ch2/${k}.webp`])), ...SCALE_FX_ART };
     preloadSfx(scene, SCALE_FX_SFX);
@@ -506,6 +519,19 @@ export class Defense implements DefenseMode, CardOwner {
         });
       });
     }
+    if (DEF_TUNE.control && s.skin && s.skin !== s.player) {
+      s.input.dragDistanceThreshold = 8;
+      this.ctl = new DefenseControl(
+        s,
+        [
+          { obj: s.skin, getX: () => s.player.x, setX: (x: number) => { s.player.x = x; s.skin.x = x; }, size: DEF_TUNE.mainSize },
+          ...this.subs.map((b) => ({ obj: b.img, getX: () => b.img.x, setX: (x: number) => b.img.setX(x), size: DEF_TUNE.subSize })),
+        ],
+        () => ({ x: this.view.x, w: this.view.width }),
+        () => s.stats.speed,
+      );
+      scene.events.once('shutdown', () => this.ctl?.destroy());
+    }
     const mainFire = s.onFire.bind(s);
     s.onFire = (angle: number) => {
       mainFire(angle);
@@ -616,16 +642,21 @@ export class Defense implements DefenseMode, CardOwner {
     } else if (s.textures.exists('ui-bar-frame')) {
       this.ui.line = s.add.image(this.view.centerX, this.lineY, 'ui-bar-frame').setDisplaySize(740, 26).setDepth(3).setTint(0xffd08a);
     }
-    // 위쪽 방어선 HP 막대 + 숫자(×10 표기)
-    const by = 196;
+    // 방어선 HP 막대 + 숫자(×10 표기): 성벽 앞면 바로 위(관리자팀 12/21 — 위쪽 드래곤 HP는 숨김)
+    const by = DEF_TUNE.wallBarY;
+    const bx = 360 - DEF_TUNE.wallBarW / 2;
+    this.ui.barX = bx;
     if (s.textures.exists('ui-bar-frame') && s.textures.exists('ui-bar-fill')) {
-      this.ui.hpFill = s.add.image(150, by, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(310, 22).setScrollFactor(0).setDepth(D).setTint(0xff7043);
-      this.ui.hpFrame = s.add.image(305, by, 'ui-bar-frame').setDisplaySize(330, 34).setScrollFactor(0).setDepth(D + 1);
+      this.ui.hpFill = s.add.image(bx, by, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(DEF_TUNE.wallBarW, 22).setScrollFactor(0).setDepth(D).setTint(0xff7043);
+      this.ui.hpFrame = s.add.image(360, by, 'ui-bar-frame').setDisplaySize(DEF_TUNE.wallBarW + 20, 34).setScrollFactor(0).setDepth(D + 1);
     } else {
       this.ui.hpG = s.add.graphics().setScrollFactor(0).setDepth(D);
     }
-    this.ui.hpText = ktext(s, 305, by, '', 18, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
-    this.ui.hpLabel = ktext(s, 140, by, '방어선', TYPE.tiny, COLOR.gold, true, true).setOrigin(1, 0.5).setScrollFactor(0).setDepth(D + 2);
+    this.ui.hpText = ktext(s, 360, by, '', 18, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
+    this.ui.hpLabel = ktext(s, bx - 14, by, '방어선', TYPE.tiny, COLOR.gold, true, true).setOrigin(1, 0.5).setScrollFactor(0).setDepth(D + 2);
+    s.hudNoHp = true;
+    s.hpText?.setVisible(false);
+    s.heartIcon?.setVisible(false);
     // 웨이브 글자는 위쪽 가운데 시간 알약 자리(원래 시간 글자는 숨김)
     this.ui.wave = ktext(s, 360, 104, '', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
     // 전술 카드 칸 4개 + 대기 칸(요청서 3-4·3-4-1)
@@ -635,10 +666,12 @@ export class Defense implements DefenseMode, CardOwner {
 
   private drawUi(): void {
     const r = Math.max(0, this.lineHp / this.lineMax);
-    if (this.ui.hpFill) this.ui.hpFill.setDisplaySize(Math.max(1, 310 * r), 22);
+    const W = DEF_TUNE.wallBarW;
+    if (this.ui.hpFill) this.ui.hpFill.setDisplaySize(Math.max(1, W * r), 22).setTint(r > 0.5 ? 0xff7043 : r > 0.25 ? 0xff5722 : 0xd50000);
     else {
       const g = this.ui.hpG as Phaser.GameObjects.Graphics;
-      g.clear().fillStyle(0x000000, 0.6).fillRoundedRect(150, 185, 310, 22, 8).fillStyle(0xff7043, 1).fillRoundedRect(150, 185, Math.max(1, 310 * r), 22, 8);
+      const y0 = DEF_TUNE.wallBarY - 11;
+      g.clear().fillStyle(0x000000, 0.6).fillRoundedRect(this.ui.barX, y0, W, 22, 8).fillStyle(0xff7043, 1).fillRoundedRect(this.ui.barX, y0, Math.max(1, W * r), 22, 8);
     }
     this.ui.hpText.setText(`${shownValue(Math.max(0, this.lineHp)).toLocaleString()} / ${shownValue(this.lineMax).toLocaleString()}`);
     const left = Math.max(0, Math.ceil((DEF_TUNE.waveMs - this.waveT) / 1000));
@@ -678,9 +711,12 @@ export class Defense implements DefenseMode, CardOwner {
             packs.push(left - m > 0 && left - m < 6 ? left : m);
             left -= packs[packs.length - 1];
           }
+          // 무리 모양을 돌려 가며: 줄 맞춘 횡대 → 한 줄로 길게 → 한쪽 몰림 → 쐐기
+          const shapes: PackShape[] = ['rows', 'column', 'side', 'wedge'];
+          const s0 = Math.floor(rnd() * shapes.length);
           packs.forEach((m, pi) => {
             const kind = pick('chase');
-            this.pushPack(q, m, (pi / packs.length) * span + rnd() * 600, x(), () => kind);
+            this.pushPack(q, m, (pi / packs.length) * span + rnd() * 600, x(), () => kind, undefined, shapes[(s0 + pi) % shapes.length]);
           });
         }
         continue;
@@ -759,7 +795,31 @@ export class Defense implements DefenseMode, CardOwner {
   }
 
   /** 무리 한 묶음: 한 줄 packRowN마리, 줄 사이 packRowMs(뒤 줄이 조금 늦게 = 화면에서 여러 줄로 보임) */
-  private pushPack(q: { at: number; kind: string; x: number }[], m: number, at: number, cx: number, pick: (r: Role) => string, width?: number): void {
+  private pushPack(q: { at: number; kind: string; x: number }[], m: number, at: number, cx: number, pick: (r: Role) => string, width?: number, shape: PackShape = 'rows'): void {
+    const G = DEF_TUNE.packGapPx;
+    const lo0 = this.view.x + 30;
+    const hi0 = this.view.right - 30;
+    const jit = () => ((this.s.rng.frac() as number) - 0.5) * 10;
+    if (shape === 'column') {
+      // 한 줄(2열)로 길게 줄지어 옴
+      const c = Phaser.Math.Clamp(cx, lo0 + G, hi0 - G);
+      for (let k = 0; k < m; k++) q.push({ at: at + Math.floor(k / 2) * 260, kind: pick('chase'), x: c + (k % 2 ? G / 2 : -G / 2) + jit() });
+      return;
+    }
+    if (shape === 'side') {
+      // 한쪽 가장자리로 몰려 옴(3열)
+      const left = (this.s.rng.frac() as number) < 0.5;
+      const c = left ? lo0 + G * 1.2 : hi0 - G * 1.2;
+      for (let k = 0; k < m; k++) q.push({ at: at + Math.floor(k / 3) * 240, kind: pick('chase'), x: c + ((k % 3) - 1) * G * 0.9 + jit() });
+      return;
+    }
+    if (shape === 'wedge') {
+      // 쐐기: 선두 1마리 뒤로 2, 3, 4…
+      const c = Phaser.Math.Clamp(cx, lo0 + G * 3, hi0 - G * 3);
+      let k = 0;
+      for (let row = 0; k < m; row++) for (let i = 0; i <= row && k < m; i++, k++) q.push({ at: at + row * 300, kind: pick('chase'), x: c + (i - row / 2) * G + jit() });
+      return;
+    }
     const rowN = width ? Math.max(DEF_TUNE.packRowN, Math.floor(width / DEF_TUNE.packGapPx)) : DEF_TUNE.packRowN;
     const lo = this.view.x + 30;
     const hi = this.view.right - 30;
@@ -774,6 +834,10 @@ export class Defense implements DefenseMode, CardOwner {
     }
   }
 
+  hitFx(e: Enemy, _amount: number, crit: boolean, tag: string): void {
+    if (!this.ended) this.atk?.hit(e, crit, tag);
+  }
+
   realTick(raw: number): void {
     this.fx2?.real(raw);
   }
@@ -786,9 +850,13 @@ export class Defense implements DefenseMode, CardOwner {
     // 메인: 방어선 바로 위 줄, 화면 양 끝까지
     const p = s.player;
     p.y = this.laneY;
-    // 메인은 두 보조 드래곤 사이만 움직임(겹침 방지, 관리자팀 12/21 UI 요청)
-    const gap = (DEF_TUNE.mainSize + DEF_TUNE.subSize) * 0.5;
-    p.x = Phaser.Math.Clamp(p.x, this.view.x + this.view.width * SUB_X[0] + gap, this.view.x + this.view.width * SUB_X[1] - gap);
+    // 세 마리 모두 조작·자리 바꾸기(관리자팀 12/21): 방어선 세 칸, 각자 자기 칸 안에서만(겹침 없음)
+    if (this.ctl) this.ctl.update(delta, s.stickVec?.x ?? 0);
+    else {
+      const gap = (DEF_TUNE.mainSize + DEF_TUNE.subSize) * 0.5;
+      p.x = Phaser.Math.Clamp(p.x, this.view.x + this.view.width * SUB_X[0] + gap, this.view.x + this.view.width * SUB_X[1] - gap);
+    }
+    if (this.ctl && this.ctl.sel !== 0) p.body?.setVelocity?.(0, 0);
     // 성능 시험 A~F: 웨이브 대신 잡몹을 화면 위 전체에 계속 채워 동시 적 수 유지(프레임당 최대 6마리, 생성 분산)
     if (this.stress.n > 0) {
       this.queue.length = 0;
@@ -1160,10 +1228,33 @@ export class Defense implements DefenseMode, CardOwner {
     this.waveWall[this.wave] = (this.waveWall[this.wave] ?? 0) + dmg;
     s.dmgNums?.add?.(x, this.lineY - 16, dmg, false);
     this.depth?.debris(x, this.lineY - 10);
-    if (kind !== 'ranged') s.cameras.main.shake(80, 0.002);
+    if (kind !== 'ranged') this.atk ? this.atk.addTrauma(0.12) : s.cameras.main.shake(80, 0.002);
+    this.wallHitFx(x);
     if (this.lineHp <= 0) {
       if (DEF_TUNE.noFail) this.lineHp = 1;
       else this.end(false, 'line');
+    }
+  }
+
+  /** 방어선 맞음: 막대가 하얗게 번쩍·살짝 흔들림, 맞은 자리 성벽에 금(관리자팀 12/21) */
+  private wallFlashAt = 0;
+  private wallHitFx(x: number): void {
+    const s = this.s;
+    if (this.t - this.wallFlashAt < 120) return;
+    this.wallFlashAt = this.t;
+    const f = this.ui.hpFrame as Phaser.GameObjects.Image | undefined;
+    if (f) {
+      f.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+      s.time.delayedCall(80, () => f.active && f.clearTint().setTintMode(Phaser.TintModes.MULTIPLY));
+      s.tweens.killTweensOf(f);
+      f.x = 360;
+      s.tweens.add({ targets: f, x: { from: 364, to: 360 }, duration: 120, ease: 'Sine.Out' });
+    }
+    // 금: 맞은 자리에 갈라짐 그림(있으면 2팀 성벽 파편, 없으면 결정 파편)
+    const key = s.textures.exists('fx-fault-crack') ? 'fx-fault-crack' : s.textures.exists('fx-rock-wave') ? 'fx-rock-wave' : null;
+    if (key) {
+      const c = s.add.image(x, this.lineY - 40, key).setDepth(4.8).setTint(0x2b1a10).setAlpha(0.85).setDisplaySize(70, 40).setRotation((Math.random() - 0.5) * 0.6);
+      s.tweens.add({ targets: c, alpha: 0, delay: 900, duration: 600, onComplete: () => c.destroy() });
     }
   }
 

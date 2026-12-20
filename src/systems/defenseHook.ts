@@ -28,4 +28,6 @@ export interface DefenseMode {
   patternHit?(act: EnemyAction, e: Enemy, dmg: number): void;
   /** 화면 연출용 실제 시간(카드 고르기·필살기 조준 중에도 흐름) */
   realTick?(rawDelta: number): void;
+  /** 타격감 2차(12/21): 적중 순간(지속 피해 제외) — 히트스톱·흔들림·치명타 연출 */
+  hitFx?(e: Enemy, amount: number, crit: boolean, tag: string): void;
 }

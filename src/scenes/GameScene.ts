@@ -830,7 +830,7 @@ export class GameScene extends Phaser.Scene {
     this.killText = ktext(this, 690, 40, '처치 0', TYPE.caption, COLOR.text, true, true).setOrigin(1, 0.5).setScrollFactor(0).setDepth(UI_DEPTH);
     this.levelText = ktext(this, 34, 105, 'Lv.1', TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5).setScrollFactor(0).setDepth(UI_DEPTH);
     this.hpText = ktext(this, 222, 41, '', 18, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(UI_DEPTH + 1);
-    if (this.textures.exists('ic-heart')) this.add.image(40, 41, 'ic-heart').setDisplaySize(46, 46).setScrollFactor(0).setDepth(UI_DEPTH + 1);
+    if (this.textures.exists('ic-heart')) this.heartIcon = this.add.image(40, 41, 'ic-heart').setDisplaySize(46, 46).setScrollFactor(0).setDepth(UI_DEPTH + 1);
     this.skillText = this.add.text(110, 62, '', { ...style, fontSize: '22px', lineSpacing: 6 }).setScrollFactor(0).setDepth(UI_DEPTH).setVisible(false);
     this.bossText = this.add.text(360, 234, '', { ...style, fontSize: '24px', align: 'center' }).setOrigin(0.5, 1).setScrollFactor(0).setDepth(UI_DEPTH + 1);
     this.eliteText = this.add.text(360, 280, '', { ...style, fontSize: '20px', align: 'center' }).setOrigin(0.5, 1).setScrollFactor(0).setDepth(UI_DEPTH + 1);
@@ -921,15 +921,19 @@ export class GameScene extends Phaser.Scene {
     return m;
   }
 
+  /** 챕터 2 디펜스: 드래곤 HP 대신 방어선 HP만 씀 → 위쪽 HP 막대·하트·숫자 숨김(관리자팀 12/21) */
+  hudNoHp = false;
+  heartIcon?: Phaser.GameObjects.Image;
+
   private drawHud(): void {
     const d = this.director;
     const hpRatio = Phaser.Math.Clamp(this.hp / this.stats.maxHp, 0, 1);
     const xpRatio = Phaser.Math.Clamp(this.xp / xpToNext(this.level), 0, 1);
     const g = this.hud.clear();
     // HP 막대(굵은 외곽선 + 윗면 광택) · 경험치 막대(맨 위) · 시간 알약
-    g.fillStyle(COLOR.outline, 1).fillRoundedRect(54, 25, 340, 32, 16);
-    g.fillStyle(0x221d36, 1).fillRoundedRect(57, 28, 334, 26, 13);
-    if (hpRatio > 0) {
+    if (!this.hudNoHp) g.fillStyle(COLOR.outline, 1).fillRoundedRect(54, 25, 340, 32, 16);
+    if (!this.hudNoHp) g.fillStyle(0x221d36, 1).fillRoundedRect(57, 28, 334, 26, 13);
+    if (hpRatio > 0 && !this.hudNoHp) {
       g.fillStyle(hpRatio > 0.3 ? 0x3ddc84 : 0xff5252, 1).fillRoundedRect(57, 28, Math.max(26, 334 * hpRatio), 26, 13);
       g.fillStyle(0xffffff, 0.28).fillRoundedRect(63, 31, Math.max(14, 322 * hpRatio), 8, 4);
     }
@@ -2274,6 +2278,7 @@ export class GameScene extends Phaser.Scene {
       const ult = tag === 'signature';
       enemy.nudge(Math.atan2(enemy.y - this.player.y, enemy.x - this.player.x), ult ? HIT_FEEL.nudgeUltPx : HIT_FEEL.nudgePx, ult ? HIT_FEEL.nudgeUltMs : HIT_FEEL.nudgeMs);
       if (ult) enemy.freeze(HIT_FEEL.stopUltMs);
+      this.defense?.hitFx?.(enemy, amount, crit, tag);
     }
     enemy.lastHitColors = colors;
     if (spec.source !== 'dot') this.dmgNums.add(enemy.x, enemy.y - 20, amount, crit, enemy); // 1.0.10: 일반·치명타 모두(치명타는 ★·주황·크게)

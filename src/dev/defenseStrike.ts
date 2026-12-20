@@ -256,7 +256,6 @@ export class DefenseStrike {
       if (!im) continue;
       s.tweens.add({ targets: im, displayWidth: r * 2.2, displayHeight: r * 2.2, alpha: { from: 0.95, to: 0 }, angle: 30, delay: i * 90, duration: 360, ease: 'Cubic.Out', onComplete: () => im.destroy() });
     }
-    s.cameras.main.shake(100, 0.004);
     s.time.delayedCall(460, c.done);
   }
 

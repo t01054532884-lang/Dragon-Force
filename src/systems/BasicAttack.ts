@@ -108,6 +108,8 @@ export interface AttackStyle {
 export class BasicAttack {
   /** 챕터 2 디펜스가 판 시작 때 넣고 끝날 때 null로 */
   static style: AttackStyle | null = null;
+  /** 챕터 2 집중 공격: 사거리 안이면 이 적을 먼저 노림(챕터 1은 null) */
+  static focus: Enemy | null = null;
   private timer = 0;
   private volleyCount = 0;
   private bullets: Bullet[] = [];
@@ -262,6 +264,11 @@ export class BasicAttack {
       .sort((a, b) => a.d - b.d || a.e.uid - b.e.uid)
       .map((o) => o.e);
     if (inRange.length === 0) return [];
+    const f = BasicAttack.focus;
+    if (f && f.active) {
+      const k = inRange.indexOf(f);
+      if (k > 0) inRange.unshift(...inRange.splice(k, 1));
+    }
     return Array.from({ length: count }, (_, i) => inRange[i % inRange.length]);
   }
 

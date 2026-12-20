@@ -14,6 +14,7 @@ import { PALETTE } from '../fx/BattleFx';
 import type { AttackStyle } from '../systems/BasicAttack';
 import type { CombatHost } from '../systems/CombatHost';
 import type { Enemy } from '../objects/Enemy';
+import { playSfx } from '../systems/Sfx';
 
 export const ATK_RULES = {
   /** 발사체 그림 크기 배율(판정 반지름은 그대로) */
@@ -36,8 +37,13 @@ export const ATK_RULES = {
   /** 처치 연기·파편: 0.1초에 최대 몇 마리분(몹이 많을 때 성능) */
   killFxPer100ms: 6,
   /** 묶음 처치: 0.25초 안에 이만큼 쓰러지면 큰 충격파 한 번 */
-  massKill: 6,
-  massMs: 250,
+  massKill: 10,
+  massMs: 500,
+  /** 타격감 2차(관리자팀 조사 12/21): 국소 히트스톱(ms) 일반·강화 공격 막타, 엘리트·보스는 절반 */
+  stopMs: 35,
+  stopStrikeMs: 70,
+  /** 트라우마 흔들림: 적중마다 쌓이고 초당 decay만큼 줄어듦, 흔들림 = maxPx × 트라우마² */
+  trauma: { hit: 0.03, crit: 0.1, strike: 0.14, kill: 0.02, mass: 0.55, decay: 1.4, maxPx: 10 },
 };
 
 /** 기본 공격 탄 그림 → 드래곤 */
@@ -167,6 +173,7 @@ export class DefenseAttackFx implements AttackStyle {
 
   // ───────── 공격 준비·반동(디펜스가 매 프레임·발사 때 부름) ─────────
   update(dragons: AtkDragon[]): void {
+    this.shake();
     const s = this.s;
     for (const g of this.glows) {
       if (!g.img.active) continue;
@@ -247,8 +254,47 @@ export class DefenseAttackFx implements AttackStyle {
       const cy = this.mass.ys.reduce((a, b) => a + b, 0) / this.mass.ys.length;
       const im = s.textures.exists('fx-impact-star') ? s.add.image(cx, cy, 'fx-impact-star').setTint(col[0]).setDepth(8.6).setDisplaySize(60, 60) : null;
       if (im) s.tweens.add({ targets: im, displayWidth: 240, displayHeight: 240, alpha: 0, angle: 40, duration: 380, ease: 'Cubic.Out', onComplete: () => im.destroy() });
-      s.cameras.main.shake(90, 0.004);
+      this.addTrauma(ATK_RULES.trauma.mass);
+      playSfx(s, 'sfx-explode', { pitch: 0.5, vol: 1 });
+      this.massText = s.add.text(cx, cy - 30, '', { fontFamily: 'sans-serif', fontSize: '46px', fontStyle: 'bold', color: '#ffd34d', stroke: '#3a1500', strokeThickness: 8 }).setOrigin(0.5).setDepth(12);
+      const mt = this.massText;
+      s.tweens.add({ targets: mt, y: cy - 90, alpha: { from: 1, to: 0 }, delay: 500, duration: 500, onComplete: () => mt.destroy() });
     }
+    if (this.mass.xs.length >= ATK_RULES.massKill && this.massText?.active) {
+      this.massText.setText(`×${this.mass.xs.length}`).setScale(1 + Math.min(0.5, (this.mass.xs.length - ATK_RULES.massKill) * 0.04));
+    }
+    this.addTrauma(ATK_RULES.trauma.kill);
+  }
+
+  private massText?: Phaser.GameObjects.Text;
+  private trauma = 0;
+  private shakeT = 0;
+  addTrauma(v: number): void {
+    this.trauma = Math.min(1, this.trauma + v);
+  }
+
+  /** 적중 순간(GameScene.hitEnemy → defense.hitFx) */
+  hit(e: Enemy, crit: boolean, tag: string): void {
+    const strike = tag.endsWith('strike');
+    const half = e.def.rank === 'normal' ? 1 : 0.5;
+    e.freeze((strike ? ATK_RULES.stopStrikeMs : ATK_RULES.stopMs) * half);
+    this.addTrauma(crit ? ATK_RULES.trauma.crit : strike ? ATK_RULES.trauma.strike : ATK_RULES.trauma.hit);
+    if (crit && this.s.textures.exists('fx-impact-star')) {
+      // 치명타 강조: 금색 별빛이 크게 터짐
+      const st = this.s.add.image(e.x, e.y, 'fx-impact-star').setTint(0xffd34d).setBlendMode(Phaser.BlendModes.ADD).setDepth(8.8).setDisplaySize(40, 40);
+      this.s.tweens.add({ targets: st, displayWidth: 130, displayHeight: 130, angle: 45, alpha: 0, duration: 260, ease: 'Cubic.Out', onComplete: () => st.destroy() });
+    }
+  }
+
+  private shake(): void {
+    const dt = this.s.game.loop.delta / 1000;
+    if (this.trauma <= 0) return;
+    this.trauma = Math.max(0, this.trauma - ATK_RULES.trauma.decay * dt);
+    this.shakeT -= dt * 1000;
+    if (this.shakeT > 0 || this.trauma < 0.05) return;
+    this.shakeT = 50;
+    const px = ATK_RULES.trauma.maxPx * this.trauma * this.trauma;
+    this.s.cameras.main.shake(60, px / this.s.scale.width, true);
   }
 
   // ───────── 드래곤별 모양 ─────────

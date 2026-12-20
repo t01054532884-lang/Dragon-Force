@@ -91,9 +91,10 @@ export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' 
 
 /** 15웨이브 틀(v0.4 4절·3-1 역할 비율, n은 적 수 배율 곱하기 전) [임시] */
 const TEMPLATE: { groups: Ch2Group[]; warn?: Ch2Wave['warn'] }[] = [
-  { groups: [{ role: 'chase', n: 30 }] },
-  { groups: [{ role: 'chase', n: 35 }] },
-  { groups: [{ role: 'chase', n: 32 }, { role: 'rush', n: 8, at: [9000, 19000] }] },
+  // 관리자팀 12/21(제작자 "몹이 너무 단조롭다"): 1~3웨이브에도 빠른 돌격 몹·방패(중갑) 몹을 조금 섞음 [임시]
+  { groups: [{ role: 'chase', n: 26 }, { role: 'tank', n: 2, at: [7000] }, { role: 'rush', n: 5, at: [13000] }] },
+  { groups: [{ role: 'chase', n: 30 }, { role: 'tank', n: 3, at: [4000] }, { role: 'rush', n: 6, at: [9000, 19000], side: 'alt' }] },
+  { groups: [{ role: 'chase', n: 28 }, { role: 'tank', n: 3, at: [3000, 15000] }, { role: 'rush', n: 8, at: [9000, 19000] }] },
   { groups: [{ role: 'tank', n: 4, at: [3000, 15000] }, { role: 'chase', n: 30 }, { role: 'rush', n: 6, at: [12000] }] },
   { groups: [{ role: 'chase', n: 30 }, { role: 'rush', n: 6, at: [10000] }, { role: 'charge', n: 3, at: [16000] }], warn: 'elite' },
   { groups: [{ role: 'tank', n: 6, at: [3000, 15000] }, { role: 'ranged', n: 6, at: [4500, 16500] }, { role: 'chase', n: 28 }], warn: 'ranged' },
