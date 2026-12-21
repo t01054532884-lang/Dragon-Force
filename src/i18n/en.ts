@@ -3257,4 +3257,5 @@ export const EN: Record<string, string> = {
  "Google로 계속하기": "Continue with Google",
  "게스트는 이 기기에만 저장돼요\n나중에 설정에서 Google 계정을 연결할 수 있어요": "Guest progress is saved only on this device\nYou can link a Google Account later in Settings",
  "Google 로그인을 하지 못했어요. 게스트로 시작할 수 있어요": "Couldn't sign in with Google. You can start as a guest",
+ "Google Play 게임즈 앱을 설치하거나 업데이트하면 랭킹을 볼 수 있어요": "Install or update Google Play Games to see the rankings",
 };

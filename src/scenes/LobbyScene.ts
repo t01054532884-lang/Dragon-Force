@@ -50,6 +50,7 @@ import { ATTENDANCE_28, activityRewardIcon, activityRewardText } from '../data/a
 import { fullH } from '../ui/layout';
 import { CASH_SHOP, onPayState, onPurchasesReady, priceKrw, priceText, purchases } from '../systems/Purchases';
 import { tossGrowth } from '../systems/tossGrowthRef';
+import { pgsConfigured } from '../systems/playGames';
 import { redeem, redeemAvailable, redeemFailText } from '../systems/RedeemCode';
 import { openCodeInput } from '../ui/codeInput';
 import { rotationIndex, syncSkinBoard } from '../systems/Skins';
@@ -383,6 +384,11 @@ export class LobbyScene extends Phaser.Scene {
     if (import.meta.env.VITE_PLATFORM === 'ios' && !this.lobbyTut) {
       void import('../systems/gameCenter').then((m) => m.syncProgress()); // 업적·리더보드 진행 보내기(바뀐 것만)
       iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => void import('../systems/gameCenter').then((m) => m.openLeaderboard()).then((r) => r === 'none' && this.scene.isActive() && this.toast('설정 앱에서 Game Center에 로그인하면 랭킹을 볼 수 있어요')) });
+    }
+    // 안드로이드(2026-12-22): 같은 자리에 Play 게임즈 랭킹(iOS와 같은 리더보드 4개). 리더보드 ID가 없는 빌드는 버튼 없음
+    if (import.meta.env.VITE_PLATFORM === 'android' && !this.lobbyTut && pgsConfigured()) {
+      void import('../systems/playGames').then((m) => m.syncProgress());
+      iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => void import('../systems/playGames').then((m) => m.openLeaderboard()).then((r) => r === 'none' && this.scene.isActive() && this.toast('Google Play 게임즈 앱을 설치하거나 업데이트하면 랭킹을 볼 수 있어요')) });
     }
     // 1.0.9 던전 칸(기획서 v0.3 2-1): 전투 시작 (275,1088) 350×80 · 던전 (532,1088) 140×80. 로비 튜토리얼 중에는 예전 배치
     const withDungeon = !this.lobbyTut;

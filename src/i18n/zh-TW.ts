@@ -3253,4 +3253,5 @@ export const ZH_TW: Record<string, string> = {
  "Google로 계속하기": "透過 Google 繼續",
  "게스트는 이 기기에만 저장돼요\n나중에 설정에서 Google 계정을 연결할 수 있어요": "訪客進度只會儲存在這台裝置\n之後可在設定中綁定 Google 帳號",
  "Google 로그인을 하지 못했어요. 게스트로 시작할 수 있어요": "Google 登入失敗。你可以用訪客身分開始",
+ "Google Play 게임즈 앱을 설치하거나 업데이트하면 랭킹을 볼 수 있어요": "安裝或更新 Google Play 遊戲 App 即可查看排行榜",
 };

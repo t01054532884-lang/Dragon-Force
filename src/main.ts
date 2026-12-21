@@ -80,6 +80,8 @@ async function boot(): Promise<void> {
   if (import.meta.env.VITE_PLATFORM === 'toss') installTossPerf();
   // iOS 게임센터(1.1.0): 조용히 로그인만(로그인 화면은 로비 '랭킹'을 누를 때). 기다리지 않음
   if (import.meta.env.VITE_PLATFORM === 'ios') void import('./systems/gameCenter').then((m) => m.signInQuietly());
+  // 안드로이드 Play 게임즈 랭킹(2026-12-22): 같은 방식으로 로그인 상태만 확인
+  if (import.meta.env.VITE_PLATFORM === 'android') void import('./systems/playGames').then((m) => m.signInQuietly());
 
   // 게임 전체 설정. 설계 기준은 세로형 휴대폰(720×1280, 9:16)이고, Scale.FIT으로 비율을 지키며 꽉 차게 한다(안전 영역 안쪽에서).
   // 세로가 더 긴 화면(요즘 아이폰 약 9:19.5)은 높이를 그만큼 늘려 위아래 빈 띠가 생기지 않게 한다(src/ui/layout.ts).

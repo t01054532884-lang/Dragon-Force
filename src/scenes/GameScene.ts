@@ -3490,6 +3490,8 @@ export class GameScene extends Phaser.Scene {
       }
       // iOS 게임센터 리더보드(1.1.0): 같은 점수식
       if (import.meta.env.VITE_PLATFORM === 'ios' && clear) void import('../systems/gameCenter').then((m) => m.onStageClear({ difficulty: this.difficulty, stageId: this.stage.id, remainingMs: this.stage.durationMs - this.elapsed }));
+      // 안드로이드 Play 게임즈 랭킹(2026-12-22, 개발 2팀): 같은 점수식
+      if (import.meta.env.VITE_PLATFORM === 'android' && clear) void import('../systems/playGames').then((m) => m.onStageClear({ difficulty: this.difficulty, stageId: this.stage.id, remainingMs: this.stage.durationMs - this.elapsed }));
       // 겨울 축제 기간이면 룰렛 진행(정상 종료 + 60초 이상만 1판)
       if (eventActive(gameNow())) {
         const st = eventState(r.progress);
