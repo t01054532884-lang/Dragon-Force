@@ -61,7 +61,7 @@ const saveFormation = (f: Formation) => store.setItem(FORMATION_KEY, JSON.string
 
 const SLOT_LABEL = ['왼쪽', '주력', '오른쪽'] as const;
 /** 옆 칸 피해 %(전투 DEF_TUNE.subDmg × 100과 같아야 함 — tests/formationHint.test.ts). defense.ts가 이 파일을 불러서 거꾸로 불러오지 않음 */
-export const SUB_DMG_PCT = 40;
+export const SUB_DMG_PCT = 60;
 const DEPLOY_LABEL = ['출전 · 왼쪽', '출전 · 주력', '출전 · 오른쪽'] as const;
 const SLOT_X = [150, 360, 570];
 const ROLE_ICON: Record<Ch2Tag, string> = { 광역: 'ch2-role-aoe', 단일: 'ch2-role-single', '방패 깨기': 'ch2-role-break', 제어: 'ch2-role-control' };
