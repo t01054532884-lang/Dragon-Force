@@ -24,7 +24,11 @@ import { preloadUi2, upgradeFx } from '../ui/upgradeFx';
 /** v2 P4: 부위별 첫 능력치 아이콘(드래곤 상세와 같은 그림) */
 const SLOT_STAT_ICON: Record<Slot, string> = { weapon: 'stat-attack', armor: 'stat-hp', necklace: 'stat-skill', ring: 'stat-crit' };
 
-const PAGE = 10; // 보유 목록 한 쪽(5 × 2)
+const PAGE = 15; // 보유 목록 한 쪽(5 × 3 — 목록+상세 팝업 반영안 12/21: 아래 고른 장비 판을 팝업으로 옮겨 한 줄 늘림)
+/** 장비 상세 팝업: 판 윗변 y · 높이 · 깊이(판매 확인 modal 900, 강화 연출 2000보다 아래) */
+const POP_TOP = 330;
+const POP_H = 650;
+const POP_DEPTH = 800;
 
 /**
  * 장비 4슬롯(강화·잠금·합성) — 6단계 v1.2 8장. (장착형 특수 스킬은 v1.2 시스템 개편에서 연구소 룬으로 옮김)
@@ -39,14 +43,23 @@ export class EquipScene extends Phaser.Scene {
   private frame!: ScreenFrame;
   /** 장비 / 스킨(2026-11-23 밤: 장비 메뉴에 스킨 추가) */
   private tab: 'equip' | 'skin' = 'equip';
+  /** 장비 상세 팝업(목록+상세 팝업 반영안 12/21) */
+  private popOpen = false;
+  private pop: Phaser.GameObjects.GameObject[] = [];
 
   constructor() {
     super('equip');
   }
 
   onPlatformBack(): boolean {
-    this.scene.start('lobby');
+    if (this.popOpen) this.closeItem();
+    else this.scene.start('lobby');
     return true;
+  }
+
+  private closeItem(): void {
+    this.popOpen = false;
+    this.refresh();
   }
 
   preload(): void {
@@ -59,8 +72,10 @@ export class EquipScene extends Phaser.Scene {
 
   create(): void {
     this.layer = [];
+    this.popOpen = false;
+    this.pop = [];
     this.frame = screenFrame(this, { title: '장비', nav: 'equip' });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start('lobby'));
+    this.input.keyboard?.on('keydown-ESC', () => this.onPlatformBack());
     this.refresh();
   }
 
@@ -71,6 +86,8 @@ export class EquipScene extends Phaser.Scene {
     this.orbit = null;
     this.layer.forEach((o) => o.destroy());
     this.layer = [];
+    this.pop.forEach((o) => o.destroy());
+    this.pop = [];
     const p = Progress.load();
     this.frame.refresh();
     // v1.2(2026-11-21): 특수 스킬 탭은 연구소 "룬"으로 옮김. 2026-11-23 밤: 스킨 탭 추가(망토·발자국)
@@ -78,6 +95,7 @@ export class EquipScene extends Phaser.Scene {
     this.A(tabs(this, 250, ['장비', '스킨'], keys.indexOf(this.tab), (i) => {
       if (keys[i] === this.tab) return;
       this.tab = keys[i];
+      this.popOpen = false;
       this.refresh();
     }));
     if (this.tab === 'skin') this.drawSkins(p);
@@ -251,6 +269,7 @@ export class EquipScene extends Phaser.Scene {
       else if (it.level < EQUIP_RULES.maxLevel && p.gold >= EQUIP_RULES.upgradeCost(it.level)) box.add(text(this, 38, -36, '▲', 22, COLOR.ok, true, true).setOrigin(0.5));
       box.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         this.selected = it.uid;
+        this.popOpen = true;
         this.refresh();
       });
     });
@@ -258,72 +277,139 @@ export class EquipScene extends Phaser.Scene {
     const EMPTY: Record<Slot, string> = { weapon: '발톱 장식이 없어요', armor: '비늘 갑주가 없어요', necklace: '목걸이가 없어요', ring: '반지가 없어요' };
     if (list.length === 0) A(text(this, 360, 820, EMPTY[this.slot], TYPE.caption, COLOR.textDim, true).setOrigin(0.5).setAlign('center'));
 
-    // 고른 장비 판: 이름·능력치 + 장착·강화·잠금·합성
+    // 고른 장비 → 상세 팝업(목록+상세 팝업 반영안 12/21: 아래 판을 없애고 팝업으로)
     const it = p.equipment.items.find((x) => x.uid === this.selected && equipDef(x.itemId)!.slot === this.slot);
-    const pl = A(matPlate(this, 360, 1028, 664, 176, 'stone', { dim: !it }));
-    if (!it) {
-      pl.add(text(this, 0, 0, '장비를 눌러 보세요', TYPE.tiny, COLOR.textSub, true).setOrigin(0.5));
-      return;
-    }
+    if (this.popOpen && it) this.drawItemPopup(p, it);
+    else this.popOpen = false;
+  }
+
+  /** 팝업 층 오브젝트 */
+  private P<T extends Phaser.GameObjects.GameObject>(o: T, dz = 0): T {
+    this.pop.push(o);
+    (o as unknown as { setDepth?: (d: number) => void }).setDepth?.(POP_DEPTH + dz);
+    return o;
+  }
+
+  private PB(b: KitButton): KitButton {
+    this.P(b.root, 2);
+    return b;
+  }
+
+  /** 장비 상세 팝업: 장비 그림(판 위로 반쯤) · 이름·등급 · 큰 칸 2(주 능력치 · 부위) · v2 비교 블록 · 골드 + [강화] · [장착/해제][잠금][합성][판매] · X */
+  private drawItemPopup(p: PlayerProgress, it: EquipmentItem): void {
+    const top = POP_TOP;
+    const H = POP_H;
+    const cy = top + H / 2;
+    this.P(this.add.rectangle(360, 640, 720, 2600, 0x10131f, 0.74)).setInteractive().on('pointerdown', () => this.closeItem());
+    const pl = this.P(matPlate(this, 360, cy, 680, H, 'stone'), 1);
+    pl.setInteractive(new Phaser.Geom.Rectangle(-340, -H / 2, 680, H), Phaser.Geom.Rectangle.Contains);
+    const L = (x: number, y: number, str: string, size: number, color: number, ox = 0.5, outline = true) => {
+      const t = text(this, x, y, str, size, color, true, outline).setOrigin(ox, 0.5);
+      pl.add(t);
+      return t;
+    };
+    const cell = (x: number, y: number, w: number, h: number, col = 0x1c1410) => {
+      const g = this.add.graphics();
+      g.fillStyle(col, 0.9).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+      g.lineStyle(2, 0x6b5640, 1).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+      pl.add(g);
+    };
     const eq = isEquipped(p, it.uid);
     const nextR = NEXT_RARITY[it.rarity];
     const mats = fuseCandidates(p, it.uid).length;
     const cost = EQUIP_RULES.upgradeCost(it.level);
-    pl.add(text(this, -306, -64, `${equipDef(it.itemId)!.name}  ${RARITY_LABEL[it.rarity]} Lv.${it.level}/${EQUIP_RULES.maxLevel}`, TYPE.caption, RARITY_COLOR[it.rarity], true, true).setOrigin(0, 0.5));
-    const nextLv = it.level < EQUIP_RULES.maxLevel ? `  →  Lv.${it.level + 1}: ${this.statText({ ...it, level: it.level + 1 })}` : '';
-    // 1.1.3 표기 ×10(기획팀 점검표 2절): "공격력 +4%"는 그대로, 바로 옆에 지금 드래곤에게 실제로 오른 양 "+5"(초록). 공격력·HP가 없는 장비는 "전투력 +N"
+    const max = it.level >= EQUIP_RULES.maxLevel;
+    const rc = RARITY_COLOR[it.rarity];
+
+    // 장비 그림(판 위로 반쯤) · X
+    this.P(this.add.circle(360, top + 4, 84, 0x140d08, 0.95).setStrokeStyle(5, rc, 1), 2);
+    this.P(slotBox(this, 360, top + 4, 132, { icon: itemIcon(it.itemId, this.slot, it.rarity), rarity: rc }), 3);
+    this.PB(button(this, 640, top + 44, 64, 64, '✕', () => this.closeItem(), { kind: 'secondary', size: TYPE.heading }));
+
+    // 이름 + 등급·레벨
+    L(0, -H / 2 + 112, equipDef(it.itemId)!.name, TYPE.heading, COLOR.text);
+    const chip = `${RARITY_LABEL[it.rarity]}  Lv.${it.level}/${EQUIP_RULES.maxLevel}`;
+    const ct = L(0, -H / 2 + 152, chip, 16, rc);
+    const cg = this.add.graphics();
+    cg.fillStyle(0x140d08, 0.85).fillRoundedRect(-ct.width / 2 - 14, -H / 2 + 138, ct.width + 28, 28, 14);
+    cg.lineStyle(2, rc, 1).strokeRoundedRect(-ct.width / 2 - 14, -H / 2 + 138, ct.width + 28, 28, 14);
+    pl.addAt(cg, pl.getIndex(ct));
+
+    // 큰 칸 2개: [주 능력치(+지금 드래곤에게 오른 양)] [부위]
     const gain = itemGain(p, p.selectedDragonId, this.slot, it.uid);
     const gv = gain.attack > 0 ? gain.attack : gain.hp > 0 ? gain.hp : 0;
     const gainText = gv > 0 ? `+${gv.toLocaleString('en-US')}` : gain.cp > 0 ? `전투력 +${gain.cp.toLocaleString('en-US')}` : '';
     const [first, rest] = this.statParts(it);
-    let x = -306;
-    const put = (str: string, color: number, gap = 0) => {
-      if (!str) return;
-      const t = text(this, x + gap, -40, str, 15, color, true, gap > 0).setOrigin(0, 0.5);
-      pl.add(t);
-      x += gap + t.displayWidth;
-    };
-    put(first, COLOR.text);
-    put(gainText, COLOR.ok, 8);
-    put(rest, COLOR.text);
-    void nextLv;
-    // v2 P4 비교 블록: [아이콘] Lv.3 공격력 +4% ▶ Lv.4 +5%(다음 값 초록) · 자물쇠 줄: 최대 레벨 값
+    const y2 = -H / 2 + 222;
+    cell(-165, y2, 310, 86);
+    L(-165, y2 - 22, '주 능력치', 14, COLOR.textSub, 0.5, false);
+    const ft = L(-165, y2 + 12, first, TYPE.caption, COLOR.gold);
+    if (gainText) {
+      const gt = L(0, y2 + 12, gainText, 16, COLOR.ok, 0);
+      const w = ft.width + 8 + gt.width;
+      ft.setOrigin(0, 0.5).setX(-165 - w / 2);
+      gt.setX(ft.x + ft.width + 8);
+    }
+    cell(165, y2, 310, 86);
+    L(165, y2 - 22, '부위', 14, COLOR.textSub, 0.5, false);
+    const st = SLOT_STAT_ICON[this.slot];
+    const sl = L(165, y2 + 12, eq ? `${SLOT_LABEL[this.slot]} · 장착 중` : SLOT_LABEL[this.slot], TYPE.caption, eq ? COLOR.ok : COLOR.text);
+    if (this.textures.exists(st)) pl.add(this.add.image(165 - sl.width / 2 - 18, y2 + 12, st).setDisplaySize(26, 26));
+    if (rest.trim()) L(0, y2 + 66, rest.trim().replace(/ {3}/g, '   '), 15, COLOR.text, 0.5, false);
+
+    // v2 P4 비교 블록: [아이콘] Lv.3 공격력 +4% ▶ Lv.4 +5% · 🔒 Lv.10: +z%(가운데 정렬)
     {
       const B0 = EQUIP_BASE[this.slot];
       const v0 = itemValues(it.itemId, it.rarity, it.level).a;
-      const max = it.level >= EQUIP_RULES.maxLevel;
-      let cx = -306;
-      const seg = (o: Phaser.GameObjects.Image | Phaser.GameObjects.Text, w = (o as Phaser.GameObjects.Text).width) => (pl.add(o), (cx += w + 8));
+      const yb = -H / 2 + 340;
+      cell(0, yb, 620, 52, 0x1d2433);
+      const parts: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
       const ic = SLOT_STAT_ICON[this.slot];
-      if (this.textures.exists(ic)) seg(this.add.image(cx + 11, -14, ic).setDisplaySize(22, 22), 22);
-      seg(text(this, cx, -14, `Lv.${it.level} ${B0.a} +${v0}${B0.unitA}`, 15, COLOR.text, true, true).setOrigin(0, 0.5));
+      if (this.textures.exists(ic)) parts.push(this.add.image(0, yb, ic).setDisplaySize(22, 22));
+      parts.push(text(this, 0, yb, `Lv.${it.level} ${B0.a} +${v0}${B0.unitA}`, 16, COLOR.text, true, true).setOrigin(0, 0.5));
       if (!max) {
         const v1 = itemValues(it.itemId, it.rarity, it.level + 1).a;
-        if (this.textures.exists('ui-fire-arrow')) seg(this.add.image(cx + 12, -14, 'ui-fire-arrow').setDisplaySize(24, 18), 24);
-        seg(text(this, cx, -14, `Lv.${it.level + 1} +${v1}${B0.unitA}`, 15, COLOR.ok, true, true).setOrigin(0, 0.5));
+        if (this.textures.exists('ui-fire-arrow')) parts.push(this.add.image(0, yb, 'ui-fire-arrow').setDisplaySize(24, 18));
+        parts.push(text(this, 0, yb, `Lv.${it.level + 1} +${v1}${B0.unitA}`, 16, COLOR.ok, true, true).setOrigin(0, 0.5));
         const vm = itemValues(it.itemId, it.rarity, EQUIP_RULES.maxLevel).a;
-        cx += 10;
-        if (this.textures.exists('ic-lock')) seg(this.add.image(cx + 9, -14, 'ic-lock').setDisplaySize(18, 18), 18);
-        seg(text(this, cx, -14, `Lv.${EQUIP_RULES.maxLevel}: +${vm}${B0.unitA}`, 14, COLOR.gold, true, true).setOrigin(0, 0.5));
+        if (this.textures.exists('ic-lock')) parts.push(this.add.image(0, yb, 'ic-lock').setDisplaySize(18, 18));
+        parts.push(text(this, 0, yb, `Lv.${EQUIP_RULES.maxLevel}: +${vm}${B0.unitA}`, 15, COLOR.gold, true, true).setOrigin(0, 0.5));
       }
+      const wOf = (o: Phaser.GameObjects.Image | Phaser.GameObjects.Text) => o.displayWidth;
+      const total = parts.reduce((a, o) => a + wOf(o) + 8, -8);
+      let cx = -total / 2;
+      parts.forEach((o) => {
+        if (o instanceof Phaser.GameObjects.Image) o.setX(cx + wOf(o) / 2);
+        else o.setX(cx);
+        cx += wOf(o) + 8;
+        pl.add(o);
+      });
     }
-    const y = 1066;
-    this.B(button(this, 112, y, 148, 66, eq ? '해제' : '장착', () => this.act(eq ? Progress.unequip(this.slot) : Progress.equip(it.uid)), { kind: 'growth', size: TYPE.caption }));
-    const bUp = this.B(button(this, 276, y, 164, 66, it.level >= EQUIP_RULES.maxLevel ? '강화 MAX' : '강화', () => this.upgrade(it), {
-      kind: 'primary', size: TYPE.caption, icon: it.level >= EQUIP_RULES.maxLevel ? undefined : 'ui-gold', sub: it.level >= EQUIP_RULES.maxLevel ? undefined : cost.toLocaleString(),
-    }));
-    bUp.setEnabled(it.level < EQUIP_RULES.maxLevel && p.gold >= cost);
-    this.B(button(this, 444, y, 148, 66, it.locked ? '잠금 해제' : '잠금', () => this.act(Progress.lock(it.uid)), { kind: 'secondary', size: TYPE.caption }));
-    const bF = this.B(button(this, 610, y, 164, 66, nextR ? `합성 ${Math.min(mats, 3)}/3` : '합성 불가', () => this.act(Progress.fuse(it.uid), '합성!'), {
+
+    // 골드 + 큰 [강화]
+    const yu = -H / 2 + 432;
+    cell(-190, yu, 240, 64);
+    if (this.textures.exists('ui-gold')) pl.add(this.add.image(-276, yu, 'ui-gold').setDisplaySize(36, 36));
+    L(-250, yu, max ? '최대 레벨' : `${cost.toLocaleString()}G`, TYPE.caption, max || p.gold >= cost ? COLOR.text : COLOR.danger, 0);
+    const bUp = this.PB(button(this, 360 + 120, cy + yu, 340, 84, max ? '강화 MAX' : '강화', () => this.upgrade(it), { kind: 'growth', size: TYPE.heading }));
+    bUp.setEnabled(!max && p.gold >= cost);
+
+    // 아래 줄: [장착/해제] [잠금] [합성] [판매]
+    const yr = cy + (-H / 2 + 530);
+    this.PB(button(this, 123, yr, 150, 66, eq ? '해제' : '장착', () => this.act(eq ? Progress.unequip(this.slot) : Progress.equip(it.uid)), { kind: 'cta', size: TYPE.caption }));
+    this.PB(button(this, 281, yr, 150, 66, it.locked ? '잠금 해제' : '잠금', () => this.act(Progress.lock(it.uid)), { kind: 'secondary', size: TYPE.caption }));
+    const bF = this.PB(button(this, 439, yr, 150, 66, nextR ? `합성 ${Math.min(mats, 3)}/3` : '합성 불가', () => this.act(Progress.fuse(it.uid), '합성!'), {
       kind: 'magic', size: TYPE.caption, sub: nextR ? `→ ${RARITY_LABEL[nextR]}` : undefined,
     }));
     bF.setEnabled(!!nextR && !it.locked && !eq && mats >= EQUIP_RULES.fuseCount);
     // 1.0.9 장비 판매(되돌리기 없음): 장착·잠금은 못 팜, 영웅 이상·Lv.5 이상은 확인 창
     const price = sellPrice(it);
     const sellable = canSell(p, it);
-    const bS = this.B(button(this, 610, 970, 164, 44, sellable ? `판매 ${price.toLocaleString()}G` : '판매 불가', () => this.trySell(it, price, !!nextR && mats >= EQUIP_RULES.fuseCount), { kind: 'secondary', size: 15 }));
+    const bS = this.PB(button(this, 597, yr, 150, 66, sellable ? '판매' : '판매 불가', () => this.trySell(it, price, !!nextR && mats >= EQUIP_RULES.fuseCount), {
+      kind: 'secondary', size: TYPE.caption, sub: sellable ? `${price.toLocaleString()}G` : undefined,
+    }));
     bS.setEnabled(sellable);
-    if (nextR && (it.locked || eq)) pl.add(text(this, 156, -40, '잠금·장착 중엔 합성·판매 불가', 13, COLOR.textDim, true).setOrigin(1, 0.5));
+    if (it.locked || eq) L(0, H / 2 - 40, '잠금·장착 중엔 합성·판매 불가', 15, COLOR.textSub, 0.5, false);
   }
 
   /** 한 개 판매: 영웅 이상·Lv.5 이상이면 한 번 더 묻고, 합성할 수 있는 묶음이면 합성을 먼저 권함 */
@@ -333,6 +419,7 @@ export class EquipScene extends Phaser.Scene {
       if (r.ok) {
         popWord(this, `+${price.toLocaleString()}G`);
         this.selected = null;
+        this.popOpen = false;
       }
       this.act(r);
     };
