@@ -384,15 +384,18 @@ export class EquipScene extends Phaser.Scene {
         parts.push(text(this, 0, yb, `Lv.${it.level + 1} +${v1}${B0.unitA}`, 16, COLOR.ok, true, true).setOrigin(0, 0.5));
         const vm = itemValues(it.itemId, it.rarity, EQUIP_RULES.maxLevel).a;
         if (this.textures.exists('ic-lock')) parts.push(this.add.image(0, yb, 'ic-lock').setDisplaySize(18, 18));
-        parts.push(text(this, 0, yb, `Lv.${EQUIP_RULES.maxLevel}: +${vm}${B0.unitA}`, 15, COLOR.gold, true, true).setOrigin(0, 0.5));
+        parts.push(text(this, 0, yb, `Lv.${EQUIP_RULES.maxLevel} +${vm}${B0.unitA}`, 15, COLOR.gold, true, true).setOrigin(0, 0.5));
       }
       const wOf = (o: Phaser.GameObjects.Image | Phaser.GameObjects.Text) => o.displayWidth;
-      const total = parts.reduce((a, o) => a + wOf(o) + 8, -8);
+      // 간격: 자물쇠 앞은 넓게(18), 자물쇠와 글자 사이는 좁게(6) — "Lv.10"이 아이콘에 붙어 보이지 않게(기획팀 12/21)
+      const isLock = (o: Phaser.GameObjects.Image | Phaser.GameObjects.Text) => o instanceof Phaser.GameObjects.Image && o.texture.key === 'ic-lock';
+      const gapAfter = (i: number) => (i >= parts.length - 1 ? 0 : isLock(parts[i]) ? 6 : isLock(parts[i + 1]) ? 18 : 8);
+      const total = parts.reduce((a, o, i) => a + wOf(o) + gapAfter(i), 0);
       let cx = -total / 2;
-      parts.forEach((o) => {
+      parts.forEach((o, i) => {
         if (o instanceof Phaser.GameObjects.Image) o.setX(cx + wOf(o) / 2);
         else o.setX(cx);
-        cx += wOf(o) + 8;
+        cx += wOf(o) + gapAfter(i);
         pl.add(o);
       });
     }
