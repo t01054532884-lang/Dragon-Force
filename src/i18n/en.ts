@@ -3201,4 +3201,6 @@ export const EN: Record<string, string> = {
   "엘리트, 보스, 클리어": "Elite, Boss, Clear",
   "보물 더미, 용의 보물": "Treasure Piles, Dragon's Hoard",
   "엘리트 {0}  보스 {1}": "Elite {0}  Boss {1}",
+  "주력 피해 100%": "Main damage 100%",
+  "보조 피해 {0}%": "Side damage {0}%",
 };
