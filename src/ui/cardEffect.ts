@@ -139,15 +139,18 @@ export function evoDots(scene: Phaser.Scene, card: Phaser.GameObjects.Container,
   }
   const left = Math.max(0, n - have);
   // 문구는 짧게(기획팀 12/21 "진화 4 · 짝 1/2" 안, 가운뎃점 대신 두 칸 띄움) — "진화 4", 짝 패시브는 "짝 1/2". 칸이 모자라면 짝은 아랫줄
-  const msg = left > 0 ? `진화 ${left}` : '진화!';
+  // "진화!"는 이 카드로 정말 진화할 때만(evolve, 짝 조건 포함). 강화는 다 찼는데 짝이 모자라면 문구 없이 짝만 빨강(부족 = 빨강, 디자인 가이드)
+  const pairShort = !evolve && left === 0 && !!extra;
+  const msg = evolve || (left === 0 && !extra) ? '진화!' : left > 0 ? `진화 ${left}` : '';
   const tx = x + n * gap + 6;
   const room = Math.max(60, -x * 2 - n * gap - 10); // 카드가 가운데 기준이라 x(왼쪽 끝)의 두 배가 폭
-  const mt = text(scene, tx, y, msg, 18, left > 0 ? COLOR.textSub : COLOR.gold, true, true).setOrigin(0, 0.5);
+  const mt = text(scene, tx, y, msg, 18, left > 0 && !evolve ? COLOR.textSub : COLOR.gold, true, true).setOrigin(0, 0.5);
   card.add(mt);
   if (!extra) return;
   const short = extra; // 1팀이 "짝 a/b"(키 '짝 {0}/{1}')로 넘김
-  const et = text(scene, tx + mt.width + 14, y, short, 18, COLOR.textSub, true, true).setOrigin(0, 0.5);
-  if (mt.width + 14 + et.width > room) et.setPosition(x - 7, y + 24); // 두 줄
+  const gapX = msg ? mt.width + 14 : 0;
+  const et = text(scene, tx + gapX, y, short, 18, evolve ? COLOR.gold : pairShort ? COLOR.danger : COLOR.textSub, true, true).setOrigin(0, 0.5);
+  if (gapX + et.width > room) et.setPosition(x - 7, y + 24); // 두 줄
   if (et.x + et.width > x + room + n * gap) et.setScale(Math.max(0.7, (room + n * gap - (et.x - x)) / et.width));
   card.add(et);
 }
