@@ -57,7 +57,7 @@ const LINGER = new Set<string>(['pull', 'slowZone', 'area', 'march', 'lineRadial
 
 export const DEF_TUNE = {
   /** [보충] 난이도 손잡이 3개: 적 체력 배율(defenseHpMult) */
-  defenseHpMult: 1.0,
+  defenseHpMult: 1.24, // 12/21 10차: 옆 칸 0.4 → 0.6으로 편대 화력 약 +24% → 적 체력 같이(관리자팀 결정, 9차 측정)
   /** [보충] 적 수 배율(defenseCountMult): 웨이브 표의 수에 곱함(엘리트 제외) */
   defenseCountMult: 1.5,
   /**
@@ -70,8 +70,10 @@ export const DEF_TUNE = {
   defenseWallDmgMult: 0.13,
   /** [변경 4] 필살기 버튼(대표님 12/18 확정: 없음 → 전술 카드로만, 보조 자동 필살기도 없음) */
   ultButton: false,
-  /** 보조 드래곤 피해 = 보조 공격력 × 0.4 */
-  subDmg: 0.4,
+  /** 옆 칸 피해 = 공격력 × 0.6 */
+  subDmg: 0.6, // 12/21 0.4 → 0.6(옆칸역할 검토안 C안, 제작자 12/18 범위 0.4~0.6 안)
+  /** 옆 칸 엄호 사격(기획 옆칸역할 검토안 C안, 9차 측정): 옆 칸 기본 공격은 원거리 적·엘리트를 먼저 노림 */
+  cover: true,
   /** 보조 필살기 쿨타임 ×2 */
   subUltCd: 2,
   /** [보충] 방어선 HP = 세 드래곤 최대 HP 합 × 1(대표님 12/18 확정) */
@@ -222,6 +224,8 @@ export interface DefenseOpts {
   cp?: number | 'rec';
   /** 측정 전용(기획팀 12/21 레드 무강화 확인): 메인만 이 전투력으로 맞추고 보조는 저장값 그대로. 'ch1' = 쉬움 20 권장(챕터 2가 막 열린 사람) */
   mainCp?: number | 'ch1';
+  /** 영상용(관리자팀 12/21): 전투력 맞춘 판(cp)도 보상 지급 → 결과 화면 보상 칸이 보임. 개발 지도에서만, 저장은 시험 계정(녹화 크롬 새 프로필) */
+  payTest?: boolean;
   /** 2.5D 깊이감(기본: 주소 ?flat=1·?depth=0이 아니면 켬) */
   depth?: boolean;
   /** Tripo 3D 렌더 스프라이트(기본 켬, ?art3d=0 끄기) */
@@ -510,6 +514,7 @@ export class Defense implements DefenseMode, CardOwner {
       s.hp = s.stats.maxHp;
     }
     this.makeSubs(this.opts.mainCp ? 1 : k);
+    s.basic.prefer = (e: Enemy) => this.coverTarget(0, e);
     // 보조 드래곤 그림: GameScene.create의 releaseLobbyArt가 출격 드래곤 말고는 내리므로 여기서 다시 읽어 바꿔 낌
     const miss = this.subs.filter((b) => !s.textures.exists(`top-${b.id}`)).map((b) => `top-${b.id}`);
     if (miss.length && (DEF_TUNE as Any).reloadSubArt !== false) {
@@ -773,6 +778,7 @@ export class Defense implements DefenseMode, CardOwner {
         heal: () => {},
       } as CombatHost;
       sub.basic = new BasicAttack(host, DRAGONS[id].basic, NO_TRAITS, built.perm);
+      sub.basic.prefer = (e) => this.coverTarget(i + 1, e);
       sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * this.slotK(i + 1), () => {}, sigTier(built.own?.level ?? 1));
       // 시작하자마자 쓰지 않게: 쿨타임 절반부터
       (sub.sig as Any).cd = (sub.sig as Any).cooldownMs * 0.5;
@@ -1755,6 +1761,11 @@ export class Defense implements DefenseMode, CardOwner {
     this.subs.forEach((b, i) => (b.basic.hasteMult = m * (this.syn?.haste(i + 1) ?? 1)));
   }
 
+  /** 엄호 사격 대상: 옆 칸(배율 1 아님)에 있을 때 원거리 일반 몹 · 엘리트 */
+  private coverTarget(i: number, e: Enemy): boolean {
+    if (!DEF_TUNE.cover || this.slotK(i) === 1) return false;
+    return e.def.rank === 'normal' ? e.def.behavior === 'ranged' : e.def.rank !== 'boss';
+  }
   /** 자리 배율(기획 세마리조작 0절): 가운데 칸 100%, 옆 칸 subDmg. 배율은 드래곤이 아니라 자리에 붙음 */
   slotK(i: number): number {
     const seg = this.ctl?.seg ?? [1, 0, 2];
@@ -2023,7 +2034,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.opts.onEnd?.(r);
     // 챕터 2 진행 기록(봇·측정 판은 저장 안 함): 깬 단계 → 다음 단계 열림
     // 챕터 2 정산(봇·측정 판은 지급·저장 안 함): 골드·출전 3마리 카드·단계 상자 칸·최초 클리어 선물, 깬 단계 → 다음 단계 열림
-    if (this.opts.stage && !this.opts.bot && this.opts.cp === undefined && this.opts.mainCp === undefined && this.opts.powerK === undefined) {
+    if (this.opts.stage && !this.opts.bot && ((this.opts.cp === undefined && this.opts.mainCp === undefined && this.opts.powerK === undefined) || this.opts.payTest)) {
       const res = settleCh2(Progress.load(), {
         runId: this.runId, stage: this.opts.stage, clear, ids: this.opts.ids, sec: r.sec,
         normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: clear, chest: r.chest,

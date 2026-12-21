@@ -110,6 +110,8 @@ export class BasicAttack {
   static style: AttackStyle | null = null;
   /** 챕터 2 집중 공격: 사거리 안이면 이 적을 먼저 노림(챕터 1은 null) */
   static focus: Enemy | null = null;
+  /** 먼저 노릴 적(챕터 2 옆 칸 엄호 사격: 원거리·엘리트). 사거리 안에 있으면 가까운 적보다 앞에, 집중 공격 대상은 그보다 앞 */
+  prefer?: (e: Enemy) => boolean;
   private timer = 0;
   private volleyCount = 0;
   private bullets: Bullet[] = [];
@@ -270,6 +272,11 @@ export class BasicAttack {
       .sort((a, b) => a.d - b.d || a.e.uid - b.e.uid)
       .map((o) => o.e);
     if (inRange.length === 0) return [];
+    if (this.prefer) {
+      const p = this.prefer;
+      const a = inRange.filter((e) => p(e));
+      if (a.length) inRange.splice(0, inRange.length, ...a, ...inRange.filter((e) => !p(e)));
+    }
     const f = BasicAttack.focus;
     if (f && f.active) {
       const k = inRange.indexOf(f);
