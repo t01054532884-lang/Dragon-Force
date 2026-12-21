@@ -204,7 +204,9 @@ export class GameScene extends Phaser.Scene {
   dragon: DragonDef = DRAGONS.red;
   private traitMult = 1;
   /** 영웅·전설 장비 추가 능력: 흡혈(기본 공격 피해 비율)·가시(받은 피해 되돌림) */
-  private gear = { lifesteal: 0, thorns: 0 };
+  private gear = { lifesteal: 0, thorns: 0, giant: 0, guardSec: 0, extraCards: 0 };
+  /** 신화 갑주(gear.guardSec): 다음 피해를 막을 수 있는 시각(elapsed). 막은 뒤부터 다시 셈 */
+  guardReadyAt = 0;
   private gearHealUsed = 0; // 흡혈: 이번 1초 동안 회복한 양(최대 HP 비율, 상한 1%)
   private gearHealAt = 0;
   private runRewards: Reward[] = [];
@@ -270,6 +272,15 @@ export class GameScene extends Phaser.Scene {
   private currentChoices: Upgrade[] = [];
   /** 전투 로그: 공격 원천별 누적 피해(밸런스 검증용) */
   dmgLog: Record<string, number> = {};
+  /** 챕터 2: 초과 피해까지 넣은 원래 피해(dmgLog는 실제로 깎은 체력만) */
+  dmgRaw: Record<string, number> = {};
+  /** 챕터 2: 출처별 [일반, 엘리트, 보스] 실제 피해(결과 화면 상세) */
+  dmgRank: Record<string, [number, number, number]> = {};
+
+  private logRank(tag: string, e: Enemy, v: number): void {
+    const r = e.def.rank === 'normal' ? 0 : e.def.rank === 'boss' ? 2 : 1;
+    (this.dmgRank[tag] ??= [0, 0, 0])[r] += v;
+  }
   /** 보스에게 준 피해(출처별) + 사슬 취약으로 늘어난 몫(chain-vuln) — 측정용(1.0.5 보스전 분석), 개발 빌드에서만 쌓음 */
   bossDmgLog: Record<string, number> = {};
   /** 스테이지 이벤트 기록(기획서 17장): 테스트·밸런스 확인용 */
@@ -392,6 +403,7 @@ export class GameScene extends Phaser.Scene {
     this.ownedLayer = [];
     this.itemRng = new Phaser.Math.RandomDataGenerator([`${this.seed}:items`]);
     this.shieldUntil = 0;
+    this.guardReadyAt = 0;
     this.itemLog = { drop: {}, pick: {}, shieldBlocks: 0 };
     this.dropState = newDropState();
     this.coinGold = 0;
@@ -432,6 +444,8 @@ export class GameScene extends Phaser.Scene {
     this.choiceLayer = [];
     this.edgeArrows = [];
     this.dmgLog = {};
+    this.dmgRaw = {};
+    this.dmgRank = {};
     this.bossDmgLog = {};
     this.stageLog = [];
     this.stickPointerId = null;
@@ -567,6 +581,7 @@ export class GameScene extends Phaser.Scene {
       kill: (e, tag) => {
         if (!e.active || this.mode !== 'play') return;
         this.dmgLog[tag] = (this.dmgLog[tag] ?? 0) + Math.max(0, e.hp);
+        if (this.defense) this.logRank(tag, e, Math.max(0, e.hp));
         const colors = PALETTE[this.dragon.id];
         this.fx.hit(e.x, e.y, false, colors);
         e.lastHitColors = colors;
@@ -2324,7 +2339,12 @@ export class GameScene extends Phaser.Scene {
     const amount = guard === 1 && dk === 1 ? res.amount : Math.round(res.amount * guard * dk * 10) / 10;
     const crit = res.crit;
     const tag = spec.tag ?? spec.source;
-    this.dmgLog[tag] = (this.dmgLog[tag] ?? 0) + amount;
+    // 챕터 2: 드래곤별 피해 비중은 실제로 깎은 체력만(초과 피해 빼기, 12/21 외부 피드백). 원래 값은 dmgRaw
+    if (this.defense) {
+      this.dmgRaw[tag] = (this.dmgRaw[tag] ?? 0) + amount;
+      this.logRank(tag, enemy, Math.min(amount, Math.max(0, enemy.hp)));
+    }
+    this.dmgLog[tag] = (this.dmgLog[tag] ?? 0) + (this.defense ? Math.min(amount, Math.max(0, enemy.hp)) : amount);
     if (import.meta.env.DEV && enemy.def.rank === 'boss') {
       this.bossDmgLog[tag] = (this.bossDmgLog[tag] ?? 0) + amount;
       const cv = enemy.exposeFrom('chain');
@@ -2379,6 +2399,7 @@ export class GameScene extends Phaser.Scene {
       if (t.id === 'returnBonus' && spec.tag === 'basic-return') add += v; // 스틸: 되돌아오는 원반 +20%
       if (t.id === 'bounceBonus' && spec.tag === 'basic-bounce') add += v; // 미러: 튕긴 탄 +15%
       if (t.id === 'eliteHunter' && e.rank !== 'normal') add += v; // 크로노: 엘리트·보스 +15%
+      if (e.rank !== 'normal') add += this.gear.giant; // 신화 발톱(12/21): 엘리트·보스 피해 +15%, 다른 보너스와 더하기
       if (t.id === 'fullHp' && e.hp >= e.maxHp * 0.7) add += v; // 보이드: HP 70% 이상 +20%
       if (t.id === 'allBonus') add += v; // 오로라: 모든 피해 +10%
       if (spec.source === 'basic' && e.hp <= e.maxHp * 0.3) add += this.basicTraits.executeBonus; // 블랙: HP 30% 이하(특성 + 영구 성장)
@@ -2667,7 +2688,7 @@ export class GameScene extends Phaser.Scene {
   private openChoice(): void {
     const reached = this.level - this.pendingLevelUps + 1;
     if (this.defense?.levelUp?.(reached)) return; // 챕터 2 디펜스 시험: 세 마리 기본 공격 강화 카드(개발 빌드만)
-    const choices = rollOffer({ levels: this.upgradeLevels, playerLevel: reached, basicEverOffered: this.basicEverOffered }, () => this.rng.frac());
+    const choices = rollOffer({ levels: this.upgradeLevels, playerLevel: reached, basicEverOffered: this.basicEverOffered, count: 3 + this.gear.extraCards }, () => this.rng.frac());
     if (choices.some((u) => u.kind === 'basic')) this.basicEverOffered = true;
     this.showCards(`레벨 업! Lv.${reached}`, '', choices, false);
   }
@@ -2752,7 +2773,8 @@ export class GameScene extends Phaser.Scene {
       add(ktext(this, 360, 1184, '기본 공격: 드래곤의 기본 공격이 강해져요', 18, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
     }
     choices.forEach((u, i) => {
-      const y = 500 + i * 204;
+      const four = choices.length > 3; // 신화 반지(12/21): 4장이면 조금 납작하게 · 간격 172(아래 안내 칸과 안 겹침)
+      const y = four ? 460 + i * 172 : 500 + i * 204;
       const next = (this.upgradeLevels.get(u.id) ?? 0) + 1;
       const tag =
         isBox ? `Lv.${next - 1} → Lv.${next}${next === u.maxLevel ? (u.kind === 'basic' ? ' 진화!' : ' (최대)') : ''}` :
@@ -2763,6 +2785,7 @@ export class GameScene extends Phaser.Scene {
         `Lv.${next}${next === u.maxLevel ? ' (최대)' : ''}`;
       const kc = KIND_COLOR[u.kind];
       const card = add(plate(this, 360, y, 640, 182, { r: 24, gold: isBox || u.kind === 'evolve', fill: u.kind === 'evolve' ? 0x3a2f14 : 0x2b2442 }).setDepth(UI_DEPTH + 11));
+      if (four) card.setScale(1, 160 / 182);
       const side = this.add.graphics();
       side.fillStyle(kc, 0.35).fillRoundedRect(-315, -83, 150, 166, { tl: 20, bl: 20, tr: 0, br: 0 });
       card.add(side);
@@ -2989,6 +3012,15 @@ export class GameScene extends Phaser.Scene {
       this.stageLog.push({ name: 'shield:block', at: Math.round(this.elapsed), data: { amount } });
       const burst = this.add.circle(this.player.x, this.player.y, 44).setStrokeStyle(6, 0x9be7ff).setDepth(12);
       this.tweens.add({ targets: burst, scale: 2, alpha: 0, duration: 350, onComplete: () => burst.destroy() });
+      this.popText(this.player.x, this.player.y - 60, '방어!', '#9be7ff');
+      playSfx(this, 'sfx-shield');
+      return;
+    }
+    // 신화 갑주(12/21): 수호막이 없을 때 피해 한 번을 막음(보스 공격 포함), 막은 뒤 guardSec초 다시 셈
+    if (this.gear.guardSec > 0 && this.elapsed >= this.guardReadyAt) {
+      this.guardReadyAt = this.elapsed + this.gear.guardSec * 1000;
+      this.invincibleUntil = this.time.now + 500;
+      this.stageLog.push({ name: 'guard:block', at: Math.round(this.elapsed), data: { amount } });
       this.popText(this.player.x, this.player.y - 60, '방어!', '#9be7ff');
       playSfx(this, 'sfx-shield');
       return;

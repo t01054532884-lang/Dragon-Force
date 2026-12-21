@@ -225,6 +225,8 @@ export interface OfferState {
   basicEverOffered: boolean; // 지금까지 기본공격 카드가 한 번이라도 나왔는지
   /** 시작 스킬 고르기(어려움)면 진화·강화 보장 규칙을 쓰지 않음 */
   start?: boolean;
+  /** 카드 수(기본 3, 신화 반지 +1 = 4) */
+  count?: number;
 }
 
 const maxOf = (id: string) => UPGRADES.find((u) => u.id === id)?.maxLevel ?? 5;
@@ -277,6 +279,7 @@ export function evoBonusOffer(levels: Map<string, number>, rnd: () => number = M
 
 export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgrade[] {
   const lv = (id: string) => st.levels.get(id) ?? 0;
+  const N = st.count ?? 3;
   const owned = (kind: CardKind) => UPGRADES.filter((u) => u.kind === kind && lv(u.id) > 0).length;
   const notMax = (u: Upgrade) => lv(u.id) < u.maxLevel && !OFFER_RULES.exclude.includes(u.id);
 
@@ -317,18 +320,18 @@ export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgr
   // 보장 규칙: 레벨 4까지 기본공격 카드가 한 번도 안 나왔거나, 레벨 9까지 기본공격 Lv.3 미만이면 한 칸 보장
   const basicLv = lv('basic');
   const guarantee = (st.playerLevel > 4 && !st.basicEverOffered) || (st.playerLevel > 9 && basicLv < 3);
-  if (guarantee && picked.length < 3) take('basic');
+  if (guarantee && picked.length < N) take('basic');
   // 초반(첫 두 번의 레벨업)에는 공격 방식이 눈에 띄게 바뀌는 새 액티브를 한 장 보장(2026-11-20 개선 6번)
-  if (st.playerLevel <= 3 && owned('active') < st.playerLevel - 1 && picked.length < 3) take('newActive');
+  if (st.playerLevel <= 3 && owned('active') < st.playerLevel - 1 && picked.length < N) take('newActive');
   // 1.0.5: 레벨 6부터 보유 스킬 강화 1장 보장 — 기본 공격도 후보(같은 시드 측정 11/29: 액티브만 보장하면 기본 공격 카드가 밀려
   // 쉬움 15단계 5판 중 2판 보스를 못 잡음, 기본 공격 Lv.3에서 멈춘 판도 있음 → 주력에 기본 공격 포함)
-  if (!st.start && st.playerLevel >= OFFER_RULES.upGuaranteeFrom && picked.length < 3 && !picked.some((u) => pools.upActive.includes(u) || pools.basic.includes(u))) {
+  if (!st.start && st.playerLevel >= OFFER_RULES.upGuaranteeFrom && picked.length < N && !picked.some((u) => pools.upActive.includes(u) || pools.basic.includes(u))) {
     const owned2 = [...pools.upActive, ...pools.basic].filter((u) => !picked.includes(u));
     if (owned2.length) picked.push(owned2[Math.floor(rnd() * owned2.length)]);
   }
 
   const weights = owned('active') >= OFFER_RULES.focusFrom ? OFFER_RULES.focusWeights : WEIGHTS;
-  while (picked.length < 3) {
+  while (picked.length < N) {
     const types = (Object.keys(weights) as OfferType[]).filter((t) => pools[t].some((u) => !picked.includes(u)));
     if (types.length === 0) break;
     const total = types.reduce((a, t) => a + weights[t], 0);
@@ -336,7 +339,7 @@ export function rollOffer(st: OfferState, rnd: () => number = Math.random): Upgr
     const type = types.find((t) => (r -= weights[t]) < 0) ?? types[types.length - 1];
     take(type);
   }
-  for (const f of FILLERS) if (picked.length < 3) picked.push(f);
+  for (const f of FILLERS) if (picked.length < N) picked.push(f);
   // 보장 카드(진화·기본 공격·강화)가 늘 같은 자리에 나오지 않게 순서를 섞음(11/29, 관리자팀 승인)
   for (let i = picked.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));

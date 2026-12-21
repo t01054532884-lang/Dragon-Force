@@ -51,7 +51,7 @@ interface Track {
   weakUntil: number;
   mark?: Phaser.GameObjects.Image;
   /** 예고 중인 강타(게임 시간 t로 떨어짐 — 봇 headlessStep에서도 같게) */
-  slam?: { at: number; x: number; y: number; segW: number; warn?: Phaser.GameObjects.Image };
+  slam?: { at: number; x: number; y: number; segW: number; warn?: Phaser.GameObjects.Image; fill?: Phaser.GameObjects.Image };
 }
 
 export class DefenseBoss {
@@ -68,6 +68,7 @@ export class DefenseBoss {
     for (const [e, k] of this.tr) {
       if (e.active) continue;
       k.slam?.warn?.destroy();
+      k.slam?.fill?.destroy();
       k.mark?.destroy();
       this.tr.delete(e);
     }
@@ -106,22 +107,31 @@ export class DefenseBoss {
     const x = v.x + segW * (seg + 0.5);
     const y = h.lineY() - 40;
     this.stat.slams++;
-    s.banner('강타가 떨어져요! 자리를 바꾸세요', '#ff8a65');
+    s.banner('강타 주의!', '#ff8a65'); // 12/21 외부 피드백: 가운데 문구 짧게, 자리는 바닥 표시로
     playSfx(s, 'sfx-warn');
     k.slam = { at: h.t() + BOSS_RULES.warnMs, x, y, segW };
     if (!s.textures.exists('ch2-fx-urban-crack-warn')) return;
-    const w = s.add.image(x, y, 'ch2-fx-urban-crack-warn').setDepth(6.5).setDisplaySize(segW * 0.95, segW * 0.5).setAlpha(0.25);
+    const w = s.add.image(x, y, 'ch2-fx-urban-crack-warn').setDepth(6.5).setDisplaySize(segW * 0.95, segW * 0.5).setAlpha(0.4);
     k.slam.warn = w;
     this.live.push(w);
-    s.tweens.add({ targets: w, alpha: { from: 0.25, to: 0.9 }, duration: 250, yoyo: true, repeat: Math.floor(BOSS_RULES.warnMs / 500) - 1 });
+    s.tweens.add({ targets: w, alpha: { from: 0.4, to: 0.9 }, duration: 250, yoyo: true, repeat: Math.floor(BOSS_RULES.warnMs / 500) - 1 });
+    // 떨어질 때까지 남은 시간: 같은 그림이 가운데에서 구역 끝까지 차오름(붉게)
+    const fill = s.add.image(x, y, 'ch2-fx-urban-crack-warn').setDepth(6.6).setTint(0xff5a3c).setAlpha(0.75).setDisplaySize(segW * 0.95, segW * 0.5);
+    const sx = fill.scaleX;
+    const sy = fill.scaleY;
+    fill.setScale(0.05 * sx, 0.05 * sy);
+    k.slam.fill = fill;
+    this.live.push(fill);
+    s.tweens.add({ targets: fill, scaleX: sx, scaleY: sy, duration: BOSS_RULES.warnMs, ease: 'Linear' });
   }
 
   private land(e: Enemy, k: Track): void {
     const h = this.h;
     const s = h.s;
-    const { x, y, segW, warn } = k.slam!;
+    const { x, y, segW, warn, fill } = k.slam!;
     k.slam = undefined;
     warn?.destroy();
+    fill?.destroy();
     {
       // 그 칸에 있는 드래곤: 공격 봉쇄
       for (let i = 0; i < 3; i++) {
@@ -149,7 +159,7 @@ export class DefenseBoss {
   private summon(e: Enemy, mid: boolean): void {
     const s = this.h.s;
     this.stat.summons++;
-    s.banner('보스가 부하를 불러요!', '#ffb74d');
+    s.banner('부하 소환!', '#ffb74d');
     playSfx(s, 'sfx-warn');
     this.h.summon(e.x, e.y + e.def.radius, mid ? BOSS_RULES.midSummon : BOSS_RULES.summon);
   }

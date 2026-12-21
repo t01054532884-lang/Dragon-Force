@@ -40,12 +40,13 @@ import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
-import { CH2_RULES, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_COUNT_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
-import { recordCh2Clear } from '../systems/chapter2Unlock';
+import { settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
+import { showDefenseResult } from '../ui/defenseResult';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -108,6 +109,9 @@ export const DEF_TUNE = {
    * 돌진이 방어선에 닿으면 접촉 피해 한 번(dashGapMs 안에 다시 안 줌)
    */
   bossKeep: 4 * M,
+  /** 큰 보스 멈춤: 드래곤 머리와 띄울 간격 · 그림 높이 중 아래쪽 몸이 차지하는 비율(그림 여백 빼고) */
+  bossGapPx: 16,
+  bossBodyK: 0.48,
   /** 14-7: 거리 유지(keep) 엘리트·보스는 3m 줄(크림슨 3.6m·하울 3.8m도 닿게), 거리 유지 엘리트만 체력 ×0.7 */
   keepLine: 3 * M,
   /** 14-10: 사방 탄막(궤도·방사·나선) 탄이 방어선에 맞으면 피해 × 이 값. 그림·탄 수·겨눈 탄·범위 패턴은 그대로 */
@@ -258,6 +262,16 @@ export interface DefenseResult {
   lineHp: number;
   lineMax: number;
   share: { id: DragonId; dmg: number; pct: number }[];
+  /** 초과 피해까지 넣은 비중(측정 비교용) */
+  shareRaw?: number[];
+  /** 드래곤별 일반·엘리트·보스에게 준 실제 피해(share와 같은 순서, 결과 화면 상세) */
+  shareRank?: { normal: number; elite: number; boss: number }[];
+  /** MVP = share 1위(실제 깎은 체력 기준) 순서 번호, 피해가 없으면 -1 */
+  mvp: number;
+  /** 처치 수(일반·엘리트·보스) */
+  killRank: { normal: number; elite: number; boss: number };
+  /** 이번 판 보상(챕터 2 정산 chapter2Reward, 봇·측정 판은 없음) */
+  rewards?: Ch2RewardLine[];
   bombDmg: number;
   level: number;
   powerK: number;
@@ -280,6 +294,16 @@ export interface DefenseResult {
   build: ReturnType<LevelUps['summary']>;
   tune: Record<string, number | boolean>;
   minFps?: number;
+}
+
+/** 결과 화면 보상 칸(한 줄 최대 5칸): 골드 · 루비 · 카드(3마리 합) · 조각 · 단계 선물. 행동력 선물은 선물함에만. 전체 목록은 r.rewards */
+function compactRewards(list?: Ch2RewardLine[]): { icon: string; amount: number; label: string }[] | undefined {
+  if (!list) return undefined;
+  const cards = list.filter((x) => x.kind === 'cards').reduce((a, x) => a + x.amount, 0);
+  const out = list.filter((x) => x.kind === 'gold' || x.kind === 'rubies');
+  if (cards) out.push({ kind: 'cards', icon: 'ui-card', amount: cards, label: '카드' });
+  out.push(...list.filter((x) => x.kind === 'fragments' || (x.kind === 'gift' && x.icon !== 'ui-stamina')));
+  return out.slice(0, 5);
 }
 
 export class Defense implements DefenseMode, CardOwner {
@@ -367,6 +391,12 @@ export class Defense implements DefenseMode, CardOwner {
   private mainSlotK = 1;
   private hasteBase = 1;
   private scaleFx?: ScaleFx;
+  /** 이 단계 웨이브 길이(ms, chapter2 CH2_WAVE_SEC). 시험 맵(단계 없음)은 DEF_TUNE.waveMs */
+  private get waveMs(): number {
+    const sec = this.opts.stage ? CH2_WAVE_SEC[this.opts.stage - 1] : undefined;
+    return sec ? sec * 1000 : DEF_TUNE.waveMs;
+  }
+
   /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
   private get stageTune() {
     return this.opts.stage ? DEFENSE_STAGE_TUNE[this.opts.stage] : undefined;
@@ -804,7 +834,7 @@ export class Defense implements DefenseMode, CardOwner {
       g.clear().fillStyle(0x000000, 0.6).fillRoundedRect(this.ui.barX, y0, W, 22, 8).fillStyle(0xff7043, 1).fillRoundedRect(this.ui.barX, y0, Math.max(1, W * r), 22, 8);
     }
     this.ui.hpText.setText(`${shownValue(Math.max(0, this.lineHp)).toLocaleString()} / ${shownValue(this.lineMax).toLocaleString()}`);
-    const left = Math.max(0, Math.ceil((DEF_TUNE.waveMs - this.waveT) / 1000));
+    const left = Math.max(0, Math.ceil((this.waveMs - this.waveT) / 1000));
     const boss = this.bosses.find((x) => x.e.active);
     const head = `웨이브 ${this.wave + 1}/${this.plan.waves.length}`;
     // 외부 피드백 12/21: 중간 보스는 다음 웨이브로 넘어가도 계속 싸움(의도) → 위 HUD에 '중간 보스 생존'
@@ -833,9 +863,11 @@ export class Defense implements DefenseMode, CardOwner {
     const rnd = () => s.rng.frac() as number;
     const x = () => this.view.x + 40 + rnd() * (this.view.width - 80);
     const pick = (role: Role) => this.plan.kinds[role][Math.floor(rnd() * this.plan.kinds[role].length)];
-    const cnt = (n: number) => Math.max(1, Math.round(n * DEF_TUNE.defenseCountMult * (this.stageTune?.countMult ?? 1)));
+    const curve = this.opts.stage ? CH2_COUNT_CURVE[this.opts.stage - 1] ?? 1 : 1;
+    const wk = this.waveMs / DEF_TUNE.waveMs; // 웨이브가 짧은 단계: 고정 등장 시각도 같은 비율로 당기고, 적 수는 √만큼만 줄임
+    const cnt = (n: number) => Math.max(1, Math.round(n * DEF_TUNE.defenseCountMult * curve * Math.sqrt(wk) * (this.stageTune?.countMult ?? 1)));
     const q: typeof this.queue = [];
-    const span = DEF_TUNE.waveMs * 0.85;
+    const span = this.waveMs * 0.85;
     for (const g of w.groups) {
       const n = cnt(g.n);
       if (g.role === 'chase') {
@@ -874,7 +906,7 @@ export class Defense implements DefenseMode, CardOwner {
         }
         continue;
       }
-      const at = g.at ?? [span / 2];
+      const at = g.at ? g.at.map((t) => t * wk) : [span / 2];
       const per = Math.ceil(n / at.length);
       at.forEach((t, bi) => {
         const m = Math.min(per, n - bi * per);
@@ -1112,7 +1144,7 @@ export class Defense implements DefenseMode, CardOwner {
       this.spawn(q as MobQ & { kind: EnemyKind });
     }
     // 웨이브 넘기기(약 30초마다 이어서)
-    if (this.wave < this.lastWave && this.waveT >= DEF_TUNE.waveMs) {
+    if (this.wave < this.lastWave && this.waveT >= this.waveMs) {
       this.startWave(this.wave + 1);
     }
     // 모래시계·광폭화·카드(대기 타이머·조준 자동)
@@ -1157,7 +1189,7 @@ export class Defense implements DefenseMode, CardOwner {
           this.dashHitAt.set(e, this.t);
           this.damageLine(e);
         }
-        e.setPosition(e.x, hitY - DEF_TUNE.bossKeep);
+        e.setPosition(e.x, this.bossStopY(e));
         (e.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
       }
       if (this.ended) return;
@@ -1476,6 +1508,18 @@ export class Defense implements DefenseMode, CardOwner {
    * 원거리·마법(keep 거리 유지)은 바로 아래 방어선 점을 목표로 → keep(5m)에서 멈춰 방어선을 쏨.
    * 돌진형(charge)·엘리트는 방어선 점, 잡몹·앞을 막는 적은 바로 아래로 쭉.
    */
+  /**
+   * 엘리트·보스가 멈추는 줄: 기본 방어선 위 4m. 큰 보스는 그림 아래쪽이 드래곤 머리보다 위에 오게 더 위에서 멈춤
+   * (12/21 외부 피드백: 솜니르가 성벽 가까이에서 우리 드래곤과 겹쳐 읽기 어려움)
+   */
+  private bossStopY(e: Enemy): number {
+    const base = this.lineY - DEF_TUNE.bossKeep;
+    if (e.def.rank !== 'boss') return base;
+    const headY = this.laneY - DEF_TUNE.mainSize / 2 - DEF_TUNE.bossGapPx;
+    const h = (e as unknown as { skin?: Phaser.GameObjects.Image }).skin?.displayHeight ?? e.displayHeight; // 보이는 그림(skin) 높이
+    return Math.min(base, headY - h * DEF_TUNE.bossBodyK);
+  }
+
   target(e: Enemy, _def: Phaser.Math.Vector2): Phaser.Math.Vector2 {
     const b = e.def.behavior as string;
     // 원거리는 목표와 거리가 keep + 80 안이면 멈춤(Enemy.step) → 목표를 방어선 80px 아래에 둬서 방어선 위 keep(5m)에서 멈추게
@@ -1486,7 +1530,7 @@ export class Defense implements DefenseMode, CardOwner {
       // 변경 6: keep(거리 유지) 엘리트·보스는 방어선 위 4m에서 멈추고, 40초가 지나면 방어선까지 내려와 붙음
       // 변경 6(14-5): 모두 4m 줄에서 멈춤. keep이 있으면 keep + 80 거리에서 멈추므로 그만큼 목표를 내려 4m에 서게
       const keep = e.def.keep ?? 0;
-      return this.tgt.set(e.x, keep > 0 ? this.lineY - DEF_TUNE.keepLine + keep + 80 : this.lineY - DEF_TUNE.bossKeep);
+      return this.tgt.set(e.x, keep > 0 ? this.lineY - DEF_TUNE.keepLine + keep + 80 : this.bossStopY(e));
     }
     if (b === 'charger' || b === 'charge') return this.tgt.set(e.x, this.lineY + 200);
     return this.tgt.set(e.x, e.y + 2000);
@@ -1513,6 +1557,13 @@ export class Defense implements DefenseMode, CardOwner {
     // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
     if (this.barrierLeft > 0 || this.lastScaleLeft > 0) {
       if (this.barrierLeft > 0) this.scaleFx?.block(x, this.lineY - 20, this.t);
+      return;
+    }
+    // 신화 갑주(12/21): 챕터 2는 드래곤이 맞지 않으므로 방어선이 받는 큰 공격(엘리트·보스 패턴) 한 번을 막음, 막은 뒤 guardSec초 다시 셈
+    const gs = s.gear?.guardSec ?? 0;
+    if (gs > 0 && (kind === 'elite' || kind === 'pattern') && s.elapsed >= (s.guardReadyAt ?? 0)) {
+      s.guardReadyAt = s.elapsed + gs * 1000;
+      this.scaleFx?.block(x, this.lineY - 20, this.t);
       return;
     }
     // 비늘 방벽(디펜스 패시브): 방어선 피해 −4%/레벨
@@ -1581,8 +1632,14 @@ export class Defense implements DefenseMode, CardOwner {
     this.s.tweens.add({ targets: e, y: e.y - 120, alpha: 0, duration: 500, onComplete: () => e.destroy() });
   }
 
+  /** 처치 수(결과 화면·보상 골드) */
+  private readonly killRank = { normal: 0, elite: 0, boss: 0 };
+  /** 보상 중복 방지(같은 판을 두 번 정산하지 않게) */
+  private readonly runId = `ch2-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
   onKill(e: Enemy): void {
     this.attached.delete(e);
+    if (!this.ended) this.killRank[e.def.rank === 'normal' ? 'normal' : e.def.rank === 'boss' ? 'boss' : 'elite']++;
     if (!this.ended) this.mobs?.onKill(e);
     if (!this.ended) {
       this.atk?.kill(e, this.t);
@@ -1594,7 +1651,9 @@ export class Defense implements DefenseMode, CardOwner {
     // 진화 상자(확정 문서 2-1): 엘리트 1·중간 보스·엘리트 2·마지막 단계 14웨이브 엘리트, 진화 준비된 드래곤이 있을 때만(소형 엘리트는 카드만)
     const bw = i >= 0 && !this.bosses[i].b.mini ? this.bosses[i].wave + 1 : 0;
     const chestWave = bw === CH2_RULES.eliteWave[0] || bw === CH2_RULES.midBossWave || bw === CH2_RULES.eliteWave[1] || bw === 14;
-    const gotChest = !this.ended && chestWave && !!this.evo?.tryChest(e.x, e.y);
+    // 12/21 진화 빈도(판당 1~2번): 소형 엘리트(2웨이브·몰림 상황)도 상자를 줌 → 카드를 맞춰 일찍 준비하면 더 빨리 진화
+    const mini = i >= 0 && !!this.bosses[i].b.mini;
+    const gotChest = !this.ended && (chestWave || mini) && !!this.evo?.tryChest(e.x, e.y);
     if (!this.ended && !gotChest) {
       this.cards.onKill(e.def.rank, e.x, e.y);
       // 진화 준비 없이 중간 보스: 전술 카드 + 다음 레벨업 4장 중 고르기
@@ -1868,13 +1927,29 @@ export class Defense implements DefenseMode, CardOwner {
       else per[0] += v;
     }
     const tot = per.reduce((a, b) => a + b, 0) || 1;
+    const raw = [0, 0, 0];
+    for (const [k, v] of Object.entries((s.dmgRaw ?? {}) as Record<string, number>)) if (k !== 'bomb') raw[k.startsWith('sub0:') ? 1 : k.startsWith('sub1:') ? 2 : 0] += v;
+    const rawTot = raw.reduce((a, b) => a + b, 0) || 1;
     return {
+      shareRaw: raw.map((v) => Math.round((v / rawTot) * 1000) / 10),
+      shareRank: (() => {
+        const rk = [0, 1, 2].map(() => ({ normal: 0, elite: 0, boss: 0 }));
+        for (const [k, v] of Object.entries((s.dmgRank ?? {}) as Record<string, [number, number, number]>)) {
+          if (k === 'bomb') continue;
+          const o = rk[k.startsWith('sub0:') ? 1 : k.startsWith('sub1:') ? 2 : 0];
+          o.normal += Math.round(v[0]);
+          o.elite += Math.round(v[1]);
+          o.boss += Math.round(v[2]);
+        }
+        return rk;
+      })(),
       clear,
       reason,
       wave: this.wave + 1,
       stage: this.plan.label,
       waveWall: this.waveWall.map((v) => Math.round(((v ?? 0) / this.lineMax) * 1000) / 10),
       chest: { ...this.chest },
+      killRank: { ...this.killRank },
       wallByPat: Object.fromEntries([...this.wallByPat].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => [k, Math.round((v / this.lineMax) * 100)])),
       midLeft: this.midLeft,
       lingerCleared: this.lingerCleared,
@@ -1893,6 +1968,7 @@ export class Defense implements DefenseMode, CardOwner {
       lineHp: Math.max(0, Math.round(this.lineHp)),
       lineMax: Math.round(this.lineMax),
       share: this.opts.ids.map((id, i) => ({ id, dmg: Math.round(per[i]), pct: Math.round((per[i] / tot) * 1000) / 10 })),
+      mvp: per.some((v) => v > 0) ? per.reduce((b, v, i) => (v > per[b] ? i : b), 0) : -1,
       bombDmg: Math.round(bomb),
       level: s.level,
       powerK: +this.powerK.toFixed(3),
@@ -1927,8 +2003,25 @@ export class Defense implements DefenseMode, CardOwner {
     s.physics.pause();
     this.opts.onEnd?.(r);
     // 챕터 2 진행 기록(봇·측정 판은 저장 안 함): 깬 단계 → 다음 단계 열림
-    if (clear && this.opts.stage && !this.opts.bot && this.opts.cp === undefined && this.opts.powerK === undefined) recordCh2Clear(this.opts.stage);
-    this.showResult(r);
+    // 챕터 2 정산(봇·측정 판은 지급·저장 안 함): 골드·출전 3마리 카드·단계 상자 칸·최초 클리어 선물, 깬 단계 → 다음 단계 열림
+    if (this.opts.stage && !this.opts.bot && this.opts.cp === undefined && this.opts.powerK === undefined) {
+      const res = settleCh2(Progress.load(), {
+        runId: this.runId, stage: this.opts.stage, clear, ids: this.opts.ids, sec: r.sec,
+        normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: clear, chest: r.chest,
+      });
+      if (res.paid) Progress.save(res.progress);
+      r.rewards = res.rewards;
+    }
+    if (!clear || this.opts.bot) return void this.showResult(r);
+    // 승리 순간 0.5초 느리게(게임 속도 30%, 12/21 외부 피드백 결과 연출 0~0.5초): 마지막 처치 연출이 천천히 → 결과 화면
+    s.tweens.timeScale = 0.3;
+    s.time.timeScale = 0.3;
+    window.setTimeout(() => {
+      if (!s.sys.isActive() || s.defense !== this) return;
+      s.tweens.timeScale = 1;
+      s.time.timeScale = 1;
+      this.showResult(r);
+    }, 500);
   }
 
   /** 클리어 순간 남은 적을 모두 터뜨려 지움(보상 없이) */
@@ -1952,38 +2045,20 @@ export class Defense implements DefenseMode, CardOwner {
     this.zones = [];
   }
 
+  /** 결과 화면(2팀 src/ui/defenseResult.ts, 12/21 외부 피드백 개편) */
   private showResult(r: DefenseResult): void {
     const s = this.s;
-    const H = s.scale.height;
-    const D = 2000;
-    const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => (o as Any).setScrollFactor(0).setDepth(D) as T;
-    add(s.add.rectangle(360, H / 2, 720, H, 0x000000, 0.72));
-    const top = H / 2 - 360;
-    add(ktext(s, 360, top, r.clear ? '방어 성공!' : '방어선이 무너졌어요', 46, r.clear ? COLOR.gold : 0xff8a80, true, true).setOrigin(0.5));
-    add(ktext(s, 360, top + 70, `${r.wave}웨이브  ${r.sec}초  처치 ${r.kills}`, TYPE.body, COLOR.text, true, true).setOrigin(0.5));
-    add(ktext(s, 360, top + 112, `방어선 ${r.linePct}% 남음  원거리 피해 ${r.wall.rangedPct}%`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
-    add(ktext(s, 360, top + 170, '드래곤별 피해 비중', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
-    r.share.forEach((d, i) => {
-      const y = top + 230 + i * 74;
-      const key = `top-${d.id}`;
-      if (s.textures.exists(key)) add(s.add.image(110, y, key).setDisplaySize(64, 64));
-      const w = Math.max(4, 380 * (d.pct / 100));
-      if (s.textures.exists('ui-bar-fill')) add(s.add.image(160, y, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(w, 26).setTint(PALETTE[d.id]?.[0] ?? 0xffb74d));
-      else add(s.add.rectangle(160, y, w, 26, PALETTE[d.id]?.[0] ?? 0xffb74d).setOrigin(0, 0.5));
-      add(ktext(s, 560, y, `${d.pct}%`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
-      add(ktext(s, 160, y - 28, `${DRAGONS[d.id].name}${i === 0 ? ' (메인)' : ''}`, TYPE.tiny, COLOR.text, true, true).setOrigin(0, 0.5));
-    });
-    add(ktext(s, 360, top + 470, `화염 폭격 피해 ${shownValue(r.bombDmg).toLocaleString()}  새는 적 ${r.leaked}  카드 ${Object.values(r.cards.used).reduce((a, b) => a + b, 0)}장 사용`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
-    // 출시 흐름(12/21): 다시 = 같은 단계·같은 편대, 클리어하면 다음 단계(출전 편대), 나가기 = 로비. 시험(?dev=1 고르기 장면)은 드래곤 고르기
     const st = this.opts.stage;
     const dev = !!s.scene.manager.keys['defense-pick'] && !st;
-    const btns = [kbutton(s, 0, top + 580, 200, 84, '다시', () => startDefense(s.game, this.opts.ids, st ? { stage: st } : {}))];
-    if (dev) btns.push(kbutton(s, 0, top + 580, 220, 84, '드래곤 고르기', () => s.scene.start('defense-pick')));
-    else {
-      if (r.clear && st && st < CH2_STAGE_COUNT) btns.push(kbutton(s, 0, top + 580, 200, 84, '다음 단계', () => s.scene.start('formation', { stage: st + 1 })));
-      btns.push(kbutton(s, 0, top + 580, 200, 84, '나가기', () => s.scene.start('lobby')));
-    }
-    btns.forEach((b, i) => b.root.setX(360 + (i - (btns.length - 1) / 2) * 220).setScrollFactor(0).setDepth(D + 1));
+    showDefenseResult(s, r, {
+      stage: st,
+      rewards: compactRewards(r.rewards),
+      onRetry: () => startDefense(s.game, this.opts.ids, st ? { stage: st } : {}),
+      onNext: !dev && r.clear && st && st < CH2_STAGE_COUNT ? () => s.scene.start('formation', { stage: st + 1 }) : undefined,
+      onFormation: !dev && st ? () => s.scene.start('formation', { stage: st }) : undefined,
+      onExit: dev ? () => s.scene.start('defense-pick') : () => s.scene.start('lobby'),
+      exitLabel: dev ? '드래곤 고르기' : undefined,
+    });
   }
 
   /** 장면을 떠날 때: 이 판에만 읽은 그림(보조 드래곤·22~24단계 적) 내리기 */

@@ -145,15 +145,15 @@ export class DefenseEvo {
         s.time.paused = false;
         s.openNext?.();
       });
-      if (r.length === 1) this.after(300, () => go(r[0]));
-      else this.choose(r.slice(0, 3), ox + 360, cy, add, D, go);
+      // 12/21 관리자팀: 준비된 드래곤이 하나여도 고르는 화면을 보여 줌(눌러서 진화, 상자에서 무엇이 나왔는지 보이게)
+      this.choose(r.slice(0, 3), ox + 360, cy, add, D, go);
     });
   }
 
-  /** 준비된 진화가 둘 이상: 초상 탭으로 고르기 */
+  /** 준비된 진화 초상 탭으로 고르기(하나여도 보여 줌) */
   private choose(r: { i: number; d: DragonUp; e: EvoPair }[], cx: number, cy: number, add: <T extends Phaser.GameObjects.GameObject>(o: T) => T, D: number, go: (p: { i: number; d: DragonUp; e: EvoPair }) => void): void {
     const s = this.h.s;
-    const title = add(s.add.text(cx, cy - 210, '진화할 드래곤을 골라요', { fontFamily: 'sans-serif', fontSize: '30px', fontStyle: 'bold', color: '#ffe08a', stroke: '#2a1a00', strokeThickness: 6 }).setOrigin(0.5).setDepth(D + 3));
+    const title = add(s.add.text(cx, cy - 210, r.length === 1 ? '눌러서 진화해요' : '진화할 드래곤을 골라요', { fontFamily: 'sans-serif', fontSize: '30px', fontStyle: 'bold', color: '#ffe08a', stroke: '#2a1a00', strokeThickness: 6 }).setOrigin(0.5).setDepth(D + 3));
     void title;
     let picked = false;
     r.forEach((p, k) => {

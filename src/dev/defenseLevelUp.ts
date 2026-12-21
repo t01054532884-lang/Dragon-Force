@@ -15,6 +15,7 @@ import type { BasicAttack } from '../systems/BasicAttack';
 import { ribbon, text as ktext, badge, button as kitButton } from '../ui/kit';
 import { REROLL_RULES, RerollCounter, rerollFree, rerollRequest, rerollSupported, rerollTrack } from '../systems/skillReroll';
 import { plate } from '../ui/kit2';
+import { cardEffectIcon, ch2UpEffect, effectLabel, evoDots, kindBorder } from '../ui/cardEffect';
 import { COLOR, TYPE } from '../ui/theme';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -143,7 +144,7 @@ export const CARD_RULES2 = {
   /** 이미 2장 이상 고른 갈래 카드 가중치 ×1.5 */
   branchAt: 2, branchBoost: 1.5,
   /** 진화 준비 짝 패시브 Lv.1로 완화하는 마지막 단계 */
-  easyUntil: 5,
+  easyUntil: 20, // 12/21 첫 측정: 2-6부터 짝 패시브 Lv.2라 진화 0회 판 100% → 전 단계 Lv.1
 };
 
 /** 세 갈래: 1 관통·도탄(청록) · 2 상태이상(주황) · 3 연사·멀티샷(보라), 없으면 공용 */
@@ -421,7 +422,7 @@ export class LevelUps {
     const W = LEVEL_RULES.weights;
     const R = CARD_RULES2;
     if (!gSlots) this.offers++;
-    const want = this.bonus4 ? 4 : 3;
+    const want = this.bonus4 || (this.s.gear?.extraCards ?? 0) > 0 ? 4 : 3; // 신화 반지(12/21): 늘 4장
     const out: Offer[] = [];
     const taken = new Set<string>();
     const has = (d: DragonUp) => out.some((o) => o.kind === 'basic' && o.d === d);
@@ -607,9 +608,15 @@ export class LevelUps {
       if (o.kind === 'basic') {
         const key = `top-${o.d.id}`;
         // 어느 드래곤 것인지: 초상 + 이름
-        if (s.textures.exists(key)) card.add(s.add.image(-240, -6, key).setDisplaySize(124, 124));
+        // 2팀 cardEffect(기획팀 12/21 3절): 큰 칸 = 효과 아이콘, 작은 칸 = 드래곤. 그림이 없으면 예전 초상
+        const ok = cardEffectIcon(s, card, -240, -6, 124, { effect: ch2UpEffect(o.up.id), dragonId: o.d.id, label: effectLabel(o.up.short), dragonKey: key });
+        if (!ok && s.textures.exists(key)) card.add(s.add.image(-240, -6, key).setDisplaySize(124, 124));
         card.add(ktext(s, -240, 70, o.d.name, 18, COLOR.gold, true, true).setOrigin(0.5));
         const next = (o.d.n[o.up.id] ?? 0) + 1;
+        kindBorder(s, card, 640, 192, o.up.only ? 0xb8860b : 0xff8a3d);
+        // 진화까지 남은 강화(점) + 짝 패시브: 이 강화가 진화 재료이고 아직 진화 전일 때만, 설명 아래
+        const ep = this.evolved.has(o.d.id) ? undefined : EVO_PAIRS.find((e) => e.up === o.up.id && this.evoFits(o.d, e));
+        if (ep) evoDots(s, card, -140, 74, next, Math.min(ep.need, o.up.max), `짝 패시브 ${Math.min(this.passiveLv(ep.passive), this.pairNeed())}/${this.pairNeed()}`);
         card.add(badge(s, -100, -58, o.up.only ? '고유 강화' : '기본 공격', o.up.only ? 0xb8860b : 0xff8a3d));
         card.add(ktext(s, -20, -58, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, -16, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
@@ -623,6 +630,7 @@ export class LevelUps {
         const key = `passive-${o.u.id}`;
         if (s.textures.exists(key)) card.add(s.add.image(-240, 0, key).setDisplaySize(124, 124));
         const next = (s.upgradeLevels.get(o.u.id) ?? 0) + 1;
+        kindBorder(s, card, 640, 192, 0x22b8a8);
         card.add(badge(s, -100, -58, '패시브', 0x22b8a8));
         card.add(ktext(s, -20, -58, `${next}/${o.u.maxLevel}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         const dp = DEFENSE_PASSIVES[o.u.id];
