@@ -433,6 +433,9 @@ export class GameScene extends Phaser.Scene {
     this.facing.set(0, -1);
     this.hazards = [];
     this.banners = [];
+    // 씬 인스턴스는 다시 쓰이므로 알림 줄도 비움(지난 판 알림이 새 판에 뜨지 않게)
+    this.bannerQ = [];
+    this.bannerAt = -1e9;
     this.crackLive = 0; // 1.0.8: 장면을 다시 쓸 때 예고 균열 수·적 예고 빛·공격 모션 초기화
     this.windGlow = new Map();
     this.lungeLeft = 0;
@@ -1282,34 +1285,24 @@ export class GameScene extends Phaser.Scene {
 
   /** 1.0.8: 지금 떠 있는 가운데 문구(단계 제목·웨이브 돌파·엘리트 등장…) — 겹치지 않게 아래로 쌓는다 */
   private banners: Phaser.GameObjects.Text[] = [];
-  /** 큰 알림 줄 세우기(관리자팀 12/21: 웨이브 배너 · 각성 · 필살기 띠가 한꺼번에 겹쳐 뒤섞임) — 0.7초 간격, 필살기 컷신 중에는 끝날 때까지 기다림 */
+  /** 큰 알림 줄 세우기(관리자팀 12/21: 웨이브 배너 · 각성 · 필살기 띠가 한꺼번에 겹쳐 뒤섞임) — 0.7초 간격, 필살기 컷신 중에는 끝날 때까지 기다림.
+   * 매 프레임 update에서 돌림(트윈으로 기다리면 판 정리·일시정지 때 줄이 멈췄음). 게임 루프 시각이라 일시정지와 상관없이 흐름 */
   private bannerQ: [string, string][] = [];
   private bannerAt = -1e9;
-  private bannerBusy = false;
-  private bannerWaitAt = 0;
+  /** 알림 간격용 시계: 매 프레임 rawDelta를 더함(봇 빨리 감기처럼 게임 루프 시각이 안 흐를 때도 맞게) */
+  private bannerClock = 0;
 
   private banner(text: string, color: string): void {
     this.bannerQ.push([text, color]);
-    // 기다림 트윈이 지워졌을 때(씬 정리 등) 줄이 멈추지 않게: 3초 넘게 기다렸으면 다시 돌림
-    if (!this.bannerBusy || this.game.loop.time - this.bannerWaitAt > 3000) this.pumpBanner();
+    this.pumpBanner();
   }
 
   private pumpBanner(): void {
-    // 시계(time)는 필살기 때 멈추므로 트윈 카운터로 기다림
-    const wait = (ms: number): void => {
-      this.bannerBusy = true;
-      this.bannerWaitAt = this.game.loop.time;
-      this.tweens.addCounter({ from: 0, to: 1, duration: ms, onComplete: () => this.pumpBanner() });
-    };
-    this.bannerBusy = false;
-    if (!this.bannerQ.length || !this.sys.isActive()) return;
-    if (this.mode === 'ult') return wait(200);
-    const gap = BANNER_GAP_MS - (this.game.loop.time - this.bannerAt);
-    if (gap > 0) return wait(gap);
+    if (!this.bannerQ.length || this.mode === 'ult' || !this.sys.isActive()) return;
+    if (this.bannerClock - this.bannerAt < BANNER_GAP_MS) return;
     const [text, color] = this.bannerQ.shift()!;
-    this.bannerAt = this.game.loop.time;
+    this.bannerAt = this.bannerClock;
     this.showBanner(text, color);
-    if (this.bannerQ.length) wait(BANNER_GAP_MS);
   }
 
   private showBanner(text: string, color: string): void {
@@ -1509,6 +1502,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, rawDelta: number): void {
+    this.bannerClock += rawDelta;
+    if (this.bannerQ.length) this.pumpBanner();
     if (this.mode === 'play') this.perfWatch();
     if (this.skin && this.skin !== this.player) {
       // 1.0.8 공격 모션: 다음 기본 공격 0.11초 전부터 바라보는 반대쪽으로 살짝 당김 → 쏘는 순간 공격 방향으로 7px 튀어나갔다 돌아옴(그림 층만 — 발사 시점·판정 그대로)

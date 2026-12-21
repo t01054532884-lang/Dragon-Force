@@ -703,7 +703,9 @@ export class Defense implements DefenseMode, CardOwner {
         b.destroy();
       }
       s.banners = [];
-      s.banner(ch2Stage(this.opts.stage).label, '#ffffff');
+      // 12/21 알림 줄 세우기 뒤로 챕터 1 이름 배너가 줄에 남아 늦게 떴음 → 줄도 비움. 문구는 "2-1  난파선 해안" 하나(관리자팀)
+      if (Array.isArray(s.bannerQ)) s.bannerQ.length = 0;
+      s.banner(`${ch2Stage(this.opts.stage).label}  ${s.stage.name}`, '#ffffff');
     }
     this.startWave(0);
     // 모래시계 얼음빛: 적이 자기 갱신(맞은 빛 등)에서 색을 되돌리므로 그 뒤(postupdate)에 칠함 + 2.5D 원근·그림자·정렬·탄 높이
