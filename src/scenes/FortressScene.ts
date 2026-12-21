@@ -23,7 +23,7 @@ interface FortView {
   label: string;
   val: (lv: number) => string;
 }
-const pct = (id: FortId, lv: number) => Math.round(lv * fortItem(id).per * 100);
+const pct = (id: FortId, lv: number) => +(lv * fortItem(id).per * 100).toFixed(1); // 단계당 0.2%처럼 작은 값도 보이게 소수 한 자리(1팀 9443732)
 const CARD_TIER = ['없음', '일반 1장', '레어 이하 1장', '영웅 이하 1장'];
 export const FORT_VIEW: Record<FortId, FortView> = {
   wall: { color: 0xf1dfc6, label: '방어선 최대 HP', val: (l) => `+${pct('wall', l)}%` },
