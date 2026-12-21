@@ -315,7 +315,7 @@ export class DragonsScene extends Phaser.Scene {
     const top = y - h - 14;
     const g = this.add.graphics();
     g.fillStyle(0x140d08, 0.96).fillRoundedRect(bx - w / 2, top, w, h, 14);
-    g.lineStyle(2, COLOR.gold, 1).strokeRoundedRect(bx - w / 2, top, w, h, 14);
+    g.lineStyle(2, 0x6b5640, 1).strokeRoundedRect(bx - w / 2, top, w, h, 14); // 말풍선은 어두운 테두리(금테는 화면당 1곳)
     g.fillStyle(0x140d08, 0.96).fillTriangle(x - 10, top + h - 1, x + 10, top + h - 1, x, top + h + 12);
     t1.setPosition(bx, top + 10);
     t2.setPosition(bx, top + 16 + t1.height);
@@ -518,14 +518,14 @@ export class DragonsScene extends Phaser.Scene {
       // 자물쇠 줄 · 레벨업 보상 띠
       const next = ni >= 0 ? ms[ni] : null;
       if (next) {
-        const lt = T(372, top + 618, `Lv.${next.lv}에서 열림: ${next.name} · ${next.lv - o.level}레벨 남음`, 15, COLOR.gold, 0.5);
+        const lt = T(372, top + 618, `Lv.${next.lv}에서 열림: ${next.name}  ${next.lv - o.level}레벨 남음`, 15, COLOR.gold, 0.5);
         if (this.textures.exists('ic-lock')) this.P(this.add.image(lt.x - lt.width / 2 - 16, top + 618, 'ic-lock').setDisplaySize(20, 20));
       }
       if (nx) {
         box(360, top + 656, 620, 36, 0x1d3324);
         const da = shownValue(nx.stats.attack) - shownValue(lo.stats.attack);
         const dc = shownValue(nx.cp) - shownValue(lo.cp);
-        T(360, top + 656, `레벨업: 공격력 +${da.toLocaleString('en-US')} · 전투력 +${dc.toLocaleString('en-US')}`, 15, COLOR.ok, 0.5);
+        T(360, top + 656, `레벨업: 공격력 +${da.toLocaleString('en-US')}  전투력 +${dc.toLocaleString('en-US')}`, 15, COLOR.ok, 0.5);
       }
       // 재료 2칸(카드 · 골드)
       const lvMax = o.level >= GROWTH.maxLevel;
@@ -545,21 +545,21 @@ export class DragonsScene extends Phaser.Scene {
       lvBtn.setEnabled(!lvMax && o.cards >= lvCards && p.gold >= lvGold);
       if (o.stars >= GROWTH.maxStars) {
         const rate = UNIVERSAL.rate[econRarity(d.rarity)];
-        const b = this.PB(button(this, 420, bt, 220, 84, '범용 조각 교환', () => this.grow('universal'), { kind: 'primary', size: TYPE.caption, sub: `조각 ${o.fragments} (${rate}:1)` }));
+        const b = this.PB(button(this, 420, bt, 220, 84, '범용 조각 교환', () => this.grow('universal'), { kind: 'secondary', size: TYPE.caption, sub: `조각 ${o.fragments} (${rate}:1)` }));
         b.setEnabled(o.fragments >= rate);
       } else {
         const need = GROWTH.starCost[o.stars - 1];
         const uni = Math.min(Math.max(0, need - o.fragments), p.universalFragments, universalLimit(d.id, need));
         const t1 = traitMultFor(d.id, o.stars + 1);
         const trait = t1 !== tmNow ? (tmNow <= 0 ? ' · 특성 열림' : ' · 특성 강화') : '';
-        const b = this.PB(button(this, 420, bt, 220, 84, `승급 ★${o.stars} ▶ ★${o.stars + 1}`, () => this.grow('star'), { kind: 'primary', size: TYPE.caption, sub: `조각 ${o.fragments}/${need}${uni > 0 ? ` +범용 ${uni}` : ''}${trait}` }));
+        const b = this.PB(button(this, 420, bt, 220, 84, `승급 ★${o.stars} ▶ ★${o.stars + 1}`, () => this.grow('star'), { kind: 'secondary', size: TYPE.caption, sub: `조각 ${o.fragments}/${need}${uni > 0 ? ` +범용 ${uni}` : ''}${trait}` }));
         b.setEnabled(o.fragments + uni >= need);
       }
       const sel = p.selectedDragonId === d.id;
       const selBtn = this.PB(button(this, 600, bt, 130, 84, sel ? '출격 중' : '출격', () => {
         Progress.select(d.id);
         this.refresh();
-      }, { kind: 'cta', size: TYPE.caption }));
+      }, { kind: 'secondary', size: TYPE.caption })); // 큰 주 버튼은 [레벨업] 하나(디자인 가이드 12/21)
       selBtn.setEnabled(!sel);
     } else {
       // 미보유: 버튼 자리에 "정수로 해금"(제작자 2026-11-25: 중복 정수는 얻는 순간 조각으로)

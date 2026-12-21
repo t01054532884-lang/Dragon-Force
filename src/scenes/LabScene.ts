@@ -199,7 +199,7 @@ export class LabScene extends Phaser.Scene {
     const on = st.level > 0;
     const max = st.level >= RUNE_RULES.maxLevel;
     const y = 920;
-    this.A(matPlate(this, 360, y, 664, 230, 'stone', { gold: on }));
+    this.A(matPlate(this, 360, y, 664, 230, 'stone')); // 해금 룬마다 금테 → 없앰(금테는 화면당 1곳, 12/21)
     this.A(text(this, 52, y - 82, `${r.name} 룬`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
     this.A(text(this, 668, y - 82, on ? `Lv.${st.level} / ${RUNE_RULES.maxLevel}` : '잠김', TYPE.caption, on ? COLOR.gold : COLOR.textSub, true, true).setOrigin(1, 0.5));
     const stat = RUNE_STAT[r.id];
@@ -243,7 +243,7 @@ export class LabScene extends Phaser.Scene {
       bg: { key: 'dg-rune-table', top: -330 },
       hero: { key: this.textures.exists(key) ? key : null, glyph: r.icon, color: r.color, y: 360, size: 230, dim: !on },
       name: `${r.name} 룬`,
-      nameColor: on ? COLOR.gold : COLOR.text,
+      nameColor: on ? r.color : COLOR.text, // 금테 대신 룬 색(장비 무대가 등급 색인 것처럼)
       nameY: 600,
       lvFrom: on ? `Lv.${st.level}` : '잠김',
       lvTo: max ? null : `Lv.${st.level + 1}`,
@@ -272,7 +272,7 @@ export class LabScene extends Phaser.Scene {
       const s2 = p.specials[q.id];
       const on2 = s2.level > 0;
       const x = i * STEP;
-      if (q.id === r.id) row.add(this.add.rectangle(x, 0, 116, 132, COLOR.cta, 0.9).setStrokeStyle(4, COLOR.outline));
+      if (q.id === r.id) row.add(this.add.rectangle(x, 0, 116, 132, 0x2a2f45, 1).setStrokeStyle(4, 0xf4ecdc, 0.95)); // 금색 칠 대신(디자인 가이드 12/21)
       const k = `sp-${q.id}`;
       if (this.textures.exists(k)) {
         const im = this.add.image(x, -10, k).setDisplaySize(96, 96);

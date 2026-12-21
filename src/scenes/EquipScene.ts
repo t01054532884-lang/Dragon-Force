@@ -374,7 +374,7 @@ export class EquipScene extends Phaser.Scene {
     cell(165, y2, 310, 86);
     L(165, y2 - 22, '부위', 14, COLOR.textSub, 0.5, false);
     const st = SLOT_STAT_ICON[this.slot];
-    const sl = L(165, y2 + 12, eq ? `${SLOT_LABEL[this.slot]} · 장착 중` : SLOT_LABEL[this.slot], TYPE.caption, eq ? COLOR.ok : COLOR.text);
+    const sl = L(165, y2 + 12, eq ? `${SLOT_LABEL[this.slot]}  장착 중` : SLOT_LABEL[this.slot], TYPE.caption, eq ? COLOR.ok : COLOR.text);
     if (this.textures.exists(st)) pl.add(this.add.image(165 - sl.width / 2 - 18, y2 + 12, st).setDisplaySize(26, 26));
     // 신화 전용 특수능력(12/21): 추가 능력 줄 오른쪽 끝에 이어서 ✦ 이름(전투에서만, 전투력 밖)
     const myth = isMythic(it) ? `   ✦ ${MYTHIC_SPECIAL[this.slot].name}: ${MYTHIC_SPECIAL[this.slot].text}` : '';
@@ -425,10 +425,10 @@ export class EquipScene extends Phaser.Scene {
 
     // 아래 줄: [장착/해제] [잠금] [합성] [판매]
     const yr = cy + (-H / 2 + 530);
-    this.PB(button(this, 123, yr, 150, 66, eq ? '해제' : '장착', () => this.act(eq ? Progress.unequip(this.slot) : Progress.equip(it.uid)), { kind: 'cta', size: TYPE.caption }));
+    this.PB(button(this, 123, yr, 150, 66, eq ? '해제' : '장착', () => this.act(eq ? Progress.unequip(this.slot) : Progress.equip(it.uid)), { kind: 'secondary', size: TYPE.caption }));
     this.PB(button(this, 281, yr, 150, 66, it.locked ? '잠금 해제' : '잠금', () => this.act(Progress.lock(it.uid)), { kind: 'secondary', size: TYPE.caption }));
     const bF = this.PB(button(this, 439, yr, 150, 66, nextR ? `합성 ${Math.min(mats, 3)}/3` : '합성 불가', () => this.act(Progress.fuse(it.uid), '합성!'), {
-      kind: 'magic', size: TYPE.caption, sub: nextR ? `→ ${RL(nextR)}` : undefined,
+      kind: 'secondary', size: TYPE.caption, sub: nextR ? `→ ${RL(nextR)}` : undefined, // 큰 주 버튼은 [강화] 하나(디자인 가이드 12/21)
     }));
     bF.setEnabled(!!nextR && !it.locked && !eq && mats >= EQUIP_RULES.fuseCount);
     // 1.0.9 장비 판매(되돌리기 없음): 장착·잠금은 못 팜, 영웅 이상·Lv.5 이상은 확인 창
@@ -438,7 +438,7 @@ export class EquipScene extends Phaser.Scene {
       kind: 'secondary', size: TYPE.caption, sub: sellable ? `${price.toLocaleString()}G` : undefined,
     }));
     bS.setEnabled(sellable);
-    if (it.locked || eq) L(0, H / 2 - 40, '잠금·장착 중엔 합성·판매 불가', 15, COLOR.textSub, 0.5, false);
+    if (it.locked || eq) L(0, H / 2 - 40, '잠금하거나 장착한 장비는 합성, 판매 불가', 15, COLOR.textSub, 0.5, false);
   }
 
   /** 장비 강화 무대: 대장간 배경 · 큰 장비 그림 + 등급 오라 · 모루 위 이름 / 아래 돌 판 "Lv.3 ≫ Lv.4" · 비교 줄 · 🔒 최대 · 골드 칸 + [강화] / 맨 아래 장착 4칸 */
@@ -456,7 +456,7 @@ export class EquipScene extends Phaser.Scene {
       nameColor: RC(equipRarity(it)),
       nameY: 560,
       // 조각마다 따로 번역해서 잇기(한 줄째 번역하면 '장식'의 '장'이 개수 단위로 잘못 바뀌어 한글이 남았음 — 2026-12-21 점검)
-      sub: `${tr(RL(equipRarity(it)))} · ${tr(SLOT_LABEL[this.slot])}`,
+      sub: `${tr(RL(equipRarity(it)))}  ${tr(SLOT_LABEL[this.slot])}`, // 가운뎃점 없이 두 칸(디자인 가이드)
       lvFrom: `Lv.${it.level}`,
       lvTo: max ? null : `Lv.${it.level + 1}`,
       compare: { icon: SLOT_STAT_ICON[this.slot], label: B0.a, now: fmt(it.level), next: max ? null : fmt(it.level + 1) },
@@ -472,7 +472,8 @@ export class EquipScene extends Phaser.Scene {
       const y = st.stripY - 10;
       const w = p.equipment.items.find((x2) => x2.uid === p.equipment.equipped[s]);
       const on = s === this.slot;
-      if (on) st.add(this.add.rectangle(x, y, 124, 124, COLOR.cta, 0.9).setStrokeStyle(4, COLOR.outline), 7);
+      // 고른 칸: 금색 칠 대신 어두운 판 + 밝은 테두리(디자인 가이드: 금테는 화면당 1곳, 12/21)
+      if (on) st.add(this.add.rectangle(x, y, 124, 124, 0x2a2f45, 1).setStrokeStyle(4, 0xf4ecdc, 0.95), 7);
       const box = st.add(slotBox(this, x, y, 108, { icon: w ? itemIcon(w.itemId, s, w.rarity) : undefined, rarity: w ? RC(equipRarity(w)) : undefined }), 8);
       if (w && isMythic(w)) mythicFrame(this, x, y, 108).forEach((o) => st.add(o as Phaser.GameObjects.Image, 9));
       if (w) box.add(text(this, 0, 40, `Lv.${w.level}`, 15, COLOR.text, true, true).setOrigin(0.5));
