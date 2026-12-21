@@ -11,7 +11,7 @@ android {
         versionName "1.1.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Play 게임즈 프로젝트 ID: Codemagic 환경 변수 PGS_PROJECT_ID(값은 저장소에 두지 않음). 없으면 빈 값 → 랭킹 꺼짐
-        resValue "string", "game_services_project_id", (System.getenv("PGS_PROJECT_ID") ?: "")
+        resValue "string", "game_services_project_id", (System.getenv("PGS_PROJECT_ID") ?: "").trim()
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
