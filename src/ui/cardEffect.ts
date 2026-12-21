@@ -1,0 +1,149 @@
+/**
+ * 레벨업 카드 효과 아이콘(기획팀 2026-12-21 외부 피드백 3절, 새 그림 0장).
+ * 기본 공격 카드가 레벨마다 같은 드래곤 그림만 반복하던 것 → 큰 칸 = 이번 카드의 효과, 왼쪽 위 작은 칸 = 어느 드래곤인지.
+ * 챕터 1(GameScene)과 챕터 2(defenseLevelUp) 카드 화면이 같이 쓴다. 그리는 쪽은 1팀 파일이라 여기 함수만 부른다.
+ */
+import Phaser from 'phaser';
+import { DRAGONS, type DragonId } from '../data/dragons';
+import { text } from './kit';
+import { COLOR } from './theme';
+
+export type CardEffect = 'damage' | 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'boom' | 'status' | 'strike' | 'evolve' | 'other';
+
+/** 챕터 2 기본 공격 강화 아이디 → 효과 종류(defenseLevelUp UPS) */
+export function ch2UpEffect(upId: string): CardEffect {
+  if (upId === 'damage') return 'damage';
+  if (upId === 'shots') return 'shots';
+  if (upId === 'interval') return 'interval';
+  if (upId === 'range') return 'range';
+  if (upId === 'pierce') return 'pierce';
+  if (upId === 'split') return 'split';
+  if (upId === 'boom' || upId === 'chainBoom') return 'boom';
+  if (upId === 'strike') return 'strike';
+  if (upId.includes('-')) return 'status'; // 드래곤 고유 강화(red-burn·yellow-shock …)
+  return 'other';
+}
+
+/** 챕터 2 강화 짧은 글(short)에서 큰 숫자: "피해 20% 증가" → "+20%", "공격 주기 15% 감소" → "−15%", "+1발" → "+1" */
+export function effectLabel(short: string): string {
+  const m = short.match(/(\d+)%\s*(증가|감소)/);
+  if (m) return `${m[2] === '감소' ? '−' : '+'}${m[1]}%`;
+  const n = short.match(/\+(\d+)/);
+  return n ? `+${n[1]}` : '';
+}
+
+/** 챕터 1 기본 공격 레벨 표(basicAttack.ts levels)에서 이번 레벨의 효과와 큰 숫자 */
+export function ch1LevelEffect(
+  prev: { shots: number; levelMod: number; interval: number; coef?: number } | undefined,
+  next: { shots: number; levelMod: number; interval: number; coef?: number },
+  isMax: boolean,
+): { effect: CardEffect; label: string } {
+  if (isMax) return { effect: 'evolve', label: '' };
+  if (!prev) return { effect: 'other', label: '' };
+  if (next.shots > prev.shots) return { effect: 'shots', label: `+${next.shots - prev.shots}` };
+  if (next.interval < prev.interval) return { effect: 'interval', label: `−${Math.round((1 - next.interval / prev.interval) * 100)}%` };
+  if (next.levelMod > prev.levelMod) return { effect: 'damage', label: `+${Math.round((next.levelMod / prev.levelMod - 1) * 100)}%` };
+  return { effect: 'status', label: '' };
+}
+
+/** 속성 → 상태 이펙트 그림(전투에서 이미 읽는 그림) */
+const ELEMENT_FX: Record<string, string> = {
+  fire: 'fx-fire-ground', ice: 'fx-ice-crystal', lightning: 'fx-lightning-arc', poison: 'fx-poison-cloud', light: 'fx-light-shield',
+  dark: 'fx-shadow-orb', earth: 'fx-rock-wave', wind: 'fx-cyclone', water: 'fx-wave', arcane: 'fx-arcane-orb', sand: 'fx-sand-pillar',
+  steel: 'fx-impact-star', bloom: 'fx-bloom-burst', blood: 'fx-crescent-slash', mirror: 'fx-mirror-bounce', time: 'fx-reverse-ring',
+  gravity: 'fx-void-burst', aurora: 'fx-aurora-split', crystal: 'fx-ice-shard', dragonking: 'fx-breath-nova',
+};
+/** 효과 → 큰 그림(없으면 다음 후보) */
+const EFFECT_ART: Partial<Record<CardEffect, string[]>> = {
+  damage: ['passive-amp'],
+  interval: ['passive-clock'],
+  range: ['passive-reach'],
+  pierce: ['ch2-branch-pierce', 'passive-reach'],
+  boom: ['fx-impact-star', 'fx-breath-nova'],
+  strike: ['ch2-branch-volley', 'passive-amp'],
+};
+
+const fit = (img: Phaser.GameObjects.Image, size: number) => img.setScale(size / Math.max(img.width, img.height));
+
+/**
+ * 카드 안 왼쪽 큰 칸: 효과 그림 + 큰 숫자 + 왼쪽 위 작은 드래곤 그림.
+ * 그릴 그림이 하나도 없으면 false(부르는 쪽이 원래 그림을 그대로 그림).
+ */
+export function cardEffectIcon(
+  scene: Phaser.Scene,
+  card: Phaser.GameObjects.Container,
+  x: number,
+  y: number,
+  size: number,
+  o: { effect: CardEffect; dragonId: DragonId | string; label?: string; dragonKey?: string },
+): boolean {
+  const has = (k: string) => scene.textures.exists(k);
+  const d = DRAGONS[o.dragonId as DragonId];
+  const dragonKey = o.dragonKey ?? (has(`basic-${o.dragonId}`) ? `basic-${o.dragonId}` : `top-${o.dragonId}`);
+  const shot = (d?.basic as { texture?: string } | undefined)?.texture;
+  const objs: Phaser.GameObjects.GameObject[] = [];
+  const put = <T extends Phaser.GameObjects.GameObject>(g: T): T => (objs.push(g), g);
+  let drawn = false;
+  if (o.effect === 'evolve') {
+    // 진화: 빛줄기 회전 + 드래곤 기본 공격 그림 크게 + 금테(유일한 금테 카드)
+    if (has('fx-unlock-rays')) {
+      const r = put(fit(scene.add.image(x, y, 'fx-unlock-rays'), size * 1.5).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.8));
+      scene.tweens.add({ targets: r, angle: 360, duration: 9000, repeat: -1 });
+    }
+    if (has(dragonKey)) put(fit(scene.add.image(x, y, dragonKey), size));
+    put(scene.add.rectangle(x, y, size + 16, size + 16).setStrokeStyle(5, COLOR.gold));
+    drawn = has(dragonKey);
+  } else if ((o.effect === 'shots' || o.effect === 'split') && shot && has(shot)) {
+    // 발사 +1: 그 드래곤 탄 그림 3개 겹침 / 분열: 큰 탄 1 + 작은 탄 2
+    const offs = o.effect === 'shots' ? [[-22, 14, 0.62], [22, 14, 0.62], [0, -12, 0.7]] : [[0, -4, 0.75], [-30, 26, 0.36], [30, 26, 0.36]];
+    for (const [dx, dy, k] of offs) put(fit(scene.add.image(x + dx, y + dy, shot), size * k).setAngle(-90));
+    drawn = true;
+  } else if (o.effect === 'status') {
+    const fx = ELEMENT_FX[d?.element ?? ''] ?? 'fx-impact-star';
+    if (has(fx)) (put(fit(scene.add.image(x, y, fx), size)), (drawn = true));
+  } else {
+    const key = (EFFECT_ART[o.effect] ?? []).find(has);
+    if (key) (put(fit(scene.add.image(x, y, key), size)), (drawn = true));
+  }
+  if (!drawn) {
+    objs.forEach((g) => g.destroy());
+    return false;
+  }
+  // 큰 숫자(오른쪽 아래)
+  if (o.label) put(text(scene, x + size / 2 - 2, y + size / 2 - 14, o.label, 30, o.label.startsWith('−') ? COLOR.ok : COLOR.gold, true, true).setOrigin(1, 0.5));
+  // 왼쪽 위 작은 드래곤 그림(진화 카드는 큰 칸이 이미 드래곤)
+  if (o.effect !== 'evolve' && has(dragonKey)) {
+    const sx = x - size / 2 + 20;
+    const sy = y - size / 2 + 20;
+    put(scene.add.circle(sx, sy, 25, 0x10131f, 0.85).setStrokeStyle(3, 0xffffff, 0.8));
+    put(fit(scene.add.image(sx, sy, dragonKey), 42));
+  }
+  card.add(objs);
+  return true;
+}
+
+/**
+ * 카드 아래 진화 점: ●●●○○○◆ + "진화까지 n번". have = 지금(이번 카드 포함) 레벨, max = 진화 레벨.
+ * extra = 짝 패시브처럼 덧붙일 글(예: "짝 패시브 1/2")
+ */
+export function evoDots(scene: Phaser.Scene, card: Phaser.GameObjects.Container, x: number, y: number, have: number, max: number, extra?: string): void {
+  const n = Math.max(1, max);
+  const gap = 22;
+  for (let i = 0; i < n; i++) {
+    const last = i === n - 1;
+    const on = i < have;
+    const cx = x + i * gap;
+    if (last) card.add(scene.add.rectangle(cx, y, 13, 13, on ? COLOR.gold : 0x3a3550).setAngle(45).setStrokeStyle(2, COLOR.gold));
+    else card.add(scene.add.circle(cx, y, 7, on ? 0xff8a3d : 0x3a3550).setStrokeStyle(2, 0x000000, 0.5));
+  }
+  const left = Math.max(0, n - have);
+  const msg = left > 0 ? `진화까지 ${left}번` : '진화!';
+  card.add(text(scene, x + n * gap + 4, y, extra ? `${msg} · ${extra}` : msg, 18, left > 0 ? COLOR.textSub : COLOR.gold, true, true).setOrigin(0, 0.5));
+}
+
+/** 카드 종류 색 테두리(테두리 전체) — 카드 판 위에 겹쳐 그림 */
+export function kindBorder(scene: Phaser.Scene, card: Phaser.GameObjects.Container, w: number, h: number, color: number): void {
+  const g = scene.add.graphics();
+  g.lineStyle(5, color, 1).strokeRoundedRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 22);
+  card.add(g);
+}

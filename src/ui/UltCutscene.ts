@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { MOTION14, playMotion14, type Motion14, ultArtKeys } from './ultFx14';
 import type { DragonId } from '../data/dragons';
 import { ULT_RULES } from '../data/signature';
-import { soundOn, voiceLang } from '../systems/Settings';
+import { soundOn, ultCutMode, voiceLang } from '../systems/Settings';
 import { text } from './kit';
 import { COLOR } from './theme';
 
@@ -548,7 +548,67 @@ export interface UltCutsceneOpts {
 
 const DEPTH = 5000;
 
+/** 판(장면 한 번)마다 컷신을 본 드래곤 — 장면이 끝나면 지움 */
+const ultSeen = new WeakMap<Phaser.Scene, Set<string>>();
+function seenIn(scene: Phaser.Scene): Set<string> {
+  let s = ultSeen.get(scene);
+  if (!s) {
+    s = new Set();
+    ultSeen.set(scene, s);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => ultSeen.delete(scene));
+  }
+  return s;
+}
+
+/**
+ * 필살기 컷신(기획팀 12/21 외부 피드백 5절): 설정 "처음만"(기본)이면 같은 판에서 같은 드래곤 두 번째부터,
+ * "끄기"면 늘 전체 컷신 대신 0.6초 얼굴 띠(초상 · 필살기 이름)만 → 섬광 순간(onHit)은 그대로라 전장 연출(playUltSweep)은 똑같이 나온다.
+ */
 export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
+  const mode = ultCutMode();
+  const seen = seenIn(scene);
+  if (mode === 'off' || (mode === 'first' && seen.has(o.dragonId))) return playUltBand(scene, o);
+  seen.add(o.dragonId);
+  playUltFull(scene, o);
+}
+
+/** 짧은 판: 화면 가로 띠에 초상 · 필살기 이름이 0.6초 지나감 */
+export const ULT_BAND_MS = 600;
+function playUltBand(scene: Phaser.Scene, o: UltCutsceneOpts): void {
+  const W = scene.scale.width;
+  const H = scene.scale.height;
+  const y = Math.round(H * 0.42);
+  const c = scene.add.container(-W, y).setScrollFactor(0).setDepth(DEPTH);
+  const g = scene.add.graphics();
+  g.fillStyle(0x000000, 0.72).fillRect(-W / 2, -78, W, 156);
+  g.fillStyle(o.color, 1).fillRect(-W / 2, -78, W, 6).fillRect(-W / 2, 72, W, 6);
+  c.add(g);
+  const pk = scene.textures.exists(`portrait-${o.dragonId}`) ? `portrait-${o.dragonId}` : o.dragonKey;
+  if (scene.textures.exists(pk)) {
+    const img = scene.add.image(-W / 2 + 120, 0, pk);
+    img.setScale(150 / Math.max(img.width, img.height));
+    c.add(img);
+  }
+  c.add(text(scene, -W / 2 + 220, 0, o.name, 40, COLOR.gold, true, true).setOrigin(0, 0.5));
+  let hit = false;
+  const fire = () => {
+    if (hit) return;
+    hit = true;
+    o.onHit();
+  };
+  // 들어오기 0.15초 → 머묾 → 나가기 0.15초, 나가기 시작할 때 섬광 순간
+  scene.tweens.add({ targets: c, x: W / 2, duration: 150, ease: 'Cubic.easeOut' });
+  scene.tweens.add({
+    targets: c, x: W * 1.5, alpha: 0, delay: ULT_BAND_MS - 150, duration: 150, ease: 'Cubic.easeIn',
+    onStart: fire,
+    onComplete: () => {
+      c.destroy();
+      o.onDone();
+    },
+  });
+}
+
+function playUltFull(scene: Phaser.Scene, o: UltCutsceneOpts): void {
   const W = scene.scale.width;
   const H = scene.scale.height;
   const videoKey = ultVideoKey(o.dragonId);

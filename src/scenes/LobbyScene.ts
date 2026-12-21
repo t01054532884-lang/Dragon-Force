@@ -16,7 +16,7 @@ import { enterBattle } from '../ui/entry';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { releaseBattleArt } from '../ui/artMemory';
 import { button, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
-import { applySound, loadSettings, markTip, saveSettings, tipSeen } from '../systems/Settings';
+import { applySound, loadSettings, markTip, saveSettings, tipSeen, ULT_CUT_LABEL, ULT_CUT_MODES } from '../systems/Settings';
 import { LANG_LABEL, nextLang } from '../i18n/langs';
 import { kstDay, runLobbyPopups } from '../data/lobbyPopups';
 import { PACKAGES } from '../data/economy';
@@ -801,7 +801,7 @@ export class LobbyScene extends Phaser.Scene {
   private openSettings(): void {
     this.closeSettings();
     const st = loadSettings();
-    const m = modal(this, 600, 820, '설정', { closeOnBackdrop: true, ribbonColor: COLOR.violet });
+    const m = modal(this, 600, PLATFORM !== 'toss' ? 900 : 820, '설정', { closeOnBackdrop: true, ribbonColor: COLOR.violet });
     m.body(text(this, -240, -300, '소리', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
     // 로비 설정은 효과음·배경 음악을 함께 켜고 끈다(따로는 전투 일시정지 화면에서)
     const on = st.sound || st.music;
@@ -827,13 +827,25 @@ export class LobbyScene extends Phaser.Scene {
         }, { kind: 'primary', size: TYPE.caption }).root,
       );
     }
+    // 필살기 컷신(기획팀 12/21 외부 피드백 5절): 처음만(기본) → 매번 → 끄기 순서로 바뀜
+    const cutY = PLATFORM !== 'toss' ? -100 : -190;
+    const dy = PLATFORM !== 'toss' ? 80 : 0;
+    const cut = st.ultCut ?? 'first';
+    m.body(text(this, -240, cutY, '필살기 컷신', TYPE.body, COLOR.text, true, true).setOrigin(0, 0.5));
+    m.body(text(this, -240, cutY + 38, '처음만: 판마다 드래곤별 첫 번째만 길게', TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+    m.body(
+      button(this, 170, cutY + 12, 170, 70, ULT_CUT_LABEL[cut], () => {
+        saveSettings({ ...st, ultCut: ULT_CUT_MODES[(ULT_CUT_MODES.indexOf(cut) + 1) % ULT_CUT_MODES.length] });
+        this.openSettings();
+      }, { kind: 'secondary', size: TYPE.caption }).root,
+    );
     // 계정(첫 출시: 게스트 자동 + Apple 연결, 앱 안 계정 삭제 — 애플 심사 5.1.1(v))
     const acc = account.current();
-    m.body(this.add.rectangle(0, -110, 520, 2, COLOR.line));
-    m.body(text(this, -240, -70, '계정', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-    m.body(text(this, -240, -26, `${acc.provider === 'apple' ? 'Apple 연결됨' : '게스트'} · ${shortId(acc.uid)}`, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+    m.body(this.add.rectangle(0, -110 + dy, 520, 2, COLOR.line));
+    m.body(text(this, -240, -70 + dy, '계정', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
+    m.body(text(this, -240, -26 + dy, `${acc.provider === 'apple' ? 'Apple 연결됨' : '게스트'} · ${shortId(acc.uid)}`, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
     // 앱인토스: Apple 연결 없음(토스 안에서 다른 로그인 안내 금지) — 기기 저장 + 게스트 클라우드만
-    const link = button(this, 170, -50, 220, 76, acc.provider === 'apple' ? '연결됨' : 'Apple로 연결', () => {
+    const link = button(this, 170, -50 + dy, 220, 76, acc.provider === 'apple' ? '연결됨' : 'Apple로 연결', () => {
       account.linkApple().then((r) => {
         if (r.ok) {
           this.openSettings();
@@ -848,26 +860,26 @@ export class LobbyScene extends Phaser.Scene {
     // Apple 연결은 iOS에서만(안드로이드·웹은 버튼 없음 — 안드로이드는 Google 로그인을 붙이기 전까지 기기 저장 + 게스트 클라우드)
     if (PLATFORM !== 'toss' && (account.canLinkApple || devMode())) {
       m.body(link.root);
-      m.body(text(this, -240, 50, '연결하면 기기를 바꾸거나 앱을 다시 설치해도 이어서 할 수 있어요', 15, COLOR.textDim, true).setOrigin(0, 0.5));
+      m.body(text(this, -240, 50 + dy, '연결하면 기기를 바꾸거나 앱을 다시 설치해도 이어서 할 수 있어요', 15, COLOR.textDim, true).setOrigin(0, 0.5));
     } else link.root.destroy();
-    m.body(text(this, -240, 82, `☁ ${cloudLine()}`, 15, cloud.status === 'error' || cloud.status === 'conflict' ? COLOR.danger : COLOR.textSub, true).setOrigin(0, 0.5));
+    m.body(text(this, -240, 82 + dy, `☁ ${cloudLine()}`, 15, cloud.status === 'error' || cloud.status === 'conflict' ? COLOR.danger : COLOR.textSub, true).setOrigin(0, 0.5));
     // 추천 코드(쿠폰, 2026-12-03 제작자 지시): 서버에 연결되는 빌드에서만 — 계정 삭제 옆
     if (redeemAvailable()) {
-      m.body(button(this, -145, 140, 260, 66, '코드 입력', () => this.openRedeem(), { kind: 'primary', size: TYPE.caption }).root);
-      m.body(button(this, 145, 140, 260, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
-    } else m.body(button(this, 0, 140, 300, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
+      m.body(button(this, -145, 140 + dy, 260, 66, '코드 입력', () => this.openRedeem(), { kind: 'primary', size: TYPE.caption }).root);
+      m.body(button(this, 145, 140 + dy, 260, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
+    } else m.body(button(this, 0, 140 + dy, 300, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
     // 처리방침·약관(애플 심사 5.1.1(i): 앱 안에서 처리방침을 열 수 있어야 함). 영어 모드면 -en 페이지. 토스는 외부 링크 금지라 뺌
     if (PLATFORM !== 'toss') {
       const legal = (page: string) => () => window.open(`${LEGAL_BASE}${page}${st.lang === 'ko' ? '' : '-en'}.html`, '_system');
-      m.body(button(this, -135, 220, 250, 56, '개인정보처리방침', legal('privacy'), { kind: 'secondary', size: TYPE.tiny }).root);
-      m.body(button(this, 135, 220, 250, 56, '이용약관', legal('terms'), { kind: 'secondary', size: TYPE.tiny }).root);
+      m.body(button(this, -135, 220 + dy, 250, 56, '개인정보처리방침', legal('privacy'), { kind: 'secondary', size: TYPE.tiny }).root);
+      m.body(button(this, 135, 220 + dy, 250, 56, '이용약관', legal('terms'), { kind: 'secondary', size: TYPE.tiny }).root);
     }
     // 앱인토스(toss-growth): 처리방침 자리에 친구 초대 공유(보상 없음)
     if (import.meta.env.VITE_PLATFORM === 'toss' && tossGrowth) {
       const g = tossGrowth;
-      m.body(button(this, 0, 220, 300, 56, '친구에게 공유', () => void g.shareInvite('드래곤 특공대에서 같이 드래곤을 키워요!'), { kind: 'secondary', size: TYPE.tiny }).root);
+      m.body(button(this, 0, 220 + dy, 300, 56, '친구에게 공유', () => void g.shareInvite('드래곤 특공대에서 같이 드래곤을 키워요!'), { kind: 'secondary', size: TYPE.tiny }).root);
     }
-    m.body(button(this, 0, 300, 220, 70, '닫기', () => this.closeSettings(), { kind: 'secondary', size: TYPE.caption }).root);
+    m.body(button(this, 0, 300 + dy, 220, 70, '닫기', () => this.closeSettings(), { kind: 'secondary', size: TYPE.caption }).root);
     this.settingsUi = m;
   }
 

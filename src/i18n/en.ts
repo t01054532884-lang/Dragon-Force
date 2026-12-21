@@ -3169,4 +3169,10 @@ export const EN: Record<string, string> = {
   "원거리 피해 비중": "Ranged Damage Share",
   "사용한 카드": "Cards Used",
   "눌러서 닫기": "Tap to close",
+  "필살기 컷신": "Ultimate Cutscene",
+  "처음만: 판마다 드래곤별 첫 번째만 길게": "First only: full scene once per dragon each battle",
+  "처음만": "First only",
+  "매번": "Always",
+  "끄기": "Off",
+  "진화까지 {0}번": "{0} more to evolve",
 };
