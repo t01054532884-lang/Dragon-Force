@@ -62,6 +62,8 @@ import { warmUltArt } from '../ui/ultFx14';
 import { S2Swarms } from '../systems/S2Swarms';
 /** 필살기 영상이 걷힌 뒤 피해·전장 연출까지 텀(ms) */
 const ULT_FX_GAP_MS = 350;
+/** 큰 알림 사이 간격(관리자팀 12/21: 0.6~0.8초 줄 세우기) */
+const BANNER_GAP_MS = 700;
 import { getLang } from '../i18n';
 import { capeKey, makeSkinTextures, trailKey } from '../ui/skinArt';
 import { skinDef } from '../data/skins';
@@ -1280,8 +1282,37 @@ export class GameScene extends Phaser.Scene {
 
   /** 1.0.8: 지금 떠 있는 가운데 문구(단계 제목·웨이브 돌파·엘리트 등장…) — 겹치지 않게 아래로 쌓는다 */
   private banners: Phaser.GameObjects.Text[] = [];
+  /** 큰 알림 줄 세우기(관리자팀 12/21: 웨이브 배너 · 각성 · 필살기 띠가 한꺼번에 겹쳐 뒤섞임) — 0.7초 간격, 필살기 컷신 중에는 끝날 때까지 기다림 */
+  private bannerQ: [string, string][] = [];
+  private bannerAt = -1e9;
+  private bannerBusy = false;
+  private bannerWaitAt = 0;
 
   private banner(text: string, color: string): void {
+    this.bannerQ.push([text, color]);
+    // 기다림 트윈이 지워졌을 때(씬 정리 등) 줄이 멈추지 않게: 3초 넘게 기다렸으면 다시 돌림
+    if (!this.bannerBusy || this.game.loop.time - this.bannerWaitAt > 3000) this.pumpBanner();
+  }
+
+  private pumpBanner(): void {
+    // 시계(time)는 필살기 때 멈추므로 트윈 카운터로 기다림
+    const wait = (ms: number): void => {
+      this.bannerBusy = true;
+      this.bannerWaitAt = this.game.loop.time;
+      this.tweens.addCounter({ from: 0, to: 1, duration: ms, onComplete: () => this.pumpBanner() });
+    };
+    this.bannerBusy = false;
+    if (!this.bannerQ.length || !this.sys.isActive()) return;
+    if (this.mode === 'ult') return wait(200);
+    const gap = BANNER_GAP_MS - (this.game.loop.time - this.bannerAt);
+    if (gap > 0) return wait(gap);
+    const [text, color] = this.bannerQ.shift()!;
+    this.bannerAt = this.game.loop.time;
+    this.showBanner(text, color);
+    if (this.bannerQ.length) wait(BANNER_GAP_MS);
+  }
+
+  private showBanner(text: string, color: string): void {
     // 1.0.8 제작자 제보: 같은 자리(y 420)에 문구가 겹쳐 "18웨이브 1돌파!랑"처럼 깨져 보임 → 떠 있는 문구 아래 빈자리에, 최대 3줄
     this.banners = this.banners.filter((b) => b.active);
     if (this.banners.length >= 3) {

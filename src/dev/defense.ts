@@ -864,9 +864,11 @@ export class Defense implements DefenseMode, CardOwner {
   /** 가운데 글자를 띄우고 그 글자 오브젝트를 돌려줌(GameScene.banners 마지막) */
   private bannerOf(text: string, color: string): Phaser.GameObjects.Text | null {
     const s = this.s as Any;
+    const before = ((s.banners ?? []) as Phaser.GameObjects.Text[]).at(-1);
     s.banner(text, color);
-    const list = (s.banners ?? []) as Phaser.GameObjects.Text[];
-    return list[list.length - 1] ?? null;
+    // 알림 줄 세우기로 바로 안 뜨면(앞 알림 0.7초 안) 잡을 글자가 없음 → null(예전 배너를 잘못 지우지 않게)
+    const last = ((s.banners ?? []) as Phaser.GameObjects.Text[]).at(-1) ?? null;
+    return last && last !== before ? last : null;
   }
 
   // ───────── 웨이브 ─────────
