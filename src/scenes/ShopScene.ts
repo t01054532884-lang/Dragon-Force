@@ -150,7 +150,7 @@ export class ShopScene extends Phaser.Scene {
     // 칸마다 제목 줄 + 넓은 간격으로 구분(제작자 2026-11-26: 드래곤·스킬 상자 / 장비·룬 상자 / 골드 / 루비 / 패키지가 붙어 보임)
     const SEC_GAP = 110;
     const eqTitle = 770 + 34 + SEC_GAP / 2 + 32; // 보장 막대(770, 높이 68) 아래
-    this.section(eqTitle, 'chest-equipment', '장비 · 룬 상자', '루비 또는 무료 개봉권');
+    this.section(eqTitle, 'chest-equipment', '장비와 룬 상자', '루비 또는 무료 개봉권');
     const EQ = eqTitle + 32 + 30 + 100;
     (['equipment', 'rune'] as const).forEach((box, i) => {
       const def = BOXES[box];
@@ -179,7 +179,7 @@ export class ShopScene extends Phaser.Scene {
     if (CASH_SHOP) y = this.rubySection(y + SEC_GAP);
     y = CASH_SHOP ? this.packageSection(y + SEC_GAP) : this.freeGiftSection(y + SEC_GAP);
     y += payStateLine(this, y + 16).h; // 1.1.3: 토스 결제 미지원·연결 실패 한 줄
-    button(this, CASH_SHOP ? 200 : 360, y + 50, 300, 54, '확률 · 보장 안내', () => this.showRates(), { kind: 'secondary', size: TYPE.tiny });
+    button(this, CASH_SHOP ? 200 : 360, y + 50, 300, 54, '확률과 보장 안내', () => this.showRates(), { kind: 'secondary', size: TYPE.tiny });
     if (CASH_SHOP) button(this, 520, y + 50, 300, 54, '구매 복원', () => this.restorePurchases(), { kind: 'secondary', size: TYPE.tiny });
     // 앱인토스(toss-iap): 결제 내역을 사용자가 볼 수 있어야 함(게임 출시 체크리스트) → 구매 내역 버튼
     if (CASH_SHOP && PLATFORM === 'toss') {
@@ -257,7 +257,7 @@ export class ShopScene extends Phaser.Scene {
     const cy = y0 + 180;
     GOLD_OFFERS.forEach((o, i) => {
       const x = 130 + i * 230;
-      const card = plate(this, x, cy, 216, 260, { r: 22, fill: 0x1d3a52, gold: i === 2 });
+      const card = plate(this, x, cy, 216, 260, { r: 22, fill: 0x1d3a52});
       const pack = `gold-pack-${o.id.replace('gold-', '')}`;
       card.add(this.add.image(0, -50, this.textures.exists(pack) ? pack : 'ui-gold').setDisplaySize(130, 130));
       card.add(text(this, 0, 36, `${o.gold.toLocaleString()} G`, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5));
@@ -282,7 +282,7 @@ export class ShopScene extends Phaser.Scene {
       const perRow = row === 0 || withAd ? 3 : RUBY_PRODUCTS.length - 3;
       const x = 360 + (col - (perRow - 1) / 2) * 230;
       const cy = y0 + 160 + row * 250;
-      const card = plate(this, x, cy, 216, 236, { r: 22, fill: i >= 3 ? 0x3a2370 : 0x2b2442, gold: i === RUBY_PRODUCTS.length - 1 });
+      const card = plate(this, x, cy, 216, 236, { r: 22, fill: i >= 3 ? 0x3a2370 : 0x2b2442});
       const pack = `ruby-pack-${Math.min(5, i + 1)}`; // 2026-11-26: 양에 따라 몇 알 → 주머니 → 더미 → 그릇 → 보물 상자
       if (this.textures.exists(pack)) card.add(this.add.image(0, -56, pack).setDisplaySize(118, 118));
       else {
@@ -312,7 +312,7 @@ export class ShopScene extends Phaser.Scene {
     const p = Progress.load();
     const got = freeDailyClaimed(p, gameNow());
     const y = y0 + 100;
-    const card = plate(this, 360, y, 680, 128, { r: 24, fill: 0x1f4a2a, gold: !got });
+    const card = plate(this, 360, y, 680, 128, { r: 24, fill: 0x1f4a2a});
     card.add(this.add.image(-262, 0, 'ic-gift').setDisplaySize(96, 96));
     card.add(text(this, -196, -24, '무료 일일 선물', TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
     card.add(text(this, -196, 18, `골드 ${FREE_DAILY_GIFT.gold.toLocaleString()} + 루비 ${FREE_DAILY_GIFT.rubies}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
@@ -322,10 +322,10 @@ export class ShopScene extends Phaser.Scene {
     // 토스판: 광고 보고 루비 100(하루 1번) — 루비 구매 칸이 없으니 무료 선물 아래 넓은 칸으로
     const ay = y + 146;
     const adGot = adRubyClaimed(p, gameNow());
-    const ac = plate(this, 360, ay, 680, 128, { r: 24, fill: 0x2b2442, gold: !adGot });
+    const ac = plate(this, 360, ay, 680, 128, { r: 24, fill: 0x2b2442});
     ac.add(this.add.image(-262, 0, 'ui-ruby').setDisplaySize(80, 80));
     ac.add(text(this, -196, -24, '광고 보고 루비', TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
-    ac.add(text(this, -196, 18, `루비 ${AD_RUBY.rubies} · 하루 1번`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
+    ac.add(text(this, -196, 18, `루비 ${AD_RUBY.rubies}  하루 1번`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
     const ab = button(this, 360 + 236, ay, 160, 62, adGot ? '내일 또' : hasAdSkip(p) ? '바로 받기' : '▶ 광고', () => this.watchAdRuby(), { kind: adGot ? 'secondary' : 'growth', size: TYPE.caption });
     ab.setEnabled(!adGot);
     return ay + 110;
@@ -340,7 +340,7 @@ export class ShopScene extends Phaser.Scene {
       { key: 'monthly', label: '월간 특혜', note: '매월 1일 초기화' },
     ];
     const cur = TABS.find((t) => t.key === this.dealTab) ?? TABS[0];
-    this.section(y0, 'ic-gift', '패키지 · 특혜', cur.note);
+    this.section(y0, 'ic-gift', '패키지와 특혜', cur.note);
     const p = Progress.load();
     const now = gameNow();
     tabs(this, y0 + 76, TABS.map((t) => (t.key === 'daily' && !freeDailyClaimed(p, now) ? `${t.label} !` : t.label)), TABS.indexOf(cur), (i) => {
@@ -351,7 +351,7 @@ export class ShopScene extends Phaser.Scene {
     if (cur.key === 'daily') {
       // 무료 일일 선물(결제 없음)
       const got = freeDailyClaimed(p, now);
-      const card = plate(this, 360, y + 54, 680, 128, { r: 24, fill: 0x1f4a2a, gold: !got });
+      const card = plate(this, 360, y + 54, 680, 128, { r: 24, fill: 0x1f4a2a});
       card.add(this.add.image(-262, 0, 'ic-gift').setDisplaySize(96, 96));
       card.add(text(this, -196, -24, '무료 일일 선물', TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
       card.add(text(this, -196, 18, `골드 ${FREE_DAILY_GIFT.gold.toLocaleString()} + 루비 ${FREE_DAILY_GIFT.rubies}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
@@ -363,7 +363,7 @@ export class ShopScene extends Phaser.Scene {
     list.forEach((pk, i) => {
       const cy = y + 100 + i * 220;
       const left = Math.max(0, pk.limit - packageBought(p, pk.productId, now));
-      const card = plate(this, 360, cy, 680, 200, { r: 24, fill: [0x4a2a1a, 0x1d3a52, 0x22306a][i % 3], gold: left > 0 });
+      const card = plate(this, 360, cy, 680, 200, { r: 24, fill: [0x4a2a1a, 0x1d3a52, 0x22306a][i % 3]});
       const art = this.packageArt(pk);
       card.add(this.add.image(-236, -6, art).setDisplaySize(160, 160));
       card.add(badge(this, -268, -78, cur.key === 'once' ? '한정' : cur.label.replace(' 특혜', ''), COLOR.ruby));
@@ -387,7 +387,7 @@ export class ShopScene extends Phaser.Scene {
 
   /** 영구 광고 생략권 카드(구성: 바로 부활 · 루비 100 바로 받기). 산 뒤에는 "적용 중". 반환 = 카드 아래 y */
   private adSkipCard(cy: number, owned: boolean): number {
-    const card = plate(this, 360, cy, 680, 200, { r: 24, fill: 0x2a1d52, gold: !owned });
+    const card = plate(this, 360, cy, 680, 200, { r: 24, fill: 0x2a1d52});
     card.add(this.add.image(-236, -6, this.textures.exists('ic-shield') ? 'ic-shield' : 'chest-gold').setDisplaySize(150, 150));
     card.add(badge(this, -268, -78, '영구', COLOR.ruby));
     card.add(text(this, -130, -64, AD_SKIP.name, TYPE.body, COLOR.gold, true, true).setOrigin(0, 0.5));
@@ -424,7 +424,7 @@ export class ShopScene extends Phaser.Scene {
 
   /** 맨 앞 특가 카드 한 장(구성 아이콘 + 가격). 사면 다음에 그릴 때 사라진다 */
   private featuredCard(pk: PackageDef, tag: string, cy: number): void {
-    const card = plate(this, 360, cy, 680, 180, { r: 24, fill: 0x5a2410, gold: true });
+    const card = plate(this, 360, cy, 680, 180, { r: 24, fill: 0x5a2410});
     const glow = this.add.circle(-236, -4, 78, COLOR.gold, 0.22);
     card.add(glow);
     this.tweens.add({ targets: glow, scale: 1.15, alpha: 0.08, yoyo: true, repeat: -1, duration: 1000 });
@@ -454,7 +454,7 @@ export class ShopScene extends Phaser.Scene {
   /** 광고 보고 루비 100 칸(하루 1번). 오늘 받았으면 "내일 또" */
   private adRubyCard(x: number, cy: number, w: number, h: number): void {
     const got = adRubyClaimed(Progress.load(), gameNow());
-    const card = plate(this, x, cy, w, h, { r: 22, fill: 0x1f4a2a, gold: !got });
+    const card = plate(this, x, cy, w, h, { r: 22, fill: 0x1f4a2a});
     if (this.textures.exists('ruby-pack-2')) card.add(this.add.image(0, -56, 'ruby-pack-2').setDisplaySize(110, 110));
     else card.add(this.add.image(0, -52, 'ui-ruby').setDisplaySize(64, 64));
     card.add(text(this, 0, 14, AD_RUBY.rubies.toLocaleString(), TYPE.heading, COLOR.text, true, true).setOrigin(0.5));
@@ -561,7 +561,7 @@ export class ShopScene extends Phaser.Scene {
         if (!this.sys.isActive()) return;
         if (d?.blocked?.length && !d.applied.length) return toast(this, TRANSFER_LIMIT_TEXT, COLOR.danger); // 이전 상한(2026-12-20)
         const line = d ? grantLine(d.total) : '';
-        toast(this, line ? `복원 완료 · ${line}` : d?.applied.length ? '복원 완료' : '복원할 결제가 없어요', d?.applied.length ? COLOR.ok : COLOR.textSub);
+        toast(this, line ? `복원 완료  ${line}` : d?.applied.length ? '복원 완료' : '복원할 결제가 없어요', d?.applied.length ? COLOR.ok : COLOR.textSub);
         if (d?.applied.length) this.time.delayedCall(1400, () => this.scene.restart({ dealTab: this.dealTab, scrollY: this.content?.y ?? 0 }));
       })
       .catch(() => toast(this, '복원하지 못했어요. 잠시 뒤 다시 시도해 주세요', COLOR.danger))
@@ -591,7 +591,7 @@ export class ShopScene extends Phaser.Scene {
       const n = tickets(t.box);
       t.btn.root.setVisible(n > 0);
       t.desc.setVisible(n === 0);
-      t.btn.setLabel(n >= 2 ? `${openAllCount(p, t.box)}장 모두 열기` : `무료 개봉권 1회 · ${n}장`);
+      t.btn.setLabel(n >= 2 ? `${openAllCount(p, t.box)}장 모두 열기` : `무료 개봉권 1회  ${n}장`);
       t.btn.setEnabled(!this.busy && n > 0);
     }
     if (this.dragonTicket) {
@@ -706,7 +706,7 @@ export class ShopScene extends Phaser.Scene {
 
   /** 확률 공개(원문: 희귀도별 확률과 천장 조건을 정확히 고지) */
   private showRates(): void {
-    const add = this.overlay('확률·보장 안내');
+    const add = this.overlay('확률과 보장 안내');
     const B = DRAGON_BOX;
     const kTotal = Object.values(B.kind).reduce((a, b) => a + b, 0);
     const rTotal = Object.values(B.essenceRarity).reduce((a, b) => a + b, 0);
@@ -723,12 +723,12 @@ export class ShopScene extends Phaser.Scene {
       const frag = J ? 'かけら' : '碎片';
       const x = (n: number) => (J ? `${n}個` : `${n}個`);
       lines.push(J
-        ? `[ドラゴン・スキル宝箱] 1次抽選: カード ${B.kind.card}% · ${frag} ${B.kind.fragment}% · ${ess} ${B.kind.essence}%`
-        : `[巨龍與技能寶箱] 第1次抽選: 卡片 ${B.kind.card}% · ${frag} ${B.kind.fragment}% · ${ess} ${B.kind.essence}%`);
+        ? `[ドラゴン・スキル宝箱] 1次抽選: カード ${B.kind.card}%、${frag} ${B.kind.fragment}%、${ess} ${B.kind.essence}%`
+        : `[巨龍與技能寶箱] 第1次抽選: 卡片 ${B.kind.card}%、${frag} ${B.kind.fragment}%、${ess} ${B.kind.essence}%`);
       for (const r of RARITIES) {
         const ids = poolOf(r, false);
         const p = (B.kind.essence / kTotal) * (B.essenceRarity[r] / rTotal);
-        const names = ids.map((id) => tr(DRAGONS[id].short)).join('·');
+        const names = ids.map((id) => tr(DRAGONS[id].short)).join('、');
         lines.push(J
           ? `  ${RL[r]}${ess} ${B.essenceRarity[r]}% → 宝箱全体で ${pct(p)}(${names} 各 ${pct(p / ids.length)})`
           : `  ${RL[r]}${ess} ${B.essenceRarity[r]}% → 寶箱整體 ${pct(p)}(${names} 各 ${pct(p / ids.length)})`);
@@ -741,26 +741,26 @@ export class ShopScene extends Phaser.Scene {
       lines.push(J
         ? `  保証: ${B.rareGuarantee}回ごとにレア以上の${ess}(レア:エピック:伝説 = ${gw})、${B.legendaryGuarantee}回目は伝説${ess} — その回の結果と置き換え`
         : `  保底: 每${B.rareGuarantee}次必得稀有以上${ess}(稀有:史詩:傳說 = ${gw}),第${B.legendaryGuarantee}次必得傳說${ess} — 取代該次結果`);
-      const bundles = B.fragmentBundles.map(([n, w]) => `${x(n)} ${w}%`).join(' · ');
+      const bundles = B.fragmentBundles.map(([n, w]) => `${x(n)} ${w}%`).join('、');
       lines.push(J
-        ? `  カード: ノーマル${B.cardCount.common}・レア${B.cardCount.rare}・エピック${B.cardCount.epic}・伝説${B.cardCount.legendary}枚(レッド含む) · ${frag}(等級共通): ${bundles}`
-        : `  卡片: 普通${B.cardCount.common}・稀有${B.cardCount.rare}・史詩${B.cardCount.epic}・傳說${B.cardCount.legendary}張(含紅龍) · ${frag}(各等級共通): ${bundles}`);
+        ? `  カード: ノーマル${B.cardCount.common}、レア${B.cardCount.rare}、エピック${B.cardCount.epic}、伝説${B.cardCount.legendary}枚(レッド含む)、${frag}(等級共通): ${bundles}`
+        : `  卡片: 普通${B.cardCount.common}、稀有${B.cardCount.rare}、史詩${B.cardCount.epic}、傳說${B.cardCount.legendary}張(含紅龍)、${frag}(各等級共通): ${bundles}`);
       const e2f = `${ESSENCE.essenceToFragments.common}/${ESSENCE.essenceToFragments.rare}/${ESSENCE.essenceToFragments.epic}/${ESSENCE.essenceToFragments.legendary}`;
-      lines.push(J ? `  重複${ess} → ${frag} ${e2f} · レッドは${ess}・${frag}の対象外` : `  重複${ess} → ${frag} ${e2f} · 紅龍不在${ess}・${frag}範圍內`);
+      lines.push(J ? `  重複${ess} → ${frag} ${e2f}、レッドは${ess}、${frag}の対象外` : `  重複${ess} → ${frag} ${e2f}、紅龍不在${ess}、${frag}範圍內`);
       lines.push('');
       const er = EQUIPMENT_BOX.rarity;
       lines.push(J
-        ? `[装備宝箱] ノーマル ${er.common}% · レア ${er.rare}% · エピック ${er.epic}% · 伝説 ${er.legendary}% · 神話 ${EQUIPMENT_BOX.mythic}% · 装備${EQUIPS.length}種 同確率`
-        : `[裝備寶箱] 普通 ${er.common}% · 稀有 ${er.rare}% · 史詩 ${er.epic}% · 傳說 ${er.legendary}% · 神話 ${EQUIPMENT_BOX.mythic}% · 裝備${EQUIPS.length}種機率相同`);
+        ? `[装備宝箱] ノーマル ${er.common}%、レア ${er.rare}%、エピック ${er.epic}%、伝説 ${er.legendary}%、神話 ${EQUIPMENT_BOX.mythic}%、装備${EQUIPS.length}種 同確率`
+        : `[裝備寶箱] 普通 ${er.common}%、稀有 ${er.rare}%、史詩 ${er.epic}%、傳說 ${er.legendary}%、神話 ${EQUIPMENT_BOX.mythic}%、裝備${EQUIPS.length}種機率相同`);
       lines.push(J ? '  神話装備は同じ部位の伝説3つを合成しても手に入ります。神話は合成できません。' : '  神話裝備也可由同部位的傳說3件合成獲得。神話無法再合成。');
-      const rb = RUNE_BOX.bundles.map(([n, w]) => `${x(n)} ${w}%`).join(' · ');
+      const rb = RUNE_BOX.bundles.map(([n, w]) => `${x(n)} ${w}%`).join('、');
       const rg = RUNE_BOX.guaranteeBundles.map(([n, w]) => `${x(n)} ${w}`).join(':');
       lines.push(J
-        ? `[ルーン宝箱] ルーンのかけら ${rb}(15種 同確率) · 保証: ${RUNE_BOX.guaranteeEvery}回ごとに10個以上(${rg})`
-        : `[符文寶箱] 符文碎片 ${rb}(15種機率相同) · 保底: 每${RUNE_BOX.guaranteeEvery}次必得10個以上(${rg})`);
+        ? `[ルーン宝箱] ルーンのかけら ${rb}(15種 同確率)、保証: ${RUNE_BOX.guaranteeEvery}回ごとに10個以上(${rg})`
+        : `[符文寶箱] 符文碎片 ${rb}(15種機率相同)、保底: 每${RUNE_BOX.guaranteeEvery}次必得10個以上(${rg})`);
       lines.push(J
-        ? `[ゴールド購入] ${GOLD_OFFERS.map((o) => `ルビー ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join(' · ')}`
-        : `[購買金幣] ${GOLD_OFFERS.map((o) => `紅寶石 ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join(' · ')}`);
+        ? `[ゴールド購入] ${GOLD_OFFERS.map((o) => `ルビー ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join('、')}`
+        : `[購買金幣] ${GOLD_OFFERS.map((o) => `紅寶石 ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join('、')}`);
       lines.push('');
       lines.push(J
         ? (!CASH_SHOP ? 'ルビーはゲーム内の報酬で手に入ります。' : PLATFORM === 'toss' ? 'ルビーはゲーム内の報酬とToss アプリ内決済で手に入ります。' : 'ルビーはゲーム内の報酬とApp Storeでの購入で手に入ります。')
@@ -768,39 +768,39 @@ export class ShopScene extends Phaser.Scene {
     } else if (lang !== 'ko') {
       // 확률 공개는 심사에서 꼭 보는 화면이라 영어 문장을 조각 번역 대신 직접 쓴다(2026-11-26)
       const RL: Record<string, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
-      lines.push(`[Dragon & Skill Chest] Step 1: Cards ${B.kind.card}% · Shards ${B.kind.fragment}% · Essence ${B.kind.essence}%`);
+      lines.push(`[Dragon & Skill Chest] Step 1: Cards ${B.kind.card}%, Shards ${B.kind.fragment}%, Essence ${B.kind.essence}%`);
       for (const r of RARITIES) {
         const ids = poolOf(r, false);
         const p = (B.kind.essence / kTotal) * (B.essenceRarity[r] / rTotal);
-        lines.push(`  ${RL[r]} Essence ${B.essenceRarity[r]}% → ${pct(p)} of all pulls (${ids.map((id) => tr(DRAGONS[id].short)).join('·')}, ${pct(p / ids.length)} each)`);
+        lines.push(`  ${RL[r]} Essence ${B.essenceRarity[r]}% → ${pct(p)} of all pulls (${ids.map((id) => tr(DRAGONS[id].short)).join(', ')}, ${pct(p / ids.length)} each)`);
       }
       lines.push(`  Legendary Essence overall chance: ${pct((B.kind.essence / kTotal) * (B.essenceRarity.legendary / rTotal))} (Essence ${B.kind.essence}% × Legendary ${B.essenceRarity.legendary}%)`);
       lines.push(`  Guarantee: every ${B.rareGuarantee}th pull is Rare+ Essence (Rare:Epic:Legendary = ${B.guaranteeWeights.rare}:${B.guaranteeWeights.epic}:${B.guaranteeWeights.legendary}); the ${B.legendaryGuarantee}th pull is Legendary Essence — replaces that pull's result`);
-      lines.push(`  Cards: Common ${B.cardCount.common} · Rare ${B.cardCount.rare} · Epic ${B.cardCount.epic} · Legendary ${B.cardCount.legendary} (incl. Red) · Shards (any rarity): ${B.fragmentBundles.map(([n, w]) => `x${n} ${w}%`).join(' · ')}`);
-      lines.push(`  Duplicate Essence → Shards ${ESSENCE.essenceToFragments.common}/${ESSENCE.essenceToFragments.rare}/${ESSENCE.essenceToFragments.epic}/${ESSENCE.essenceToFragments.legendary} · Red has no Essence or Shards`);
+      lines.push(`  Cards: Common ${B.cardCount.common}, Rare ${B.cardCount.rare}, Epic ${B.cardCount.epic}, Legendary ${B.cardCount.legendary} (incl. Red), Shards (any rarity): ${B.fragmentBundles.map(([n, w]) => `x${n} ${w}%`).join(', ')}`);
+      lines.push(`  Duplicate Essence → Shards ${ESSENCE.essenceToFragments.common}/${ESSENCE.essenceToFragments.rare}/${ESSENCE.essenceToFragments.epic}/${ESSENCE.essenceToFragments.legendary}, Red has no Essence or Shards`);
       lines.push('');
-      lines.push(`[Gear Chest] Common ${EQUIPMENT_BOX.rarity.common}% · Rare ${EQUIPMENT_BOX.rarity.rare}% · Epic ${EQUIPMENT_BOX.rarity.epic}% · Legendary ${EQUIPMENT_BOX.rarity.legendary}% · Mythic ${EQUIPMENT_BOX.mythic}% · ${EQUIPS.length} gear types, equal chance`);
+      lines.push(`[Gear Chest] Common ${EQUIPMENT_BOX.rarity.common}%, Rare ${EQUIPMENT_BOX.rarity.rare}%, Epic ${EQUIPMENT_BOX.rarity.epic}%, Legendary ${EQUIPMENT_BOX.rarity.legendary}%, Mythic ${EQUIPMENT_BOX.mythic}%, ${EQUIPS.length} gear types, equal chance`);
       lines.push(`  Mythic gear can also be made by fusing 3 Legendary gear of the same slot. Mythic gear cannot be fused.`);
-      lines.push(`[Rune Chest] Rune Shards ${RUNE_BOX.bundles.map(([n, w]) => `x${n} ${w}%`).join(' · ')} (15 runes, equal chance) · Guarantee: every ${RUNE_BOX.guaranteeEvery}th pull gives x10 or more (${RUNE_BOX.guaranteeBundles.map(([n, w]) => `x${n} ${w}`).join(':')})`);
-      lines.push(`[Buy Gold] ${GOLD_OFFERS.map((o) => `${o.rubies.toLocaleString()} Rubies → ${o.gold.toLocaleString()}G`).join(' · ')}`);
+      lines.push(`[Rune Chest] Rune Shards ${RUNE_BOX.bundles.map(([n, w]) => `x${n} ${w}%`).join(', ')} (15 runes, equal chance), Guarantee: every ${RUNE_BOX.guaranteeEvery}th pull gives x10 or more (${RUNE_BOX.guaranteeBundles.map(([n, w]) => `x${n} ${w}`).join(':')})`);
+      lines.push(`[Buy Gold] ${GOLD_OFFERS.map((o) => `${o.rubies.toLocaleString()} Rubies → ${o.gold.toLocaleString()}G`).join(', ')}`);
       lines.push('');
       lines.push(!CASH_SHOP ? 'Rubies can be earned in-game.' : PLATFORM === 'toss' ? 'Rubies can be earned in-game or purchased with Toss in-app payments.' : 'Rubies can be earned in-game or purchased on the App Store.');
     } else {
-      lines.push(`[드래곤·스킬 상자] 1차: 카드 ${B.kind.card}% · 조각 ${B.kind.fragment}% · 정수 ${B.kind.essence}%`);
+      lines.push(`[드래곤·스킬 상자] 1차: 카드 ${B.kind.card}%, 조각 ${B.kind.fragment}%, 정수 ${B.kind.essence}%`);
       for (const r of RARITIES) {
         const ids = poolOf(r, false);
         const p = (B.kind.essence / kTotal) * (B.essenceRarity[r] / rTotal);
-        lines.push(`  정수 ${RARITY_LABEL[r]} ${B.essenceRarity[r]}% → 상자 전체 ${pct(p)} (${ids.map((id) => DRAGONS[id].short).join('·')} 각 ${pct(p / ids.length)})`);
+        lines.push(`  정수 ${RARITY_LABEL[r]} ${B.essenceRarity[r]}% → 상자 전체 ${pct(p)} (${ids.map((id) => DRAGONS[id].short).join(', ')} 각 ${pct(p / ids.length)})`);
       }
       lines.push(`  전설 정수의 상자 전체 확률은 ${pct((B.kind.essence / kTotal) * (B.essenceRarity.legendary / rTotal))} (정수 ${B.kind.essence}% × 전설 ${B.essenceRarity.legendary}%)`);
       lines.push(`  보장: 매 ${B.rareGuarantee}회째 희귀 이상 정수(희귀:영웅:전설 = ${B.guaranteeWeights.rare}:${B.guaranteeWeights.epic}:${B.guaranteeWeights.legendary}), ${B.legendaryGuarantee}회째 전설 정수 — 그 회차 결과를 대신함`);
-      lines.push(`  카드: 일반 ${B.cardCount.common}·희귀 ${B.cardCount.rare}·영웅 ${B.cardCount.epic}·전설 ${B.cardCount.legendary}장(레드 포함) · 조각(등급 공통): ${B.fragmentBundles.map(([n, w]) => `${n}개 ${w}%`).join(' · ')}`);
-      lines.push(`  중복 정수 → 조각 ${ESSENCE.essenceToFragments.common}/${ESSENCE.essenceToFragments.rare}/${ESSENCE.essenceToFragments.epic}/${ESSENCE.essenceToFragments.legendary} · 레드는 정수·조각 대상 아님`);
+      lines.push(`  카드: 일반 ${B.cardCount.common}, 희귀 ${B.cardCount.rare}, 영웅 ${B.cardCount.epic}, 전설 ${B.cardCount.legendary}장(레드 포함), 조각(등급 공통): ${B.fragmentBundles.map(([n, w]) => `${n}개 ${w}%`).join(', ')}`);
+      lines.push(`  중복 정수 → 조각 ${ESSENCE.essenceToFragments.common}/${ESSENCE.essenceToFragments.rare}/${ESSENCE.essenceToFragments.epic}/${ESSENCE.essenceToFragments.legendary}, 레드는 정수, 조각 대상 아님`);
       lines.push('');
-      lines.push(`[장비 상자] 일반 ${EQUIPMENT_BOX.rarity.common}% · 희귀 ${EQUIPMENT_BOX.rarity.rare}% · 영웅 ${EQUIPMENT_BOX.rarity.epic}% · 전설 ${EQUIPMENT_BOX.rarity.legendary}% · 신화 ${EQUIPMENT_BOX.mythic}% · 장비 ${EQUIPS.length}종 같은 확률`);
+      lines.push(`[장비 상자] 일반 ${EQUIPMENT_BOX.rarity.common}%, 희귀 ${EQUIPMENT_BOX.rarity.rare}%, 영웅 ${EQUIPMENT_BOX.rarity.epic}%, 전설 ${EQUIPMENT_BOX.rarity.legendary}%, 신화 ${EQUIPMENT_BOX.mythic}%, 장비 ${EQUIPS.length}종 같은 확률`);
       lines.push(`  신화 장비는 같은 부위 전설 3개를 합성해도 얻을 수 있어요. 신화는 합성할 수 없어요.`);
-      lines.push(`[룬 상자] 룬 조각 ${RUNE_BOX.bundles.map(([n, w]) => `${n}개 ${w}%`).join(' · ')} (15종 균등) · 보장: 매 ${RUNE_BOX.guaranteeEvery}회째 10개 이상(${RUNE_BOX.guaranteeBundles.map(([n, w]) => `${n}개 ${w}`).join(':')})`);
-      lines.push(`[골드 구매] ${GOLD_OFFERS.map((o) => `루비 ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join(' · ')}`);
+      lines.push(`[룬 상자] 룬 조각 ${RUNE_BOX.bundles.map(([n, w]) => `${n}개 ${w}%`).join(', ')} (15종 균등), 보장: 매 ${RUNE_BOX.guaranteeEvery}회째 10개 이상(${RUNE_BOX.guaranteeBundles.map(([n, w]) => `${n}개 ${w}`).join(':')})`);
+      lines.push(`[골드 구매] ${GOLD_OFFERS.map((o) => `루비 ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join(', ')}`);
       lines.push('');
       lines.push(!CASH_SHOP ? '루비는 게임 보상으로 얻을 수 있어요.' : PLATFORM === 'toss' ? '루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요.' : '루비는 게임 보상과 App Store 구매로 얻을 수 있어요.');
     }
