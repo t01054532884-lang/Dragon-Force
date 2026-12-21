@@ -616,7 +616,12 @@ export class LevelUps {
         kindBorder(s, card, 640, 192, o.up.only ? 0xb8860b : 0xff8a3d);
         // 진화까지 남은 강화(점) + 짝 패시브: 이 강화가 진화 재료이고 아직 진화 전일 때만, 설명 아래
         const ep = this.evolved.has(o.d.id) ? undefined : EVO_PAIRS.find((e) => e.up === o.up.id && this.evoFits(o.d, e));
-        if (ep) evoDots(s, card, -140, 74, next, Math.min(ep.need, o.up.max), `짝 패시브 ${Math.min(this.passiveLv(ep.passive), this.pairNeed())}/${this.pairNeed()}`);
+        if (ep) {
+          const need = Math.min(ep.need, o.up.max);
+          const pl = Math.min(this.passiveLv(ep.passive), this.pairNeed());
+          // 이 카드로 강화 조건을 채우고 짝 패시브도 됐으면 "진화!"(점 모두 채움, 기획팀 12/21)
+          evoDots(s, card, -140, 74, next, need, `짝 ${pl}/${this.pairNeed()}`, next >= need && pl >= this.pairNeed());
+        }
         card.add(badge(s, -100, -58, o.up.only ? '고유 강화' : '기본 공격', o.up.only ? 0xb8860b : 0xff8a3d));
         card.add(ktext(s, -20, -58, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, -16, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));

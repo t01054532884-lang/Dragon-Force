@@ -88,7 +88,7 @@ export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): 
       if (d.level >= GROWTH.maxLevel) gold += CLEAR_CARDS.maxLevelGold;
       else {
         next = { ...next, dragons: { ...next.dragons, [id]: { ...d, cards: d.cards + n } } };
-        cardLines.push({ kind: 'cards', icon: 'ui-card', amount: n, label: `${DRAGONS[id].short} 카드`, dragonId: id });
+        cardLines.push({ kind: 'cards', icon: `portrait-${id}`, amount: n, label: `${DRAGONS[id].short} 카드`, dragonId: id });
       }
     }
   }
@@ -107,7 +107,7 @@ export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): 
       source: `${label} 최초 클리어`, sender: 'system', createdAt: now, expiresAt: null,
     });
     next = st.progress;
-    if (st.added) lines.push({ kind: 'gift', icon: 'ui-stamina', amount: DIFFICULTY_REWARD.easy.stamina, label: '행동력 선물' });
+    if (st.added) lines.push({ kind: 'gift', icon: 'ui-energy', amount: DIFFICULTY_REWARD.easy.stamina, label: '행동력 선물' });
     (CH2_MILESTONE_GIFTS[r.stage] ?? []).forEach((m) => {
       const a = addGift(next, {
         id: `ch2:easy:${r.stage}:${m.kind}`, kind: m.kind, amount: m.amount, title: m.title,
@@ -120,4 +120,4 @@ export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): 
   return { progress: next, paid: true, rewards: lines };
 }
 
-const GIFT_ICON: Partial<Record<GiftKind, string>> = { tickets: 'ui-ticket', runeTickets: 'ui-ticket-rune', universalFragments: 'ui-fragment', epicEssence: 'ui-essence', stamina: 'ui-stamina' };
+const GIFT_ICON: Partial<Record<GiftKind, string>> = { tickets: 'ui-ticket', runeTickets: 'ui-ticket-rune', universalFragments: 'ui-fragment', epicEssence: 'ui-essence', stamina: 'ui-energy' };

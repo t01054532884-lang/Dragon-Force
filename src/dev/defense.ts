@@ -296,14 +296,11 @@ export interface DefenseResult {
   minFps?: number;
 }
 
-/** 결과 화면 보상 칸(한 줄 최대 5칸): 골드 · 루비 · 카드(3마리 합) · 조각 · 단계 선물. 행동력 선물은 선물함에만. 전체 목록은 r.rewards */
-function compactRewards(list?: Ch2RewardLine[]): { icon: string; amount: number; label: string }[] | undefined {
+/** 결과 화면 보상 칸(2팀 bebeffb: 한 줄 4칸 · 최대 두 줄). 골드 · 루비 · 드래곤 카드 · 조각 · 선물함으로 가는 것(mail). 전체 목록은 r.rewards */
+function resultRewards(list?: Ch2RewardLine[]): { icon: string; amount: number; label?: string; mail?: boolean }[] | undefined {
   if (!list) return undefined;
-  const cards = list.filter((x) => x.kind === 'cards').reduce((a, x) => a + x.amount, 0);
-  const out = list.filter((x) => x.kind === 'gold' || x.kind === 'rubies');
-  if (cards) out.push({ kind: 'cards', icon: 'ui-card', amount: cards, label: '카드' });
-  out.push(...list.filter((x) => x.kind === 'fragments' || (x.kind === 'gift' && x.icon !== 'ui-stamina')));
-  return out.slice(0, 5);
+  const order = (x: Ch2RewardLine) => ['gold', 'rubies', 'cards', 'fragments', 'gift'].indexOf(x.kind);
+  return [...list].sort((a, b) => order(a) - order(b)).slice(0, 8).map((x) => ({ icon: x.icon, amount: x.amount, label: x.label, ...(x.kind === 'gift' ? { mail: true } : {}) }));
 }
 
 export class Defense implements DefenseMode, CardOwner {
@@ -395,6 +392,11 @@ export class Defense implements DefenseMode, CardOwner {
   private get waveMs(): number {
     const sec = this.opts.stage ? CH2_WAVE_SEC[this.opts.stage - 1] : undefined;
     return sec ? sec * 1000 : DEF_TUNE.waveMs;
+  }
+
+  /** 웨이브가 짧은 단계의 경험치 보정: 적 수가 √비율로 줄어든 만큼 되돌리고 10% 더(판당 카드 수·진화 유지, 12/21 3차 측정 진화 0회 50%) */
+  get xpK(): number {
+    return this.opts.stage ? 1.1 / Math.sqrt(this.waveMs / DEF_TUNE.waveMs) : 1;
   }
 
   /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
@@ -2052,12 +2054,12 @@ export class Defense implements DefenseMode, CardOwner {
     const dev = !!s.scene.manager.keys['defense-pick'] && !st;
     showDefenseResult(s, r, {
       stage: st,
-      rewards: compactRewards(r.rewards),
+      rewards: resultRewards(r.rewards),
       onRetry: () => startDefense(s.game, this.opts.ids, st ? { stage: st } : {}),
-      onNext: !dev && r.clear && st && st < CH2_STAGE_COUNT ? () => s.scene.start('formation', { stage: st + 1 }) : undefined,
-      onFormation: !dev && st ? () => s.scene.start('formation', { stage: st }) : undefined,
-      onExit: dev ? () => s.scene.start('defense-pick') : () => s.scene.start('lobby'),
-      exitLabel: dev ? '드래곤 고르기' : undefined,
+      onNext: r.clear && st && st < CH2_STAGE_COUNT ? () => s.scene.start('formation', { stage: st + 1 }) : undefined,
+      onFormation: st ? () => s.scene.start('formation', { stage: st }) : undefined,
+      onExit: () => s.scene.start('lobby'),
+      onPick: dev ? () => s.scene.start('defense-pick') : undefined, // 시험 맵만 드래곤 고르기
     });
   }
 

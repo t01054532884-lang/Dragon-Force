@@ -6,6 +6,8 @@ import type { Enemy, EnemyAction } from '../objects/Enemy';
  * GameScene은 init 데이터로 받은 이 객체가 있을 때만 부른다(개발 서버·VITE_DEFENSE=1 빌드에서만 만들어짐 → 출시 빌드는 늘 null).
  */
 export interface DefenseMode {
+  /** 경험치 배율(챕터 2 짧은 웨이브 보정, 없으면 1) */
+  readonly xpK?: number;
   /** 투기장 반지름(정사각, 장애물 없음): 화면을 다 덮는 크기 */
   arenaR(scene: Phaser.Scene): number;
   /** preload 끝: 21~24단계 적 그림·보조 드래곤 그림 */

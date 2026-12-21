@@ -2660,7 +2660,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 경험치 더하기 → 레벨업 카드(보석 줍기·디펜스 처치 공용) */
   private gainXp(value: number): void {
-    this.xp += value * this.stats.xpMult * (this.hard?.xpMult ?? 1);
+    this.xp += value * this.stats.xpMult * (this.hard?.xpMult ?? 1) * (this.defense?.xpK ?? 1);
     if (this.mode === 'clearing') return; // 클리어 중 회수한 경험치는 레벨업 카드를 띄우지 않는다
     const before = this.level;
     while (this.xp >= xpToNext(this.level)) {
