@@ -254,6 +254,8 @@ export class FormationScene extends Phaser.Scene {
     this.A(text(this, x, y + 98, SLOT_LABEL[i], main ? TYPE.caption : TYPE.tiny, main ? COLOR.gold : COLOR.text, true, true).setOrigin(0.5));
     // 자리 배율 안내(기획팀 12/21): 센 드래곤을 가운데에 두도록
     this.A(text(this, x, y + (main ? 120 : 118), main ? '주력 피해 100%' : `보조 피해 ${SUB_DMG_PCT}%`, 18, main ? COLOR.ok : COLOR.textSub, true, true).setOrigin(0.5));
+    // 옆 칸 엄호 사격(관리자팀 12/21): 원거리 적·엘리트를 먼저 노림 — 칸이 좁아 두 줄
+    if (!main) this.A(text(this, x, y + 140, '원거리 우선', 18, COLOR.textSub, true, true).setOrigin(0.5));
     this.bindDrag();
   }
 

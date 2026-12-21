@@ -3209,4 +3209,5 @@ export const ZH_TW: Record<string, string> = {
  "결제는 Google Play 앱에서 할 수 있어요": "請在 Google Play 版 App 中付款",
  "구매 복원은 Google Play 앱에서 할 수 있어요": "請在 Google Play 版 App 中恢復購買",
  "열쇠는 Google Play 앱에서 구매할 수 있어요": "鑰匙可在 Google Play 應用程式中購買",
+ "원거리 우선": "優先遠程",
 };

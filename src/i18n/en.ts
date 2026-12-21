@@ -3202,7 +3202,7 @@ export const EN: Record<string, string> = {
   "보물 더미, 용의 보물": "Treasure Piles, Dragon's Hoard",
   "엘리트 {0}  보스 {1}": "Elite {0}  Boss {1}",
   "주력 피해 100%": "Main damage 100%",
-  "보조 피해 {0}%": "Side damage {0}%",
+  "보조 피해 {0}%": "Support DMG {0}%",
   "장비와 룬 상자": "Gear and Rune Chests",
   "확률과 보장 안내": "Odds and Guarantees",
   "패키지와 특혜": "Packages and Deals",
@@ -3213,4 +3213,5 @@ export const EN: Record<string, string> = {
   "결제는 Google Play 앱에서 할 수 있어요": "Purchases are available in the Google Play app",
   "구매 복원은 Google Play 앱에서 할 수 있어요": "Restore purchases in the Google Play app",
   "열쇠는 Google Play 앱에서 구매할 수 있어요": "Keys can be bought in the Google Play app",
+  "원거리 우선": "Targets ranged",
 };
