@@ -1091,7 +1091,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (!best) return;
     this.yellowArcAt[who] = this.t;
     this.atk?.arc(e.x, e.y, best.x, best.y);
-    this.s.hitEnemy(best, { source: 'active', coef: 0, flat: amount * R.coef, tag: 'syn:yellowArc', colors: PALETTE.yellow });
+    this.s.hitEnemy(best, { source: 'active', coef: 0, flat: amount * R.coef, tag: (who > 0 ? `sub${who - 1}:` : '') + 'syn:yellowArc', colors: PALETTE.yellow });
   }
 
   realTick(raw: number): void {
@@ -1840,7 +1840,7 @@ export class Defense implements DefenseMode, CardOwner {
 
   /** 태그로 때린 드래곤 찾기(0 메인, 1·2 보조, -1 시너지 자체 피해) */
   private attackerOf(tag: string): number {
-    if (tag.startsWith('syn:')) return -1;
+    if (tag.includes('syn:')) return -1; // 시너지 피해(보조 몫 sub n:syn: 포함)는 다시 시너지를 일으키지 않음
     if (tag.startsWith('sub0:')) return 1;
     if (tag.startsWith('sub1:')) return 2;
     return 0;
@@ -1927,20 +1927,21 @@ export class Defense implements DefenseMode, CardOwner {
     let bomb = 0;
     for (const [k, v] of Object.entries(log)) {
       if (k === 'bomb') bomb += v;
+      else if (k === 'syn:bomberBlast') continue; // 자폭형 적 폭발(드래곤 피해 아님)
       else if (k.startsWith('sub0:')) per[1] += v;
       else if (k.startsWith('sub1:')) per[2] += v;
       else per[0] += v;
     }
     const tot = per.reduce((a, b) => a + b, 0) || 1;
     const raw = [0, 0, 0];
-    for (const [k, v] of Object.entries((s.dmgRaw ?? {}) as Record<string, number>)) if (k !== 'bomb') raw[k.startsWith('sub0:') ? 1 : k.startsWith('sub1:') ? 2 : 0] += v;
+    for (const [k, v] of Object.entries((s.dmgRaw ?? {}) as Record<string, number>)) if (k !== 'bomb' && k !== 'syn:bomberBlast') raw[k.startsWith('sub0:') ? 1 : k.startsWith('sub1:') ? 2 : 0] += v;
     const rawTot = raw.reduce((a, b) => a + b, 0) || 1;
     return {
       shareRaw: raw.map((v) => Math.round((v / rawTot) * 1000) / 10),
       shareRank: (() => {
         const rk = [0, 1, 2].map(() => ({ normal: 0, elite: 0, boss: 0 }));
         for (const [k, v] of Object.entries((s.dmgRank ?? {}) as Record<string, [number, number, number]>)) {
-          if (k === 'bomb') continue;
+          if (k === 'bomb' || k === 'syn:bomberBlast') continue;
           const o = rk[k.startsWith('sub0:') ? 1 : k.startsWith('sub1:') ? 2 : 0];
           o.normal += Math.round(v[0]);
           o.elite += Math.round(v[1]);

@@ -179,6 +179,8 @@ export class DefenseSynergy {
 
   /** 적중(지속 피해·시너지 자체 피해 제외): i = 때린 드래곤 */
   onHit(i: number, e: Enemy, amount: number, tag: string, colors: readonly number[] | undefined): void {
+    // 시너지 피해는 계기가 된 드래곤 몫으로 기록(결과 피해 비중, 기획팀 12/21 13절 3안): 메인은 태그 그대로, 보조는 sub n:
+    const who = i > 0 ? `sub${i - 1}:` : '';
     if (!this.enabled || i < 0 || !e.active && amount <= 0) return;
     const fam = FAMILY[this.ds[i].id];
     // 증기 폭발: 둔화된 적이 화염 피해를 받으면(적마다 1초 1번)
@@ -189,7 +191,7 @@ export class DefenseSynergy {
         this.stat.steam++;
         const x = e.x;
         const y = e.y;
-        for (const t of this.near(x, y, SYN_RULES.steam.r)) this.s.hitEnemy(t, { source: 'active', coef: 0, flat: amount * SYN_RULES.steam.coef, tag: 'syn:steam', colors: [0xffffff, 0xddf6ff] });
+        for (const t of this.near(x, y, SYN_RULES.steam.r)) this.s.hitEnemy(t, { source: 'active', coef: 0, flat: amount * SYN_RULES.steam.coef, tag: who + 'syn:steam', colors: [0xffffff, 0xddf6ff] });
         this.puff(x, y, 'fx-poison-cloud', 0xffffff, SYN_RULES.steam.r * 2.4);
       }
     }
@@ -207,7 +209,7 @@ export class DefenseSynergy {
       if (best) {
         this.stat.conduct++;
         this.beamFx(e.x, e.y, best.x, best.y, 0xffdc3c);
-        this.s.hitEnemy(best, { source: 'active', coef: 0, flat: amount * SYN_RULES.conduct.coef, tag: 'syn:conduct', colors: [0xffdc3c, 0x6ec8ff] });
+        this.s.hitEnemy(best, { source: 'active', coef: 0, flat: amount * SYN_RULES.conduct.coef, tag: who + 'syn:conduct', colors: [0xffdc3c, 0x6ec8ff] });
       }
     }
     // 지진대: 넉백 +30%, 3타에 0.2초 멈춤
