@@ -74,9 +74,19 @@ export function upgradeStage(scene: Phaser.Scene, o: StageOpts): Stage {
     scene.tweens.add({ targets: hero, y: o.hero.y - 10, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
   }
   // 이름(받침 위)
-  const nm = add(text(scene, 360, o.nameY, o.name, TYPE.heading, o.nameColor, true, true).setOrigin(0.5), 6);
-  void nm;
-  if (o.sub) add(text(scene, 360, o.nameY + 36, o.sub, 16, COLOR.textSub, true, true).setOrigin(0.5), 6);
+  // 받침(모루·탁자) 위에서도 묻히지 않게 두꺼운 테두리 + 그림자(기획팀 12/21)
+  const nm = add(text(scene, 360, o.nameY, o.name, TYPE.heading, o.nameColor, true, true).setOrigin(0.5).setStroke('#120a06', 9).setShadow(0, 4, '#000000', 8, true, true), 7);
+  const sb2 = o.sub ? add(text(scene, 360, o.nameY + 36, o.sub, 16, COLOR.text, true, true).setOrigin(0.5).setStroke('#120a06', 5), 7) : null;
+  // 이름판: 이름(+등급·부위 줄) 뒤 어두운 반투명 둥근 판 + 진한 테두리 — 어느 받침·등급 색에서도 읽히게(관리자팀 12/21, 검정 60%[임시])
+  {
+    const pw = Math.max(nm.displayWidth, sb2?.displayWidth ?? 0) + 56;
+    const top = o.nameY - nm.displayHeight / 2 - 8;
+    const bottom = sb2 ? o.nameY + 36 + sb2.displayHeight / 2 + 8 : o.nameY + nm.displayHeight / 2 + 8;
+    const plate = add(scene.add.graphics(), 6);
+    plate.fillStyle(0x000000, 0.6).fillRoundedRect(360 - pw / 2, top, pw, bottom - top, 18);
+    plate.lineStyle(3, 0x120a06, 1).strokeRoundedRect(360 - pw / 2, top, pw, bottom - top, 18);
+    plate.lineStyle(2, o.nameColor, 0.85).strokeRoundedRect(360 - pw / 2 + 3, top + 3, pw - 6, bottom - top - 6, 15);
+  }
   // 머리: ◀ 뒤로 + 제목
   add(button(scene, 64, 64, 84, 64, '◀', o.onBack, { kind: 'secondary', size: TYPE.heading }).root, 8);
   add(text(scene, 360, 64, o.title, TYPE.heading, COLOR.text, true, true).setOrigin(0.5), 8);
