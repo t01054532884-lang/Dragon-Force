@@ -514,10 +514,10 @@ export class Defense implements DefenseMode, CardOwner {
     this.lineMax = (s.stats.maxHp + this.subs.reduce((t, b) => t + b.stats.maxHp, 0)) * DEF_TUNE.lineHpMult;
     this.lineHp = this.lineMax;
     this.lineBase = this.lineMax;
-    // 거인 사냥(디펜스 패시브): 엘리트·보스에게 주는 모든 피해 +10%/레벨
+    // 거인 사냥(디펜스 패시브): 엘리트·보스에게 주는 모든 피해 +10%/레벨. 메인 드래곤 신화 발톱(gear.giant +15%)과 더하기(기획팀 12/21 부록)
     const hitOrig = s.hitEnemy.bind(s);
     s.hitEnemy = (e: Enemy, spec: Any) => {
-      const k = e.rank === 'normal' || !this.defPassive.giant ? 1 : 1 + DEF_TUNE.giantPerLv * this.defPassive.giant;
+      const k = e.rank === 'normal' ? 1 : 1 + DEF_TUNE.giantPerLv * this.defPassive.giant + (s.gear?.giant ?? 0);
       if (k === 1) return hitOrig(e, spec);
       return hitOrig(e, spec.flat != null ? { ...spec, flat: spec.flat * k } : { ...spec, bonus: (spec.bonus ?? 1) * k });
     };
@@ -1561,11 +1561,14 @@ export class Defense implements DefenseMode, CardOwner {
       if (this.barrierLeft > 0) this.scaleFx?.block(x, this.lineY - 20, this.t);
       return;
     }
-    // 신화 갑주(12/21): 챕터 2는 드래곤이 맞지 않으므로 방어선이 받는 큰 공격(엘리트·보스 패턴) 한 번을 막음, 막은 뒤 guardSec초 다시 셈
+    // 신화 갑주 비늘막(관리자팀 12/21 확정): 방어선이 받는 엘리트·보스 패턴의 큰 공격 한 번을 막음(일반 몹 박치기는 안 막음), 막은 뒤 guardSec초 다시 셈.
+    // 비늘 장벽·최후의 비늘이 켜져 있으면 위에서 먼저 막아 소모하지 않음
     const gs = s.gear?.guardSec ?? 0;
     if (gs > 0 && (kind === 'elite' || kind === 'pattern') && s.elapsed >= (s.guardReadyAt ?? 0)) {
       s.guardReadyAt = s.elapsed + gs * 1000;
       this.scaleFx?.block(x, this.lineY - 20, this.t);
+      s.popText?.(x, this.lineY - 60, '막음!', '#9be7ff');
+      playSfx(s, 'sfx-shield');
       return;
     }
     // 비늘 방벽(디펜스 패시브): 방어선 피해 −4%/레벨

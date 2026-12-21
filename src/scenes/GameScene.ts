@@ -67,6 +67,7 @@ import { skinDef } from '../data/skins';
 import { setBattleActive } from '../systems/Cloud';
 import { shownCeil, shownPower } from '../data/shown';
 import { HIT_FEEL } from '../fx/hitFeel';
+import { cardEffectIcon, ch1LevelEffect } from '../ui/cardEffect';
 
 /** 적 투사체(직선탄·추적 구체) */
 interface EnemyShot {
@@ -2399,7 +2400,7 @@ export class GameScene extends Phaser.Scene {
       if (t.id === 'returnBonus' && spec.tag === 'basic-return') add += v; // 스틸: 되돌아오는 원반 +20%
       if (t.id === 'bounceBonus' && spec.tag === 'basic-bounce') add += v; // 미러: 튕긴 탄 +15%
       if (t.id === 'eliteHunter' && e.rank !== 'normal') add += v; // 크로노: 엘리트·보스 +15%
-      if (e.rank !== 'normal') add += this.gear.giant; // 신화 발톱(12/21): 엘리트·보스 피해 +15%, 다른 보너스와 더하기
+      if (e.rank !== 'normal' && !this.defense) add += this.gear.giant; // 신화 발톱(12/21): 엘리트·보스 피해 +15%, 다른 보너스와 더하기(챕터 2는 defense.ts에서 거인 사냥과 더함)
       if (t.id === 'fullHp' && e.hp >= e.maxHp * 0.7) add += v; // 보이드: HP 70% 이상 +20%
       if (t.id === 'allBonus') add += v; // 오로라: 모든 피해 +10%
       if (spec.source === 'basic' && e.hp <= e.maxHp * 0.3) add += this.basicTraits.executeBonus; // 블랙: HP 30% 이하(특성 + 영구 성장)
@@ -2790,7 +2791,12 @@ export class GameScene extends Phaser.Scene {
       side.fillStyle(kc, 0.35).fillRoundedRect(-315, -83, 150, 166, { tl: 20, bl: 20, tr: 0, br: 0 });
       card.add(side);
       const key = upgradeIcon(u, this.dragon.id);
-      if (key && this.textures.exists(key)) card.add(this.add.image(-240, 0, key).setDisplaySize(124, 124));
+      // 기본 공격 카드: 같은 드래곤 그림 반복 대신 이번 레벨 효과(발사 +1·주기 −%·피해 +%·진화) + 왼쪽 위 작은 드래곤(2팀 cardEffect, 기획팀 12/21)
+      const lv = this.dragon.basic.levels;
+      const fx = u.kind === 'basic' && lv[next - 1] ? ch1LevelEffect(lv[next - 2], lv[next - 1], next === u.maxLevel) : null;
+      const drew = !!fx && cardEffectIcon(this, card, -240, 0, 124, { effect: fx.effect, dragonId: this.dragon.id, label: fx.label, dragonKey: key ?? undefined });
+      if (drew) void 0; // 효과 그림을 그렸음
+      else if (key && this.textures.exists(key)) card.add(this.add.image(-240, 0, key).setDisplaySize(124, 124));
       else card.add(this.add.text(-240, 0, u.icon, { fontFamily: 'sans-serif', fontSize: '64px' }).setOrigin(0.5));
       card.add(badge(this, -100, -52, KIND_LABEL[u.kind], kc));
       if (tag) card.add(ktext(this, -20, -52, tag, TYPE.tiny, next === 1 || tag.includes('진화') ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0, 0.5));
@@ -3021,6 +3027,8 @@ export class GameScene extends Phaser.Scene {
       this.guardReadyAt = this.elapsed + this.gear.guardSec * 1000;
       this.invincibleUntil = this.time.now + 500;
       this.stageLog.push({ name: 'guard:block', at: Math.round(this.elapsed), data: { amount } });
+      const burst = this.add.circle(this.player.x, this.player.y, 44).setStrokeStyle(6, 0x9be7ff).setDepth(12); // 수호막 연출 재사용(기획팀)
+      this.tweens.add({ targets: burst, scale: 2, alpha: 0, duration: 350, onComplete: () => burst.destroy() });
       this.popText(this.player.x, this.player.y - 60, '방어!', '#9be7ff');
       playSfx(this, 'sfx-shield');
       return;

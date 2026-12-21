@@ -3059,6 +3059,7 @@ export const EN: Record<string, string> = {
   "강타 주의!": "Slam incoming!",
   "짝 패시브 {0}/{1}": "Pair passive {0}/{1}",
   "영웅 드래곤 정수 {0}개": "{0} Epic Dragon Essence",
+  "막음!": "Blocked!",
   "부하 소환!": "Minions summoned!",
   "챕터 1": "Chapter 1",
   "챕터 2": "Chapter 2",
