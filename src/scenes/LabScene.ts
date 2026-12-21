@@ -33,6 +33,8 @@ export class LabScene extends Phaser.Scene {
   private stageOpen = false;
   /** 무대 아래 룬 줄의 가로 위치(새로 그려도 그대로) */
   private stripX: number | null = null;
+  /** 룬 줄을 고른 룬 쪽으로 밀어 줄 때 출발 위치(다시 그린 뒤 여기서 가운데까지 움직임) */
+  private stripFrom: number | null = null;
   private stageHero: Phaser.GameObjects.GameObject | null = null;
 
   constructor() {
@@ -258,9 +260,14 @@ export class LabScene extends Phaser.Scene {
     const STEP = 124;
     const y = stage.stripY - 6;
     const at = RUNES.findIndex((x) => x.id === r.id);
-    const minX = 720 - 64 - (RUNES.length - 1) * STEP - 0;
-    const clamp = (v: number) => Phaser.Math.Clamp(v, Math.min(64, minX), 64);
-    const row = stage.add(this.add.container(this.stripX ?? clamp(360 - at * STEP), y), 8);
+    // 고른 룬이 항상 가운데에 올 수 있게 양 끝도 가운데까지 밀 수 있음(관리자팀 12/21)
+    const clamp = (v: number) => Phaser.Math.Clamp(v, 360 - (RUNES.length - 1) * STEP, 360);
+    const center = clamp(360 - at * STEP);
+    const row = stage.add(this.add.container(this.stripX ?? this.stripFrom ?? center, y), 8);
+    if (this.stripX === null && this.stripFrom !== null && this.stripFrom !== center) {
+      this.tweens.add({ targets: row, x: center, duration: 220, ease: 'Cubic.easeOut' });
+    }
+    this.stripFrom = null;
     RUNES.forEach((q, i) => {
       const s2 = p.specials[q.id];
       const on2 = s2.level > 0;
@@ -295,7 +302,8 @@ export class LabScene extends Phaser.Scene {
       const q = RUNES[i];
       if (!q || q.id === this.selected) return;
       this.selected = q.id;
-      this.stripX = row.x;
+      this.stripFrom = row.x; // 지금 자리에서 고른 룬이 가운데 오도록 밀어 줌
+      this.stripX = null;
       this.refresh();
     });
     zone.on('pointerout', () => (dragging = false));
