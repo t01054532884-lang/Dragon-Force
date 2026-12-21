@@ -804,7 +804,8 @@ export class ShopScene extends Phaser.Scene {
       lines.push('');
       lines.push(!CASH_SHOP ? '루비는 게임 보상으로 얻을 수 있어요.' : PLATFORM === 'toss' ? '루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요.' : '루비는 게임 보상과 App Store 구매로 얻을 수 있어요.');
     }
-    add(this.add.text(48, 230, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: '18px', color: css(0xe1d5f5), lineSpacing: 9, wordWrap: { width: 624 } }));
+    const cjk = lang === 'ja' || lang === 'zh-TW'; // 한자·가나는 줄이 더 많이 꺾여 닫기 버튼에 닿음 → 조금 작게
+    add(this.add.text(48, 230, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: cjk ? '16px' : '18px', color: css(0xe1d5f5), lineSpacing: cjk ? 6 : 9, wordWrap: { width: 624 } }));
   }
 
   /** 구매 내역(앱인토스, 서버 장부 최근 100건): 날짜 · 상품 · 환불 여부 */
