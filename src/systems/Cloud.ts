@@ -1,6 +1,7 @@
 import { DEMO, PLATFORM, onStoreWrite, platform, store } from '../platform';
 import { ACCOUNT_KEY, setAccountProvider, wipeLocalData, type AccountProvider, type AccountResult, type AccountState } from './Account';
 import { AppleCancelled, appleCredential } from './appleAuth';
+import { GoogleCancelled, googleClientId, googleCredential, googleSignOut } from './googleAuth';
 import { CLOUD_KEY, decideSync, ownUploadLanded, paidTxMissing, pickSide, readMeta, saveHash, summarize, type CloudMeta, type SaveSummary } from './cloudSync';
 import { loadProgress, mergeSides, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
 import { retryPay, setPayRetry, setPayState } from './Purchases';
@@ -46,6 +47,8 @@ let applying = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 /** Apple ID가 이미 다른 계정에 연결돼 있을 때 받은 자격 증명(그 계정으로 바꿀 때 씀) */
 let pendingApple: import('firebase/auth').AuthCredential | null = null;
+/** linkGoogle이 'in-use'일 때 받아 둔 구글 자격 증명(ID 토큰은 1시간 유효) → switchToGoogle */
+let pendingGoogle: import('firebase/auth').AuthCredential | null = null;
 const userListeners: ((uid: string) => void)[] = [];
 export const FUNCTIONS_REGION = 'asia-northeast3';
 
@@ -225,6 +228,9 @@ async function connectToss(): Promise<void> {
     current: () => ({ uid, provider: 'guest', createdAt: Date.now() }),
     linkApple: async () => ({ ok: false, reason: 'unavailable' }),
     switchToApple: async () => ({ ok: false, reason: 'unavailable' }),
+    canLinkGoogle: false,
+    linkGoogle: async () => ({ ok: false, reason: 'unavailable' }),
+    switchToGoogle: async () => ({ ok: false, reason: 'unavailable' }),
     /** 서버 기록 → 이 기기 저장 순서로 지우고 처음부터(토스 사용자 UID는 그대로 — 결제 장부는 법정 보관 기간 동안 남음) */
     deleteAccount: async () => {
       try {
@@ -297,7 +303,11 @@ async function startSyncLoop(): Promise<void> {
 }
 
 const providerOf = (user: import('firebase/auth').User): AccountState['provider'] =>
-  user.providerData.some((d) => d.providerId === 'apple.com') ? 'apple' : 'guest';
+  user.providerData.some((d) => d.providerId === 'apple.com')
+    ? 'apple'
+    : user.providerData.some((d) => d.providerId === 'google.com')
+      ? 'google'
+      : 'guest';
 
 /** 다른 계정으로 바뀜(Apple 계정 전환·삭제 후 새 게스트): 저장 타이머 정리 → 새 UID → 결제 사용자 맞춤 → 서버 기록 확인 */
 async function switchUser(user: import('firebase/auth').User): Promise<void> {
@@ -322,7 +332,7 @@ function adoptUid(id: string, provider: AccountState['provider']): void {
   if (cur?.uid === id && cur.provider === provider) return;
   const same = cur?.uid === id;
   const next: AccountState = { uid: id, provider, createdAt: same && cur ? cur.createdAt : Date.now() };
-  if (provider === 'apple') next.linkedAt = same && cur?.linkedAt ? cur.linkedAt : Date.now();
+  if (provider !== 'guest') next.linkedAt = same && cur?.linkedAt ? cur.linkedAt : Date.now();
   store.setItem(ACCOUNT_KEY, JSON.stringify(next));
 }
 
@@ -518,7 +528,7 @@ const offline = () => typeof navigator !== 'undefined' && navigator.onLine === f
 
 /** Apple 오류 → 화면 결과 */
 function appleFail(e: unknown, where: string): AccountResult {
-  if (e instanceof AppleCancelled) return { ok: false, reason: 'cancelled' };
+  if (e instanceof AppleCancelled || e instanceof GoogleCancelled) return { ok: false, reason: 'cancelled' };
   console.warn(where, e);
   return { ok: false, reason: offline() ? 'offline' : 'failed' };
 }
@@ -526,7 +536,8 @@ function appleFail(e: unknown, where: string): AccountResult {
 /** Firebase 계정: 게스트(익명) UID → iOS에서 Apple 연결(같은 UID 유지) */
 const FirebaseAccount: AccountProvider = {
   get label() {
-    return FirebaseAccount.current().provider === 'apple' ? 'Apple' : '게스트';
+    const p = FirebaseAccount.current().provider;
+    return p === 'apple' ? 'Apple' : p === 'google' ? 'Google' : '게스트';
   },
   canLinkApple: PLATFORM === 'ios',
   current: () => {
@@ -575,6 +586,54 @@ const FirebaseAccount: AccountProvider = {
     }
   },
 
+  /** 안드로이드 앱 + 웹 클라이언트 ID(VITE_GOOGLE_WEB_CLIENT_ID)가 있을 때만 */
+  get canLinkGoogle() {
+    return PLATFORM === 'android' && !!googleClientId();
+  },
+
+  /**
+   * 지금 게스트 계정에 구글 계정을 붙인다(Apple과 같은 방식) → UID·서버 기록·결제 기록이 그대로 이어진다.
+   * 이 구글 계정이 이미 다른 계정(예전 폰·재설치 전)에 붙어 있으면 'in-use' → 화면이 묻고 switchToGoogle.
+   */
+  linkGoogle: async () => {
+    if (!fb || !FirebaseAccount.canLinkGoogle) return { ok: false, reason: 'unavailable' };
+    const user = fb.auth.currentUser;
+    if (!user) return { ok: false, reason: 'failed' };
+    let credential: import('firebase/auth').OAuthCredential | null = null;
+    try {
+      credential = await googleCredential(fb.A);
+      const r = await fb.A.linkWithCredential(user, credential);
+      adoptUid(r.user.uid, 'google');
+      return { ok: true };
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      if (credential && (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use')) {
+        pendingGoogle = credential;
+        return { ok: false, reason: 'in-use' };
+      }
+      if (code === 'auth/provider-already-linked') {
+        adoptUid(uid, 'google');
+        return { ok: true };
+      }
+      return appleFail(e, 'Google link failed');
+    }
+  },
+
+  /** 구글 계정에 연결된 예전 계정으로 바꿔 로그인. 이 기기 진행과 서버 기록이 다르면 로비가 고르기 창을 띄운다 */
+  switchToGoogle: async () => {
+    if (!fb || !pendingGoogle) return { ok: false, reason: 'failed' };
+    try {
+      await cloud.flush();
+      const r = await fb.A.signInWithCredential(fb.auth, pendingGoogle);
+      pendingGoogle = null;
+      await switchUser(r.user);
+      return { ok: true };
+    } catch (e) {
+      pendingGoogle = null; // 토큰이 오래됐을 수 있음 → 다시 [Google로 연결]부터
+      return appleFail(e, 'Google switch failed');
+    }
+  },
+
   /**
    * 서버 기록 → (Apple이면 토큰 해지) → 로그인 계정 → 이 기기 저장 순서로 지우고, 새 게스트로 다시 시작.
    * 결제 장부(purchases)는 법정 보관 기간 동안 서버에 남는다(개인정보처리방침 4절).
@@ -590,8 +649,12 @@ const FirebaseAccount: AccountProvider = {
         await fb.A.reauthenticateWithCredential(user, credential);
         await fb.A.revokeAccessToken(fb.auth, authorizationCode);
       }
+      const google = !!user && PLATFORM === 'android' && providerOf(user) === 'google';
+      // 구글 연결 계정: 최근 로그인 확인(Firebase 계정 삭제 조건)을 겸해 구글 창을 한 번 더 띄운다 — Apple과 같은 순서
+      if (user && google) await fb.A.reauthenticateWithCredential(user, await googleCredential(fb.A));
       await fb.F.deleteDoc(fb.F.doc(fb.db, 'users', uid));
       if (user) await fb.A.deleteUser(user);
+      if (google) await googleSignOut(); // 기기에 남은 구글 로그인 상태도 지움(구글 계정 연결 해제)
       applying = true;
       wipeLocalData();
       applying = false;

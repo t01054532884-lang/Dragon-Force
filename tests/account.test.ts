@@ -40,6 +40,14 @@ describe('게스트 계정(기기 안)', () => {
   it('Apple 연결은 서버 연결 전에는 불가로 응답', async () => {
     expect(await LocalGuest.linkApple()).toEqual({ ok: false, reason: 'unavailable' });
   });
+  it('Google 연결도 서버 연결 전에는 불가, 저장된 Google 연결 상태는 그대로 읽힌다', async () => {
+    expect(LocalGuest.canLinkGoogle).toBe(false);
+    expect(await LocalGuest.linkGoogle()).toEqual({ ok: false, reason: 'unavailable' });
+    expect(await LocalGuest.switchToGoogle()).toEqual({ ok: false, reason: 'unavailable' });
+    store.setItem(ACCOUNT_KEY, JSON.stringify({ uid: 'fb-uid-1', provider: 'google', createdAt: 1, linkedAt: 2 }));
+    expect(LocalGuest.current()).toMatchObject({ uid: 'fb-uid-1', provider: 'google' });
+    store.setItem(ACCOUNT_KEY, '');
+  });
   it('계정 삭제: 진행을 처음으로 되돌리고 새 게스트 ID', async () => {
     const before = LocalGuest.current().uid;
     Progress.save({ ...Progress.load(), gold: 12345, rubies: 999 });

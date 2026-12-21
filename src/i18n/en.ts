@@ -3248,4 +3248,13 @@ export const EN: Record<string, string> = {
   "요새 단계 {0}/{1}": "Fortress level {0}/{1}",
   "요새 단계 {0}/{1}  2-{2} 권장 {3}": "Fortress level {0}/{1}  2-{2} recommended {3}",
   "아직 열리지 않았어요": "Not unlocked yet",
+ "Google 연결됨": "Google Linked",
+ "Google로 연결": "Link with Google",
+ "Google 계정": "Google Account",
+ "Google 계정에 연결했어요": "Linked to your Google Account",
+ "Google 연결은 Google Play 앱에서 할 수 있어요": "Google linking is available in the Google Play app",
+ "이 Google 계정에는 이미 저장된 기록이 있어요.\n그 계정으로 바꿔 이어서 할까요?": "This Google Account already has saved progress.\nSwitch to that account and continue?",
+ "Google로 계속하기": "Continue with Google",
+ "게스트는 이 기기에만 저장돼요\n나중에 설정에서 Google 계정을 연결할 수 있어요": "Guest progress is saved only on this device\nYou can link a Google Account later in Settings",
+ "Google 로그인을 하지 못했어요. 게스트로 시작할 수 있어요": "Couldn't sign in with Google. You can start as a guest",
 };

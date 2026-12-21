@@ -10,12 +10,12 @@ export const ACCOUNT_KEY = 'dragon-force:account';
 
 export interface AccountState {
   uid: string; // 게스트: 'guest-<무작위>' · Firebase가 붙으면 Firebase UID
-  provider: 'guest' | 'apple';
+  provider: 'guest' | 'apple' | 'google';
   createdAt: number;
-  linkedAt?: number; // Apple 연결 시각
+  linkedAt?: number; // Apple·Google 연결 시각
 }
 
-/** in-use: 이 Apple ID가 이미 다른 기록(다른 기기에서 연결한 계정)에 연결됨 → switchToApple로 그 계정으로 바꿀 수 있음 */
+/** in-use: 이 Apple ID(안드로이드는 구글 계정)가 이미 다른 기록(다른 기기에서 연결한 계정)에 연결됨 → switchToApple로 그 계정으로 바꿀 수 있음 */
 export type AccountResult = { ok: true } | { ok: false; reason: 'unavailable' | 'cancelled' | 'failed' | 'in-use' | 'offline' };
 
 export interface AccountProvider {
@@ -27,6 +27,12 @@ export interface AccountProvider {
   linkApple(): Promise<AccountResult>;
   /** linkApple이 'in-use'를 돌려준 뒤: 그 Apple 계정으로 바꿔 로그인(이 기기 기록과 서버 기록 중 고르기 창이 뜰 수 있음) */
   switchToApple(): Promise<AccountResult>;
+  /** 구글 연결을 지금 쓸 수 있나(안드로이드 앱 + 서버 연결 + 클라이언트 ID가 있을 때만) */
+  readonly canLinkGoogle: boolean;
+  /** 지금 게스트 계정에 구글 계정을 붙인다(같은 UID). 이미 다른 기록에 붙은 계정이면 'in-use' */
+  linkGoogle(): Promise<AccountResult>;
+  /** linkGoogle이 'in-use'를 돌려준 뒤: 그 구글 계정으로 바꿔 로그인 */
+  switchToGoogle(): Promise<AccountResult>;
   /** 계정 삭제: 서버 기록(있으면)과 이 기기의 진행 저장을 모두 지운다. 되돌릴 수 없음 */
   deleteAccount(): Promise<AccountResult>;
 }
@@ -41,7 +47,7 @@ function randomId(): string {
 function readState(): AccountState | null {
   try {
     const j = JSON.parse(store.getItem(ACCOUNT_KEY) ?? 'null');
-    if (j && typeof j.uid === 'string' && (j.provider === 'guest' || j.provider === 'apple')) return j as AccountState;
+    if (j && typeof j.uid === 'string' && (j.provider === 'guest' || j.provider === 'apple' || j.provider === 'google')) return j as AccountState;
   } catch {
     /* 손상 → 새 게스트 */
   }
@@ -68,6 +74,9 @@ export const LocalGuest: AccountProvider = {
   current: () => readState() ?? newGuest(),
   linkApple: async () => ({ ok: false, reason: 'unavailable' }),
   switchToApple: async () => ({ ok: false, reason: 'unavailable' }),
+  canLinkGoogle: false,
+  linkGoogle: async () => ({ ok: false, reason: 'unavailable' }),
+  switchToGoogle: async () => ({ ok: false, reason: 'unavailable' }),
   deleteAccount: async () => {
     wipeLocalData();
     newGuest();

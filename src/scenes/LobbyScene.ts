@@ -843,22 +843,25 @@ export class LobbyScene extends Phaser.Scene {
     const acc = account.current();
     m.body(this.add.rectangle(0, -110 + dy, 520, 2, COLOR.line));
     m.body(text(this, -240, -70 + dy, '계정', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-    m.body(text(this, -240, -26 + dy, `${acc.provider === 'apple' ? 'Apple 연결됨' : '게스트'}  ${shortId(acc.uid)}`, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
-    // 앱인토스: Apple 연결 없음(토스 안에서 다른 로그인 안내 금지) — 기기 저장 + 게스트 클라우드만
-    const link = button(this, 170, -50 + dy, 220, 76, acc.provider === 'apple' ? '연결됨' : 'Apple로 연결', () => {
-      account.linkApple().then((r) => {
+    m.body(text(this, -240, -26 + dy, `${acc.provider === 'apple' ? 'Apple 연결됨' : acc.provider === 'google' ? 'Google 연결됨' : '게스트'}  ${shortId(acc.uid)}`, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+    // 앱인토스: 계정 연결 없음(토스 안에서 다른 로그인 안내 금지) — 기기 저장 + 게스트 클라우드만
+    // 안드로이드는 구글 연결(2026-12-22 제작자 결정), iOS는 Apple 연결. 한 기기에는 하나만 보인다
+    const kind: 'apple' | 'google' = PLATFORM === 'android' ? 'google' : 'apple';
+    const linked = acc.provider !== 'guest';
+    const link = button(this, 170, -50 + dy, 220, 76, linked ? '연결됨' : kind === 'google' ? 'Google로 연결' : 'Apple로 연결', () => {
+      (kind === 'google' ? account.linkGoogle() : account.linkApple()).then((r) => {
         if (r.ok) {
           this.openSettings();
-          this.toast('Apple 계정에 연결했어요');
-        } else if (r.reason === 'in-use') this.confirmSwitchApple();
-        else if (r.reason === 'unavailable') this.toast('Apple 연결은 App Store 앱에서 할 수 있어요');
+          this.toast(kind === 'google' ? 'Google 계정에 연결했어요' : 'Apple 계정에 연결했어요');
+        } else if (r.reason === 'in-use') this.confirmSwitchAccount(kind);
+        else if (r.reason === 'unavailable') this.toast(kind === 'google' ? 'Google 연결은 Google Play 앱에서 할 수 있어요' : 'Apple 연결은 App Store 앱에서 할 수 있어요');
         else if (r.reason === 'offline') this.toast('인터넷 연결을 확인해 주세요');
         else if (r.reason === 'failed') this.toast('연결하지 못했어요. 잠시 뒤 다시 시도해 주세요');
       });
     }, { kind: 'primary', size: TYPE.caption }); // 버튼은 "Apple로 연결"만(제작자 11/25: 아래 회색 안내 문구와 겹침)
-    link.setEnabled(acc.provider !== 'apple');
-    // Apple 연결은 iOS에서만(안드로이드·웹은 버튼 없음 — 안드로이드는 Google 로그인을 붙이기 전까지 기기 저장 + 게스트 클라우드)
-    if (PLATFORM !== 'toss' && (account.canLinkApple || devMode())) {
+    link.setEnabled(!linked);
+    const canLink = kind === 'google' ? account.canLinkGoogle : account.canLinkApple;
+    if (PLATFORM !== 'toss' && (canLink || linked || devMode())) {
       m.body(link.root);
       m.body(text(this, -240, 50 + dy, '연결하면 기기를 바꾸거나 앱을 다시 설치해도 이어서 할 수 있어요', TYPE.tiny, COLOR.textDim, true).setOrigin(0, 0.5));
     } else link.root.destroy();
@@ -884,14 +887,15 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   /**
-   * 이 Apple ID가 이미 다른 기록(예전 기기·재설치 전)에 연결돼 있을 때: 그 계정으로 바꿀지 묻는다.
+   * 이 Apple ID(안드로이드는 구글 계정)가 이미 다른 기록(예전 기기·재설치 전)에 연결돼 있을 때: 그 계정으로 바꿀지 묻는다.
    * 바꾸면 이 기기 진행과 그 계정 서버 기록 중 고르는 창이 뜬다(이 기기가 처음 상태면 바로 서버 기록).
+   * 취소하면 지금 게스트 그대로.
    */
-  private confirmSwitchApple(): void {
+  private confirmSwitchAccount(kind: 'apple' | 'google'): void {
     this.closeSettings();
-    const m = modal(this, 600, 560, 'Apple 계정', { closeOnBackdrop: true, ribbonColor: COLOR.violet });
+    const m = modal(this, 600, 560, kind === 'google' ? 'Google 계정' : 'Apple 계정', { closeOnBackdrop: true, ribbonColor: COLOR.violet });
     m.body(
-      text(this, 0, -120, '이 Apple ID에는 이미 저장된 기록이 있어요.\n그 계정으로 바꿔 이어서 할까요?', TYPE.caption, COLOR.text, true, true)
+      text(this, 0, -120, kind === 'google' ? '이 Google 계정에는 이미 저장된 기록이 있어요.\n그 계정으로 바꿔 이어서 할까요?' : '이 Apple ID에는 이미 저장된 기록이 있어요.\n그 계정으로 바꿔 이어서 할까요?', TYPE.caption, COLOR.text, true, true)
         .setOrigin(0.5).setAlign('center').setLineSpacing(8),
     );
     m.body(
@@ -900,7 +904,7 @@ export class LobbyScene extends Phaser.Scene {
     m.body(button(this, -130, 120, 220, 76, '취소', () => this.closeSettings(), { kind: 'secondary', size: TYPE.caption }).root);
     m.body(
       button(this, 130, 120, 220, 76, '바꾸기', () => {
-        account.switchToApple().then((r) => {
+        (kind === 'google' ? account.switchToGoogle() : account.switchToApple()).then((r) => {
           if (!r.ok) {
             if (r.reason !== 'cancelled') this.toast(r.reason === 'offline' ? '인터넷 연결을 확인해 주세요' : '바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요');
             return;
