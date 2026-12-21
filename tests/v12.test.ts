@@ -219,13 +219,13 @@ describe('6-5 루비 상자·천장', () => {
   it('가격: 드래곤 250/2,200(v1.1, 12% 할인) · 장비 100/900 · 룬 100/900(v1.2, 10% 할인)', () => {
     expect([BOXES.dragon.price1, BOXES.dragon.price10]).toEqual([250, 2200]);
     for (const b of [BOXES.equipment, BOXES.rune]) expect(b.price10).toBe(b.price1 * 9);
-    expect([BOXES.dragon.price1, BOXES.equipment.price1, BOXES.rune.price1]).toEqual([250, 100, 100]);
+    expect([BOXES.dragon.price1, BOXES.equipment.price1, BOXES.rune.price1]).toEqual([250, 200, 100]); // 장비 100 → 200(12/21 신화)
   });
   it('확률 합 100%: 1차 추첨·정수 희귀도·장비·룬', () => {
     const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
     expect(sum(DRAGON_BOX.kind)).toBe(100);
     expect(sum(DRAGON_BOX.essenceRarity)).toBe(100);
-    expect(sum(EQUIPMENT_BOX.rarity)).toBe(100);
+    expect(sum(EQUIPMENT_BOX.rarity) + EQUIPMENT_BOX.mythic).toBeCloseTo(100); // 신화 0.1%는 따로(12/21)
     expect(RUNE_BOX.bundles.reduce((a, [, w]) => a + w, 0)).toBe(100);
     expect(DRAGON_BOX.kind).toEqual({ card: 52, fragment: 37, essence: 11 }); // v1.2: 룬 조각 분리 · 11/25 정수 15 → 11%
   });
@@ -320,7 +320,9 @@ describe('6-6 장비', () => {
     expect(other.ok && other.progress.equipment.items.map((i) => i.uid).sort()).toEqual(['e100', 'q']); // 목걸이는 다른 부위라 안 씀
     const eq = equipItem(locked.ok ? locked.progress : p, 'c'); // d 잠금 + c 장착 → 재료 b 하나뿐
     if (eq.ok) expect(fuseItem(eq.progress, 'a')).toMatchObject({ ok: false, reason: 'count' });
-    expect(fuseItem(withItems([item('x', 'sword', 'legendary'), item('y', 'sword', 'legendary'), item('z', 'sword', 'legendary')]), 'x')).toMatchObject({ ok: false, reason: 'max' });
+    // 12/21: 전설 3 → 신화(uid 'm', tests/mythicEquip.test.ts), 신화는 합성 불가
+    expect(fuseItem(withItems([item('x', 'sword', 'legendary'), item('y', 'sword', 'legendary'), item('z', 'sword', 'legendary')]), 'x')).toMatchObject({ ok: true, item: { rarity: 'legendary' } });
+    expect(fuseItem(withItems([item('mx', 'sword', 'legendary'), item('my', 'sword', 'legendary'), item('mz', 'sword', 'legendary')]), 'mx')).toMatchObject({ ok: false, reason: 'max' });
   });
   it('장비가 전투 능력치·전투력에 반영: 기본값 × (1 + 연구소 + 레벨 + 승급 + 장비%)', () => {
     let p = withItems([item('a', 'sword', 'rare', 1), item('b', 'plate', 'legendary', 10)]);
@@ -355,7 +357,7 @@ describe('6-6 장비', () => {
       }
       return loadout(p, 'red');
     };
-    expect(gear('rare').gear).toEqual({ lifesteal: 0, thorns: 0 });
+    expect(gear('rare').gear).toEqual({ lifesteal: 0, thorns: 0, giant: 0, guardSec: 0, extraCards: 0 });
     expect(gear('rare').stats.critMult).toBeCloseTo(1.5);
     const ep = gear('epic');
     expect(ep.gear.lifesteal).toBeCloseTo(0.01);
@@ -363,7 +365,7 @@ describe('6-6 장비', () => {
     expect(ep.stats.critMult).toBeCloseTo(1.7);
     expect(ep.stats.xpMult).toBeCloseTo(1.1);
     const lg = gear('legendary');
-    expect(lg.gear).toEqual({ lifesteal: 0.02, thorns: 0.4 });
+    expect(lg.gear).toEqual({ lifesteal: 0.02, thorns: 0.4, giant: 0, guardSec: 0, extraCards: 0 });
     expect(lg.stats.critMult).toBeCloseTo(1.9);
     expect(lg.stats.xpMult).toBeCloseTo(1.2);
   });

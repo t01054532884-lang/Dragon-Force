@@ -726,7 +726,8 @@ export class ShopScene extends Phaser.Scene {
       lines.push(`  Cards: Common ${B.cardCount.common} · Rare ${B.cardCount.rare} · Epic ${B.cardCount.epic} · Legendary ${B.cardCount.legendary} (incl. Red) · Shards (any rarity): ${B.fragmentBundles.map(([n, w]) => `x${n} ${w}%`).join(' · ')}`);
       lines.push(`  Duplicate Essence → Shards ${ESSENCE.essenceToFragments.common}/${ESSENCE.essenceToFragments.rare}/${ESSENCE.essenceToFragments.epic}/${ESSENCE.essenceToFragments.legendary} · Red has no Essence or Shards`);
       lines.push('');
-      lines.push(`[Gear Chest] Common ${EQUIPMENT_BOX.rarity.common}% · Rare ${EQUIPMENT_BOX.rarity.rare}% · Epic ${EQUIPMENT_BOX.rarity.epic}% · Legendary ${EQUIPMENT_BOX.rarity.legendary}% · ${EQUIPS.length} gear types, equal chance`);
+      lines.push(`[Gear Chest] Common ${EQUIPMENT_BOX.rarity.common}% · Rare ${EQUIPMENT_BOX.rarity.rare}% · Epic ${EQUIPMENT_BOX.rarity.epic}% · Legendary ${EQUIPMENT_BOX.rarity.legendary}% · Mythic ${EQUIPMENT_BOX.mythic}% · ${EQUIPS.length} gear types, equal chance`);
+      lines.push(`  Mythic gear can also be made by fusing 3 Legendary gear of the same slot. Mythic gear cannot be fused.`);
       lines.push(`[Rune Chest] Rune Shards ${RUNE_BOX.bundles.map(([n, w]) => `x${n} ${w}%`).join(' · ')} (15 runes, equal chance) · Guarantee: every ${RUNE_BOX.guaranteeEvery}th pull gives x10 or more (${RUNE_BOX.guaranteeBundles.map(([n, w]) => `x${n} ${w}`).join(':')})`);
       lines.push(`[Buy Gold] ${GOLD_OFFERS.map((o) => `${o.rubies.toLocaleString()} Rubies → ${o.gold.toLocaleString()}G`).join(' · ')}`);
       lines.push('');
@@ -743,7 +744,8 @@ export class ShopScene extends Phaser.Scene {
       lines.push(`  카드: 일반 ${B.cardCount.common}·희귀 ${B.cardCount.rare}·영웅 ${B.cardCount.epic}·전설 ${B.cardCount.legendary}장(레드 포함) · 조각(등급 공통): ${B.fragmentBundles.map(([n, w]) => `${n}개 ${w}%`).join(' · ')}`);
       lines.push(`  중복 정수 → 조각 ${ESSENCE.essenceToFragments.common}/${ESSENCE.essenceToFragments.rare}/${ESSENCE.essenceToFragments.epic}/${ESSENCE.essenceToFragments.legendary} · 레드는 정수·조각 대상 아님`);
       lines.push('');
-      lines.push(`[장비 상자] 일반 ${EQUIPMENT_BOX.rarity.common}% · 희귀 ${EQUIPMENT_BOX.rarity.rare}% · 영웅 ${EQUIPMENT_BOX.rarity.epic}% · 전설 ${EQUIPMENT_BOX.rarity.legendary}% · 장비 ${EQUIPS.length}종 같은 확률`);
+      lines.push(`[장비 상자] 일반 ${EQUIPMENT_BOX.rarity.common}% · 희귀 ${EQUIPMENT_BOX.rarity.rare}% · 영웅 ${EQUIPMENT_BOX.rarity.epic}% · 전설 ${EQUIPMENT_BOX.rarity.legendary}% · 신화 ${EQUIPMENT_BOX.mythic}% · 장비 ${EQUIPS.length}종 같은 확률`);
+      lines.push(`  신화 장비는 같은 부위 전설 3개를 합성해도 얻을 수 있어요. 신화는 합성할 수 없어요.`);
       lines.push(`[룬 상자] 룬 조각 ${RUNE_BOX.bundles.map(([n, w]) => `${n}개 ${w}%`).join(' · ')} (15종 균등) · 보장: 매 ${RUNE_BOX.guaranteeEvery}회째 10개 이상(${RUNE_BOX.guaranteeBundles.map(([n, w]) => `${n}개 ${w}`).join(':')})`);
       lines.push(`[골드 구매] ${GOLD_OFFERS.map((o) => `루비 ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join(' · ')}`);
       lines.push('');

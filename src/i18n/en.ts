@@ -3175,4 +3175,13 @@ export const EN: Record<string, string> = {
   "매번": "Always",
   "끄기": "Off",
   "진화까지 {0}번": "{0} more to evolve",
+  "신화": "Mythic",
+  "엘리트·보스에게 주는 피해 +15%": "Damage to Elites & Bosses +15%",
+  "용의 비늘막": "Dragon Scale Ward",
+  "25초마다 한 번 받는 피해를 막아요": "Blocks one hit every 25s",
+  "행운의 선택": "Lucky Pick",
+  "레벨업 카드 선택지 +1장": "+1 level-up card choice",
+  "전투 경험치 +25%": "Battle EXP +25%",
+  "[장비 상자] 일반 {0}% · 희귀 {1}% · 영웅 {2}% · 전설 {3}% · 신화 {4}% · 장비 {5}종 같은 확률": "[Gear Chest] Common {0}% · Rare {1}% · Epic {2}% · Legendary {3}% · Mythic {4}% · {5} gear types, equal odds",
+  "  신화 장비는 같은 부위 전설 3개를 합성해도 얻을 수 있어요. 신화는 합성할 수 없어요.": "  Mythic gear can also be made by fusing 3 Legendary gear of the same slot. Mythic gear cannot be fused.",
 };

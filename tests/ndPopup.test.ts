@@ -32,16 +32,16 @@ describe('신규 드래곤 패스 로비 팝업', () => {
 });
 
 describe('신규 드래곤 패스 가치 %(루비 환산 × 루비 1개 원화 ÷ 가격, 10% 단위)', () => {
-  it('신규 패스 줄 = 5,700루비 → 420%', () => {
-    expect(ndTrackRubyValue('pass')).toBe(5700);
-    expect(Math.round((5700 * RUBY_KRW) / ND_PASS.price.pass * 100)).toBe(422);
-    expect(ndValuePct('pass')).toBe(420);
+  it('신규 패스 줄 = 6,100루비 → 450%(12/21 장비 개봉권 환산 100 → 200)', () => {
+    expect(ndTrackRubyValue('pass')).toBe(6100);
+    expect(Math.round((6100 * RUBY_KRW) / ND_PASS.price.pass * 100)).toBe(452);
+    expect(ndValuePct('pass')).toBe(450);
   });
-  it('바하무트 = 5,700 + 상자 전설 기대 비용(128.1회 × 220 = 28,187루비) → 840%, 로비 "최대"도 840%', () => {
+  it('바하무트 = 6,100 + 상자 전설 기대 비용(128.1회 × 220 = 28,187루비) → 850%, 로비 "최대"도 850%', () => {
     // 상자 확률·보장·가격이 바뀌면 여기서 실패 → 가치 %와 docs/PAYMENTS.md를 다시 계산할 것
     expect(+expectedPullsForLegendary().toFixed(1)).toBe(128.1);
     expect(legendaryUnlockRubies()).toBe(28187);
-    expect(ndValuePct('bahamut')).toBe(840);
-    expect(ndMaxValuePct()).toBe(840);
+    expect(ndValuePct('bahamut')).toBe(850);
+    expect(ndMaxValuePct()).toBe(850);
   });
 });

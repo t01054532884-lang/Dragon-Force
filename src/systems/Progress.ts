@@ -45,7 +45,7 @@ import {
   type Rarity,
   type RewardBundle,
 } from '../data/economy';
-import { EQUIP_RULES, EQUIPS, equipDef, NEXT_RARITY, sellPrice, SLOTS, type Slot } from '../data/equipment';
+import { EQUIP_RULES, EQUIPS, equipDef, equipRarity, equipUid, isMythic, nextEquipRarity, sellPrice, SLOTS, storedRarity, type EquipRarity, type Slot } from '../data/equipment';
 import { SPECIAL_IDS, SPECIAL_RULES, type SpecialId } from '../data/specials';
 import { RUNE_BOX, RUNE_RULES, runeUpgradeCost } from '../data/runes';
 import { WINTER_2026, WINTER_DRAGON, type RouletteReward } from '../data/events';
@@ -460,7 +460,8 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
       runeTickets: int(rs.runeTickets, 0, 99_999, 0),
     },
     difficulty,
-    equipment: { items, equipped, nextUid: Math.max(int(re.nextUid, 1, 1e12, 1), items.length + 1) },
+    // 다음 uid 번호는 가진 장비 번호(e·m 공통)보다 크게 — 옛 저장·옛 앱이 남긴 nextUid가 작아도 겹치지 않게(신화 12/21)
+    equipment: { items, equipped, nextUid: Math.max(int(re.nextUid, 1, 1e12, 1), items.length + 1, ...items.map((i) => (Number(i.uid.replace(/^\D+/, '')) || 0) + 1)) },
     specials,
     equippedSpecial: SPECIAL_IDS.includes(eqSp) && specials[eqSp].unlocked ? eqSp : null,
     missions: { progress, claimed: strs(rm.claimed, 400), dailyDone: strs(rm.dailyDone, 62) },
@@ -985,9 +986,10 @@ export function openDragonBoxOnce(p: PlayerProgress, rnd: () => number): { progr
 }
 
 function openEquipmentOnce(p: PlayerProgress, rnd: () => number): { progress: PlayerProgress; result: BoxResult } {
-  const rarity = rarityRoll(EQUIPMENT_BOX.rarity, rnd());
+  // 신화 0.1%(12/21): 신화는 rarity 'legendary' + uid 'm'으로 저장(옛 앱 호환, equipment.ts)
+  const er = pickWeighted<EquipRarity>([...RARITIES.map((k): [EquipRarity, number] => [k, EQUIPMENT_BOX.rarity[k]]), ['mythic', EQUIPMENT_BOX.mythic]], rnd());
   const def = pickIn(EQUIPS, rnd());
-  const item: EquipmentItem = { uid: `e${p.equipment.nextUid}`, itemId: def.id, rarity, level: 1, locked: false };
+  const item: EquipmentItem = { uid: equipUid(er, p.equipment.nextUid), itemId: def.id, rarity: storedRarity(er), level: 1, locked: false };
   return {
     result: { kind: 'equipment', item },
     progress: { ...p, equipment: { ...p.equipment, items: [...p.equipment.items, item], nextUid: p.equipment.nextUid + 1 } },
@@ -1114,7 +1116,7 @@ export function sellEquip(p: PlayerProgress, uid: string): Result<{ gold: number
 }
 
 /** 한꺼번에 팔 장비(고른 등급, 잠금·장착 제외) */
-export const bulkSellList = (p: PlayerProgress, rarities: readonly Rarity[]): EquipmentItem[] => p.equipment.items.filter((i) => rarities.includes(i.rarity) && canSell(p, i));
+export const bulkSellList = (p: PlayerProgress, rarities: readonly Rarity[]): EquipmentItem[] => p.equipment.items.filter((i) => rarities.includes(i.rarity) && !isMythic(i) && canSell(p, i)); // 신화는 한꺼번에 팔기에서 늘 뺌
 
 /** 한꺼번에 팔기: "일반·희귀 모두 팔기"(등급 고르기). 한 번의 상태 갱신 */
 export function sellEquipBulk(p: PlayerProgress, rarities: readonly Rarity[]): Result<{ gold: number; count: number }> {
@@ -1130,7 +1132,8 @@ export function fuseCandidates(p: PlayerProgress, uid: string): EquipmentItem[] 
   const it = findItem(p, uid);
   if (!it) return [];
   const slot = equipDef(it.itemId)!.slot;
-  return p.equipment.items.filter((i) => equipDef(i.itemId)!.slot === slot && i.rarity === it.rarity && !i.locked && !isEquipped(p, i.uid));
+  const r = equipRarity(it); // 전설과 신화(저장 값은 둘 다 legendary)를 섞지 않음
+  return p.equipment.items.filter((i) => equipDef(i.itemId)!.slot === slot && equipRarity(i) === r && !i.locked && !isEquipped(p, i.uid));
 }
 
 /**
@@ -1141,7 +1144,7 @@ export function fuseCandidates(p: PlayerProgress, uid: string): EquipmentItem[] 
 export function fuseItem(p: PlayerProgress, uid: string): Result<{ item: EquipmentItem; used: string[] }> {
   const it = findItem(p, uid);
   if (!it) return fail('missing');
-  const up = NEXT_RARITY[it.rarity];
+  const up = nextEquipRarity(it); // 전설 3 → 신화(12/21), 신화는 최고 등급
   if (!up) return fail('max');
   if (it.locked || isEquipped(p, uid)) return fail('locked');
   const others = fuseCandidates(p, uid)
@@ -1149,7 +1152,7 @@ export function fuseItem(p: PlayerProgress, uid: string): Result<{ item: Equipme
     .sort((a, b) => a.level - b.level || Number(b.itemId === it.itemId) - Number(a.itemId === it.itemId) || a.uid.localeCompare(b.uid));
   if (others.length < EQUIP_RULES.fuseCount - 1) return fail('count');
   const used = [uid, ...others.slice(0, EQUIP_RULES.fuseCount - 1).map((i) => i.uid)];
-  const item: EquipmentItem = { uid: `e${p.equipment.nextUid}`, itemId: it.itemId, rarity: up, level: 1, locked: false };
+  const item: EquipmentItem = { uid: equipUid(up, p.equipment.nextUid), itemId: it.itemId, rarity: storedRarity(up), level: 1, locked: false };
   return {
     ok: true,
     item,

@@ -1,6 +1,6 @@
 import { buildRunStats, type UpgradeType } from '../data/progression';
 import { DRAGONS, type DragonId } from '../data/dragons';
-import { equipBonus, equipDef, equipValue, itemValues, SLOTS, type Slot } from '../data/equipment';
+import { equipBonus, equipDef, equipRarity, equipValue, itemValues, MYTHIC_SPECIAL, SLOTS, type Slot } from '../data/equipment';
 import { shownValue } from '../data/shown';
 import { SPECIAL_IDS } from '../data/specials';
 import { RUNE_RULES, runeEffects } from '../data/runes';
@@ -25,15 +25,18 @@ export function loadout(p: PlayerProgress, dragonId: DragonId = p.selectedDragon
   // (= 기본값 × (1 + 연구소 + 레벨 + 승급 + 장비), 같은 능력치 보너스는 합산). 목걸이 스킬 피해 a%, 쿨타임 b% · 반지 치명타 a%, 이동속도 b%
   const equips = SLOTS.map((s) => p.equipment.items.find((i) => i.uid === p.equipment.equipped[s])).filter((i) => !!i);
   // 영웅·전설 장비 추가 능력(흡혈·가시는 전투 장면이 처리)
-  const gear = { lifesteal: 0, thorns: 0 };
+  // 신화 전용 특수능력(12/21 확정, 전투에서만 — 전투력에는 안 들어감): giant = 엘리트·보스 피해 배율 더하기, guardSec = 비늘막 주기(0 = 없음),
+  // extraCards = 레벨업 카드 추가 장 수. 목걸이 경험치 +25%는 아래에서 반지 경험치와 같은 xpMult에 더함
+  const gear = { lifesteal: 0, thorns: 0, giant: 0, guardSec: 0, extraCards: 0 };
   // 1.1.3 특화형: 전투력은 표준형 값으로 셈(기획서 Q4 "표준형과 같게") — 실제 능력치와 표준형의 공격력·HP·이동 차이를 모아 전투력에만 되돌림
   const cpAdj = { attack: 0, hp: 0, speed: 0 };
   for (const it of equips) {
     const slot = equipDef(it.itemId)!.slot;
-    const v = itemValues(it.itemId, it.rarity, it.level);
+    const er = equipRarity(it); // 신화 = 저장 rarity 'legendary' + uid 'm'
+    const v = itemValues(it.itemId, er, it.level);
     const [a, b] = [v.a, v.b];
     if (v.extra) {
-      const [sa, sb] = equipValue(slot, it.rarity, it.level);
+      const [sa, sb] = equipValue(slot, er, it.level);
       if (slot === 'weapon') cpAdj.attack += def.baseAttack * ((sa - a) / 100);
       if (slot === 'armor') cpAdj.hp += def.baseHp * ((sa - a) / 100);
       if (slot === 'ring') cpAdj.speed += def.baseMoveSpeed * ((sb - b) / 100);
@@ -48,7 +51,13 @@ export function loadout(p: PlayerProgress, dragonId: DragonId = p.selectedDragon
         case 'cooldown': stats.cooldownMult *= 1 - x; signatureCdMult *= 1 - x; break;
       }
     }
-    const bonus = equipBonus(slot, it.rarity);
+    const bonus = equipBonus(slot, er);
+    if (er === 'mythic') {
+      if (slot === 'weapon') gear.giant += MYTHIC_SPECIAL.weapon.value / 100;
+      if (slot === 'armor') gear.guardSec = MYTHIC_SPECIAL.armor.value;
+      if (slot === 'necklace') stats.xpMult += MYTHIC_SPECIAL.necklace.value / 100;
+      if (slot === 'ring') gear.extraCards += MYTHIC_SPECIAL.ring.value;
+    }
     if (slot === 'weapon') gear.lifesteal += bonus / 100;
     if (slot === 'armor') gear.thorns += bonus / 100;
     if (slot === 'necklace') stats.critMult += bonus / 100;

@@ -227,7 +227,7 @@ class GalleryScene extends Phaser.Scene {
 
     // 상자 2종
     const two = [
-      { key: 'chest-equipment', name: '장비 상자', price: '100', fill: 0x24406e },
+      { key: 'chest-equipment', name: '장비 상자', price: '200', fill: 0x24406e },
       { key: 'chest-gold', name: '골드 상자', price: '50', fill: 0x6b4a14 },
     ];
     two.forEach((c, i) => {

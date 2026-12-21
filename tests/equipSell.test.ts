@@ -12,7 +12,7 @@ const withItems = (items: EquipmentItem[], gold = 0): PlayerProgress => {
 
 describe('장비 판매가', () => {
   it('기본가 100·300·900·2,700(합성 ×3과 같음), 강화 환급 50% 내림(Lv.1·5·10 × 4등급 — Lv.5 +289 · Lv.10 +1,292, 문서 표는 반올림이라 1~4G 차이)', () => {
-    expect(EQUIP_SELL.base).toEqual({ common: 100, rare: 300, epic: 900, legendary: 2700 });
+    expect(EQUIP_SELL.base).toEqual({ common: 100, rare: 300, epic: 900, legendary: 2700, mythic: 8100 }); // 신화 = 전설 × 3(12/21)
     expect(upgradeSpent(1)).toBe(0);
     expect(upgradeSpent(10)).toBe(2585);
     const table = (['common', 'rare', 'epic', 'legendary'] as Rarity[]).map((r) => [1, 5, 10].map((lv) => sellPrice({ rarity: r, level: lv })));

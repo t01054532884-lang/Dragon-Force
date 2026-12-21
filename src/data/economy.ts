@@ -121,7 +121,7 @@ export interface BoxDef {
 export const BOXES: Record<BoxId, BoxDef> = {
   // 종합 개선 기획서 v1.1(2026-11-21): 150/1,350 → 250/2,200(10회 12% 할인). 제작자 확정 — 이벤트 루비가 많아 초반 영향은 괜찮음
   dragon: { name: '드래곤·스킬 상자', desc: '정수, 조각, 스킬 카드', price1: 250, price10: 2200, color: 0x6a3fb5 },
-  equipment: { name: '장비 상자', desc: '발톱 장식, 비늘 갑주, 목걸이, 반지', price1: 100, price10: 900, color: 0x2e7d6a },
+  equipment: { name: '장비 상자', desc: '발톱 장식, 비늘 갑주, 목걸이, 반지', price1: 200, price10: 1800, color: 0x2e7d6a }, // 12/21 확정: 100/900 → 200/1,800(룬 상자는 그대로)
   rune: { name: '룬 상자', desc: '룬 조각 15종', price1: 100, price10: 900, color: 0x3b5bd6 }, // v1.2 제안가
 };
 
@@ -142,7 +142,8 @@ export const DRAGON_BOX = {
   specialFragments: 5, // 특수 스킬 조각 5개(15종 균등) — AI 1차안
 };
 
-export const EQUIPMENT_BOX = { rarity: { common: 70, rare: 22, epic: 7, legendary: 1 } as Record<Rarity, number> }; // 제작자 임시
+// 신화 0.1% 추가(제작자 확정 2026-12-21): 전설 1%는 그대로, 일반 70 → 69.9. 신화는 저장 때 rarity 'legendary' + uid 'm'(equipment.ts)
+export const EQUIPMENT_BOX = { rarity: { common: 69.9, rare: 22, epic: 7, legendary: 1 } as Record<Rarity, number>, mythic: 0.1 };
 /**
  * 골드 직접 구매(v1.2: 골드 상자 대신). 예전 골드 상자 기대값(50루비 → 평균 830G, 1루비 ≈ 16.6G)에 맞춘 AI 1차안,
  * 큰 묶음일수록 조금 더(10%·20%).

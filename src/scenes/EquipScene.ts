@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { RARITIES } from '../data/economy';
-import { EQUIP_BASE, EQUIP_BONUS, EQUIP_RULES, equipAuraRarity, equipBonus, equipDef, EXTRA_STAT_LABEL, itemValues, NEXT_RARITY, sellNeedsConfirm, sellPrice, SLOT_LABEL, SLOTS, type Slot } from '../data/equipment';
+import { EQUIP_BASE, EQUIP_BONUS, EQUIP_RARITIES, EQUIP_RARITY_LABEL, EQUIP_RULES, equipAuraRarity, equipBonus, equipDef, equipRarity, EXTRA_STAT_LABEL, isMythic, itemValues, MYTHIC_COLOR, MYTHIC_SPECIAL, nextEquipRarity, sellNeedsConfirm, sellPrice, SLOT_LABEL, SLOTS, type EquipRarity, type Slot } from '../data/equipment';
+import { mythicFrame } from '../ui/mythicFrame';
 import { bulkSellList, canSell, fuseCandidates, isEquipped, Progress, type EquipmentItem, type PlayerProgress } from '../systems/Progress';
 import type { Rarity } from '../data/economy';
 import { loadout } from '../systems/Loadout';
@@ -23,6 +24,10 @@ import { preloadUi2, upgradeFx } from '../ui/upgradeFx';
 import { upgradeStage } from '../ui/upgradeStage';
 import { tr } from '../i18n';
 import { preloadDungeonArt } from '../ui/dungeonUi';
+
+/** 장비 등급 색·이름(신화 = 진홍, 저장 rarity는 legendary + uid 'm') */
+const RC = (r: EquipRarity): number => (r === 'mythic' ? MYTHIC_COLOR.from : RARITY_COLOR[r]);
+const RL = (r: EquipRarity): string => EQUIP_RARITY_LABEL[r];
 
 /** v2 P4: 부위별 첫 능력치 아이콘(드래곤 상세와 같은 그림) */
 const SLOT_STAT_ICON: Record<Slot, string> = { weapon: 'stat-attack', armor: 'stat-hp', necklace: 'stat-skill', ring: 'stat-crit' };
@@ -131,18 +136,19 @@ export class EquipScene extends Phaser.Scene {
   private statParts(it: EquipmentItem): [string, string] {
     const slot = equipDef(it.itemId)!.slot;
     const B = EQUIP_BASE[slot];
-    const v = itemValues(it.itemId, it.rarity, it.level);
-    const bonus = equipBonus(slot, it.rarity);
+    const v = itemValues(it.itemId, equipRarity(it), it.level);
+    const bonus = equipBonus(slot, equipRarity(it));
     // 능력치 사이 구분은 가운데 점 대신 띄어쓰기(기획팀 문구 규칙 2026-12-18)
     const extra = bonus > 0 ? `   ${EQUIP_BONUS[slot].name} ${bonus}${EQUIP_BONUS[slot].unit}` : '';
+    // (신화 전용 특수능력은 팝업에서 따로 한 줄 — mythicLine)
     // 1.1.3 특화형: 붙는 능력치 한 줄(장비 카드)
     const sp = v.extra ? `   ${EXTRA_STAT_LABEL[v.extra.stat]} +${v.extra.value}%` : '';
     return [`${B.a} +${v.a}${B.unitA}`, `${B.b ? `   ${B.b} ${v.b}${B.unitB}` : ''}${sp}${extra}`];
   }
 
   /** 등급 오라: 드래곤 뒤에서 천천히 돌며 숨 쉬는 빛 */
-  private drawAura(r: Exclude<EquipmentItem['rarity'], 'common'>): void {
-    const color = RARITY_COLOR[r];
+  private drawAura(r: Exclude<EquipRarity, 'common'>): void {
+    const color = RC(r);
     const art = `aura-equip-${r}`;
     if (this.textures.exists(art)) {
       const im = this.A(this.add.image(360, 420, art).setDisplaySize(360, 360).setDepth(1).setAlpha(0.95));
@@ -154,20 +160,20 @@ export class EquipScene extends Phaser.Scene {
     const glow = this.A(this.add.circle(360, 420, 150, color, 0.18).setDepth(1));
     this.tweens.add({ targets: glow, scale: 1.12, alpha: 0.08, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     if (this.textures.exists('fx-unlock-rays')) {
-      const rays = this.A(this.add.image(360, 420, 'fx-unlock-rays').setDisplaySize(r === 'legendary' ? 380 : 330, r === 'legendary' ? 380 : 330).setDepth(1).setTint(color).setAlpha(r === 'rare' ? 0.45 : 0.65).setBlendMode(Phaser.BlendModes.ADD));
+      const rays = this.A(this.add.image(360, 420, 'fx-unlock-rays').setDisplaySize(r === 'legendary' || r === 'mythic' ? 380 : 330, r === 'legendary' || r === 'mythic' ? 380 : 330).setDepth(1).setTint(color).setAlpha(r === 'rare' ? 0.45 : 0.65).setBlendMode(Phaser.BlendModes.ADD));
       this.tweens.add({ targets: rays, angle: 360, duration: 30000, repeat: -1 });
     }
   }
 
   /** 낀 장비 아이콘이 드래곤 둘레를 타원으로 돎(앞쪽일 때 드래곤 앞, 뒤쪽일 때 뒤) */
-  private drawOrbit(worn: { slot: Slot; rarity: EquipmentItem['rarity'] }[]): void {
+  private drawOrbit(worn: { slot: Slot; rarity: EquipRarity }[]): void {
     if (!worn.length) return;
     const items = worn.map(({ slot, rarity }) => {
       const orb = `equip-orb-${rarity}`;
       const back = this.textures.exists(orb)
         ? this.A(this.add.image(0, 0, orb).setDisplaySize(74, 74))
-        : this.A(this.add.circle(0, 0, 30, RARITY_COLOR[rarity], 0.35).setStrokeStyle(3, RARITY_COLOR[rarity], 0.95));
-      const icon = this.A(this.add.image(0, 0, equipIcon(slot, rarity)).setDisplaySize(52, 52));
+        : this.A(this.add.circle(0, 0, 30, RC(rarity), 0.35).setStrokeStyle(3, RC(rarity), 0.95));
+      const icon = this.A(this.add.image(0, 0, equipIcon(slot, rarity === 'mythic' ? 'legendary' : rarity)).setDisplaySize(52, 52));
       return { back, icon };
     });
     let t = 0;
@@ -202,11 +208,11 @@ export class EquipScene extends Phaser.Scene {
     // 장비 보이기(제작자 결정 2026-11-24): 몸에 그리지 않고 ① 4부위 모두 낀 등급 오라(드래곤 뒤) ② 낀 장비 아이콘이 둘레를 돎.
     // 그림 aura-equip-<등급>·equip-orb-<등급>이 있으면 그것을, 없으면 빛줄기 그림을 등급 색으로 물들인 임시 연출(요청서 docs/ART_REQUEST_8.md)
     const wornItems = SLOTS.map((s) => p.equipment.items.find((x) => x.uid === p.equipment.equipped[s]) ?? null);
-    const aura = equipAuraRarity(wornItems.map((it) => it?.rarity));
+    const aura = equipAuraRarity(wornItems.map((it) => (it ? equipRarity(it) : null)));
     if (aura) this.drawAura(aura);
     const hero = A(this.add.image(360, 418, `portrait-${d.id}`).setDisplaySize(230, 230).setDepth(2));
     this.tweens.add({ targets: hero, y: 410, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    this.drawOrbit(SLOTS.flatMap((s, i) => (wornItems[i] ? [{ slot: s, rarity: wornItems[i]!.rarity }] : [])));
+    this.drawOrbit(SLOTS.flatMap((s, i) => (wornItems[i] ? [{ slot: s, rarity: equipRarity(wornItems[i]!) }] : [])));
     SLOTS.forEach((s, i) => {
       const x = i < 2 ? 98 : 622;
       const y = 382 + (i % 2) * 150;
@@ -214,7 +220,8 @@ export class EquipScene extends Phaser.Scene {
       const it = p.equipment.items.find((x2) => x2.uid === uid);
       const on = this.slot === s;
       if (on) A(this.add.rectangle(x, y, 132, 132, COLOR.cta, 0.9).setStrokeStyle(4, COLOR.outline));
-      const box = A(slotBox(this, x, y, 116, { icon: it ? itemIcon(it.itemId, s, it.rarity) : undefined, rarity: it ? RARITY_COLOR[it.rarity] : undefined }));
+      const box = A(slotBox(this, x, y, 116, { icon: it ? itemIcon(it.itemId, s, it.rarity) : undefined, rarity: it ? RC(equipRarity(it)) : undefined }));
+      if (it && isMythic(it)) mythicFrame(this, x, y, 116).forEach((o) => A(o as Phaser.GameObjects.Image));
       A(text(this, x, y - 76, SLOT_LABEL[s], TYPE.tiny, on ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5));
       if (it) box.add(text(this, 0, 44, `Lv.${it.level}`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
       if (it && it.level < EQUIP_RULES.maxLevel && p.gold >= EQUIP_RULES.upgradeCost(it.level)) box.add(text(this, 44, -42, '▲', 24, COLOR.ok, true, true).setOrigin(0.5));
@@ -242,7 +249,7 @@ export class EquipScene extends Phaser.Scene {
 
     // 보유 목록(고른 슬롯). 정렬: 등급순 · 레벨순 · 획득순(최근 먼저) — 2026-11-21 기획서 6장
     const order = (u: string) => Number(u.replace(/\D/g, '')) || 0;
-    const byRarity = (a: EquipmentItem, b: EquipmentItem) => RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity);
+    const byRarity = (a: EquipmentItem, b: EquipmentItem) => EQUIP_RARITIES.indexOf(equipRarity(b)) - EQUIP_RARITIES.indexOf(equipRarity(a));
     const list = p.equipment.items
       .filter((it) => equipDef(it.itemId)!.slot === this.slot)
       .sort((a, b) =>
@@ -272,7 +279,8 @@ export class EquipScene extends Phaser.Scene {
       const y = 762 + Math.floor(i / 5) * 124;
       const sel = this.selected === it.uid;
       if (sel) A(this.add.rectangle(x, y, 122, 122, COLOR.cta, 0.95).setStrokeStyle(4, COLOR.outline));
-      const box = A(slotBox(this, x, y, 106, { icon: itemIcon(it.itemId, this.slot, it.rarity), rarity: RARITY_COLOR[it.rarity] }));
+      const box = A(slotBox(this, x, y, 106, { icon: itemIcon(it.itemId, this.slot, it.rarity), rarity: RC(equipRarity(it)) }));
+      if (isMythic(it)) mythicFrame(this, x, y, 106).forEach((o) => A(o as Phaser.GameObjects.Image));
       box.add(text(this, 0, 40, `Lv.${it.level}`, 15, COLOR.text, true, true).setOrigin(0.5));
       if (isEquipped(p, it.uid)) box.add(badge(this, -30, -40, '장착', COLOR.teal));
       if (it.locked) box.add(glyph(this, 38, -38, 'ic-lock', 24));
@@ -327,20 +335,21 @@ export class EquipScene extends Phaser.Scene {
       pl.add(g);
     };
     const eq = isEquipped(p, it.uid);
-    const nextR = NEXT_RARITY[it.rarity];
+    const nextR = nextEquipRarity(it);
     const mats = fuseCandidates(p, it.uid).length;
     const cost = EQUIP_RULES.upgradeCost(it.level);
     const max = it.level >= EQUIP_RULES.maxLevel;
-    const rc = RARITY_COLOR[it.rarity];
+    const rc = RC(equipRarity(it));
 
     // 장비 그림(판 위로 반쯤) · X
     this.P(this.add.circle(360, top + 4, 84, 0x140d08, 0.95).setStrokeStyle(5, rc, 1), 2);
     this.P(slotBox(this, 360, top + 4, 132, { icon: itemIcon(it.itemId, this.slot, it.rarity), rarity: rc }), 3);
+    if (isMythic(it)) mythicFrame(this, 360, top + 4, 132).forEach((o) => this.P(o as Phaser.GameObjects.Image, 4));
     this.PB(button(this, 640, top + 44, 64, 64, '✕', () => this.closeItem(), { kind: 'secondary', size: TYPE.heading }));
 
     // 이름 + 등급·레벨
     L(0, -H / 2 + 112, equipDef(it.itemId)!.name, TYPE.heading, COLOR.text);
-    const chip = `${RARITY_LABEL[it.rarity]}  Lv.${it.level}/${EQUIP_RULES.maxLevel}`;
+    const chip = `${RL(equipRarity(it))}  Lv.${it.level}/${EQUIP_RULES.maxLevel}`;
     const ct = L(0, -H / 2 + 152, chip, 16, rc);
     const cg = this.add.graphics();
     cg.fillStyle(0x140d08, 0.85).fillRoundedRect(-ct.width / 2 - 14, -H / 2 + 138, ct.width + 28, 28, 14);
@@ -367,12 +376,17 @@ export class EquipScene extends Phaser.Scene {
     const st = SLOT_STAT_ICON[this.slot];
     const sl = L(165, y2 + 12, eq ? `${SLOT_LABEL[this.slot]} · 장착 중` : SLOT_LABEL[this.slot], TYPE.caption, eq ? COLOR.ok : COLOR.text);
     if (this.textures.exists(st)) pl.add(this.add.image(165 - sl.width / 2 - 18, y2 + 12, st).setDisplaySize(26, 26));
-    if (rest.trim()) L(0, y2 + 66, rest.trim().replace(/ {3}/g, '   '), 15, COLOR.text, 0.5, false);
+    // 신화 전용 특수능력(12/21): 추가 능력 줄 오른쪽 끝에 이어서 ✦ 이름(전투에서만, 전투력 밖)
+    const myth = isMythic(it) ? `   ✦ ${MYTHIC_SPECIAL[this.slot].name}: ${MYTHIC_SPECIAL[this.slot].text}` : '';
+    if (rest.trim() || myth) {
+      const rt = L(0, y2 + 66, (rest.trim().replace(/ {3}/g, '   ') + myth).trim(), 15, myth ? MYTHIC_COLOR.to : COLOR.text, 0.5, false);
+      if (rt.width > 600) rt.setScale(600 / rt.width);
+    }
 
     // v2 P4 비교 블록: [아이콘] Lv.3 공격력 +4% ▶ Lv.4 +5% · 🔒 Lv.10: +z%(가운데 정렬)
     {
       const B0 = EQUIP_BASE[this.slot];
-      const v0 = itemValues(it.itemId, it.rarity, it.level).a;
+      const v0 = itemValues(it.itemId, equipRarity(it), it.level).a;
       const yb = -H / 2 + 340;
       cell(0, yb, 620, 52, 0x1d2433);
       const parts: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
@@ -380,10 +394,10 @@ export class EquipScene extends Phaser.Scene {
       if (this.textures.exists(ic)) parts.push(this.add.image(0, yb, ic).setDisplaySize(22, 22));
       parts.push(text(this, 0, yb, `Lv.${it.level} ${B0.a} +${v0}${B0.unitA}`, 16, COLOR.text, true, true).setOrigin(0, 0.5));
       if (!max) {
-        const v1 = itemValues(it.itemId, it.rarity, it.level + 1).a;
+        const v1 = itemValues(it.itemId, equipRarity(it), it.level + 1).a;
         if (this.textures.exists('ui-fire-arrow')) parts.push(this.add.image(0, yb, 'ui-fire-arrow').setDisplaySize(24, 18));
         parts.push(text(this, 0, yb, `Lv.${it.level + 1} +${v1}${B0.unitA}`, 16, COLOR.ok, true, true).setOrigin(0, 0.5));
-        const vm = itemValues(it.itemId, it.rarity, EQUIP_RULES.maxLevel).a;
+        const vm = itemValues(it.itemId, equipRarity(it), EQUIP_RULES.maxLevel).a;
         if (this.textures.exists('ic-lock')) parts.push(this.add.image(0, yb, 'ic-lock').setDisplaySize(18, 18));
         parts.push(text(this, 0, yb, `Lv.${EQUIP_RULES.maxLevel} +${vm}${B0.unitA}`, 15, COLOR.gold, true, true).setOrigin(0, 0.5));
       }
@@ -414,7 +428,7 @@ export class EquipScene extends Phaser.Scene {
     this.PB(button(this, 123, yr, 150, 66, eq ? '해제' : '장착', () => this.act(eq ? Progress.unequip(this.slot) : Progress.equip(it.uid)), { kind: 'cta', size: TYPE.caption }));
     this.PB(button(this, 281, yr, 150, 66, it.locked ? '잠금 해제' : '잠금', () => this.act(Progress.lock(it.uid)), { kind: 'secondary', size: TYPE.caption }));
     const bF = this.PB(button(this, 439, yr, 150, 66, nextR ? `합성 ${Math.min(mats, 3)}/3` : '합성 불가', () => this.act(Progress.fuse(it.uid), '합성!'), {
-      kind: 'magic', size: TYPE.caption, sub: nextR ? `→ ${RARITY_LABEL[nextR]}` : undefined,
+      kind: 'magic', size: TYPE.caption, sub: nextR ? `→ ${RL(nextR)}` : undefined,
     }));
     bF.setEnabled(!!nextR && !it.locked && !eq && mats >= EQUIP_RULES.fuseCount);
     // 1.0.9 장비 판매(되돌리기 없음): 장착·잠금은 못 팜, 영웅 이상·Lv.5 이상은 확인 창
@@ -432,17 +446,17 @@ export class EquipScene extends Phaser.Scene {
     const B0 = EQUIP_BASE[this.slot];
     const max = it.level >= EQUIP_RULES.maxLevel;
     const cost = EQUIP_RULES.upgradeCost(it.level);
-    const fmt = (lv: number) => `+${itemValues(it.itemId, it.rarity, lv).a}${B0.unitA}`;
+    const fmt = (lv: number) => `+${itemValues(it.itemId, equipRarity(it), lv).a}${B0.unitA}`;
     const st = upgradeStage(this, {
       title: '장비 강화',
       bg: { key: 'dg-forge-bg', top: 0 },
       pedestal: { key: 'dg-anvil', y: 520, w: 330, h: 290 },
-      hero: { key: itemIcon(it.itemId, this.slot, it.rarity), y: 290, size: 220, aura: it.rarity === 'common' ? null : `aura-equip-${it.rarity}` },
+      hero: { key: itemIcon(it.itemId, this.slot, it.rarity), y: 290, size: 220, aura: it.rarity === 'common' ? null : `aura-equip-${it.rarity}` }, // 신화도 그림이 오기 전엔 전설 오라
       name: equipDef(it.itemId)!.name,
-      nameColor: RARITY_COLOR[it.rarity],
+      nameColor: RC(equipRarity(it)),
       nameY: 560,
       // 조각마다 따로 번역해서 잇기(한 줄째 번역하면 '장식'의 '장'이 개수 단위로 잘못 바뀌어 한글이 남았음 — 2026-12-21 점검)
-      sub: `${tr(RARITY_LABEL[it.rarity])} · ${tr(SLOT_LABEL[this.slot])}`,
+      sub: `${tr(RL(equipRarity(it)))} · ${tr(SLOT_LABEL[this.slot])}`,
       lvFrom: `Lv.${it.level}`,
       lvTo: max ? null : `Lv.${it.level + 1}`,
       compare: { icon: SLOT_STAT_ICON[this.slot], label: B0.a, now: fmt(it.level), next: max ? null : fmt(it.level + 1) },
@@ -459,7 +473,8 @@ export class EquipScene extends Phaser.Scene {
       const w = p.equipment.items.find((x2) => x2.uid === p.equipment.equipped[s]);
       const on = s === this.slot;
       if (on) st.add(this.add.rectangle(x, y, 124, 124, COLOR.cta, 0.9).setStrokeStyle(4, COLOR.outline), 7);
-      const box = st.add(slotBox(this, x, y, 108, { icon: w ? itemIcon(w.itemId, s, w.rarity) : undefined, rarity: w ? RARITY_COLOR[w.rarity] : undefined }), 8);
+      const box = st.add(slotBox(this, x, y, 108, { icon: w ? itemIcon(w.itemId, s, w.rarity) : undefined, rarity: w ? RC(equipRarity(w)) : undefined }), 8);
+      if (w && isMythic(w)) mythicFrame(this, x, y, 108).forEach((o) => st.add(o as Phaser.GameObjects.Image, 9));
       if (w) box.add(text(this, 0, 40, `Lv.${w.level}`, 15, COLOR.text, true, true).setOrigin(0.5));
       if (w && w.level < EQUIP_RULES.maxLevel && p.gold >= EQUIP_RULES.upgradeCost(w.level)) box.add(this.add.circle(42, -42, 11, COLOR.danger).setStrokeStyle(3, 0xffffff));
       st.add(text(this, x, y + 74, SLOT_LABEL[s], 15, on ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5), 8);
@@ -490,8 +505,8 @@ export class EquipScene extends Phaser.Scene {
     const m = modal(this, 600, 400, '장비 판매', { closeOnBackdrop: true });
     m.body(text(this, 0, -60, `정말 팔까요?
 판매가 ${price.toLocaleString()}G`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setAlign('center'));
-    const nextR = NEXT_RARITY[it.rarity];
-    if (fusable && nextR) m.body(text(this, 0, 20, `같은 부위 3개를 합성하면 ${RARITY_LABEL[nextR]}가 돼요`, 16, COLOR.gold, true).setOrigin(0.5));
+    const nextR = nextEquipRarity(it);
+    if (fusable && nextR) m.body(text(this, 0, 20, `같은 부위 3개를 합성하면 ${RL(nextR)}가 돼요`, 16, COLOR.gold, true).setOrigin(0.5));
     m.body(button(this, -120, 110, 200, 64, '취소', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
     m.body(button(this, 120, 110, 200, 64, '팔기', () => (m.close(), sell()), { kind: 'primary', size: TYPE.caption }).root);
   }
@@ -616,7 +631,7 @@ export class EquipScene extends Phaser.Scene {
       kind: 'equip', art: itemIcon(it.itemId, this.slot, it.rarity), rarity: it.rarity, key: `equip:${it.uid}`,
       title: `+${lv} 강화 성공!`,
       ...(this.stageOpen ? { stage: { x: 360, y: 290, hero: this.stageHero } } : {}),
-      rows: [{ icon: SLOT_STAT_ICON[this.slot], label: B0.a, from: itemValues(it.itemId, it.rarity, it.level).a, to: itemValues(it.itemId, it.rarity, lv).a, fmt: (n) => `+${Math.round(n * 100) / 100}${B0.unitA}` }],
+      rows: [{ icon: SLOT_STAT_ICON[this.slot], label: B0.a, from: itemValues(it.itemId, equipRarity(it), it.level).a, to: itemValues(it.itemId, equipRarity(it), lv).a, fmt: (n) => `+${Math.round(n * 100) / 100}${B0.unitA}` }],
     });
   }
 

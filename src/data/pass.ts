@@ -44,7 +44,7 @@ const rt = (n: number): PassItem => ({ kind: 'runeTicket', n });
  * 조각 칸 수량(제작자 2026-11-25): 범용 조각을 없애고 레드·범용 칸 모두 랜덤 조각으로, 줄마다 레벨 순서대로 두 칸마다 올라감.
  * - 무료: 5 · 5 · 10 · 10 · 20 · 20 · 30(제작자 안 그대로)
  * - 유료(프리미엄·로열): 30 · 30 · 40 · 40 · 50 · 50 · 60 — 제작자 요청 "가치 1,000%대가 되게 조각 수량을 늘리자"(프리미엄 조각 칸이 4개뿐이라
- *   무료와 같은 사다리로는 930%에 그쳐 유료 줄만 크게). 결과 프리미엄 1,000% · 로열 1,510%(passValuePct 계산값).
+ *   무료와 같은 사다리로는 930%에 그쳐 유료 줄만 크게). 결과 프리미엄 1,000% · 로열 1,510%(passValuePct 계산값). 12/21 장비 개봉권 환산 100 → 200으로 프리미엄 1,080% · 로열 1,610%.
  */
 export const PASS_FRAG_STEPS: Record<PassTrack, number[]> = {
   free: [5, 5, 10, 10, 20, 20, 30],
@@ -85,7 +85,7 @@ export const PASS_REWARDS: Record<PassTrack, PassItem[]> = {
  * · 조각은 상점에서 팔지 않아 보수적으로 레드 조각 10 · 범용 조각 15. 루비 1개 = ₩11,000 ÷ 1,350(루비 1,350 상품).
  */
 export const RUBY_KRW = 11_000 / 1_350;
-const RUBY_VALUE: Record<PassItem['kind'], number> = { gold: 1 / 20, rubies: 1, redFrag: 10, randFrag: 10, uniFrag: 15, dragonTicket: 250, equipTicket: 100, runeTicket: 100 };
+const RUBY_VALUE: Record<PassItem['kind'], number> = { gold: 1 / 20, rubies: 1, redFrag: 10, randFrag: 10, uniFrag: 15, dragonTicket: 250, equipTicket: 200, runeTicket: 100 }; // 장비 개봉권 = 장비 상자 1회 200(12/21)
 export const itemRubyValue = (it: PassItem) => it.n * RUBY_VALUE[it.kind];
 export const trackRubyValue = (t: PassTrack) => PASS_REWARDS[t].reduce((s, it) => s + itemRubyValue(it), 0);
 

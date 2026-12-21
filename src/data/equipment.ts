@@ -1,5 +1,24 @@
 import type { Rarity } from './economy';
 
+/**
+ * 신화 등급(기획팀 장비개편 v0.3, 제작자 확정 2026-12-21 — 챕터 2 합본 출시).
+ * 저장 호환(문서 1-6): 저장 값은 rarity 'legendary' 그대로 + uid 앞 'm'(예: m123). 옛 앱은 uid를 글자 그대로 저장하니 신화 표시가 사라지지 않고,
+ * 옛 앱 화면에서는 전설로 보인다. 코드 안 등급은 장비 전용 EquipRarity로만 — 드래곤 쪽 Rarity·RARITIES는 건드리지 않는다.
+ */
+export type EquipRarity = Rarity | 'mythic';
+export const EQUIP_RARITIES: EquipRarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+export const MYTHIC_UID_PREFIX = 'm';
+export const isMythic = (it: { rarity: string; uid?: string }): boolean => it.rarity === 'legendary' && !!it.uid && it.uid.startsWith(MYTHIC_UID_PREFIX);
+/** 장비 하나의 실제 등급(신화 포함) */
+export const equipRarity = (it: { rarity: Rarity; uid?: string }): EquipRarity => (isMythic(it) ? 'mythic' : it.rarity);
+/** 새 장비 uid(신화면 'm', 아니면 'e' + 번호 — 번호는 같은 nextUid를 써서 겹치지 않음) */
+export const equipUid = (r: EquipRarity, n: number): string => `${r === 'mythic' ? MYTHIC_UID_PREFIX : 'e'}${n}`;
+/** 저장할 rarity(신화는 'legendary') */
+export const storedRarity = (r: EquipRarity): Rarity => (r === 'mythic' ? 'legendary' : r);
+export const EQUIP_RARITY_LABEL: Record<EquipRarity, string> = { common: '일반', rare: '희귀', epic: '영웅', legendary: '전설', mythic: '신화' };
+/** 신화 색: 진홍 → 금(그림 frame-mythic이 오기 전 코드 테두리) */
+export const MYTHIC_COLOR = { from: 0xd81b3c, to: 0xffc83d } as const;
+
 // 개발 6단계 v1.2 8장 — 장비 4슬롯 · Lv.1~10 · 동일 장비 3개 합성.
 // 무기 공격력·갑옷 HP 기본치와 +5%/Lv은 원문. 강화비는 제작자 임시(Lv.1→2 100G, 단계마다 ×1.25, 올림).
 // 갑옷 피해 감소·목걸이·반지 수치와 장비 종류(슬롯마다 2종)는 AI 1차안. 모두 임시 밸런스 수치.
@@ -46,27 +65,39 @@ export const equipDef = (id: string) => EQUIPS.find((e) => e.id === id);
  * 영웅·전설 장비 추가 능력(제작자 요청 2026-11-22: "영웅 이상부터는 흡혈 같은 추가 능력"). 수치는 AI 1차안.
  * 장비는 계정 하나에 한 벌 — 장착하면 어느 드래곤으로 출격해도 적용(드래곤마다 따로 끼지 않음).
  */
-export const EQUIP_BONUS: Record<Slot, { name: string; unit: string; epic: number; legendary: number; text: (v: number) => string }> = {
-  weapon: { name: '흡혈', unit: '%', epic: 1, legendary: 2, text: (v) => `기본 공격 피해의 ${v}% 회복(1초에 최대 HP 1%까지)` },
-  armor: { name: '가시', unit: '%', epic: 20, legendary: 40, text: (v) => `나를 때린 적에게 받은 피해의 ${v}% 되돌림` },
-  necklace: { name: '치명타 피해', unit: '%p', epic: 20, legendary: 40, text: (v) => `치명타 피해 +${v}%p` },
-  ring: { name: '경험치 획득', unit: '%', epic: 10, legendary: 20, text: (v) => `전투 경험치 +${v}%` },
+export const EQUIP_BONUS: Record<Slot, { name: string; unit: string; epic: number; legendary: number; mythic: number; text: (v: number) => string }> = {
+  weapon: { name: '흡혈', unit: '%', epic: 1, legendary: 2, mythic: 3, text: (v) => `기본 공격 피해의 ${v}% 회복(1초에 최대 HP 1%까지)` },
+  armor: { name: '가시', unit: '%', epic: 20, legendary: 40, mythic: 60, text: (v) => `나를 때린 적에게 받은 피해의 ${v}% 되돌림` },
+  necklace: { name: '치명타 피해', unit: '%p', epic: 20, legendary: 40, mythic: 60, text: (v) => `치명타 피해 +${v}%p` },
+  ring: { name: '경험치 획득', unit: '%', epic: 10, legendary: 20, mythic: 30, text: (v) => `전투 경험치 +${v}%` },
 };
 
-/** 장비 하나의 추가 능력 값(일반·희귀는 0) */
-export function equipBonus(slot: Slot, rarity: string): number {
+/** 장비 하나의 추가 능력 값(일반·희귀는 0, 신화 = 전설 × 1.5 확정 12/21) */
+export function equipBonus(slot: Slot, rarity: EquipRarity | string): number {
   const b = EQUIP_BONUS[slot];
-  return rarity === 'legendary' ? b.legendary : rarity === 'epic' ? b.epic : 0;
+  return rarity === 'mythic' ? b.mythic : rarity === 'legendary' ? b.legendary : rarity === 'epic' ? b.epic : 0;
 }
 
+/**
+ * 신화 전용 특수능력(부위마다 하나, 확정 12/21). 전투에서만 켜지고 전투력(CP)에는 안 들어간다.
+ * 발톱 = 거인 사냥(엘리트·보스에게 주는 피해 +15%) · 갑주 = 용의 비늘막(25초마다 한 번 피해를 막음, 수호막과 겹치면 수호막 먼저)
+ * 목걸이 = 경험치 +25%(반지 경험치와 더하기) · 반지 = 레벨업 카드 선택지 3 → 4장
+ */
+export const MYTHIC_SPECIAL: Record<Slot, { name: string; value: number; text: string }> = {
+  weapon: { name: '거인 사냥', value: 15, text: '엘리트·보스에게 주는 피해 +15%' },
+  armor: { name: '용의 비늘막', value: 25, text: '25초마다 한 번 받는 피해를 막아요' },
+  necklace: { name: '경험치 획득', value: 25, text: '전투 경험치 +25%' },
+  ring: { name: '행운의 선택', value: 1, text: '레벨업 카드 선택지 +1장' },
+};
+
 /** 등급별 Lv.1 기본치. 한 슬롯에 두 능력치(a·b) */
-export const EQUIP_BASE: Record<Slot, { a: string; b: string; unitA: string; unitB: string; values: Record<Rarity, [number, number]> }> = {
+export const EQUIP_BASE: Record<Slot, { a: string; b: string; unitA: string; unitB: string; values: Record<EquipRarity, [number, number]> }> = {
   // v1.3(제작자 2026-11-18): 고정값(+5~30, HP +20~110) 폐기 → 드래곤 기본 공격력·HP에 대한 비율 보너스 4/7/11/16%.
   // 무기 = 공격력 %, 갑옷 = HP %(해석: AI). 연구소·영구 레벨·승급 %와 같은 자리에 더한다(합산 규칙 유지).
-  weapon: { a: '공격력', b: '', unitA: '%', unitB: '', values: { common: [4, 0], rare: [7, 0], epic: [11, 0], legendary: [16, 0] } },
-  armor: { a: '최대 HP', b: '피해 감소', unitA: '%', unitB: '%', values: { common: [4, 1], rare: [7, 2], epic: [11, 3], legendary: [16, 5] } }, // 피해 감소는 v1.2 AI 1차안 유지
-  necklace: { a: '스킬 피해', b: '쿨타임 감소', unitA: '%', unitB: '%', values: { common: [4, 2], rare: [8, 3], epic: [12, 5], legendary: [18, 8] } }, // AI 1차안
-  ring: { a: '치명타', b: '이동속도', unitA: '%', unitB: '%', values: { common: [2, 2], rare: [4, 3], epic: [6, 5], legendary: [10, 8] } }, // AI 1차안
+  weapon: { a: '공격력', b: '', unitA: '%', unitB: '', values: { common: [4, 0], rare: [7, 0], epic: [11, 0], legendary: [16, 0], mythic: [22, 0] } }, // 신화 [임시, 봇 측정 뒤 조정]
+  armor: { a: '최대 HP', b: '피해 감소', unitA: '%', unitB: '%', values: { common: [4, 1], rare: [7, 2], epic: [11, 3], legendary: [16, 5], mythic: [22, 7] } }, // 피해 감소는 v1.2 AI 1차안 유지
+  necklace: { a: '스킬 피해', b: '쿨타임 감소', unitA: '%', unitB: '%', values: { common: [4, 2], rare: [8, 3], epic: [12, 5], legendary: [18, 8], mythic: [25, 11] } }, // AI 1차안
+  ring: { a: '치명타', b: '이동속도', unitA: '%', unitB: '%', values: { common: [2, 2], rare: [4, 3], epic: [6, 5], legendary: [10, 8], mythic: [14, 11] } }, // AI 1차안
 };
 
 export const EQUIP_RULES = {
@@ -83,9 +114,9 @@ export const EQUIP_RULES = {
  * confirmAt: 이 등급 이상이거나 이 레벨 이상이면 확인 창을 한 번 더 띄움.
  */
 export const EQUIP_SELL = {
-  base: { common: 100, rare: 300, epic: 900, legendary: 2700 } as Record<Rarity, number>,
+  base: { common: 100, rare: 300, epic: 900, legendary: 2700, mythic: 8100 } as Record<EquipRarity, number>, // 신화 = 전설 × 3
   upgradeRefund: 0.5,
-  confirmRarity: ['epic', 'legendary'] as Rarity[],
+  confirmRarity: ['epic', 'legendary', 'mythic'] as EquipRarity[],
   confirmLevel: 5,
 };
 /** 강화에 쓴 골드 합(Lv.1 → level) */
@@ -94,8 +125,8 @@ export const upgradeSpent = (level: number): number => {
   for (let l = 1; l < level; l++) s += EQUIP_RULES.upgradeCost(l);
   return s;
 };
-export const sellPrice = (it: { rarity: Rarity; level: number }): number => EQUIP_SELL.base[it.rarity] + Math.floor(EQUIP_SELL.upgradeRefund * upgradeSpent(it.level));
-export const sellNeedsConfirm = (it: { rarity: Rarity; level: number }): boolean => EQUIP_SELL.confirmRarity.includes(it.rarity) || it.level >= EQUIP_SELL.confirmLevel;
+export const sellPrice = (it: { rarity: Rarity; level: number; uid?: string }): number => EQUIP_SELL.base[equipRarity(it)] + Math.floor(EQUIP_SELL.upgradeRefund * upgradeSpent(it.level));
+export const sellNeedsConfirm = (it: { rarity: Rarity; level: number; uid?: string }): boolean => EQUIP_SELL.confirmRarity.includes(equipRarity(it)) || it.level >= EQUIP_SELL.confirmLevel;
 
 /**
  * 소수점 규칙 하나로 통일(원문 요구): 모든 장비 수치(%)는 소수 둘째 자리 반올림. 화면·전투·전투력 모두 이 값을 쓴다.
@@ -103,20 +134,20 @@ export const sellNeedsConfirm = (it: { rarity: Rarity; level: number }): boolean
  */
 export const round2 = (v: number) => Math.round(v * 100 + 1e-9) / 100;
 
-export function equipValue(slot: Slot, rarity: Rarity, level: number): [number, number] {
+export function equipValue(slot: Slot, rarity: EquipRarity, level: number): [number, number] {
   const [a, b] = EQUIP_BASE[slot].values[rarity];
   const m = 1 + EQUIP_RULES.perLevel * (level - 1);
   return [round2(a * m), round2(b * m)];
 }
 
 /** 특화형 붙는 능력치의 등급 배율(주 능력치 4→7→11→16%와 같은 비율 ×1·×1.75·×2.75·×4, 기획서 2-1) */
-export const EXTRA_RARITY_MULT: Record<Rarity, number> = { common: 1, rare: 1.75, epic: 2.75, legendary: 4 };
+export const EXTRA_RARITY_MULT: Record<EquipRarity, number> = { common: 1, rare: 1.75, epic: 2.75, legendary: 4, mythic: 5.5 };
 
 /**
  * 장비 한 개의 실제 값(1.1.3): 표준형은 equipValue 그대로, 특화형은 a·b에 배율을 곱하고(둘째 자리 반올림) 붙는 능력치를 더한다.
  * 붙는 능력치 = 일반 Lv.1 값 × 등급 배율 × (1 + 5%×(Lv−1)).
  */
-export function itemValues(itemId: string, rarity: Rarity, level: number): { a: number; b: number; extra: { stat: ExtraStat; value: number } | null } {
+export function itemValues(itemId: string, rarity: EquipRarity, level: number): { a: number; b: number; extra: { stat: ExtraStat; value: number } | null } {
   const d = equipDef(itemId)!;
   const [a, b] = equipValue(d.slot, rarity, level);
   if (!d.mods) return { a, b, extra: null };
@@ -124,15 +155,17 @@ export function itemValues(itemId: string, rarity: Rarity, level: number): { a: 
   return { a: round2(a * d.mods.a), b: round2(b * d.mods.b), extra: { stat: d.mods.extra.stat, value: round2(d.mods.extra.value * EXTRA_RARITY_MULT[rarity] * m) } };
 }
 
-export const NEXT_RARITY: Record<Rarity, Rarity | null> = { common: 'rare', rare: 'epic', epic: 'legendary', legendary: null };
+export const NEXT_RARITY: Record<EquipRarity, EquipRarity | null> = { common: 'rare', rare: 'epic', epic: 'legendary', legendary: 'mythic', mythic: null };
+/** 이 장비를 합성하면 나오는 등급(전설 3 → 신화, 신화끼리는 합성 없음) */
+export const nextEquipRarity = (it: { rarity: Rarity; uid?: string }): EquipRarity | null => NEXT_RARITY[equipRarity(it)];
 
 /**
  * 장비 오라(제작자 결정 2026-11-24: 장비를 몸에 그리지 않고 제단 오라·장비 아이콘 궤도로 보여 줌).
  * 4부위를 모두 끼었을 때, 끼운 장비 중 가장 낮은 등급이 오라 등급. 희귀 미만이거나 빈 칸이 있으면 오라 없음.
  */
-export function equipAuraRarity(worn: (Rarity | null | undefined)[]): Exclude<Rarity, 'common'> | null {
+export function equipAuraRarity(worn: (EquipRarity | null | undefined)[]): Exclude<EquipRarity, 'common'> | null {
   if (worn.length < 4 || worn.some((r) => !r)) return null;
-  const order: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+  const order = EQUIP_RARITIES;
   const low = order[Math.min(...worn.map((r) => order.indexOf(r!)))];
   return low === 'common' ? null : low;
 }
