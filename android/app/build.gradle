@@ -48,7 +48,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    // 구글 로그인(GoogleSignInPlugin.java): 구글 공식 Credential Manager, Apache 2.0. 버전 고정(2026-12-22 최신 안정판)
+    // 구글 로그인(GoogleSignInPlugin.java): 구글 공식 Credential Manager. 버전 고정(2026-12-22 최신 안정판)
+    // 라이선스: androidx.credentials는 Apache 2.0, googleid·(따라오는) play-services-auth는 Android SDK 라이선스(구글 Play 서비스 공통)
     implementation "androidx.credentials:credentials:1.6.0"
     implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
     implementation "com.google.android.libraries.identity.googleid:googleid:1.2.1"

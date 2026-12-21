@@ -26,7 +26,7 @@ iOS(Apple 연결)·토스(토스 로그인)는 이번 범위가 아니다.
 | `src/systems/Account.ts` · `Cloud.ts` | `provider: 'google'`, `canLinkGoogle` · `linkGoogle` · `switchToGoogle`, 삭제 처리 |
 | `src/scenes/LobbyScene.ts` · `src/ui/onboarding.ts` | 설정 계정 칸·바꾸기 창, 첫 실행 버튼 |
 
-**외부 플러그인 대신 직접 쓴 이유(한 줄)**: 후보 중 MIT/Apache + Capacitor 8 + 관리 중을 모두 맞는 것은 `@capacitor-firebase/authentication`뿐인데, 네이티브 Firebase(google-services.json)와 iOS 쪽 Firebase SDK까지 들어와 iOS 빌드가 바뀐다. 구글 공식 Credential Manager(Apache 2.0)를 70줄 플러그인으로 감싸면 안드로이드에만 들어가고 iOS 빌드는 그대로다. (`@capgo/capacitor-social-login`은 MPL-2.0, `@codetrix-studio/capacitor-google-auth`는 2024년 이후 관리 중단·Capacitor 6.)
+**외부 플러그인 대신 직접 쓴 이유(한 줄)**: 후보 중 MIT/Apache + Capacitor 8 + 관리 중을 모두 맞는 것은 `@capacitor-firebase/authentication`뿐인데, 네이티브 Firebase(google-services.json)와 iOS 쪽 Firebase SDK까지 들어와 iOS 빌드가 바뀐다. 구글 공식 Credential Manager(androidx.credentials는 Apache 2.0, googleid·play-services-auth는 Android SDK 라이선스 — 구글 Play 서비스 공통 약관)를 70줄 플러그인으로 감싸면 안드로이드에만 들어가고 iOS 빌드는 그대로다. (`@capgo/capacitor-social-login`은 MPL-2.0, `@codetrix-studio/capacitor-google-auth`는 2024년 이후 관리 중단·Capacitor 6.)
 
 ## 설정 값
 - `VITE_GOOGLE_WEB_CLIENT_ID`: Firebase → Authentication → Google → 웹 SDK 구성의 **웹** 클라이언트 ID. Codemagic 그룹 `firebase`, 개발 PC는 `.env.local`. 값은 저장소에 넣지 않는다. 없으면 버튼이 숨는다.
