@@ -131,22 +131,22 @@ export class MissionScene extends Phaser.Scene {
       const released = DIFFICULTY_RELEASED[d];
       const open = released && dp.unlocked.length > 0;
       const pct = progressPct(p, d);
-      this.A(matPlate(this, 360, y, 664, 236, 'wood', { gold: open, dim: !open })); // 1.1.0 나무 재질
+      this.A(matPlate(this, 360, y, 664, 236, 'stone', { dim: !open })); // 1.1.0 나무 재질
       // 1.1.0 문구(기획팀 12/10): '어려움 — 잠김' → '어려움' + 자물쇠 아이콘
-      const title = this.A(this.add.text(40, y - 105, DIFFICULTY_LABEL[d], { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: open ? '#ffffff' : '#6f7a8c' }));
-      if (!open && this.textures.exists('ic-lock')) this.A(this.add.image(40 + title.width + 22, y - 88, 'ic-lock').setDisplaySize(32, 32));
-      this.A(this.add.text(680, y - 100, `${clearedS1(p, d)}/${STAGE_COUNT}${maxStage(d) > STAGE_COUNT && clearedS1(p, d) >= STAGE_COUNT ? `, 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT && n <= 30).length}/10${dp.cleared.includes(30) ? `, 태엽 성채 ${dp.cleared.filter((n) => n > 30 && n <= 35).length}/5` : ''}${dp.cleared.includes(35) ? `, 봉인의 심연 ${dp.cleared.filter((n) => n > 35).length}/${maxStage(d) - 35}` : ''}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
-      this.A(progressBar(this, 360, y - 50, 636, 18, pct / 100, 0xffd34d).root); // 1.1.0 그림 막대
+      const title = this.A(this.add.text(64, y - 96, DIFFICULTY_LABEL[d], { fontFamily: FONT, fontSize: `${TYPE.heading}px`, fontStyle: 'bold', color: open ? '#ffffff' : '#6f7a8c' }));
+      if (!open && this.textures.exists('ic-lock')) this.A(this.add.image(64 + title.width + 22, y - 79, 'ic-lock').setDisplaySize(32, 32));
+      this.A(this.add.text(656, y - 90, `${clearedS1(p, d)}/${STAGE_COUNT}${maxStage(d) > STAGE_COUNT && clearedS1(p, d) >= STAGE_COUNT ? `, 천공 균열 ${dp.cleared.filter((n) => n > STAGE_COUNT && n <= 30).length}/10${dp.cleared.includes(30) ? `, 태엽 성채 ${dp.cleared.filter((n) => n > 30 && n <= 35).length}/5` : ''}${dp.cleared.includes(35) ? `, 봉인의 심연 ${dp.cleared.filter((n) => n > 35).length}/${maxStage(d) - 35}` : ''}` : ''}`, { fontFamily: FONT, fontSize: '22px', color: '#ffd34d' }).setOrigin(1, 0));
+      this.A(progressBar(this, 360, y - 44, 592, 18, pct / 100, 0xffd34d).root); // 1.1.0 그림 막대
       if (!open) {
         const prev = d === 'hard' ? '쉬움' : '어려움';
         this.A(this.add.text(360, y - 22, released ? `${prev} ${STAGE_COUNT}단계를 모두 클리어하면 열립니다` : '다음 업데이트에서 열립니다', { fontFamily: FONT, fontSize: '18px', color: '#8a93a6' }).setOrigin(0.5));
       }
       // 단계 상자(2026-11-23): 단계마다 1개. 받을 수 있는 개수와 모두 받기(보상은 받기 전 비공개)
       const ready = claimableStageBoxes(p, d).length;
-      this.A(this.add.text(40, y + 6, `받은 상자 ${(dp.chests ?? []).length}/${maxStage(d) * 3}\n단계를 처음 깰 때마다 상자 1개\n5단계마다 특별 상자`, {
-        fontFamily: FONT, fontSize: '19px', color: ready ? '#7ee2a8' : '#b9c2da', lineSpacing: 6,
+      this.A(this.add.text(64, y + 0, `받은 상자 ${(dp.chests ?? []).length}/${maxStage(d) * 3}\n단계를 처음 깰 때마다 상자 1개\n5단계마다 특별 상자`, {
+        fontFamily: FONT, fontSize: `${TYPE.tiny}px`, color: ready ? '#7ee2a8' : '#b9c2da', lineSpacing: 6,
       }));
-      const b = this.keep(button(this, 560, y + 62, 220, 76, ready ? `상자 ${ready}개 받기` : '받을 상자가 없어요', () => this.claimBox(d), { kind: 'growth', size: 20 }));
+      const b = this.keep(button(this, 548, y + 56, 220, 72, ready ? `상자 ${ready}개 받기` : '받을 상자가 없어요', () => this.claimBox(d), { kind: ready ? 'growth' : 'secondary', size: TYPE.tiny }));
       b.setEnabled(open && ready > 0);
     });
   }
@@ -184,13 +184,13 @@ export class MissionScene extends Phaser.Scene {
     // 줄 구성(v1.2 UI 참고 반영): 왼쪽 보상 칸(그림 + 수량) · 가운데 미션 이름 + 진행 막대 · 오른쪽 이동/받기
     list.forEach(({ m, prog, claimed, done }, i) => {
       const y = y0 + i * gap;
-      this.A(matPlate(this, 360, y, 664, h, 'wood', { gold: done && !claimed, dim: claimed }));
+      this.A(matPlate(this, 360, y, 664, h, 'stone', { dim: claimed }));
       this.rewardBox(84, y, missionIcon(m), claimed);
-      this.A(text(this, 140, y - 24, `[${PERIOD_LABEL[m.period]}] ${m.text}`, 19, claimed ? COLOR.textDim : COLOR.text, true, true).setOrigin(0, 0.5));
-      this.A(progressBar(this, 330, y + 18, 380, 18, prog / m.goal, claimed ? 0x4a5577 : done ? COLOR.ok : COLOR.violet, `${prog.toLocaleString()} / ${m.goal.toLocaleString()}`).root);
+      this.A(text(this, 140, y - 16, `[${PERIOD_LABEL[m.period]}] ${m.text}`, TYPE.tiny, claimed ? COLOR.textDim : COLOR.text, true, true).setOrigin(0, 0.5));
+      this.A(progressBar(this, 330, y + 20, 380, 18, prog / m.goal, claimed ? 0x4a5577 : done ? COLOR.ok : COLOR.violet, `${prog.toLocaleString()} / ${m.goal.toLocaleString()}`).root);
       const label = claimed ? '✔' : done ? '받기' : '이동';
       const b = this.keep(button(this, 616, y, 116, 64, label, () => (done ? this.claimMission(m) : this.scene.start('lobby')), {
-        kind: claimed ? 'secondary' : done ? 'growth' : 'cta', size: TYPE.caption,
+        kind: 'secondary', size: TYPE.caption,
       }));
       b.setEnabled(!claimed);
     });
@@ -252,19 +252,19 @@ export class MissionScene extends Phaser.Scene {
       const rows = c.ids.map((id) => ({ a: ACHIEVEMENTS.find((x) => x.id === id)!, pr: prog.find((x) => x.id === id)! }));
       rows.sort((r1, r2) => Number(r1.pr.done) - Number(r2.pr.done) || r2.pr.cur / r2.pr.goal - r1.pr.cur / r1.pr.goal);
       for (const { a, pr } of rows) {
-        this.A(matPlate(this, 360, y, 664, 96, 'wood', { dim: pr.done }));
+        this.A(matPlate(this, 360, y, 664, 96, 'stone', { dim: pr.done }));
         // 업적 메달(2026-11-26 Higgsfield): 어려울수록 동 → 은 → 금 → 다이아. 못 이룬 업적은 흐리게. 보상 루비는 제목 오른쪽
         const medal = `medal-${ACH_MEDAL[a.id] ?? 'bronze'}`;
         if (this.textures.exists(medal)) this.A(this.add.image(84, y, medal).setDisplaySize(78, 78).setAlpha(pr.done ? 1 : 0.55));
         else this.rewardBox(84, y, { image: 'ui-ruby', emoji: '💎', amount: `${a.rubies}` }, pr.done);
-        this.A(text(this, 140, y - 22, a.text, 19, pr.done ? COLOR.ok : COLOR.text, true, true).setOrigin(0, 0.5));
+        this.A(text(this, 140, y - 16, a.text, TYPE.tiny, pr.done ? COLOR.ok : COLOR.text, true, true).setOrigin(0, 0.5));
         if (this.textures.exists(medal)) {
-          this.A(this.add.image(500, y - 22, 'ui-ruby').setDisplaySize(26, 26).setAlpha(pr.done ? 0.5 : 1));
-          this.A(text(this, 518, y - 22, `${a.rubies}`, 18, pr.done ? COLOR.textDim : COLOR.gold, true, true).setOrigin(0, 0.5));
+          this.A(this.add.image(500, y - 16, 'ui-ruby').setDisplaySize(26, 26).setAlpha(pr.done ? 0.5 : 1));
+          this.A(text(this, 518, y - 16, `${a.rubies}`, 18, pr.done ? COLOR.textDim : COLOR.gold, true, true).setOrigin(0, 0.5));
         }
-        this.A(progressBar(this, 330, y + 18, 380, 16, pr.cur / pr.goal, pr.done ? COLOR.ok : COLOR.violet, `${pr.cur.toLocaleString()} / ${pr.goal.toLocaleString()}`).root);
+        this.A(progressBar(this, 330, y + 20, 380, 16, pr.cur / pr.goal, pr.done ? COLOR.ok : COLOR.violet, `${pr.cur.toLocaleString()} / ${pr.goal.toLocaleString()}`).root);
         // 업적 루비는 달성한 판이 끝날 때 자동 지급(기존 규칙) → 달성하면 체크, 아직이면 이동
-        const b = this.keep(button(this, 616, y, 116, 60, pr.done ? '✔' : '이동', () => this.scene.start('lobby'), { kind: pr.done ? 'secondary' : 'cta', size: TYPE.caption }));
+        const b = this.keep(button(this, 616, y, 116, 60, pr.done ? '✔' : '이동', () => this.scene.start('lobby'), { kind: 'secondary', size: TYPE.caption }));
         b.setEnabled(!pr.done);
         y += 106;
       }
@@ -333,8 +333,8 @@ export class MissionScene extends Phaser.Scene {
   /** 활동 막대: 제목 · 점수 막대 · 그 위 상자 버튼(받을 수 있으면 초록, 받았으면 체크) */
   private activityBar(p: PlayerProgress, kind: 'daily' | 'weekly', y: number, pts: number, max: number, tiers: ActivityTier[], title: string): void {
     const now = gameNow();
-    this.A(matPlate(this, 360, y, 664, 150, 'wood'));
-    this.A(text(this, 44, y - 52, title, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
+    this.A(matPlate(this, 360, y, 664, 150, 'stone'));
+    this.A(text(this, 62, y - 46, title, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
     const x0 = 64;
     const w = 576;
     // 상자는 고르게 놓고, 막대는 상자 사이를 점수에 맞춰 채움(주간 600·700처럼 가까운 단계도 겹치지 않게)
@@ -344,17 +344,17 @@ export class MissionScene extends Phaser.Scene {
       const prev = i ? tiers[i - 1].at : 0;
       fill += Math.max(0, Math.min(1, (pts - prev) / (t.at - prev))) / n;
     });
-    this.A(progressBar(this, x0 + w / 2, y + 52, w, 14, Math.min(1, fill), COLOR.ok).root);
+    this.A(progressBar(this, x0 + w / 2, y + 40, w, 12, Math.min(1, fill), COLOR.ok).root);
     for (const [i, t] of tiers.entries()) {
       const x = x0 + (w * (i + 1)) / n - 56;
       const claimed = activityClaimed(p, kind, t.at, now);
       const ready = pts >= t.at && !claimed;
       const ic = activityRewardIcon(t.reward);
       const b = this.keep(button(this, x, y, 100, 62, claimed ? '✔' : ic.amount, () => this.claimTier(kind, t), {
-        kind: ready ? 'growth' : 'secondary', icon: claimed || !this.textures.exists(ic.image) ? undefined : ic.image, size: 15,
+        kind: ready ? 'growth' : 'secondary', icon: claimed || !this.textures.exists(ic.image) ? undefined : ic.image, size: TYPE.tiny,
       }));
       b.setEnabled(ready);
-      this.A(text(this, x + 56, y + 52, `${t.at}`, 13, pts >= t.at ? COLOR.text : COLOR.textDim, true, true).setOrigin(0.5, -0.4));
+      this.A(text(this, x + 56, y + 34, `${t.at}`, TYPE.tiny, pts >= t.at ? COLOR.text : COLOR.textDim, true, true).setOrigin(0.5, -0.4));
     }
   }
 
