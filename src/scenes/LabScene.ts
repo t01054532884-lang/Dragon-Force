@@ -10,7 +10,10 @@ import { plate, tabs } from '../ui/kit2';
 import { matPlate } from '../ui/material';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
-import { RUNE_RULES, RUNE_STAT, RUNES, runeText, runeUpgradeCost } from '../data/runes';
+import { RUNE_RULES, RUNE_STAT, RUNES, runeText, runeUpgradeCost, runeValue } from '../data/runes';
+import { STAGE_STRIP_Y, upgradeStage } from '../ui/upgradeStage';
+import { preloadDungeonArt } from '../ui/dungeonUi';
+import { preloadUi2, upgradeFx } from '../ui/upgradeFx';
 import type { SpecialId } from '../data/specials';
 import { labGain } from '../systems/Loadout';
 
@@ -26,6 +29,11 @@ export class LabScene extends Phaser.Scene {
   private tab: Tab = 'stats';
   private layer: Phaser.GameObjects.GameObject[] = [];
   private selected: SpecialId = 'rage';
+  /** 룬 강화 무대(반영안 4절): 룬 탭에서 룬을 누르면 열림 */
+  private stageOpen = false;
+  /** 무대 아래 룬 줄의 가로 위치(새로 그려도 그대로) */
+  private stripX: number | null = null;
+  private stageHero: Phaser.GameObjects.GameObject | null = null;
 
   constructor() {
     super('lab');
@@ -33,7 +41,8 @@ export class LabScene extends Phaser.Scene {
 
   /** 뒤로가기: 로비로 */
   onPlatformBack(): boolean {
-    this.scene.start('lobby');
+    if (this.stageOpen) ((this.stageOpen = false), this.refresh());
+    else this.scene.start('lobby');
     return true;
   }
 
@@ -43,12 +52,16 @@ export class LabScene extends Phaser.Scene {
 
   preload(): void {
     preloadArt(this);
+    preloadUi2(this);
+    preloadDungeonArt(this, ['dg-rune-table']); // 룬 강화 무대(탁자를 받침으로)
   }
 
   create(): void {
     this.layer = [];
+    this.stageOpen = false;
+    this.stripX = null;
     this.frame = screenFrame(this, { title: '연구소', nav: 'lab' });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start('lobby'));
+    this.input.keyboard?.on('keydown-ESC', () => this.onPlatformBack());
     this.refresh();
   }
 
@@ -71,10 +84,12 @@ export class LabScene extends Phaser.Scene {
     this.A(tabs(this, 262, ['능력치 강화', '룬'], keys.indexOf(this.tab), (i) => {
       if (keys[i] === this.tab) return;
       this.tab = keys[i];
+      this.stageOpen = false;
       this.refresh();
     }));
     if (this.tab === 'stats') this.drawStats(p);
     else this.drawRunes(p);
+    if (this.tab === 'runes' && this.stageOpen) this.drawRuneStage(p);
   }
 
   /** 해금됐고 실제로 만들어진 단계 중 가장 높은 단계 */
@@ -168,6 +183,8 @@ export class LabScene extends Phaser.Scene {
       if (can) c.add(text(this, 40, -40, '▲', 22, COLOR.ok, true, true).setOrigin(0.5));
       c.setSize(120, 120).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         this.selected = r.id;
+        this.stageOpen = true;
+        this.stripX = null;
         this.refresh();
       });
     });
@@ -202,6 +219,89 @@ export class LabScene extends Phaser.Scene {
     this.B(button(this, 360, 1100, 420, 64, '룬 조각 얻기 — 상점 룬 상자', () => this.scene.start('shop'), { kind: 'secondary', size: TYPE.caption }));
   }
 
+  /** 룬 효과 값 글자 "+6%" */
+  private runeVal(id: SpecialId, lv: number): string {
+    return `+${Math.round(runeValue(id, lv) * 1000) / 10}${RUNE_STAT[id].unit}`;
+  }
+
+  /**
+   * 룬 강화 무대: 위 = 룬 점술 천막 그림(dg-rune-table, 탁자가 받침) 위에 룬 그림을 크게 /
+   * 아래 판 = "Lv.3 ≫ Lv.4" · 효과 지금 ▷ 다음(runeValue) · 🔒 Lv.10 최대 · 룬 조각 칸 + [강화](미해금은 조각 n/50 → [해금]) /
+   * 맨 아래 = 가로로 미는 룬 줄(해금 = 색, 잠김 = 어둡게 + 조각 진행, 빨간 점 = 지금 강화·해금 가능)
+   */
+  private drawRuneStage(p: PlayerProgress): void {
+    const r = RUNES.find((x) => x.id === this.selected)!;
+    const st = p.specials[r.id];
+    const on = st.level > 0;
+    const max = st.level >= RUNE_RULES.maxLevel;
+    const need = on ? (max ? null : runeUpgradeCost(st.level).fragments) : RUNE_RULES.unlockFragments;
+    const key = `sp-${r.id}`;
+    const stage = upgradeStage(this, {
+      title: '룬 강화',
+      bg: { key: 'dg-rune-table', top: -330 },
+      hero: { key: this.textures.exists(key) ? key : null, glyph: r.icon, color: r.color, y: 360, size: 230, dim: !on },
+      name: `${r.name} 룬`,
+      nameColor: on ? COLOR.gold : COLOR.text,
+      nameY: 600,
+      lvFrom: on ? `Lv.${st.level}` : '잠김',
+      lvTo: max ? null : `Lv.${st.level + 1}`,
+      compare: { label: RUNE_STAT[r.id].label, now: this.runeVal(r.id, st.level), next: max ? null : this.runeVal(r.id, st.level + 1) },
+      maxLine: max ? null : `Lv.${RUNE_RULES.maxLevel} 최대 값: ${this.runeVal(r.id, RUNE_RULES.maxLevel)}`,
+      mat: { icon: 'ui-rune-fragment', label: '룬 조각', have: st.fragments, need },
+      btn: on
+        ? { label: max ? '강화 MAX' : '강화', kind: 'growth', enabled: !max && need !== null && st.fragments >= need, onClick: () => this.runeAct('up') }
+        : { label: '해금', kind: 'magic', enabled: st.fragments >= RUNE_RULES.unlockFragments, onClick: () => this.runeAct('unlock') },
+      onBack: () => ((this.stageOpen = false), this.refresh()),
+    });
+    this.layer.push(...stage.objs);
+    this.stageHero = stage.hero;
+    // 맨 아래 룬 줄(가로로 밀기 — 화면 밖은 안 보이므로 가리개 없이)
+    const STEP = 124;
+    const y = STAGE_STRIP_Y - 6;
+    const at = RUNES.findIndex((x) => x.id === r.id);
+    const minX = 720 - 64 - (RUNES.length - 1) * STEP - 0;
+    const clamp = (v: number) => Phaser.Math.Clamp(v, Math.min(64, minX), 64);
+    const row = stage.add(this.add.container(this.stripX ?? clamp(360 - at * STEP), y), 8);
+    RUNES.forEach((q, i) => {
+      const s2 = p.specials[q.id];
+      const on2 = s2.level > 0;
+      const x = i * STEP;
+      if (q.id === r.id) row.add(this.add.rectangle(x, 0, 116, 132, COLOR.cta, 0.9).setStrokeStyle(4, COLOR.outline));
+      const k = `sp-${q.id}`;
+      if (this.textures.exists(k)) {
+        const im = this.add.image(x, -10, k).setDisplaySize(96, 96);
+        if (!on2) im.setTint(0x666677).setAlpha(0.7);
+        row.add(im);
+      } else row.add(text(this, x, -10, q.icon, 34, q.color).setOrigin(0.5).setAlpha(on2 ? 1 : 0.4));
+      row.add(text(this, x, 48, on2 ? `Lv.${s2.level}` : `${Math.min(s2.fragments, RUNE_RULES.unlockFragments)}/${RUNE_RULES.unlockFragments}`, 15, on2 ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5));
+      const can = on2 ? s2.level < RUNE_RULES.maxLevel && s2.fragments >= runeUpgradeCost(s2.level).fragments : s2.fragments >= RUNE_RULES.unlockFragments;
+      if (can) row.add(this.add.circle(x + 40, -50, 11, COLOR.danger).setStrokeStyle(3, 0xffffff));
+    });
+    // 끌어서 밀기 / 짧게 누르면 그 룬
+    const zone = stage.add(this.add.zone(360, y, 720, 150).setInteractive({ useHandCursor: true }), 9);
+    let downX = 0;
+    let startX = 0;
+    let dragging = false;
+    zone.on('pointerdown', (pt: Phaser.Input.Pointer) => ((downX = pt.x), (startX = row.x), (dragging = true)));
+    zone.on('pointermove', (pt: Phaser.Input.Pointer) => {
+      if (!dragging || !pt.isDown) return;
+      row.x = clamp(startX + pt.x - downX);
+      this.stripX = row.x;
+    });
+    zone.on('pointerup', (pt: Phaser.Input.Pointer) => {
+      if (!dragging) return;
+      dragging = false;
+      if (Math.abs(pt.x - downX) > 12) return;
+      const i = Math.round((pt.x - row.x) / STEP);
+      const q = RUNES[i];
+      if (!q || q.id === this.selected) return;
+      this.selected = q.id;
+      this.stripX = row.x;
+      this.refresh();
+    });
+    zone.on('pointerout', () => (dragging = false));
+  }
+
   /** 룬 조각 아이콘(ui-rune-fragment)을 왼쪽에 놓고, 글자가 시작할 x를 돌려준다(그림이 없으면 52) */
   private fragIcon(y: number): number {
     if (!this.textures.exists('ui-rune-fragment')) return 52;
@@ -215,6 +315,19 @@ export class LabScene extends Phaser.Scene {
     if (!r.ok) {
       const msg: Record<string, string> = { fragments: `룬 조각이 부족해요(${r.cost}개)`, gold: `골드가 부족해요(${r.cost?.toLocaleString()}G)`, max: '이미 최대예요', locked: '먼저 해금하세요' };
       toast(this, msg[r.reason] ?? '할 수 없어요', COLOR.danger);
+    } else if (this.stageOpen) {
+      // 무대에서는 UI v2 연출(룬 그림이 주인공) — 효과 지금 → 다음 롤업
+      const lv = r.progress.specials[id].level;
+      this.refresh();
+      const rune = RUNES.find((x) => x.id === id)!;
+      const stat = RUNE_STAT[id];
+      upgradeFx(this, {
+        stage: { x: 360, y: 360, hero: this.stageHero },
+        kind: kind === 'unlock' ? 'unlock' : 'level', art: this.textures.exists(`sp-${id}`) ? `sp-${id}` : undefined, rarity: 'epic', key: `rune:${id}`,
+        title: kind === 'unlock' ? '룬 해금!' : `${rune.name} 룬 Lv.${lv}`,
+        rows: [{ label: stat.label, from: runeValue(id, lv - 1) * 100, to: runeValue(id, lv) * 100, fmt: (n) => `+${Math.round(n * 10) / 10}${stat.unit}` }],
+      });
+      return;
     } else {
       popWord(this, kind === 'unlock' ? '룬 해금!' : `룬 강화! Lv.${r.progress.specials[id].level}`, 780);
       this.beep();

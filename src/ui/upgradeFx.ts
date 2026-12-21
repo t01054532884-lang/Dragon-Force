@@ -33,6 +33,8 @@ export interface UpgradeFxOpts {
   /** 같은 대상 판단(연속 강화 짧은 판) */
   key: string;
   onDone?: () => void;
+  /** 강화 무대(반영안 4절): 무대 위 그림이 주인공 — 연출이 그 자리에서 터지고, 따로 그림을 띄우지 않으며, 무대 그림을 한 번 튕긴다 */
+  stage?: { x: number; y: number; hero?: Phaser.GameObjects.GameObject | null };
 }
 
 /** 연출 · 새 설명 화면이 쓰는 그림(메뉴 장면 preload에서 preloadUi2) */
@@ -67,8 +69,8 @@ export function upgradeFx(scene: Phaser.Scene, o: UpgradeFxOpts): () => void {
   const short = !!last && last.key === o.key && now - last.at < UPGRADE_FX.repeatWindowMs;
   last = { key: o.key, at: now };
   const cam = scene.cameras.main;
-  const cx = cam.width / 2;
-  const cy = cam.height / 2 - 90;
+  const cx = o.stage?.x ?? cam.width / 2;
+  const cy = o.stage?.y ?? cam.height / 2 - 90;
   const D = 2000;
   const objs: Phaser.GameObjects.GameObject[] = [];
   const timers: Phaser.Time.TimerEvent[] = [];
@@ -102,9 +104,10 @@ export function upgradeFx(scene: Phaser.Scene, o: UpgradeFxOpts): () => void {
   scene.events.once('shutdown', end);
 
   // 어둡게 + 탭하면 건너뜀
-  const dim = add(scene.add.rectangle(cx, cam.height / 2, cam.width * 2, cam.height * 2, 0x05030a, 0).setInteractive(), 0);
+  const dim = add(scene.add.rectangle(cam.width / 2, cam.height / 2, cam.width * 2, cam.height * 2, 0x05030a, 0).setInteractive(), 0);
   dim.on('pointerdown', end);
-  scene.tweens.add({ targets: dim, fillAlpha: short ? UPGRADE_FX.dim * 0.5 : UPGRADE_FX.dim, duration: short ? 80 : 150 });
+  const dimA = (short ? UPGRADE_FX.dim * 0.5 : UPGRADE_FX.dim) * (o.stage ? 0.45 : 1); // 무대: 무대 그림이 보이게 옅게
+  scene.tweens.add({ targets: dim, fillAlpha: dimA, duration: short ? 80 : 150 });
 
   // 소리
   playSfx(scene, o.kind === 'level' ? 'sfx-levelup' : o.kind === 'unlock' ? 'sfx-dragon-unlock' : 'sfx-upgrade');
@@ -115,7 +118,7 @@ export function upgradeFx(scene: Phaser.Scene, o: UpgradeFxOpts): () => void {
 
   // 대상 + 받침대(짧은 판은 대상 없이)
   let target: Phaser.GameObjects.Image | null = null;
-  if (!short && o.art && has(o.art)) {
+  if (!short && o.art && has(o.art) && !o.stage) {
     if (o.kind === 'equip') {
       const aura = o.rarity === 'common' || o.rarity === 'starter' ? null : `aura-equip-${o.rarity}`;
       if (aura && has(aura)) {
@@ -141,8 +144,12 @@ export function upgradeFx(scene: Phaser.Scene, o: UpgradeFxOpts): () => void {
     });
   }
 
+  // 무대 그림이 대상 자리를 차지(글자·배너 간격은 그림이 있을 때와 같게)
+  const hasTarget = !!target || !!o.stage;
   // 번쩍 + 빛줄기
   at(flashAt, () => {
+    const hero = o.stage?.hero as (Phaser.GameObjects.Image & { active: boolean }) | null | undefined;
+    if (hero?.active) scene.tweens.add({ targets: hero, scaleX: hero.scaleX * 1.18, scaleY: hero.scaleY * 1.18, duration: 120, yoyo: true, ease: 'Quad.Out' });
     if (has('fx-unlock-rays')) {
       const rays = add(scene.add.image(cx, cy, 'fx-unlock-rays').setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0), 2);
       rays.setDisplaySize(short ? 300 : 440, short ? 300 : 440);
@@ -176,7 +183,7 @@ export function upgradeFx(scene: Phaser.Scene, o: UpgradeFxOpts): () => void {
   // 승급: 별 하나가 날아와 박힘
   if (o.kind === 'star' && o.stars != null && has('ic-star')) {
     const n = o.stars + 1;
-    const y = cy + (target ? 128 : 60);
+    const y = cy + (hasTarget ? 128 : 60);
     for (let i = 0; i < n; i++) {
       const x = cx + (i - (n - 1) / 2) * 40;
       const s = add(scene.add.image(x, y, 'ic-star').setDisplaySize(36, 36), 6);
@@ -190,7 +197,7 @@ export function upgradeFx(scene: Phaser.Scene, o: UpgradeFxOpts): () => void {
   // 숫자 롤업
   const rows = o.rows ?? [];
   rows.slice(0, 3).forEach((row, i) => {
-    const y = cy + (target ? 170 : 90) + (o.kind === 'star' ? 30 : 0) + i * 40;
+    const y = cy + (hasTarget ? 170 : 90) + (o.kind === 'star' ? 30 : 0) + i * 40;
     const fmt = row.fmt ?? ((v: number) => Math.round(v).toLocaleString('en-US'));
     const label = add(text(scene, cx - 30, y, `${row.label}  ${fmt(row.from)}`, 24, COLOR.text, true, true).setOrigin(1, 0.5), 6);
     const icon = row.icon && has(row.icon) ? add(scene.add.image(label.x - label.width - 22, y, row.icon).setDisplaySize(32, 32), 6) : null;
@@ -214,7 +221,7 @@ export function upgradeFx(scene: Phaser.Scene, o: UpgradeFxOpts): () => void {
 
   // 성공 배너
   at(short ? 120 : UPGRADE_FX.bannerAt, () => {
-    const by = cy - (target ? 190 : 110);
+    const by = cy - (hasTarget ? 190 : 110);
     const rb = matRibbon(scene, cx, by, 430, o.title, o.kind === 'equip' ? 'stone' : 'wood');
     const banner = rb ? add(rb, 7) : add(text(scene, cx, by, o.title, 46, COLOR.gold, true, true).setOrigin(0.5), 7);
     banner.setScale(0.4).setAlpha(0);

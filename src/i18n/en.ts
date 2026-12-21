@@ -4,6 +4,7 @@ export const EN: Record<string, string> = {
  // 챕터 2 진화 상자·에픽(2026-12-21, 1팀 임시 — 2팀 검수)
  "{0} 진화: {1}!": "{0} evolved: {1}!",
  "진화할 드래곤을 골라요": "Choose a dragon to evolve",
+  "눌러서 진화해요": "Tap to evolve",
  "엘리트를 잡으면 진화!": "Defeat an elite to evolve!",
  "꿰뚫는 별창": "Piercing Star Lance",
  "폭주 심장": "Frenzy Heart",
@@ -3141,4 +3142,9 @@ export const EN: Record<string, string> = {
   "{0} · 장착 중": "{0} · Equipped",
   "최대 레벨": "Max Level",
   "판매": "Sell",
+  "Lv.{0} 최대 값: {1}": "Lv.{0} max: {1}",
+  "{0} 룬 Lv.{1}": "{0} Rune Lv.{1}",
+  "장비 강화": "Equipment Upgrade",
+  "룬 강화": "Rune Upgrade",
+  "룬 조각": "Rune Shards",
 };
