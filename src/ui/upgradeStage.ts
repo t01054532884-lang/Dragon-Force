@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { button, text } from './kit';
 import { matPlate } from './material';
 import { COLOR, TYPE } from './theme';
+import { offY } from './layout';
 
 /**
  * 강화 무대(기획팀 반영안 4절, 2026-12-21): 장비 강화·룬 강화 공통 상세 화면.
@@ -10,7 +11,7 @@ import { COLOR, TYPE } from './theme';
  * 화면 위에 덮는 층(깊이 STAGE_DEPTH): 아래 장면 목록은 그대로 두고, 강화 연출(upgradeFx 2000)·확인 창(modal 900)보다 아래.
  */
 export const STAGE_DEPTH = 850;
-/** 맨 아래 줄 가운데 y */
+/** 맨 아래 줄 가운데 y(9:16 기준) — 세로가 긴 화면은 stage.stripY(실제 화면 아래에 붙음)를 쓴다 */
 export const STAGE_STRIP_Y = 1168;
 
 export interface StageOpts {
@@ -38,11 +39,14 @@ export interface StageOpts {
 export interface Stage {
   objs: Phaser.GameObjects.GameObject[];
   hero: Phaser.GameObjects.GameObject | null;
+  /** 맨 아래 줄 가운데 y(세로가 긴 화면이면 실제 화면 아래쪽으로 내려감) */
+  stripY: number;
   add<T extends Phaser.GameObjects.GameObject>(o: T, dz?: number): T;
 }
 
-export function upgradeStage(scene: Phaser.Scene, o: StageOpts): Stage {
-  const objs: Phaser.GameObjects.GameObject[] = [];
+/** sink: 부르는 장면의 지울 목록(층). 나중에 stage.add로 더한 것(맨 아래 줄)도 같이 들어가 새로 그릴 때 지워진다 */
+export function upgradeStage(scene: Phaser.Scene, o: StageOpts, sink?: Phaser.GameObjects.GameObject[]): Stage {
+  const objs: Phaser.GameObjects.GameObject[] = sink ?? [];
   const add = <T extends Phaser.GameObjects.GameObject>(g: T, dz = 0): T => {
     objs.push(g);
     (g as unknown as { setDepth?: (d: number) => void }).setDepth?.(STAGE_DEPTH + dz);
@@ -50,12 +54,16 @@ export function upgradeStage(scene: Phaser.Scene, o: StageOpts): Stage {
   };
   // 바탕(아래 장면 누름 막기)
   add(scene.add.rectangle(360, 640, 720, 2600, 0x0b0810, 1)).setInteractive();
-  // 위 절반 배경: 화면 폭에 맞추고 무대(0~660)만 보이게 자름
+  // 세로가 긴 화면(메뉴 카메라가 oy만큼 올라감): 배경은 실제 화면 맨 위(-oy)까지, 머리 버튼은 맨 위에, 맨 아래 줄은 맨 아래에
+  const oy = offY(scene);
+  const stripY = STAGE_STRIP_Y + oy;
+  // 위 절반 배경: 화면 폭에 맞추고 무대(-oy~680)만 보이게 자름. 그림 위쪽이 모자라면 그림을 올림(탁자처럼 받침을 겸하는 그림은 위 여유가 충분해 그대로)
   if (scene.textures.exists(o.bg.key)) {
-    const im = add(scene.add.image(360, o.bg.top, o.bg.key).setOrigin(0.5, 0), 1);
+    const top = Math.min(o.bg.top, -oy);
+    const im = add(scene.add.image(360, top, o.bg.key).setOrigin(0.5, 0), 1);
     const s = 720 / im.width;
     im.setScale(s);
-    im.setCrop(0, Math.max(0, -o.bg.top / s), im.width, (680 - Math.max(o.bg.top, 0)) / s);
+    im.setCrop(0, (-oy - top) / s, im.width, (680 + oy) / s);
     // 아래 판과 이어지게 어둡게 번짐
     const fade = add(scene.add.graphics(), 2);
     fade.fillGradientStyle(0x0b0810, 0x0b0810, 0x0b0810, 0x0b0810, 0, 0, 0.9, 0.9).fillRect(0, 560, 720, 120);
@@ -88,8 +96,8 @@ export function upgradeStage(scene: Phaser.Scene, o: StageOpts): Stage {
     plate.lineStyle(2, o.nameColor, 0.85).strokeRoundedRect(360 - pw / 2 + 3, top + 3, pw - 6, bottom - top - 6, 15);
   }
   // 머리: ◀ 뒤로 + 제목
-  add(button(scene, 64, 64, 84, 64, '◀', o.onBack, { kind: 'secondary', size: TYPE.heading }).root, 8);
-  add(text(scene, 360, 64, o.title, TYPE.heading, COLOR.text, true, true).setOrigin(0.5), 8);
+  add(button(scene, 64, 64 - oy, 84, 64, '◀', o.onBack, { kind: 'secondary', size: TYPE.heading }).root, 8);
+  add(text(scene, 360, 64 - oy, o.title, TYPE.heading, COLOR.text, true, true).setOrigin(0.5), 8);
 
   // 아래 돌 판
   const top = 660;
@@ -148,7 +156,7 @@ export function upgradeStage(scene: Phaser.Scene, o: StageOpts): Stage {
   add(b.root, 8);
   // 맨 아래 줄 바탕
   const sb = add(scene.add.graphics(), 6);
-  sb.fillStyle(0x140d08, 0.95).fillRect(0, STAGE_STRIP_Y - 82, 720, 1400);
-  sb.fillStyle(0x6b5640, 1).fillRect(0, STAGE_STRIP_Y - 84, 720, 3);
-  return { objs, hero, add };
+  sb.fillStyle(0x140d08, 0.95).fillRect(0, stripY - 82, 720, 1400);
+  sb.fillStyle(0x6b5640, 1).fillRect(0, stripY - 84, 720, 3);
+  return { objs, hero, stripY, add };
 }

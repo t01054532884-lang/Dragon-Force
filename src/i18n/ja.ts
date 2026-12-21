@@ -284,4 +284,5 @@ export const JA: Record<string, string> = {
  "잠김": "ロック中",
  "강화 MAX": "強化 MAX",
  "{0} 룬": "{0}ルーン",
+ "영구 Lv.{0}/{1}": "永久 Lv.{0}/{1}",
 };

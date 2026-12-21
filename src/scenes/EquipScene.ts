@@ -20,7 +20,8 @@ import { devMode } from '../ui/widgets';
 import { shownPower } from '../data/shown';
 import { itemGain } from '../systems/Loadout';
 import { preloadUi2, upgradeFx } from '../ui/upgradeFx';
-import { STAGE_STRIP_Y, upgradeStage } from '../ui/upgradeStage';
+import { upgradeStage } from '../ui/upgradeStage';
+import { tr } from '../i18n';
 import { preloadDungeonArt } from '../ui/dungeonUi';
 
 /** v2 P4: 부위별 첫 능력치 아이콘(드래곤 상세와 같은 그림) */
@@ -440,7 +441,8 @@ export class EquipScene extends Phaser.Scene {
       name: equipDef(it.itemId)!.name,
       nameColor: RARITY_COLOR[it.rarity],
       nameY: 560,
-      sub: `${RARITY_LABEL[it.rarity]} · ${SLOT_LABEL[this.slot]}`,
+      // 조각마다 따로 번역해서 잇기(한 줄째 번역하면 '장식'의 '장'이 개수 단위로 잘못 바뀌어 한글이 남았음 — 2026-12-21 점검)
+      sub: `${tr(RARITY_LABEL[it.rarity])} · ${tr(SLOT_LABEL[this.slot])}`,
       lvFrom: `Lv.${it.level}`,
       lvTo: max ? null : `Lv.${it.level + 1}`,
       compare: { icon: SLOT_STAT_ICON[this.slot], label: B0.a, now: fmt(it.level), next: max ? null : fmt(it.level + 1) },
@@ -448,13 +450,12 @@ export class EquipScene extends Phaser.Scene {
       mat: { icon: 'ui-gold', label: '골드', have: p.gold, need: max ? null : cost },
       btn: { label: max ? '강화 MAX' : '강화', kind: 'growth', enabled: !max && p.gold >= cost, onClick: () => this.upgrade(it) },
       onBack: () => ((this.stageOpen = false), this.refresh()),
-    });
-    this.pop.push(...st.objs);
+    }, this.pop); // 맨 아래 4칸도 this.pop에 들어가 새로 그릴 때 지워짐
     this.stageHero = st.hero;
     // 맨 아래 장착 4칸 탭: Lv · 빨간 점(지금 골드로 강화 가능 = 목록의 초록 ▲와 같은 조건)
     SLOTS.forEach((s, i) => {
       const x = 108 + i * 168;
-      const y = STAGE_STRIP_Y - 10;
+      const y = st.stripY - 10;
       const w = p.equipment.items.find((x2) => x2.uid === p.equipment.equipped[s]);
       const on = s === this.slot;
       if (on) st.add(this.add.rectangle(x, y, 124, 124, COLOR.cta, 0.9).setStrokeStyle(4, COLOR.outline), 7);

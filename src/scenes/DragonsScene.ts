@@ -275,6 +275,8 @@ export class DragonsScene extends Phaser.Scene {
 
   private closeDetail(): void {
     this.detailOpen = false;
+    // 목록의 "선택" 띠는 출격 드래곤에 — 마지막으로 본(미보유일 수도 있는) 드래곤에 남지 않게(2026-12-21 점검)
+    this.viewing = Progress.load().selectedDragonId;
     this.clearPop();
     this.refresh();
   }
@@ -418,7 +420,13 @@ export class DragonsScene extends Phaser.Scene {
       rx += 34;
     });
     const roleT = T(rx + 4, by0, d.role, 16, COLOR.text, 0);
-    if (roleT.width > 520 + 140 - rx - 4) roleT.setFontSize(13);
+    // 긴 역할 문구(영어·일본어 등)는 칸 안에서 두 줄 → 그래도 넘치면 줄여서 맞춤(2026-12-21 점검: 칸 밖으로 넘쳤음)
+    const roleMax = 520 + 140 - (rx + 4);
+    if (roleT.width > roleMax) {
+      roleT.setFontSize(14).setWordWrapWidth(roleMax).setLineSpacing(-2);
+      const k = Math.min(1, roleMax / roleT.width, 64 / roleT.height);
+      if (k < 1) roleT.setScale(k);
+    }
 
     // 스킬 칸 3개: 필살기 · 특성 · 다음 특성(잠기면 자물쇠) — 누르면 설명 말풍선
     const sy = top + 300;

@@ -11,7 +11,7 @@ import { matPlate } from '../ui/material';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { RUNE_RULES, RUNE_STAT, RUNES, runeText, runeUpgradeCost, runeValue } from '../data/runes';
-import { STAGE_STRIP_Y, upgradeStage } from '../ui/upgradeStage';
+import { upgradeStage } from '../ui/upgradeStage';
 import { preloadDungeonArt } from '../ui/dungeonUi';
 import { preloadUi2, upgradeFx } from '../ui/upgradeFx';
 import type { SpecialId } from '../data/specials';
@@ -252,12 +252,11 @@ export class LabScene extends Phaser.Scene {
         ? { label: max ? '강화 MAX' : '강화', kind: 'growth', enabled: !max && need !== null && st.fragments >= need, onClick: () => this.runeAct('up') }
         : { label: '해금', kind: 'magic', enabled: st.fragments >= RUNE_RULES.unlockFragments, onClick: () => this.runeAct('unlock') },
       onBack: () => ((this.stageOpen = false), this.refresh()),
-    });
-    this.layer.push(...stage.objs);
+    }, this.layer); // 맨 아래 룬 줄·끌기 칸도 this.layer에 들어가 새로 그릴 때 지워짐
     this.stageHero = stage.hero;
     // 맨 아래 룬 줄(가로로 밀기 — 화면 밖은 안 보이므로 가리개 없이)
     const STEP = 124;
-    const y = STAGE_STRIP_Y - 6;
+    const y = stage.stripY - 6;
     const at = RUNES.findIndex((x) => x.id === r.id);
     const minX = 720 - 64 - (RUNES.length - 1) * STEP - 0;
     const clamp = (v: number) => Phaser.Math.Clamp(v, Math.min(64, minX), 64);

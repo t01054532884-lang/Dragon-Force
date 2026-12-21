@@ -98,6 +98,11 @@ export function button(
   // 1.1.0(기획팀 12/10): 청록·남색·보라 알약 대신 — 주요 행동(primary·growth·magic·metal)은 금속, 보조(secondary)는 나무. cta·danger는 그대로
   const k = opts.kind ?? 'primary';
   const metal = k === 'metal' || k === 'primary' || k === 'growth' || k === 'magic' ? metalFrame(scene, w, h) : k === 'secondary' ? woodFrame(scene, w, h) : null;
+  // 그림 판을 쓰면 알약용 base·face는 안 씀 → 바로 지움(예전엔 화면 목록에 남아, 화면을 새로 그릴 때마다 버튼 하나당 2개씩 쌓였음 — 2026-12-21 점검)
+  if (metal) {
+    base.destroy();
+    face.destroy();
+  }
   const items: Phaser.GameObjects.GameObject[] = metal ? [metal, content] : [base, face, content];
   if (opts.alert) items.push(alertDot(scene, w / 2 - 6, -h / 2 + 2));
   const root = scene.add.container(x, y, items).setSize(w, h + depth);

@@ -3056,6 +3056,8 @@ export const EN: Record<string, string> = {
   "중간 보스": "Mid-boss",
   "강타가 떨어져요! 자리를 바꾸세요": "Slam incoming! Swap positions",
   "보스가 부하를 불러요!": "The boss is calling minions!",
+  "강타 주의!": "Slam incoming!",
+  "부하 소환!": "Minions summoned!",
   "챕터 1": "Chapter 1",
   "챕터 2": "Chapter 2",
   "챕터 2 잠김": "Chapter 2 Locked",
@@ -3147,4 +3149,5 @@ export const EN: Record<string, string> = {
   "장비 강화": "Equipment Upgrade",
   "룬 강화": "Rune Upgrade",
   "룬 조각": "Rune Shards",
+  "영구 Lv.{0}/{1}": "Permanent Lv.{0}/{1}",
 };
