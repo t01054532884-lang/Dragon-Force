@@ -198,6 +198,10 @@ export class LevelUps {
   private reached = 0;
   /** 광고 보고 새로고침(챕터 1·2 공통 규칙 systems/skillReroll) */
   readonly reroll = new RerollCounter();
+  /** 요새 '작전 지도': 판당 무료 새로고침 남은 수(광고 새로고침과 별개 — 화면당 광고 1번은 그대로 남음) */
+  freeLeft = 0;
+  /** 무료 새로고침 쓴 수(봇 · 결과 기록) */
+  freeUsed = 0;
   private rerollBusy = false;
   /** 새로고침 기록(로그) */
   readonly rerollLog: { lv: number; before: string[]; after: string[]; picked?: 'new' | 'kept' }[] = [];
@@ -547,23 +551,38 @@ export class LevelUps {
       this.rerollBusy = false;
       if (this.s.mode !== 'choose' || !this.current) return;
       if (r !== 'ok') return note(r === 'cancelled' ? '광고를 끝까지 봐야 새로고침돼요' : '지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 눌러 주세요');
-      const before = this.current;
-      const ex = new Set(before.filter((o) => !o.lock).map(label));
-      const keep = before.filter((o) => o.lock || o.g);
-      const next = this.roll(ex, keep);
-      // 고정 카드는 원래 자리에
-      const fixed = before.map((o) => (o.lock ? next.find((n) => label(n) === label(o)) : undefined));
-      const rest = next.filter((n) => !fixed.includes(n));
-      this.current = fixed.map((f) => f ?? rest.shift()!).filter(Boolean);
-      for (const n of rest) if (this.current.length < next.length) this.current.push(n);
       this.reroll.used();
-      if (this.screenLog) Object.assign(this.screenLog, { used: true, before: before.map(label), after: this.current.map(label) });
-      this.rerollLog.push({ lv: this.reached, before: before.map(label), after: this.current.map(label) });
-      this.justRerolled = true;
-      this.layer.forEach((x) => x.destroy());
-      this.layer = [];
-      this.draw();
+      this.applyReroll();
     });
+  }
+
+  /** 요새 무료 새로고침(광고 없음, 판당 freeLeft번). 광고 새로고침 횟수는 건드리지 않음 */
+  freeReroll(): boolean {
+    if (this.rerollBusy || !this.current || this.freeLeft <= 0 || this.s.mode !== 'choose') return false;
+    this.freeLeft--;
+    this.freeUsed++;
+    this.applyReroll();
+    return true;
+  }
+
+  /** 새로 뽑아 다시 그림(광고 · 무료 공통) */
+  private applyReroll(): void {
+    if (!this.current) return;
+    const before = this.current;
+    const ex = new Set(before.filter((o) => !o.lock).map(label));
+    const keep = before.filter((o) => o.lock || o.g);
+    const next = this.roll(ex, keep);
+    // 고정 카드는 원래 자리에
+    const fixed = before.map((o) => (o.lock ? next.find((n) => label(n) === label(o)) : undefined));
+    const rest = next.filter((n) => !fixed.includes(n));
+    this.current = fixed.map((f) => f ?? rest.shift()!).filter(Boolean);
+    for (const n of rest) if (this.current.length < next.length) this.current.push(n);
+    if (this.screenLog) Object.assign(this.screenLog, { used: true, before: before.map(label), after: this.current.map(label) });
+    this.rerollLog.push({ lv: this.reached, before: before.map(label), after: this.current.map(label) });
+    this.justRerolled = true;
+    this.layer.forEach((x) => x.destroy());
+    this.layer = [];
+    this.draw();
   }
 
   private draw(): void {
@@ -580,7 +599,11 @@ export class LevelUps {
     add(s.add.rectangle(360, H / 2, 720, H, 0x10131f, 0.7).setDepth(D));
     add(ribbon(s, 360, 300, 420, `레벨 업! Lv.${reached}`, COLOR.ember, 78).setDepth(D + 1));
     // 광고 보고 새로고침(화면마다 1번, 광고 자리가 있는 빌드만): 2팀 버튼 그림 + "새로고침 1/1", 쓰면 0/1 · 흐리게
-    if (rerollSupported()) {
+    if (this.freeLeft > 0) {
+      // 요새 무료 새로고침이 남았으면 그 버튼을 먼저(다 쓰면 다시 그릴 때 광고 버튼이 나옴) — 2팀이 그림 버튼으로 바꿀 자리
+      add(kitButton(s, 360, 1140, 420, 76, '무료 새로고침', () => this.freeReroll(), { kind: 'secondary', size: TYPE.body }).root.setDepth(D + 2));
+      add(ktext(s, 360, 1216, `요새 무료 새로고침 ${this.freeLeft}번 남음`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(D + 2));
+    } else if (rerollSupported()) {
       const free = rerollFree();
       const can = this.reroll.canShow();
       const msg = add(ktext(s, 360, 1250, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));

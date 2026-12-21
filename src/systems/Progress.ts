@@ -54,6 +54,7 @@ import { PLATFORM, store as platformStore } from '../platform';
 import { claimActivity, claimDailyAttendance, randomCardDragon } from './Activity';
 import { accountXp } from './AccountLevel';
 import { ND_PASS, ndOpen } from '../data/ndPass';
+import { sanitizeFort, type FortLevels } from '../data/fortress';
 import { emptyDungeon, mergeDungeon, sanitizeDungeon, type DungeonState } from './dungeonState';
 import { DUNGEON_ACHIEVEMENTS } from '../data/dungeons';
 
@@ -194,7 +195,7 @@ export interface PlayerProgress {
   dungeon: DungeonState;
   /** 챕터 2 디펜스(12/21 제작자: 드래곤 3마리 + 쉬움 20 클리어로 열림): 깬 단계(1~20) */
   /** 챕터 2: 깬 단계 · 받은 단계 상자 칸(단계×10+칸, chapter2Reward) */
-  ch2: { cleared: number[]; chests?: number[] };
+  ch2: { cleared: number[]; chests?: number[]; fort?: FortLevels };
 }
 
 export interface SkinState {
@@ -256,7 +257,7 @@ export function defaultProgress(now = Date.now()): PlayerProgress {
     ndPass: { id: '', baseXp: 0, bonusXp: 0, claimed: [], pass: false, bahamut: false, pick: null },
     skins: { owned: [], cape: null, trail: null, keys: 0, board: { week: '', picked: [], spins: 0 } },
     dungeon: emptyDungeon(),
-    ch2: { cleared: [], chests: [] },
+    ch2: { cleared: [], chests: [], fort: {} },
     saveVersion: SAVE_VERSION,
     gold: 0,
     rubies: 0,
@@ -404,6 +405,8 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
     ch2: {
       cleared: ints((raw.ch2 as { cleared?: unknown } | undefined)?.cleared, 1, 20).filter((n) => n >= 1),
       chests: ints((raw.ch2 as { chests?: unknown } | undefined)?.chests, 11, 203).filter((n) => n >= 11 && n % 10 >= 1 && n % 10 <= 3),
+      // 요새 강화(12/22): 예전 저장은 없음 → {}. 모르는 항목은 버리고 단계는 0~최대로
+      fort: sanitizeFort((raw.ch2 as { fort?: unknown } | undefined)?.fort),
     },
     skins: (() => {
       const rk = (raw.skins ?? {}) as Partial<SkinState>;
@@ -1533,7 +1536,7 @@ export function grantXmasCatchup(p: PlayerProgress, now: number, capKst: string 
  * 다른 쪽 보정 선물이 아직 안 받은 상태면 표시를 옮기지 않는다 → 이 저장에서 합친 출석 기록으로 다음 접속 때 다시 계산(토스에서 받은 날 중복 없음).
  */
 export function mergeSides(chosen: PlayerProgress, other: PlayerProgress): PlayerProgress {
-  let r: PlayerProgress = { ...chosen, dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: { cleared: [...new Set([...(chosen.ch2?.cleared ?? []), ...(other.ch2?.cleared ?? [])])].sort((a, b) => a - b), chests: [...new Set([...(chosen.ch2?.chests ?? []), ...(other.ch2?.chests ?? [])])].sort((a, b) => a - b) } };
+  let r: PlayerProgress = { ...chosen, dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: { ...chosen.ch2, cleared: [...new Set([...(chosen.ch2?.cleared ?? []), ...(other.ch2?.cleared ?? [])])].sort((a, b) => a - b), chests: [...new Set([...(chosen.ch2?.chests ?? []), ...(other.ch2?.chests ?? [])])].sort((a, b) => a - b) } };
   const oe = other.events[EV.id];
   if (oe?.attendance.length) {
     const ce = r.events[EV.id] ?? { ...oe, battles: 0, spinsUsed: 0, milestones: [], attendance: [] };

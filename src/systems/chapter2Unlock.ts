@@ -49,5 +49,5 @@ export function grantCh2Unlock(p: PlayerProgress, now: number): { added: boolean
 export function recordCh2Clear(n: number): void {
   const p = Progress.load();
   if (p.ch2.cleared.includes(n)) return;
-  Progress.save({ ...p, ch2: { cleared: [...p.ch2.cleared, n].sort((a, b) => a - b) } });
+  Progress.save({ ...p, ch2: { ...p.ch2, cleared: [...p.ch2.cleared, n].sort((a, b) => a - b) } });
 }

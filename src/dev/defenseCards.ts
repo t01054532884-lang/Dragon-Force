@@ -73,6 +73,8 @@ export interface CardOwner {
   setAimSlow(on: boolean): void;
   /** 방어선 남은 비율(0~1) */
   linePct(): number;
+  /** 전술 카드 칸 수(요새 '카드 칸' 강화면 5, 없으면 CARD_RULES.slots) */
+  readonly cardSlots?: number;
 }
 
 type Which = number | 'wait';
@@ -120,6 +122,11 @@ export class CardBar {
     return this.o.s;
   }
 
+  /** 이 판의 칸 수 */
+  get slots(): number {
+    return Math.max(1, Math.min(5, this.o.cardSlots ?? CARD_RULES.slots));
+  }
+
   private roll(): number {
     const [a, b] = CARD_RULES.killsPer;
     return a + Math.floor(this.s.rng.frac() * (b - a + 1));
@@ -144,11 +151,14 @@ export class CardBar {
     const s = this.s;
     const H = s.scale.height;
     const y = H - 120;
-    const xs = [90, 228, 366, 504];
+    // 4칸은 예전 자리 그대로, 5칸(요새 '카드 칸')은 대기 칸(x 644)과 안 겹치게 좁혀 줄 세움 — 2팀이 화면 다듬을 자리
+    const five = this.slots >= 5;
+    const xs = five ? [70, 184, 298, 412, 526] : [90, 228, 366, 504];
+    const sz = five ? 104 : 112;
     const has = (k: string) => s.textures.exists(k);
     xs.forEach((x, i) => {
-      const frame = s.add.image(x, y, has('ch2-item-slot') ? 'ch2-item-slot' : 'item-box').setDisplaySize(112, 112).setScrollFactor(0).setDepth(D + 1);
-      const icon = s.add.image(x, y, 'ch2-item-slot').setDisplaySize(84, 84).setScrollFactor(0).setDepth(D).setVisible(false);
+      const frame = s.add.image(x, y, has('ch2-item-slot') ? 'ch2-item-slot' : 'item-box').setDisplaySize(sz, sz).setScrollFactor(0).setDepth(D + 1);
+      const icon = s.add.image(x, y, 'ch2-item-slot').setDisplaySize(sz * 0.75, sz * 0.75).setScrollFactor(0).setDepth(D).setVisible(false);
       const name = ktext(s, x, y + 66, '', 17, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
       const short = ktext(s, x, y + 88, '', 14, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
       frame.setInteractive({ useHandCursor: true }).on('pointerdown', (_p: Any, _x: number, _y: number, ev: Any) => {
@@ -191,7 +201,7 @@ export class CardBar {
       const c = this.hand[i];
       u.frame.setAlpha(c ? 1 : 0.55);
       u.icon.setVisible(!!c);
-      if (c) u.icon.setTexture(this.s.textures.exists(c.icon) ? c.icon : 'ch2-item-slot').setDisplaySize(84, 84);
+      if (c) u.icon.setTexture(this.s.textures.exists(c.icon) ? c.icon : 'ch2-item-slot').setDisplaySize(u.frame.displayWidth * 0.75, u.frame.displayWidth * 0.75);
       u.icon.setAlpha(this.aiming && this.aiming.which === i ? 0.45 : 1);
       u.name.setText(c ? c.name : '');
       u.short.setText(c ? c.short : '');
@@ -255,7 +265,7 @@ export class CardBar {
     this.log.got++;
     this.log.gotBy[c.id] = (this.log.gotBy[c.id] ?? 0) + 1;
     let to: 'slot' | 'wait' | 'drop' = 'slot';
-    if (this.hand.length < CARD_RULES.slots) {
+    if (this.hand.length < this.slots) {
       this.hand.push(c);
       this.fly(c, x, y, this.slotUi[this.hand.length - 1]);
     } else if (CARD_RULES.whenFull === 'replaceOldest') {
@@ -350,7 +360,7 @@ export class CardBar {
     if (which === 'wait') this.wait = null;
     else this.hand.splice(which, 1);
     // 빈칸이 생기면 대기 카드가 들어감
-    if (this.wait && this.hand.length < CARD_RULES.slots) {
+    if (this.wait && this.hand.length < this.slots) {
       this.hand.push(this.wait.card);
       this.fly(this.wait.card, this.waitUi.x + this.o.view.x, this.waitUi.y + this.o.view.y, this.slotUi[this.hand.length - 1]);
       this.wait = null;

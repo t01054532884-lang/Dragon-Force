@@ -46,6 +46,8 @@ import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
 import { settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
+import { FORT_CARD_TIER, FORT_FULL, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
+import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -226,6 +228,8 @@ export interface DefenseOpts {
   mainCp?: number | 'ch1';
   /** 영상용(관리자팀 12/21): 전투력 맞춘 판(cp)도 보상 지급 → 결과 화면 보상 칸이 보임. 개발 지도에서만, 저장은 시험 계정(녹화 크롬 새 프로필) */
   payTest?: boolean;
+  /** 요새 강화 단계(봇 측정용). 없으면: 실제 판은 저장값, 봇 · 전투력 맞춘 측정 판은 0단계(12차 난이도 그대로) */
+  fort?: FortLevels;
   /** 2.5D 깊이감(기본: 주소 ?flat=1·?depth=0이 아니면 켬) */
   depth?: boolean;
   /** Tripo 3D 렌더 스프라이트(기본 켬, ?art3d=0 끄기) */
@@ -295,6 +299,8 @@ export interface DefenseResult {
   ult: number;
   levelUps: LevelUps['log'];
   rerolls?: LevelUps['rerollLog'];
+  /** 요새 단계 합(0~28) · 무료 새로고침 쓴 수 · 시작 카드 */
+  fort?: { sum: number; freeUsed: number; startCard: string | null };
   /** 원거리형·자폭형·상황 웨이브 로그(defenseMobs.ts result) */
   mobs?: Record<string, unknown>;
   /** 진화: 횟수 · 첫 진화 웨이브 · 종류 · 준비됐는데 상자 못 받은 수 */
@@ -331,6 +337,14 @@ export class Defense implements DefenseMode, CardOwner {
   private lastScaleUsed = false;
   /** 디펜스 전용 패시브 레벨(용의 성벽·비늘 방벽·거인 사냥) */
   readonly defPassive = { wall: 0, scale: 0, giant: 0 };
+  /** 요새 강화 효과(판 시작 때 정함) */
+  fort: FortEffects = fortEffects({});
+  private fortLv: FortLevels = {};
+  private startCard: string | null = null;
+  /** 전술 카드 칸 수(CardBar가 읽음) */
+  get cardSlots(): number {
+    return this.fort.cardSlots;
+  }
   private lineBase = 0;
   private ultUsed = 0;
   private wave = 0;
@@ -524,9 +538,14 @@ export class Defense implements DefenseMode, CardOwner {
       });
       s.load.start();
     }
-    this.lineMax = (s.stats.maxHp + this.subs.reduce((t, b) => t + b.stats.maxHp, 0)) * DEF_TUNE.lineHpMult;
+    // 요새 강화(12/22): 실제 판만 저장값, 봇 · 측정 판은 opts.fort(없으면 0단계)
+    const real = !this.opts.bot && this.opts.cp === undefined && this.opts.mainCp === undefined && this.opts.powerK === undefined;
+    this.fortLv = this.opts.fort ?? (real ? fortLevels(Progress.load()) : {});
+    this.fort = fortEffects(this.fortLv);
+    this.lineBase = (s.stats.maxHp + this.subs.reduce((t, b) => t + b.stats.maxHp, 0)) * DEF_TUNE.lineHpMult;
+    // 성벽 보강: 용의 성벽(레벨업 패시브)과 더하기
+    this.lineMax = this.lineBase * (1 + this.fort.linePct);
     this.lineHp = this.lineMax;
-    this.lineBase = this.lineMax;
     // 거인 사냥(디펜스 패시브): 엘리트·보스에게 주는 모든 피해 +10%/레벨. 메인 드래곤 신화 발톱(gear.giant +15%)과 더하기(기획팀 12/21 부록)
     const hitOrig = s.hitEnemy.bind(s);
     s.hitEnemy = (e: Enemy, spec: Any) => {
@@ -663,6 +682,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (ultCard) ultCard.icon = `sig-${this.opts.ids[0]}`;
     // [변경 4] 레벨업 카드 = 세 마리 기본 공격 강화
     this.lv = new LevelUps(s, [{ id: this.opts.ids[0], ba: s.basic }, ...this.subs.map((b) => ({ id: b.id, ba: b.basic }))]);
+    this.lv.freeLeft = this.fort.freeRerolls;
     this.evo = new DefenseEvo({
       s,
       lv: this.lv,
@@ -839,6 +859,15 @@ export class Defense implements DefenseMode, CardOwner {
     }
     // 전술 카드 칸 4개 + 대기 칸(요청서 3-4·3-4-1)
     this.cards = new CardBar(this);
+    // 요새 '전술 창고': 등급 상한 안의 지금 카드 중 무작위 1장 들고 시작(카드 수집 전이라 보유 = 지금 6장)
+    if (this.fort.startCardTier > 0) {
+      const pool = DEF_CARDS.filter((c) => (FORT_CARD_TIER[c.id] ?? 9) <= this.fort.startCardTier);
+      const c = pool[Math.floor((s.rng.frac() as number) * pool.length)];
+      if (c) {
+        this.cards.gain(c);
+        this.startCard = c.id;
+      }
+    }
     this.drawUi();
   }
 
@@ -878,6 +907,8 @@ export class Defense implements DefenseMode, CardOwner {
     const s = this.s;
     this.wave = i;
     this.waveT = 0;
+    // 요새 '수리 도구': 웨이브 시작마다 최대 HP의 waveHealPct 회복(첫 웨이브는 가득이라 뺌)
+    if (i > 0 && this.fort.waveHealPct > 0 && this.lineHp > 0) this.lineHp = Math.min(this.lineMax, this.lineHp + this.lineMax * this.fort.waveHealPct);
     this.spawned = 0;
     const w = this.plan.waves[i];
     const rnd = () => s.rng.frac() as number;
@@ -1592,7 +1623,8 @@ export class Defense implements DefenseMode, CardOwner {
       return;
     }
     // 비늘 방벽(디펜스 패시브): 방어선 피해 −4%/레벨
-    dmg *= Math.max(0, 1 - DEF_TUNE.scalePerLv * this.defPassive.scale);
+    // 요새 비늘 갑판과 더하기
+    dmg *= Math.max(0, 1 - DEF_TUNE.scalePerLv * this.defPassive.scale - this.fort.dmgCut);
     // 안전장치(변경 6): 한 방 12%(최종 보스 15%) · 최근 1초 합 17%
     dmg = Math.min(dmg, this.lineMax * (src && src === this.finalBoss ? DEF_TUNE.bossHitCap : DEF_TUNE.hitCap));
     this.recent = this.recent.filter((x) => this.t - x.t < 1000);
@@ -1920,7 +1952,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.defPassive[k]++;
     if (k === 'wall') {
       const before = this.lineMax;
-      this.lineMax = this.lineBase * (1 + DEF_TUNE.wallPerLv * this.defPassive.wall);
+      this.lineMax = this.lineBase * (1 + DEF_TUNE.wallPerLv * this.defPassive.wall + this.fort.linePct);
       this.lineHp += this.lineMax - before;
     }
   }
@@ -1929,10 +1961,12 @@ export class Defense implements DefenseMode, CardOwner {
   private lastScale(): void {
     const s = this.s;
     this.lastScaleUsed = true;
-    this.lastScaleLeft = DEF_TUNE.lastScaleMs;
-    s.banner('최후의 비늘! 2초 보호', '#ff8a80');
+    // 요새 '최후의 비늘' 강화: 단계당 +0.5초
+    const ms = DEF_TUNE.lastScaleMs + this.fort.lastScaleMs;
+    this.lastScaleLeft = ms;
+    s.banner(`최후의 비늘! ${ms / 1000}초 보호`, '#ff8a80');
     for (let k = 0; k < 8; k++) this.depth?.debris(this.view.x + 40 + (k / 7) * (this.view.width - 80), this.lineY - 10);
-    this.scaleFx?.lastScale(DEF_TUNE.lastScaleMs);
+    this.scaleFx?.lastScale(ms);
   }
 
   densest(): { x: number; y: number; n: number } {
@@ -2015,6 +2049,7 @@ export class Defense implements DefenseMode, CardOwner {
       ult: this.ultUsed,
       levelUps: this.lv.log,
       rerolls: this.lv.rerollLog,
+      fort: { sum: fortSum(this.fortLv), freeUsed: this.lv.freeUsed, startCard: this.startCard },
       mobs: this.mobs?.result(),
       evo: this.evo?.result(),
       build: this.lv.summary(),
@@ -2216,13 +2251,13 @@ function botCards(d: Defense): void {
   }
 }
 
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES> }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   if (o.tune) Object.assign(DEF_TUNE, o.tune);
   if (o.mob) Object.assign(MOB_RULES, o.mob);
   return new Promise((resolve) => {
     let res: DefenseResult | null = null;
-    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, mainCp: o.mainCp, depth: o.depth, stage: o.stage, bot: true, onEnd: (r) => (res = r) });
+    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, mainCp: o.mainCp, depth: o.depth, stage: o.stage, bot: true, fort: o.fort === 'max' ? FORT_FULL : o.fort, onEnd: (r) => (res = r) });
     const g = game as Any;
     g.loop.wake();
     const wait = () => {
@@ -2247,8 +2282,13 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
             // 14-9(봇만): 메인 기본 공격이 5m에 못 미치면(크림슨 3.6m·하울 3.8m) 사거리를 먼저(사람이 고르듯)
             if (shortMain) pr.range = 10;
             const sc = (o: Any) => (o.kind === 'basic' ? pr[o.up.id] ?? 3 : 1);
-            const ch = d.lv.current;
-            const best = Math.max(...ch.map(sc));
+            let ch = d.lv.current;
+            let best = Math.max(...ch.map(sc));
+            // 요새 무료 새로고침(봇): 발사 수 · 고유 기본기가 없고 추천도 없으면 한 번 다시 뽑음
+            if (best < 8 && d.lv.freeLeft > 0 && (o.pick !== 'rec' || d.lv.recommend(ch) < 0) && d.lv.freeReroll()) {
+              ch = d.lv.current;
+              best = Math.max(...ch.map(sc));
+            }
             // pick 'rec'(12/21 측정·영상): 사람처럼 '추천' 카드가 있으면 그것(진화 재료 포함), 없으면 위 우선순위
             const rec = o.pick === 'rec' ? d.lv.recommend(ch) : -1;
             d.lv.pick(rec >= 0 ? rec : ch.findIndex((o) => sc(o) === best));
