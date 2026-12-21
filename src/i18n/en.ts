@@ -302,7 +302,7 @@ export const EN: Record<string, string> = {
  "{0} {1}{2} 획득": "Got {0} {1}{2}",
  "루비 {0}개 획득": "Got {0} Rubies",
  "선물 받기": "Gift Claimed",
- "{0}까지 · {1}": "Until {0} · {1}",
+ "{0}까지  {1}": "Until {0}  {1}",
  "{0}단계 {1}": "Stage {0} {1}",
  "{0}단계 · {1}": "Stage {0} · {1}",
  "{0}단계 · {1} · Lv.{2} · 처치 {3}": "Stage {0} · {1} · Lv.{2} · Kills {3}",

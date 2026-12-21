@@ -8,7 +8,8 @@ import { devMode, gameNow } from '../ui/widgets';
 import { markGiftsSeen } from '../ui/giftFx';
 import { preloadArt } from '../ui/art';
 import { button, modal, text } from '../ui/kit';
-import { plate, tabs } from '../ui/kit2';
+import { tabs } from '../ui/kit2';
+import { matPlate } from '../ui/material';
 import { popPurchase, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { getLang, tr } from '../i18n';
@@ -90,8 +91,9 @@ export class GiftScene extends Phaser.Scene {
 
     if (this.tab === 'history') {
       const h = p.mailbox.history;
-      if (!h.length) add(text(this, 360, 560, '아직 받은 선물이 없어요', TYPE.body, COLOR.textDim, true).setOrigin(0.5));
-      add(plate(this, 360, 330 + 7 * 52, 664, 15 * 52 + 20, { r: 22 })).setVisible(h.length > 0);
+      if (!h.length) add(text(this, 360, 560, '아직 받은 선물이 없어요', TYPE.caption, COLOR.textDim, true).setOrigin(0.5));
+      // 디자인 가이드(기획팀 12/21): 돌 판, 금테 없음, 글자 32·22·18, 가운뎃점 대신 두 칸
+      add(matPlate(this, 360, 330 + 7 * 52, 664, 15 * 52 + 20, 'stone')).setVisible(h.length > 0);
       h.slice(0, 14).forEach((r, i) => {
         const L = GIFT_LABEL[r.kind];
         const y = 330 + i * 52;
@@ -101,9 +103,9 @@ export class GiftScene extends Phaser.Scene {
           x += 36;
         }
         add(text(this, x, y, `${tag(r.kind)}${L.name} ${r.amount.toLocaleString()}${L.unit}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
-        add(text(this, 670, y, `${r.title} · ${fmtDate(r.claimedAt)}`, 17, COLOR.textSub, true).setOrigin(1, 0.5));
+        add(text(this, 670, y, `${r.title}  ${fmtDate(r.claimedAt)}`, TYPE.tiny, COLOR.textSub, true).setOrigin(1, 0.5));
       });
-      if (h.length > 14) add(text(this, 360, 1060, `최근 ${Math.min(h.length, 50)}건까지 보관`, 16, COLOR.textDim, true).setOrigin(0.5));
+      if (h.length > 14) add(text(this, 360, 1060, `최근 ${Math.min(h.length, 50)}건까지 보관`, TYPE.tiny, COLOR.textDim, true).setOrigin(0.5));
       return;
     }
 
@@ -118,16 +120,16 @@ export class GiftScene extends Phaser.Scene {
       const y = TOP + 50 + i * ROW_H;
       const L = GIFT_LABEL[g.kind];
       const over = g.kind === 'stamina' && st.value + g.amount > STAMINA.hold;
-      const row = add(plate(this, 360, y, 664, ROW_H - 10, { r: 20, gold: g.sender === 'operator' }));
+      const row = add(matPlate(this, 360, y, 664, ROW_H - 10, 'stone')); // 운영자 선물 금테 → 없앰(금테는 화면당 1곳)
       const icon = g.kind === 'stamina' ? 'ui-energy' : g.kind === 'rubies' ? 'ui-ruby' : g.kind === 'gold' ? 'ui-gold' : g.kind === 'tickets' ? 'ui-ticket' : g.kind === 'runeTickets' ? 'ui-ticket-rune' : '';
       if (icon && this.textures.exists(icon)) row.add(this.add.image(-282, 0, icon).setDisplaySize(64, 64));
       else row.add(text(this, -282, 0, L.icon, 34).setOrigin(0.5));
-      const amt = text(this, -238, -24, `${g.amount.toLocaleString()}${L.unit}`, TYPE.body, COLOR.text, true, true).setOrigin(0, 0.5);
+      const amt = text(this, -238, -26, `${g.amount.toLocaleString()}${L.unit}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5);
       row.add(amt);
-      row.add(text(this, -238 + amt.width + 12, -24, clip(g.title, 16), 18, COLOR.gold, true, true).setOrigin(0, 0.5));
-      row.add(text(this, -238, 6, g.body ? clip(g.body, 26) : g.source, 16, COLOR.textSub, true).setOrigin(0, 0.5));
-      row.add(text(this, -238, 30, over ? `행동력은 ${STAMINA.hold}을 초과할 수 없어요 — 사용 후 받을 수 있어요` : expiryText(g, now), 14, over ? COLOR.danger : COLOR.textDim, true).setOrigin(0, 0.5));
-      const b = button(this, 600, y - 4, 112, 62, '받기', () => this.claimOne(g.id), { kind: 'growth', size: TYPE.caption });
+      row.add(text(this, -238 + amt.width + 12, -26, clip(g.title, 16), TYPE.tiny, COLOR.gold, true, true).setOrigin(0, 0.5));
+      row.add(text(this, -238, -1, g.body ? clip(g.body, 26) : g.source, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+      row.add(text(this, -238, 22, over ? `행동력은 ${STAMINA.hold}을 초과할 수 없어요 — 사용 후 받을 수 있어요` : expiryText(g, now), TYPE.tiny, over ? COLOR.danger : COLOR.textSub, true).setOrigin(0, 0.5));
+      const b = button(this, 600, y - 4, 112, 62, '받기', () => this.claimOne(g.id), { kind: 'secondary', size: TYPE.caption }); // 큰 주 버튼은 [모두 받기] 하나
       add(b.root);
       b.setEnabled(!over);
     });
@@ -191,7 +193,7 @@ export class GiftScene extends Phaser.Scene {
 
   private showSummary(n: number, lines: string[], kept: string[]): void {
     const m = modal(this, 600, 600, n ? `${n}개 받았어요` : '받을 수 있는 선물이 없어요', { ribbonColor: COLOR.violet });
-    m.body(text(this, 0, -200, lines.join('\n') || '-', TYPE.body, COLOR.text, true, true).setOrigin(0.5, 0).setAlign('center').setLineSpacing(10));
+    m.body(text(this, 0, -200, lines.join('\n') || '-', TYPE.caption, COLOR.text, true, true).setOrigin(0.5, 0).setAlign('center').setLineSpacing(10));
     if (kept.length) {
       m.body(text(this, 0, 20, `남겨 둔 선물 ${kept.length}개\n${kept.slice(0, 4).join('\n')}${kept.length > 4 ? '\n…' : ''}`, 18, COLOR.danger, true).setOrigin(0.5, 0).setAlign('center').setLineSpacing(6));
     }
@@ -208,7 +210,7 @@ export class GiftScene extends Phaser.Scene {
 function expiryText(g: Gift, now: number): string {
   if (g.expiresAt === null) return '기한 없음';
   const left = g.expiresAt - now;
-  return `${fmtDate(g.expiresAt)}까지 · ${left >= DAY ? `${Math.floor(left / DAY)}일 남음` : `${formatLeft(left)} 남음`}`;
+  return `${fmtDate(g.expiresAt)}까지  ${left >= DAY ? `${Math.floor(left / DAY)}일 남음` : `${formatLeft(left)} 남음`}`;
 }
 
 function fmtDate(ms: number): string {
