@@ -40,6 +40,8 @@ export interface ResultReward {
   icon: string;
   amount: number;
   label?: string;
+  /** 선물함으로 가는 보상(행동력·단계 선물) — 칸에 "→ 선물함" */
+  mail?: boolean;
 }
 
 export interface DefenseResultOpts {
@@ -54,6 +56,8 @@ export interface DefenseResultOpts {
   onExit: () => void;
   /** 시험 판(?dev=1 고르기 장면)에서 나가기 대신 쓸 이름 */
   exitLabel?: string;
+  /** 시험 판: 드래곤 고르기(작은 버튼 하나 더) */
+  onPick?: () => void;
 }
 
 export { MEDAL_RULES, medalFor, collapseReason } from './defenseResultRules';
@@ -128,7 +132,7 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
 
   const top = Math.round(H / 2 - 610);
   // ---- 배경: 어둡게(패배는 붉게 시작) + 가운데 빛줄기
-  const dim = pin(scene.add.rectangle(360, H / 2, 720, H, win ? 0x000000 : 0x3a0008, 0.6));
+  const dim = pin(scene.add.rectangle(360, H / 2, 720, H, win ? 0x000000 : 0x3a0008, 0.86)); // 관리자팀 12/21: 뒤 화면이 비치지 않게 80% 이상
   enter(dim, 0, { alpha: 0 }, { alpha: 1 }, 400, 'Linear');
   if (!win) scene.tweens.add({ targets: dim, fillColor: 0x000000, delay: 600, duration: 700 }); // 붉게 → 어둡게
   dim.setInteractive(); // 아래 전투 화면을 못 누르게
@@ -202,25 +206,40 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   });
   // ---- 보상(있을 때만, 승리만): 한 칸씩 튀어나오며 숫자 롤업
   let y = baseY + 140;
-  const rewards = win ? (o.rewards ?? []).filter((x) => x.amount > 0) : [];
+  // 챕터 2 보상(기획팀 문서 7-1, 1팀이 결과에 넣음): 골드·출전 3마리 카드·단계 상자·선물함 몫 — 한 줄 4칸, 많으면 두 줄(패배는 한 줄)
+  const rewards = (o.rewards ?? []).filter((x) => x.amount > 0).slice(0, win ? 8 : 4);
+  const tight = rewards.length > 4 || (!win && rewards.length > 0); // 보상 두 줄(또는 패배 + 보상)이면 칸·그래프를 줄여 버튼이 화면 안에 들어오게
   if (rewards.length) {
     const n = rewards.length;
-    const w = Math.min(160, Math.floor(640 / n) - 12);
+    const per = Math.min(4, n);
+    const rows = Math.ceil(n / per);
+    const w = 150;
+    const ch = tight ? 74 : 90;
+    const step = tight ? 82 : 100;
     rewards.forEach((rw, i) => {
-      const x = 360 + (i - (n - 1) / 2) * (w + 12);
-      const at = 1.8 + i * 0.25;
-      const c = pin(matPlate(scene, x, y + 40, w, 92, 'stone'), 5);
+      const row = Math.floor(i / per);
+      const inRow = Math.min(per, n - row * per);
+      const x = 360 + ((i % per) - (inRow - 1) / 2) * (w + 12);
+      const cy = y + ch / 2 - 5 + row * step;
+      const at = 1.8 + i * 0.2;
+      const c = pin(matPlate(scene, x, cy, w, ch, 'stone'), 5);
       enter(c, at, { alpha: 0, scale: 0.4 }, { alpha: 1, scale: 1 }, 280);
       if (has(rw.icon)) {
-        const ic = pin(scene.add.image(x - w / 2 + 34, y + 40, rw.icon), 6);
-        ic.setScale(46 / Math.max(ic.width, ic.height));
+        const ic = pin(scene.add.image(x - w / 2 + 32, cy - 4, rw.icon), 6);
+        ic.setScale((tight ? 38 : 44) / Math.max(ic.width, ic.height));
         enter(ic, at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
       }
-      const t = pin(text(scene, x + 18, y + 40, '0', 22, COLOR.ok, true, true).setOrigin(0.5), 6);
+      const t = pin(text(scene, x + 22, cy - (tight ? 8 : 10), '0', 22, COLOR.ok, true, true).setOrigin(0.5), 6);
       enter(t, at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
       roll(t, rw.amount, at + 0.1, (v) => `+${v.toLocaleString()}`);
+      const sub = rw.mail ? '→ 선물함' : rw.label;
+      if (sub) {
+        const l = pin(text(scene, x, cy + (tight ? 20 : 26), sub, 16, rw.mail ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5), 6);
+        if (l.width > w - 12) l.setScale((w - 12) / l.width);
+        enter(l, at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
+      }
     });
-    y += 110;
+    y += rows * step + 10;
   }
   // ---- 통계 4칸: 아이콘 + 큰 숫자 + 작은 이름
   const total = o.stage ? ch2Stage(o.stage).waves.length : 15;
@@ -259,17 +278,18 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     y += 76;
   }
   // ---- 피해 그래프: 초상 + 속성 색 막대 + %
-  const gH = 64 + r.share.length * 50;
+  const rowH = tight ? 38 : 50;
+  const gH = 64 + r.share.length * rowH;
   const gp = pin(matPlate(scene, 360, y + gH / 2, 660, gH, 'stone'), 5);
   enter(gp, sAt + 0.2, { alpha: 0 }, { alpha: 1 }, 250, 'Linear');
   const gT = pin(text(scene, 70, y + 24, '드래곤별 피해', 18, COLOR.textSub, true, true).setOrigin(0, 0.5), 6);
   enter(gT, sAt + 0.2, { alpha: 0 }, { alpha: 1 }, 250, 'Linear');
   const maxPct = Math.max(1, ...r.share.map((d) => d.pct));
   r.share.forEach((d, i) => {
-    const yy = y + 62 + i * 50;
+    const yy = y + 62 + i * rowH;
     const at = sAt + 0.3 + i * 0.1;
     const key = has(`portrait-${d.id}`) ? `portrait-${d.id}` : `top-${d.id}`;
-    if (has(key)) enter(pin(scene.add.image(76, yy, key).setDisplaySize(48, 48), 6), at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
+    if (has(key)) enter(pin(scene.add.image(76, yy, key).setDisplaySize(tight ? 36 : 48, tight ? 36 : 48), 6), at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
     const col = ELEMENT_CHIP[DRAGONS[d.id]?.element ?? ''] ?? 0xffb74d;
     pin(scene.add.rectangle(112, yy, 440, 22, 0x000000, 0.45).setOrigin(0, 0.5), 6);
     const bar = pin(scene.add.rectangle(112, yy, Math.max(4, 440 * (d.pct / maxPct)), 22, col).setOrigin(0, 0.5), 7);
@@ -288,13 +308,14 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   });
   y += gH + 14;
   // ---- 버튼: 큰 주 버튼 1개(cta) + 작은 보조 2개(secondary)
-  const by = Math.max(y + 60, Math.min(H - 190, y + 120));
+  const by = Math.max(y + (tight ? 52 : 60), Math.min(H - 190, y + 120));
   const mainLabel = win ? (o.onNext ? '다음 단계' : '나가기') : o.onFormation ? '편대 바꾸기' : '다시';
   const mainAct = win ? (o.onNext ?? o.onExit) : (o.onFormation ?? o.onRetry);
   const big = button(scene, 360, by, 420, 100, mainLabel, mainAct, { kind: 'cta', size: 32 });
   const smalls: [string, () => void][] = [];
   if (!(!win && !o.onFormation)) smalls.push(['다시', o.onRetry]);
   if (!(win && !o.onNext)) smalls.push([o.exitLabel ?? '나가기', o.onExit]);
+  if (o.onPick) smalls.push(['드래곤 고르기', o.onPick]);
   const sb = smalls.map(([l, f], i) => button(scene, 360 + (i - (smalls.length - 1) / 2) * 232, by + 98, 210, 68, l, f, { kind: 'secondary', size: 22 }));
   for (const b of [big, ...sb]) {
     pin(b.root, 10);

@@ -3186,4 +3186,7 @@ export const EN: Record<string, string> = {
   "전투 경험치 +25%": "Battle EXP +25%",
   "[장비 상자] 일반 {0}% · 희귀 {1}% · 영웅 {2}% · 전설 {3}% · 신화 {4}% · 장비 {5}종 같은 확률": "[Gear Chest] Common {0}% · Rare {1}% · Epic {2}% · Legendary {3}% · Mythic {4}% · {5} gear types, equal odds",
   "  신화 장비는 같은 부위 전설 3개를 합성해도 얻을 수 있어요. 신화는 합성할 수 없어요.": "  Mythic gear can also be made by fusing 3 Legendary gear of the same slot. Mythic gear cannot be fused.",
+  "진화 {0}": "Evolve in {0}",
+  "짝 {0}/{1}": "Pair {0}/{1}",
+  "→ 선물함": "→ Mailbox",
 };

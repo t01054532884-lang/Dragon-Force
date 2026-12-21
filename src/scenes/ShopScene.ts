@@ -712,7 +712,60 @@ export class ShopScene extends Phaser.Scene {
     const rTotal = Object.values(B.essenceRarity).reduce((a, b) => a + b, 0);
     const pct = (v: number) => `${(v * 100).toFixed(v * 100 < 1 ? 3 : 2).replace(/\.?0+$/, '')}%`;
     const lines: string[] = [];
-    if (getLang() !== 'ko') {
+    const lang = getLang();
+    if (lang === 'ja' || lang === 'zh-TW') {
+      // 일본어·번체도 확률 안내는 직접 쓴 문장(관리자팀 12/21: 뽑기 확률은 그 나라 말로). 숫자는 영어·한국어와 같은 설정값
+      const J = lang === 'ja';
+      const RL: Record<string, string> = J
+        ? { common: 'ノーマル', rare: 'レア', epic: 'エピック', legendary: '伝説' }
+        : { common: '普通', rare: '稀有', epic: '史詩', legendary: '傳說' };
+      const ess = J ? 'エッセンス' : '精華';
+      const frag = J ? 'かけら' : '碎片';
+      const x = (n: number) => (J ? `${n}個` : `${n}個`);
+      lines.push(J
+        ? `[ドラゴン・スキル宝箱] 1次抽選: カード ${B.kind.card}% · ${frag} ${B.kind.fragment}% · ${ess} ${B.kind.essence}%`
+        : `[巨龍與技能寶箱] 第1次抽選: 卡片 ${B.kind.card}% · ${frag} ${B.kind.fragment}% · ${ess} ${B.kind.essence}%`);
+      for (const r of RARITIES) {
+        const ids = poolOf(r, false);
+        const p = (B.kind.essence / kTotal) * (B.essenceRarity[r] / rTotal);
+        const names = ids.map((id) => tr(DRAGONS[id].short)).join('·');
+        lines.push(J
+          ? `  ${RL[r]}${ess} ${B.essenceRarity[r]}% → 宝箱全体で ${pct(p)}(${names} 各 ${pct(p / ids.length)})`
+          : `  ${RL[r]}${ess} ${B.essenceRarity[r]}% → 寶箱整體 ${pct(p)}(${names} 各 ${pct(p / ids.length)})`);
+      }
+      const legAll = pct((B.kind.essence / kTotal) * (B.essenceRarity.legendary / rTotal));
+      lines.push(J
+        ? `  伝説${ess}の宝箱全体での確率: ${legAll}(${ess} ${B.kind.essence}% × 伝説 ${B.essenceRarity.legendary}%)`
+        : `  傳說${ess}的寶箱整體機率: ${legAll}(${ess} ${B.kind.essence}% × 傳說 ${B.essenceRarity.legendary}%)`);
+      const gw = `${B.guaranteeWeights.rare}:${B.guaranteeWeights.epic}:${B.guaranteeWeights.legendary}`;
+      lines.push(J
+        ? `  保証: ${B.rareGuarantee}回ごとにレア以上の${ess}(レア:エピック:伝説 = ${gw})、${B.legendaryGuarantee}回目は伝説${ess} — その回の結果と置き換え`
+        : `  保底: 每${B.rareGuarantee}次必得稀有以上${ess}(稀有:史詩:傳說 = ${gw}),第${B.legendaryGuarantee}次必得傳說${ess} — 取代該次結果`);
+      const bundles = B.fragmentBundles.map(([n, w]) => `${x(n)} ${w}%`).join(' · ');
+      lines.push(J
+        ? `  カード: ノーマル${B.cardCount.common}・レア${B.cardCount.rare}・エピック${B.cardCount.epic}・伝説${B.cardCount.legendary}枚(レッド含む) · ${frag}(等級共通): ${bundles}`
+        : `  卡片: 普通${B.cardCount.common}・稀有${B.cardCount.rare}・史詩${B.cardCount.epic}・傳說${B.cardCount.legendary}張(含紅龍) · ${frag}(各等級共通): ${bundles}`);
+      const e2f = `${ESSENCE.essenceToFragments.common}/${ESSENCE.essenceToFragments.rare}/${ESSENCE.essenceToFragments.epic}/${ESSENCE.essenceToFragments.legendary}`;
+      lines.push(J ? `  重複${ess} → ${frag} ${e2f} · レッドは${ess}・${frag}の対象外` : `  重複${ess} → ${frag} ${e2f} · 紅龍不在${ess}・${frag}範圍內`);
+      lines.push('');
+      const er = EQUIPMENT_BOX.rarity;
+      lines.push(J
+        ? `[装備宝箱] ノーマル ${er.common}% · レア ${er.rare}% · エピック ${er.epic}% · 伝説 ${er.legendary}% · 神話 ${EQUIPMENT_BOX.mythic}% · 装備${EQUIPS.length}種 同確率`
+        : `[裝備寶箱] 普通 ${er.common}% · 稀有 ${er.rare}% · 史詩 ${er.epic}% · 傳說 ${er.legendary}% · 神話 ${EQUIPMENT_BOX.mythic}% · 裝備${EQUIPS.length}種機率相同`);
+      lines.push(J ? '  神話装備は同じ部位の伝説3つを合成しても手に入ります。神話は合成できません。' : '  神話裝備也可由同部位的傳說3件合成獲得。神話無法再合成。');
+      const rb = RUNE_BOX.bundles.map(([n, w]) => `${x(n)} ${w}%`).join(' · ');
+      const rg = RUNE_BOX.guaranteeBundles.map(([n, w]) => `${x(n)} ${w}`).join(':');
+      lines.push(J
+        ? `[ルーン宝箱] ルーンのかけら ${rb}(15種 同確率) · 保証: ${RUNE_BOX.guaranteeEvery}回ごとに10個以上(${rg})`
+        : `[符文寶箱] 符文碎片 ${rb}(15種機率相同) · 保底: 每${RUNE_BOX.guaranteeEvery}次必得10個以上(${rg})`);
+      lines.push(J
+        ? `[ゴールド購入] ${GOLD_OFFERS.map((o) => `ルビー ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join(' · ')}`
+        : `[購買金幣] ${GOLD_OFFERS.map((o) => `紅寶石 ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join(' · ')}`);
+      lines.push('');
+      lines.push(J
+        ? (!CASH_SHOP ? 'ルビーはゲーム内の報酬で手に入ります。' : PLATFORM === 'toss' ? 'ルビーはゲーム内の報酬とToss アプリ内決済で手に入ります。' : 'ルビーはゲーム内の報酬とApp Storeでの購入で手に入ります。')
+        : (!CASH_SHOP ? '紅寶石可透過遊戲獎勵取得。' : PLATFORM === 'toss' ? '紅寶石可透過遊戲獎勵與 Toss 應用程式內購買取得。' : '紅寶石可透過遊戲獎勵與 App Store 購買取得。'));
+    } else if (lang !== 'ko') {
       // 확률 공개는 심사에서 꼭 보는 화면이라 영어 문장을 조각 번역 대신 직접 쓴다(2026-11-26)
       const RL: Record<string, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
       lines.push(`[Dragon & Skill Chest] Step 1: Cards ${B.kind.card}% · Shards ${B.kind.fragment}% · Essence ${B.kind.essence}%`);

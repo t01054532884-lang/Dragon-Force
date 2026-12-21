@@ -126,8 +126,9 @@ export function cardEffectIcon(
  * 카드 아래 진화 점: ●●●○○○◆ + "진화까지 n번". have = 지금(이번 카드 포함) 레벨, max = 진화 레벨.
  * extra = 짝 패시브처럼 덧붙일 글(예: "짝 패시브 1/2")
  */
-export function evoDots(scene: Phaser.Scene, card: Phaser.GameObjects.Container, x: number, y: number, have: number, max: number, extra?: string): void {
+export function evoDots(scene: Phaser.Scene, card: Phaser.GameObjects.Container, x: number, y: number, have: number, max: number, extra?: string, evolve = false): void {
   const n = Math.max(1, max);
+  if (evolve) have = n; // 진화 카드 자체: 점을 모두 채우고 "진화!"(기획팀 12/21)
   const gap = 22;
   for (let i = 0; i < n; i++) {
     const last = i === n - 1;
@@ -137,8 +138,18 @@ export function evoDots(scene: Phaser.Scene, card: Phaser.GameObjects.Container,
     else card.add(scene.add.circle(cx, y, 7, on ? 0xff8a3d : 0x3a3550).setStrokeStyle(2, 0x000000, 0.5));
   }
   const left = Math.max(0, n - have);
-  const msg = left > 0 ? `진화까지 ${left}번` : '진화!';
-  card.add(text(scene, x + n * gap + 4, y, extra ? `${msg} · ${extra}` : msg, 18, left > 0 ? COLOR.textSub : COLOR.gold, true, true).setOrigin(0, 0.5));
+  // 문구는 짧게(기획팀 12/21 "진화 4 · 짝 1/2" 안, 가운뎃점 대신 두 칸 띄움) — "진화 4", 짝 패시브는 "짝 1/2". 칸이 모자라면 짝은 아랫줄
+  const msg = left > 0 ? `진화 ${left}` : '진화!';
+  const tx = x + n * gap + 6;
+  const room = Math.max(60, -x * 2 - n * gap - 10); // 카드가 가운데 기준이라 x(왼쪽 끝)의 두 배가 폭
+  const mt = text(scene, tx, y, msg, 18, left > 0 ? COLOR.textSub : COLOR.gold, true, true).setOrigin(0, 0.5);
+  card.add(mt);
+  if (!extra) return;
+  const short = extra; // 1팀이 "짝 a/b"(키 '짝 {0}/{1}')로 넘김
+  const et = text(scene, tx + mt.width + 14, y, short, 18, COLOR.textSub, true, true).setOrigin(0, 0.5);
+  if (mt.width + 14 + et.width > room) et.setPosition(x - 7, y + 24); // 두 줄
+  if (et.x + et.width > x + room + n * gap) et.setScale(Math.max(0.7, (room + n * gap - (et.x - x)) / et.width));
+  card.add(et);
 }
 
 /** 카드 종류 색 테두리(테두리 전체) — 카드 판 위에 겹쳐 그림 */
