@@ -1958,7 +1958,7 @@ export const EN: Record<string, string> = {
  "획득": "GOT",
  "획득순": "By Newest",
  "효과:{1}": "Effect:{1}",
- "효과음 {0} · 배경 음악 {1}": "SFX {0} · Music {1}",
+ "효과음 {0}  배경 음악 {1}": "SFX {0}  Music {1}",
  "흑기사": "Black Knight",
  "흑기사 대장": "Black Knight Captain",
  "흡수": "Absorbed",

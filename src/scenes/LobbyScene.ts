@@ -805,7 +805,7 @@ export class LobbyScene extends Phaser.Scene {
     m.body(text(this, -240, -300, '소리', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
     // 로비 설정은 효과음·배경 음악을 함께 켜고 끈다(따로는 전투 일시정지 화면에서)
     const on = st.sound || st.music;
-    m.body(text(this, -240, -256, `효과음 ${st.sound ? '켜짐' : '꺼짐'} · 배경 음악 ${st.music ? '켜짐' : '꺼짐'}`, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+    m.body(text(this, -240, -256, `효과음 ${st.sound ? '켜짐' : '꺼짐'}  배경 음악 ${st.music ? '켜짐' : '꺼짐'}`, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
     m.body(
       button(this, 170, -284, 170, 76, on ? '켜짐' : '꺼짐', () => {
         saveSettings({ ...st, sound: !on, music: !on });
@@ -813,25 +813,25 @@ export class LobbyScene extends Phaser.Scene {
         refreshMusic(this);
         if (!on) playSfx(this, 'sfx-ui-tap'); // 켰을 때 확인 소리
         this.openSettings();
-      }, { kind: on ? 'growth' : 'secondary', size: TYPE.body }).root,
+      }, { kind: 'secondary', size: TYPE.caption }).root,
     );
     // 언어(2026-11-25): 누를 때마다 한국어 ↔ English — 글자 전체와 필살기 외침이 바뀐다. 모든 화면을 다시 그리려고 새로 불러온다
     if (PLATFORM !== 'toss') {
-      m.body(text(this, -240, -190, '언어 / Language', TYPE.body, COLOR.text, true, true).setOrigin(0, 0.5));
+      m.body(text(this, -240, -190, '언어 / Language', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
       // 밑줄은 두 언어 이름을 그대로(번역 안 됨) — 어느 언어로 보고 있어도 여기서 바꿀 수 있다는 걸 알게(제작자 2026-11-25)
       m.body(text(this, -240, -152, 'Korean / English / 繁體中文', TYPE.tiny, COLOR.gold, true).setOrigin(0, 0.5));
       m.body(
         button(this, 170, -178, 170, 70, LANG_LABEL[st.lang], () => {
           saveSettings({ ...st, lang: nextLang(st.lang, devQuery()) }); // 초안 언어(일본어)는 ?dev=1에서만
           setTimeout(() => location.reload(), 150);
-        }, { kind: 'primary', size: TYPE.caption }).root,
+        }, { kind: 'secondary', size: TYPE.caption }).root,
       );
     }
     // 필살기 컷신(기획팀 12/21 외부 피드백 5절): 처음만(기본) → 매번 → 끄기 순서로 바뀜
     const cutY = PLATFORM !== 'toss' ? -100 : -190;
     const dy = PLATFORM !== 'toss' ? 80 : 0;
     const cut = st.ultCut ?? 'first';
-    m.body(text(this, -240, cutY, '필살기 컷신', TYPE.body, COLOR.text, true, true).setOrigin(0, 0.5));
+    m.body(text(this, -240, cutY, '필살기 컷신', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
     m.body(text(this, -240, cutY + 38, '처음만: 판마다 드래곤별 첫 번째만 길게', TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
     m.body(
       button(this, 170, cutY + 12, 170, 70, ULT_CUT_LABEL[cut], () => {
@@ -843,7 +843,7 @@ export class LobbyScene extends Phaser.Scene {
     const acc = account.current();
     m.body(this.add.rectangle(0, -110 + dy, 520, 2, COLOR.line));
     m.body(text(this, -240, -70 + dy, '계정', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-    m.body(text(this, -240, -26 + dy, `${acc.provider === 'apple' ? 'Apple 연결됨' : '게스트'} · ${shortId(acc.uid)}`, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+    m.body(text(this, -240, -26 + dy, `${acc.provider === 'apple' ? 'Apple 연결됨' : '게스트'}  ${shortId(acc.uid)}`, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
     // 앱인토스: Apple 연결 없음(토스 안에서 다른 로그인 안내 금지) — 기기 저장 + 게스트 클라우드만
     const link = button(this, 170, -50 + dy, 220, 76, acc.provider === 'apple' ? '연결됨' : 'Apple로 연결', () => {
       account.linkApple().then((r) => {
@@ -860,12 +860,12 @@ export class LobbyScene extends Phaser.Scene {
     // Apple 연결은 iOS에서만(안드로이드·웹은 버튼 없음 — 안드로이드는 Google 로그인을 붙이기 전까지 기기 저장 + 게스트 클라우드)
     if (PLATFORM !== 'toss' && (account.canLinkApple || devMode())) {
       m.body(link.root);
-      m.body(text(this, -240, 50 + dy, '연결하면 기기를 바꾸거나 앱을 다시 설치해도 이어서 할 수 있어요', 15, COLOR.textDim, true).setOrigin(0, 0.5));
+      m.body(text(this, -240, 50 + dy, '연결하면 기기를 바꾸거나 앱을 다시 설치해도 이어서 할 수 있어요', TYPE.tiny, COLOR.textDim, true).setOrigin(0, 0.5));
     } else link.root.destroy();
-    m.body(text(this, -240, 82 + dy, `☁ ${cloudLine()}`, 15, cloud.status === 'error' || cloud.status === 'conflict' ? COLOR.danger : COLOR.textSub, true).setOrigin(0, 0.5));
+    m.body(text(this, -240, 82 + dy, `☁ ${cloudLine()}`, TYPE.tiny, cloud.status === 'error' || cloud.status === 'conflict' ? COLOR.danger : COLOR.textSub, true).setOrigin(0, 0.5));
     // 추천 코드(쿠폰, 2026-12-03 제작자 지시): 서버에 연결되는 빌드에서만 — 계정 삭제 옆
     if (redeemAvailable()) {
-      m.body(button(this, -145, 140 + dy, 260, 66, '코드 입력', () => this.openRedeem(), { kind: 'primary', size: TYPE.caption }).root);
+      m.body(button(this, -145, 140 + dy, 260, 66, '코드 입력', () => this.openRedeem(), { kind: 'secondary', size: TYPE.caption }).root);
       m.body(button(this, 145, 140 + dy, 260, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
     } else m.body(button(this, 0, 140 + dy, 300, 66, '계정 삭제', () => this.confirmDelete(), { kind: 'danger', size: TYPE.caption }).root);
     // 처리방침·약관(애플 심사 5.1.1(i): 앱 안에서 처리방침을 열 수 있어야 함). 영어 모드면 -en 페이지. 토스는 외부 링크 금지라 뺌
@@ -897,7 +897,7 @@ export class LobbyScene extends Phaser.Scene {
     m.body(
       text(this, 0, -20, '바꾸면 이 기기 기록과 서버 기록 중 하나를 고를 수 있어요', TYPE.tiny, COLOR.textSub, true).setOrigin(0.5),
     );
-    m.body(button(this, -130, 120, 220, 76, '취소', () => this.closeSettings(), { kind: 'secondary', size: TYPE.body }).root);
+    m.body(button(this, -130, 120, 220, 76, '취소', () => this.closeSettings(), { kind: 'secondary', size: TYPE.caption }).root);
     m.body(
       button(this, 130, 120, 220, 76, '바꾸기', () => {
         account.switchToApple().then((r) => {
@@ -909,7 +909,7 @@ export class LobbyScene extends Phaser.Scene {
           this.registry.remove('gift-seen-ids');
           this.scene.start('title'); // 새 계정 기록으로 처음부터 그리기(고르기 창은 로비가 띄움)
         });
-      }, { kind: 'primary', size: TYPE.body }).root,
+      }, { kind: 'primary', size: TYPE.caption }).root,
     );
     this.settingsUi = m;
   }
@@ -941,7 +941,7 @@ export class LobbyScene extends Phaser.Scene {
         .setOrigin(0.5).setAlign('center').setLineSpacing(8),
     );
     m.body(text(this, 0, -20, '삭제 후에는 새 게스트로 처음부터 시작해요', TYPE.tiny, COLOR.textSub, true).setOrigin(0.5));
-    m.body(button(this, -130, 110, 220, 76, '취소', () => this.closeSettings(), { kind: 'secondary', size: TYPE.body }).root);
+    m.body(button(this, -130, 110, 220, 76, '취소', () => this.closeSettings(), { kind: 'secondary', size: TYPE.caption }).root);
     m.body(
       button(this, 130, 110, 220, 76, '삭제', () => {
         account.deleteAccount().then((r) => {
@@ -953,7 +953,7 @@ export class LobbyScene extends Phaser.Scene {
           this.registry.remove('gift-seen-ids');
           this.scene.start('title');
         });
-      }, { kind: 'danger', size: TYPE.body }).root,
+      }, { kind: 'danger', size: TYPE.caption }).root,
     );
     this.settingsUi = m;
   }
