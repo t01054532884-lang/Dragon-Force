@@ -58,9 +58,13 @@ describe('챕터 2 단계표(2-1~2-20)', () => {
   });
 });
 
-it('단계 보정 없음(14-10): 2-10도 원래 구성, 사방 탄막은 공통 규칙', () => {
+it('단계 보정(12/21 7차): 2-10은 원래 구성, 보정은 몇 단계 몹 체력만', () => {
   expect(Object.values(ch2Stage(10).kinds).flat()).toContain('rift_spawn');
-  for (let n = 1; n <= 20; n++) expect(DEFENSE_STAGE_TUNE[n]).toBeUndefined();
+  expect(Object.keys(DEFENSE_STAGE_TUNE).map(Number).sort((a, b) => a - b)).toEqual([3, 8, 10, 13, 16, 18]);
+  for (const t of Object.values(DEFENSE_STAGE_TUNE)) {
+    expect(Object.keys(t!)).toEqual(['hp']);
+    for (const v of Object.values(t!.hp!)) expect(v).toBeGreaterThanOrEqual(0.5);
+  }
 });
 
 describe('14-12·패시브 제외(12/20)', () => {

@@ -145,6 +145,8 @@ export const CARD_RULES2 = {
   branchAt: 2, branchBoost: 1.5,
   /** 진화 준비 짝 패시브 Lv.1로 완화하는 마지막 단계 */
   easyUntil: 20, // 12/21 첫 측정: 2-6부터 짝 패시브 Lv.2라 진화 0회 판 100% → 전 단계 Lv.1
+  /** 진화에 필요한 강화 횟수 상한(12/21 4차: 첫 진화 8.4웨이브·0회 38% → 2번이면 4~7웨이브 목표. 짝 패시브는 그대로 필요) */
+  upCap: 2,
 };
 
 /** 세 갈래: 1 관통·도탄(청록) · 2 상태이상(주황) · 3 연사·멀티샷(보라), 없으면 공용 */
@@ -349,7 +351,7 @@ export class LevelUps {
   }
 
   private upNeed(e: EvoPair): number {
-    return Math.min(e.need, UPS.find((u) => u.id === e.up)!.max);
+    return Math.min(e.need, CARD_RULES2.upCap, UPS.find((u) => u.id === e.up)!.max);
   }
 
   /** 강화는 최대인데 짝 패시브가 모자란 진화 */
@@ -617,7 +619,7 @@ export class LevelUps {
         // 진화까지 남은 강화(점) + 짝 패시브: 이 강화가 진화 재료이고 아직 진화 전일 때만, 설명 아래
         const ep = this.evolved.has(o.d.id) ? undefined : EVO_PAIRS.find((e) => e.up === o.up.id && this.evoFits(o.d, e));
         if (ep) {
-          const need = Math.min(ep.need, o.up.max);
+          const need = this.upNeed(ep);
           const pl = Math.min(this.passiveLv(ep.passive), this.pairNeed());
           // 이 카드로 강화 조건을 채우고 짝 패시브도 됐으면 "진화!"(점 모두 채움, 기획팀 12/21)
           evoDots(s, card, -140, 74, next, need, `짝 ${pl}/${this.pairNeed()}`, next >= need && pl >= this.pairNeed());

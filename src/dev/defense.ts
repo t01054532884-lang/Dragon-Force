@@ -40,7 +40,7 @@ import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
-import { CH2_COUNT_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_COUNT_CURVE, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
@@ -220,6 +220,8 @@ export interface DefenseOpts {
   powerK?: number;
   /** 메인 전투력을 이 값에 맞춤(같은 배율을 보조에도). 'rec' = 24단계 쉬움 권장 전투력 */
   cp?: number | 'rec';
+  /** 측정 전용(기획팀 12/21 레드 무강화 확인): 메인만 이 전투력으로 맞추고 보조는 저장값 그대로. 'ch1' = 쉬움 20 권장(챕터 2가 막 열린 사람) */
+  mainCp?: number | 'ch1';
   /** 2.5D 깊이감(기본: 주소 ?flat=1·?depth=0이 아니면 켬) */
   depth?: boolean;
   /** Tripo 3D 렌더 스프라이트(기본 켬, ?art3d=0 끄기) */
@@ -270,6 +272,8 @@ export interface DefenseResult {
   mvp: number;
   /** 처치 수(일반·엘리트·보스) */
   killRank: { normal: number; elite: number; boss: number };
+  /** 드래곤별 가운데 칸에 있던 시간 비율(%, ids 순서) — 봇·플레이어 자리 바꾸기 때문에 피해 비중이 메인 순서와 다를 수 있음 */
+  centerPct?: number[];
   /** 이번 판 보상(챕터 2 정산 chapter2Reward, 봇·측정 판은 없음) */
   rewards?: Ch2RewardLine[];
   bombDmg: number;
@@ -487,12 +491,16 @@ export class Defense implements DefenseMode, CardOwner {
     s.player.body?.reset(a.x, this.laneY);
     // 이 판 적(역할별 목록 합)
     this.kinds = [...new Set(Object.values(this.plan.kinds).flat())];
-    this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult;
+    this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult * (this.opts.stage ? CH2_HP_CURVE[this.opts.stage - 1] ?? 1 : 1);
     // 14-9: 디펜스 적 피해 = 단계 기본 피해(difficulty) × 방어선 피해 배율. 챕터 1 MID_EASE 피해 보정(30단계 ×2.0 등)은 안 씀
     this.dmgMult = s.director.damageMult;
     let k = this.opts.powerK ?? 1;
     if (this.opts.cp) {
       const cp = this.opts.cp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage).recCp / CH2_RULES.formationMult : recommendedCp(SCENE_STAGE, 'easy')) : this.opts.cp;
+      k = Math.pow(cp / combatPower(s.stats.attack, s.stats.maxHp, s.stats.speed, 0), 1 / 1.1);
+    }
+    if (this.opts.mainCp) {
+      const cp = this.opts.mainCp === 'ch1' ? recommendedCp(20, 'easy') : this.opts.mainCp;
       k = Math.pow(cp / combatPower(s.stats.attack, s.stats.maxHp, s.stats.speed, 0), 1 / 1.1);
     }
     this.powerK = k;
@@ -501,7 +509,7 @@ export class Defense implements DefenseMode, CardOwner {
       s.stats.maxHp *= k;
       s.hp = s.stats.maxHp;
     }
-    this.makeSubs(k);
+    this.makeSubs(this.opts.mainCp ? 1 : k);
     // 보조 드래곤 그림: GameScene.create의 releaseLobbyArt가 출격 드래곤 말고는 내리므로 여기서 다시 읽어 바꿔 낌
     const miss = this.subs.filter((b) => !s.textures.exists(`top-${b.id}`)).map((b) => `top-${b.id}`);
     if (miss.length && (DEF_TUNE as Any).reloadSubArt !== false) {
@@ -1110,6 +1118,8 @@ export class Defense implements DefenseMode, CardOwner {
     if (this.ctl) {
       this.ctl.update(delta, s.stickVec?.x ?? 0);
       if (this.opts.bot || DEF_TUNE.ctlBot) this.botSwap(delta);
+      const ci = this.ctl.seg.indexOf(1);
+      if (ci >= 0) this.centerMs[ci] += delta;
     } else {
       const gap = (DEF_TUNE.mainSize + DEF_TUNE.subSize) * 0.5;
       p.x = Phaser.Math.Clamp(p.x, this.view.x + this.view.width * SUB_X[0] + gap, this.view.x + this.view.width * SUB_X[1] - gap);
@@ -1434,7 +1444,7 @@ export class Defense implements DefenseMode, CardOwner {
     const s = this.s;
     const y = this.view.y - 30;
     const mm = this.mobs?.mods(q as MobQ) ?? { hp: 1, speed: 1 };
-    let hp = this.hpMult * (q.rush ? SWARM.rush.hp : 1) * mm.hp;
+    let hp = this.hpMult * (q.rush ? SWARM.rush.hp : 1) * mm.hp * (this.stageTune?.hp?.[q.kind] ?? 1); // 단계 보정 hp: 일반 몹도(보스는 아래에서 다시 계산)
     const b = q.boss;
     if (b) {
       const st = STAGES.find((x) => x.id === b.stageId)!;
@@ -1545,7 +1555,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (!s.enemyShots?.length) return;
     s.enemyShots = (s.enemyShots as Any[]).filter((sh) => {
       if (sh.img.y < ys) return true;
-      const dmg = sh.damage * (sh.src ? sh.src.damageMult : 1) * this.wallMult * (sh.barrage ? DEF_TUNE.barrageWallMult : 1);
+      const dmg = sh.damage * (sh.src ? sh.src.damageMult : 1) * this.wallMult * (sh.barrage ? DEF_TUNE.barrageWallMult : 1) * (this.stageTune?.shotMult ?? 1);
       this.hurtWall(dmg, 'ranged', sh.img.x, sh.src, sh.barrage ? 'barrage' : 'shot');
       this.mobs?.onShotHit(sh.src);
       s.fx.burst(sh.img.x, this.lineY, [0xffffff, 0x9be7ff], 4, 20, 8);
@@ -1637,6 +1647,8 @@ export class Defense implements DefenseMode, CardOwner {
     this.s.tweens.add({ targets: e, y: e.y - 120, alpha: 0, duration: 500, onComplete: () => e.destroy() });
   }
 
+  /** 드래곤별 가운데 칸(100% 배율)에 있던 시간(ms, 피해 비중 해석용) */
+  private readonly centerMs = [0, 0, 0];
   /** 처치 수(결과 화면·보상 골드) */
   private readonly killRank = { normal: 0, elite: 0, boss: 0 };
   /** 보상 중복 방지(같은 판을 두 번 정산하지 않게) */
@@ -1956,6 +1968,7 @@ export class Defense implements DefenseMode, CardOwner {
       waveWall: this.waveWall.map((v) => Math.round(((v ?? 0) / this.lineMax) * 1000) / 10),
       chest: { ...this.chest },
       killRank: { ...this.killRank },
+      centerPct: (() => { const t = this.centerMs.reduce((a, b) => a + b, 0) || 1; return this.centerMs.map((v) => Math.round((v / t) * 1000) / 10); })(),
       wallByPat: Object.fromEntries([...this.wallByPat].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => [k, Math.round((v / this.lineMax) * 100)])),
       midLeft: this.midLeft,
       lingerCleared: this.lingerCleared,
@@ -2010,7 +2023,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.opts.onEnd?.(r);
     // 챕터 2 진행 기록(봇·측정 판은 저장 안 함): 깬 단계 → 다음 단계 열림
     // 챕터 2 정산(봇·측정 판은 지급·저장 안 함): 골드·출전 3마리 카드·단계 상자 칸·최초 클리어 선물, 깬 단계 → 다음 단계 열림
-    if (this.opts.stage && !this.opts.bot && this.opts.cp === undefined && this.opts.powerK === undefined) {
+    if (this.opts.stage && !this.opts.bot && this.opts.cp === undefined && this.opts.mainCp === undefined && this.opts.powerK === undefined) {
       const res = settleCh2(Progress.load(), {
         runId: this.runId, stage: this.opts.stage, clear, ids: this.opts.ids, sec: r.sec,
         normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: clear, chest: r.chest,
@@ -2188,13 +2201,13 @@ function botCards(d: Defense): void {
   }
 }
 
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES> }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES> }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   if (o.tune) Object.assign(DEF_TUNE, o.tune);
   if (o.mob) Object.assign(MOB_RULES, o.mob);
   return new Promise((resolve) => {
     let res: DefenseResult | null = null;
-    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, depth: o.depth, stage: o.stage, bot: true, onEnd: (r) => (res = r) });
+    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, mainCp: o.mainCp, depth: o.depth, stage: o.stage, bot: true, onEnd: (r) => (res = r) });
     const g = game as Any;
     g.loop.wake();
     const wait = () => {
