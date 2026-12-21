@@ -16,10 +16,10 @@ describe('요새 강화(챕터 2)', () => {
   it('0단계 효과는 요새 없음과 같음, 최대 효과는 기획 표 그대로', () => {
     expect(fortEffects({})).toEqual({ linePct: 0, waveHealPct: 0, dmgCut: 0, lastScaleMs: 0, startCardTier: 0, freeRerolls: 0, cardSlots: 4 });
     const m = fortEffects(FORT_FULL);
-    expect(m.linePct).toBeCloseTo(0.3);
-    expect(m.waveHealPct).toBeCloseTo(0.05);
-    expect(m.dmgCut).toBeCloseTo(0.1);
-    expect(m.lastScaleMs).toBe(1500);
+    expect(m.linePct).toBeCloseTo(0.15);
+    expect(m.waveHealPct).toBeCloseTo(0.01);
+    expect(m.dmgCut).toBeCloseTo(0.05);
+    expect(m.lastScaleMs).toBe(900);
     expect(m.startCardTier).toBe(3);
     expect(m.freeRerolls).toBe(1);
     expect(m.cardSlots).toBe(5);

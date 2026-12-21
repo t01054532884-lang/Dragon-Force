@@ -29,10 +29,10 @@ export const FORT_RULES = {
 
 /** 화면 순서 그대로 */
 export const FORT_ITEMS: FortItem[] = [
-  { id: 'wall', name: '성벽 보강', max: 10, base: 1000, per: 0.03 },
-  { id: 'repair', name: '수리 도구', max: 5, base: 1500, per: 0.01 },
-  { id: 'plate', name: '비늘 갑판', max: 5, base: 1500, per: 0.02 },
-  { id: 'lastScale', name: '최후의 비늘', max: 3, base: 3000, per: 500 },
+  { id: 'wall', name: '성벽 보강', max: 10, base: 1000, per: 0.015 },
+  { id: 'repair', name: '수리 도구', max: 5, base: 1500, per: 0.002 },
+  { id: 'plate', name: '비늘 갑판', max: 5, base: 1500, per: 0.01 },
+  { id: 'lastScale', name: '최후의 비늘', max: 3, base: 3000, per: 300 },
   { id: 'depot', name: '전술 창고', max: 3, base: 3000, per: 1 },
   { id: 'map', name: '작전 지도', max: 1, base: 10000, per: 1 },
   { id: 'slot', name: '카드 칸', max: 1, base: 10000, per: 1 },
@@ -113,6 +113,20 @@ export function fortEffects(levels: FortLevels | undefined): FortEffects {
   };
 }
 
+/** 단계 합 n을 싼 다음 단계부터 사서 채운 모양(권장 요새 단계 봇 측정 · 화면 안내용). 같은 값이면 화면 순서 앞 항목 */
+export function fortCheapest(n: number): FortLevels {
+  const lv: FortLevels = {};
+  for (let k = 0; k < Math.min(n, FORT_MAX_SUM); k++) {
+    let best: FortId | null = null;
+    for (const id of FORT_IDS) {
+      const c = fortCost(id, fortLv(lv, id) + 1);
+      if (c > 0 && (best === null || c < fortCost(best, fortLv(lv, best) + 1))) best = id;
+    }
+    if (best) lv[best] = fortLv(lv, best) + 1;
+  }
+  return lv;
+}
+
 /** 모든 항목 최대(봇 측정용) */
 export const FORT_FULL: FortLevels = Object.fromEntries(FORT_ITEMS.map((f) => [f.id, f.max]));
 
@@ -120,13 +134,14 @@ export const FORT_FULL: FortLevels = Object.fromEntries(FORT_ITEMS.map((f) => [f
 export function fortEffectText(id: FortId, lv: number): string {
   if (lv <= 0) return '없음';
   const p = fortItem(id).per;
+  const pc = (x: number) => +(x * 100).toFixed(1);
   switch (id) {
     case 'wall':
-      return `방어선 최대 HP +${Math.round(lv * p * 100)}%`;
+      return `방어선 최대 HP +${pc(lv * p)}%`;
     case 'repair':
-      return `웨이브마다 방어선 ${Math.round(lv * p * 100)}% 회복`;
+      return `웨이브마다 방어선 ${pc(lv * p)}% 회복`;
     case 'plate':
-      return `방어선 피해 -${Math.round(lv * p * 100)}%`;
+      return `방어선 피해 -${pc(lv * p)}%`;
     case 'lastScale':
       return `최후의 비늘 ${(FORT_RULES.lastScaleBaseMs + lv * p) / 1000}초`;
     case 'depot':
