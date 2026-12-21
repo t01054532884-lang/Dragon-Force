@@ -32,8 +32,8 @@ const GIFT_ICON: Record<GiftKind, string> = {
 };
 const giftUnit = (k: GiftKind) => GIFT_LABEL[k].unit || '개';
 
-const PER_PAGE = 6;
-const ROW_H = 106;
+const PER_PAGE = 5;
+const ROW_H = 126; // 돌 판 테두리가 두꺼워 세 줄이 겹치지 않게(기획팀 12/21) — 한 쪽 5개
 const TOP = 296;
 const DAY = 86_400_000;
 
@@ -124,11 +124,11 @@ export class GiftScene extends Phaser.Scene {
       const icon = g.kind === 'stamina' ? 'ui-energy' : g.kind === 'rubies' ? 'ui-ruby' : g.kind === 'gold' ? 'ui-gold' : g.kind === 'tickets' ? 'ui-ticket' : g.kind === 'runeTickets' ? 'ui-ticket-rune' : '';
       if (icon && this.textures.exists(icon)) row.add(this.add.image(-282, 0, icon).setDisplaySize(64, 64));
       else row.add(text(this, -282, 0, L.icon, 34).setOrigin(0.5));
-      const amt = text(this, -238, -26, `${g.amount.toLocaleString()}${L.unit}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5);
+      const amt = text(this, -238, -32, `${g.amount.toLocaleString()}${L.unit}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5);
       row.add(amt);
-      row.add(text(this, -238 + amt.width + 12, -26, clip(g.title, 16), TYPE.tiny, COLOR.gold, true, true).setOrigin(0, 0.5));
-      row.add(text(this, -238, -1, g.body ? clip(g.body, 26) : g.source, TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
-      row.add(text(this, -238, 22, over ? `행동력은 ${STAMINA.hold}을 초과할 수 없어요 — 사용 후 받을 수 있어요` : expiryText(g, now), TYPE.tiny, over ? COLOR.danger : COLOR.textSub, true).setOrigin(0, 0.5));
+      row.add(text(this, -238 + amt.width + 12, -32, clip(g.title, 16), TYPE.tiny, COLOR.gold, true, true).setOrigin(0, 0.5));
+      row.add(text(this, -238, -2, clip(g.body || g.source, 20), TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+      row.add(text(this, -238, 26, over ? `행동력은 ${STAMINA.hold}을 초과할 수 없어요 — 사용 후 받을 수 있어요` : expiryText(g, now), TYPE.tiny, over ? COLOR.danger : COLOR.textSub, true).setOrigin(0, 0.5));
       const b = button(this, 600, y - 4, 112, 62, '받기', () => this.claimOne(g.id), { kind: 'secondary', size: TYPE.caption }); // 큰 주 버튼은 [모두 받기] 하나
       add(b.root);
       b.setEnabled(!over);
