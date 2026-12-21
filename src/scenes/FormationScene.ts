@@ -14,6 +14,8 @@ import { plate } from '../ui/kit2';
 import { screenFrame, toast } from '../ui/screen';
 import { COLOR, tint, TYPE } from '../ui/theme';
 import { ELEMENT_CHIP } from './DragonsScene';
+import { FORTRESS_KEY } from './FortressScene';
+import { preloadFortIcons } from '../ui/fortIcons';
 
 /**
  * 챕터 2 출전 편대 화면(기획팀 UI 개선안 2·3·5절, 관리자팀 승인 12/21 — 개발 2팀).
@@ -99,6 +101,7 @@ export class FormationScene extends Phaser.Scene {
   preload(): void {
     preloadArt(this);
     for (const [k, f] of Object.entries(FORM_ART)) if (!this.textures.exists(k)) this.load.image(k, f);
+    preloadFortIcons(this); // [요새 강화] 버튼 아이콘
   }
 
   onPlatformBack(): boolean {
@@ -151,6 +154,8 @@ export class FormationScene extends Phaser.Scene {
     // 머리: ← 단계 이름
     const back = this.A(text(this, 40, TOP, `← ${st.label}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
     back.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.back());
+    // 요새 강화(2026-12-22): 디펜스 시작 전에 방어선을 올리는 곳 — 오른쪽 위(토스 닫기 줄 아래)
+    this.A(button(this, 600, TOP, 200, 60, '요새 강화', () => this.scene.start(FORTRESS_KEY, { from: 'formation', stage: this.stage }), { kind: 'secondary', size: TYPE.caption, icon: 'fort-wall' }).root);
 
     // 자리 3칸
     const slotY = TOP + 150;
