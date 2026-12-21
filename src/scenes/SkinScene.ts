@@ -278,7 +278,7 @@ export class SkinScene extends Phaser.Scene {
     const now = gameNow();
     const r = spinSkinRoulette(Progress.load(), now);
     if (!r.ok) {
-      if (r.reason === 'keys') return toast(this, '열쇠는 App Store 앱에서 구매할 수 있어요', COLOR.textSub);
+      if (r.reason === 'keys') return toast(this, PLATFORM === 'android' ? '열쇠는 Google Play 앱에서 구매할 수 있어요' : '열쇠는 App Store 앱에서 구매할 수 있어요', COLOR.textSub);
       return toast(this, '이번 판은 모두 받았어요', COLOR.textSub);
     }
     Progress.save(r.progress);

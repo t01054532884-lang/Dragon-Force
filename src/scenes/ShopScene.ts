@@ -527,7 +527,7 @@ export class ShopScene extends Phaser.Scene {
   private pay(productId: string): void {
     if (this.payBusy) return;
     if (!purchases.available) {
-      toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
+      toast(this, PLATFORM === 'android' ? '결제는 Google Play 앱에서 할 수 있어요' : '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
       return;
     }
     this.payBusy = true;
@@ -551,7 +551,7 @@ export class ShopScene extends Phaser.Scene {
   private restorePurchases(): void {
     if (this.payBusy) return;
     if (!purchases.available) {
-      toast(this, payWaitText() ?? '구매 복원은 App Store 앱에서 할 수 있어요', COLOR.textSub);
+      toast(this, payWaitText() ?? (PLATFORM === 'android' ? '구매 복원은 Google Play 앱에서 할 수 있어요' : '구매 복원은 App Store 앱에서 할 수 있어요'), COLOR.textSub);
       retryPay();
       return;
     }
@@ -763,8 +763,8 @@ export class ShopScene extends Phaser.Scene {
         : `[購買金幣] ${GOLD_OFFERS.map((o) => `紅寶石 ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join('、')}`);
       lines.push('');
       lines.push(J
-        ? (!CASH_SHOP ? 'ルビーはゲーム内の報酬で手に入ります。' : PLATFORM === 'toss' ? 'ルビーはゲーム内の報酬とToss アプリ内決済で手に入ります。' : 'ルビーはゲーム内の報酬とApp Storeでの購入で手に入ります。')
-        : (!CASH_SHOP ? '紅寶石可透過遊戲獎勵取得。' : PLATFORM === 'toss' ? '紅寶石可透過遊戲獎勵與 Toss 應用程式內購買取得。' : '紅寶石可透過遊戲獎勵與 App Store 購買取得。'));
+        ? (!CASH_SHOP ? 'ルビーはゲーム内の報酬で手に入ります。' : PLATFORM === 'toss' ? 'ルビーはゲーム内の報酬とToss アプリ内決済で手に入ります。' : PLATFORM === 'android' ? 'ルビーはゲーム内の報酬とGoogle Playでの購入で手に入ります。' : 'ルビーはゲーム内の報酬とApp Storeでの購入で手に入ります。')
+        : (!CASH_SHOP ? '紅寶石可透過遊戲獎勵取得。' : PLATFORM === 'toss' ? '紅寶石可透過遊戲獎勵與 Toss 應用程式內購買取得。' : PLATFORM === 'android' ? '紅寶石可透過遊戲獎勵與 Google Play 購買取得。' : '紅寶石可透過遊戲獎勵與 App Store 購買取得。'));
     } else if (lang !== 'ko') {
       // 확률 공개는 심사에서 꼭 보는 화면이라 영어 문장을 조각 번역 대신 직접 쓴다(2026-11-26)
       const RL: Record<string, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
@@ -784,7 +784,7 @@ export class ShopScene extends Phaser.Scene {
       lines.push(`[Rune Chest] Rune Shards ${RUNE_BOX.bundles.map(([n, w]) => `x${n} ${w}%`).join(', ')} (15 runes, equal chance), Guarantee: every ${RUNE_BOX.guaranteeEvery}th pull gives x10 or more (${RUNE_BOX.guaranteeBundles.map(([n, w]) => `x${n} ${w}`).join(':')})`);
       lines.push(`[Buy Gold] ${GOLD_OFFERS.map((o) => `${o.rubies.toLocaleString()} Rubies → ${o.gold.toLocaleString()}G`).join(', ')}`);
       lines.push('');
-      lines.push(!CASH_SHOP ? 'Rubies can be earned in-game.' : PLATFORM === 'toss' ? 'Rubies can be earned in-game or purchased with Toss in-app payments.' : 'Rubies can be earned in-game or purchased on the App Store.');
+      lines.push(!CASH_SHOP ? 'Rubies can be earned in-game.' : PLATFORM === 'toss' ? 'Rubies can be earned in-game or purchased with Toss in-app payments.' : PLATFORM === 'android' ? 'Rubies can be earned in-game or purchased on Google Play.' : 'Rubies can be earned in-game or purchased on the App Store.');
     } else {
       lines.push(`[드래곤·스킬 상자] 1차: 카드 ${B.kind.card}%, 조각 ${B.kind.fragment}%, 정수 ${B.kind.essence}%`);
       for (const r of RARITIES) {
@@ -802,7 +802,7 @@ export class ShopScene extends Phaser.Scene {
       lines.push(`[룬 상자] 룬 조각 ${RUNE_BOX.bundles.map(([n, w]) => `${n}개 ${w}%`).join(', ')} (15종 균등), 보장: 매 ${RUNE_BOX.guaranteeEvery}회째 10개 이상(${RUNE_BOX.guaranteeBundles.map(([n, w]) => `${n}개 ${w}`).join(':')})`);
       lines.push(`[골드 구매] ${GOLD_OFFERS.map((o) => `루비 ${o.rubies.toLocaleString()} → ${o.gold.toLocaleString()}G`).join(', ')}`);
       lines.push('');
-      lines.push(!CASH_SHOP ? '루비는 게임 보상으로 얻을 수 있어요.' : PLATFORM === 'toss' ? '루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요.' : '루비는 게임 보상과 App Store 구매로 얻을 수 있어요.');
+      lines.push(!CASH_SHOP ? '루비는 게임 보상으로 얻을 수 있어요.' : PLATFORM === 'toss' ? '루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요.' : PLATFORM === 'android' ? '루비는 게임 보상과 Google Play 구매로 얻을 수 있어요.' : '루비는 게임 보상과 App Store 구매로 얻을 수 있어요.');
     }
     const cjk = lang === 'ja' || lang === 'zh-TW'; // 한자·가나는 줄이 더 많이 꺾여 닫기 버튼에 닿음 → 조금 작게
     add(this.add.text(48, 230, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: cjk ? '16px' : '18px', color: css(0xe1d5f5), lineSpacing: cjk ? 6 : 9, wordWrap: { width: 624 } }));

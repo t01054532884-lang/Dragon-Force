@@ -3209,4 +3209,8 @@ export const EN: Record<string, string> = {
   "루비 {0}  하루 1번": "{0} Rubies  Once a day",
   "복원 완료  {0}": "Restored  {0}",
   "무료 개봉권 1회  {0}장": "Free Chest Ticket x1  {0} left",
+  "루비는 게임 보상과 Google Play 구매로 얻을 수 있어요.": "Rubies can be earned in-game or purchased on Google Play.",
+  "결제는 Google Play 앱에서 할 수 있어요": "Purchases are available in the Google Play app",
+  "구매 복원은 Google Play 앱에서 할 수 있어요": "Restore purchases in the Google Play app",
+  "열쇠는 Google Play 앱에서 구매할 수 있어요": "Keys can be bought in the Google Play app",
 };

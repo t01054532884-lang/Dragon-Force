@@ -3205,4 +3205,8 @@ export const ZH_TW: Record<string, string> = {
  "루비 {0}  하루 1번": "紅寶石 {0}  每日 1 次",
  "복원 완료  {0}": "恢復完成  {0}",
  "무료 개봉권 1회  {0}장": "免費開箱券 1次  {0}張",
+ "루비는 게임 보상과 Google Play 구매로 얻을 수 있어요.": "紅寶石可透過遊戲獎勵與 Google Play 購買取得。",
+ "결제는 Google Play 앱에서 할 수 있어요": "請在 Google Play 版 App 中付款",
+ "구매 복원은 Google Play 앱에서 할 수 있어요": "請在 Google Play 版 App 中恢復購買",
+ "열쇠는 Google Play 앱에서 구매할 수 있어요": "鑰匙可在 Google Play 應用程式中購買",
 };

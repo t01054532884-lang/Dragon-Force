@@ -181,7 +181,7 @@ export class RubyPassScene extends Phaser.Scene {
   private buy(): void {
     if (this.scroll?.dragged || this.buying) return;
     // 토스는 결제가 준비 전이어도 buyProduct가 토스 안내(준비 중·연결 실패·업데이트)를 돌려주고 다시 연결한다(App Store 문구 금지)
-    if (!purchases.available && PLATFORM !== 'toss') return toast(this, '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
+    if (!purchases.available && PLATFORM !== 'toss') return toast(this, PLATFORM === 'android' ? '결제는 Google Play 앱에서 할 수 있어요' : '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
     this.buying = true;
     void buyProduct(RUBY_PASS.productId)
       .then((r) => {
