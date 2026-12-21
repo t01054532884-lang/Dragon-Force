@@ -50,3 +50,15 @@ describe('챕터 2 클리어 보상', () => {
     expect(a.progress.mailbox.granted).not.toContain('rune10:easy:20');
   });
 });
+
+describe('챕터 2 미션', () => {
+  it('클리어·처치·출전이 미션에 잡힘(실패는 클리어만 0), 같은 runId는 한 번만', () => {
+    const p = base();
+    const a = settleCh2(p, run({ normalKills: 320, eliteKills: 3 }), 1);
+    const b = settleCh2(p, run({ clear: false, bossKilled: false, normalKills: 50, eliteKills: 1 }), 1);
+    expect(JSON.stringify(a.progress.missions)).not.toBe(JSON.stringify(p.missions));
+    expect(JSON.stringify(b.progress.missions)).not.toBe(JSON.stringify(p.missions));
+    expect(JSON.stringify(a.progress.missions)).not.toBe(JSON.stringify(b.progress.missions));
+    expect(settleCh2(a.progress, run({ normalKills: 320, eliteKills: 3 }), 2).progress.missions).toEqual(a.progress.missions);
+  });
+});

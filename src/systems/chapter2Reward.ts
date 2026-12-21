@@ -12,7 +12,7 @@ import { DRAGONS, GROWTH, type DragonId } from '../data/dragons';
 import { CLEAR_CARDS, DIFFICULTY_REWARD, STAGE_BOX, STAGE_BOX_FRAGMENT_EVERY, STAGE_CHEST } from '../data/economy';
 import { computeRunGold } from '../data/progression';
 import { addGift, type GiftKind } from './Mailbox';
-import { addFragments, type PlayerProgress } from './Progress';
+import { addFragments, addMissionProgress, type PlayerProgress } from './Progress';
 
 /** 최초 클리어 선물[임시 — 제작자 확인 뒤 바뀔 수 있음]. 루비 추가안은 넣지 않음(기획팀 12/21) */
 export const CH2_MILESTONE_GIFTS: Record<number, { kind: GiftKind; amount: number; title: string }[]> = {
@@ -117,6 +117,8 @@ export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): 
       if (a.added) lines.push({ kind: 'gift', icon: GIFT_ICON[m.kind] ?? 'ui-ticket', amount: m.amount, label: m.title });
     });
   }
+  // 일일·주간 미션(챕터 1 settleRun과 같은 4가지, 기획팀 12/21): 실패해도 처치·출전은 셈, 클리어만 0
+  next = addMissionProgress(next, { clears: r.clear ? 1 : 0, normalKills: r.normalKills, eliteKills: r.eliteKills, sorties: r.sec >= 30 ? 1 : 0 }, now);
   return { progress: next, paid: true, rewards: lines };
 }
 
