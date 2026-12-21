@@ -2758,23 +2758,24 @@ export class GameScene extends Phaser.Scene {
     const rb = add(ribbon(this, 360, 300, 420, title, isBox ? 0xe0a032 : COLOR.ember, 78).setDepth(UI_DEPTH + 11));
     rb.setScale(0.6).setAlpha(0);
     this.tweens.add({ targets: rb, scale: 1, alpha: 1, duration: 190, ease: 'Back.Out' });
+    const four = choices.length > 3; // 신화 반지 4장: 아래 안내 칸·"내 스킬" 버튼을 조금 아래로(4번째 카드 1056까지)
+    const tipDy = four ? 50 : 0;
     if (subtitle) add(ktext(this, 360, 372, subtitle, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 11));
     // 첫 레벨업 안내(기획자 요청 6): 카드 종류 설명 — 고르면 다시 안 나옴
     if (!isBox && this.tut?.left.includes('card')) {
       // 첫 전투 튜토리얼: 카드 고르기 안내(기존 첫 카드 안내 대신, 카드 창이 이미 멈춰 있음)
       this.tut.left = this.tut.left.filter((s) => s !== 'card');
-      add(plate(this, 360, 1150, 640, 150, { r: 22, fill: 0x1d3a52 }).setDepth(UI_DEPTH + 11));
-      add(ktext(this, 360, 1124, TUT_TEXT.card, TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12).setWordWrapWidth(600).setAlign('center'));
-      add(ktext(this, 360, 1186, '액티브 = 자동 공격 기술 · 패시브 = 능력치', 18, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
+      add(plate(this, 360, 1150 + tipDy, 640, 150, { r: 22, fill: 0x1d3a52 }).setDepth(UI_DEPTH + 11));
+      add(ktext(this, 360, 1124 + tipDy, TUT_TEXT.card, TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12).setWordWrapWidth(600).setAlign('center'));
+      add(ktext(this, 360, 1186 + tipDy, '액티브 = 자동 공격 기술 · 패시브 = 능력치', 18, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
       markTip('first-card');
     } else if (!isBox && !tipSeen('first-card')) {
-      add(plate(this, 360, 1150, 640, 150, { r: 22, fill: 0x1d3a52 }).setDepth(UI_DEPTH + 11));
-      add(ktext(this, 360, 1112, '카드 하나를 골라 이번 판의 스킬을 키워요', TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
-      add(ktext(this, 360, 1150, '액티브: 자동으로 나가는 공격 기술 · 패시브: 능력치 상승', 18, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
-      add(ktext(this, 360, 1184, '기본 공격: 드래곤의 기본 공격이 강해져요', 18, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
+      add(plate(this, 360, 1150 + tipDy, 640, 150, { r: 22, fill: 0x1d3a52 }).setDepth(UI_DEPTH + 11));
+      add(ktext(this, 360, 1112 + tipDy, '카드 하나를 골라 이번 판의 스킬을 키워요', TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
+      add(ktext(this, 360, 1150 + tipDy, '액티브: 자동으로 나가는 공격 기술 · 패시브: 능력치 상승', 18, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
+      add(ktext(this, 360, 1184 + tipDy, '기본 공격: 드래곤의 기본 공격이 강해져요', 18, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12));
     }
     choices.forEach((u, i) => {
-      const four = choices.length > 3; // 신화 반지(12/21): 4장이면 조금 납작하게 · 간격 172(아래 안내 칸과 안 겹침)
       const y = four ? 460 + i * 172 : 500 + i * 204;
       const next = (this.upgradeLevels.get(u.id) ?? 0) + 1;
       const tag =
@@ -2795,9 +2796,8 @@ export class GameScene extends Phaser.Scene {
       const lv = this.dragon.basic.levels;
       const fx = u.kind === 'basic' && lv[next - 1] ? ch1LevelEffect(lv[next - 2], lv[next - 1], next === u.maxLevel) : null;
       const drew = !!fx && cardEffectIcon(this, card, -240, 0, 124, { effect: fx.effect, dragonId: this.dragon.id, label: fx.label, dragonKey: key ?? undefined });
-      if (drew) void 0; // 효과 그림을 그렸음
-      else if (key && this.textures.exists(key)) card.add(this.add.image(-240, 0, key).setDisplaySize(124, 124));
-      else card.add(this.add.text(-240, 0, u.icon, { fontFamily: 'sans-serif', fontSize: '64px' }).setOrigin(0.5));
+      if (!drew && key && this.textures.exists(key)) card.add(this.add.image(-240, 0, key).setDisplaySize(124, 124));
+      else if (!drew) card.add(this.add.text(-240, 0, u.icon, { fontFamily: 'sans-serif', fontSize: '64px' }).setOrigin(0.5));
       card.add(badge(this, -100, -52, KIND_LABEL[u.kind], kc));
       if (tag) card.add(ktext(this, -20, -52, tag, TYPE.tiny, next === 1 || tag.includes('진화') ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0, 0.5));
       // 조합 태그(화염·빙결·연쇄·범위 …) — 카드 오른쪽 위
@@ -2826,7 +2826,7 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: card, alpha: 1, x: 360, duration: 160, delay: 60 + i * 60, ease: 'Quad.Out' });
     });
     // 비교표 ③: 카드 아래 작은 "내 스킬" 버튼(첫 카드 안내 판 1075~ 위, 카드 3장 배치는 그대로) → 보유 스킬 판을 겹쳐 띄움
-    add(kitButton(this, 360, 1036, 200, 56, '내 스킬', () => this.openOwnedSkills(), { kind: 'secondary', size: TYPE.caption }).root.setDepth(UI_DEPTH + 12));
+    add(kitButton(this, 360, four ? 1094 : 1036, 200, 56, '내 스킬', () => this.openOwnedSkills(), { kind: 'secondary', size: TYPE.caption }).root.setDepth(UI_DEPTH + 12));
     this.currentChoices = choices;
   }
 
