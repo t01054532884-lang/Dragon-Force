@@ -153,7 +153,12 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     const img = scene.add.image(0, 0, tKey);
     const s = Math.min(520 / img.width, 190 / img.height);
     img.setScale(s);
-    const label = text(scene, 0, (win ? 43 : 17) * s, win ? '승리!' : '패배', Math.round(66 * s), win ? 0x4a2a00 : 0xffe0d0, true, true).setOrigin(0.5);
+    // 승리: 금색 위 어두운 글자가 안 읽혀서(관리자팀 12/22) 밝은 크림색 + 짙은 갈색 외곽선. 영어·일본어·번체가 길면 리본 안 폭에 맞게 줄임
+    const fs = Math.round(66 * s);
+    const label = text(scene, 0, (win ? 43 : 17) * s, win ? '승리!' : '패배', fs, win ? 0xfff4d6 : 0xffe0d0, true, true,
+      win ? { stroke: '#4a2400', strokeThickness: Math.max(5, Math.round(fs / 5)) } : undefined).setOrigin(0.5);
+    const maxW = (win ? 380 : 330) * s; // 리본 가운데 빈 칸 폭(그림 원본 px 기준)
+    if (label.width > maxW) label.setScale(maxW / label.width);
     const box = pin(scene.add.container(360, top + 120, [img, label]), 2);
     enter(box, 0.5, { alpha: 0, y: top + 50, scale: 1.3 }, { alpha: 1, y: top + 120, scale: 1 }, 420);
   } else {
