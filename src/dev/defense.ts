@@ -2553,6 +2553,7 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
       const step = o.stepMs ?? 16.667;
       let t = performance.now();
       const frames: number[] = [];
+      const nAt: [number, number][] = []; // 측정 전용(12/22): 8걸음마다 [한 걸음 계산 ms, 살아 있는 적 수]
       const chunk = () => {
         for (let i = 0; i < 600 && !res; i++) {
           if (s.mode === 'choose' && d.lv?.current) {
@@ -2598,6 +2599,7 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
           g.headlessStep(t, step);
           s.cameras.main.preRender();
           frames.push(performance.now() - t0);
+          if ((frames.length & 7) === 0) nAt.push([frames[frames.length - 1], s.enemies.countActive(true)]);
           if (s.elapsed > (o.maxSec ?? (o.stage ? 900 : 400)) * 1000) {
             d.end(false, 'timeout');
             break;
@@ -2608,7 +2610,12 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
           // 측정 전용: 같은 시드 비교용 상태 지문(12/22)
           const es = (s.enemies.getChildren() as Enemy[]).filter((e) => e.active);
           const fp = { el: Math.round(s.elapsed), n: es.length, pos: Math.round(es.reduce((a2, e) => a2 + e.x + e.y, 0)), rng: String(s.rng.state()).slice(0, 24), lv: s.level, px: Math.round(s.player.x) };
-          resolve({ ...(res as DefenseResult), fp } as DefenseResult);
+          const sorted = [...frames].sort((a2, b2) => a2 - b2);
+          const peak = Math.max(1, ...nAt.map((x) => x[1]));
+          const atPeak = nAt.filter((x) => x[1] >= peak * 0.8).map((x) => x[0]);
+          const r2 = (v: number) => Math.round(v * 100) / 100;
+          const step = { avg: r2(frames.reduce((a2, b2) => a2 + b2, 0) / Math.max(1, frames.length)), p95: r2(sorted[Math.floor(sorted.length * 0.95)] ?? 0), max: r2(sorted[sorted.length - 1] ?? 0), peakN: peak, atPeak: r2(atPeak.reduce((a2, b2) => a2 + b2, 0) / Math.max(1, atPeak.length)) };
+          resolve({ ...(res as DefenseResult), fp, step } as DefenseResult);
         } else setTimeout(chunk, fixed && s.load.isLoading() ? 5 : 0);
       };
       chunk();
