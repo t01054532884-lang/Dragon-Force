@@ -10,6 +10,7 @@
 | power | dragonforce_best_power | 최고 전투력(화면 표기) | 로비 | `VITE_PGS_LB_POWER` |
 | level | dragonforce_account_level | 계정 레벨 | 로비 | `VITE_PGS_LB_LEVEL` |
 - 점수는 iOS와 같은 함수(`gcReport`·`leaderboardScore`)로 계산한다.
+- **챕터 2(제작자 12/23, 같은 순위표)**: (칸 × 40 + 단계 1~20) × 1000 + 성벽 남은 비율(천분율 0~999, 만점 999·음수 0), 칸 쉬움 3 · 어려움 4 → 2-1 쉬움 121,xxx ~ 2-20 어려움 180,xxx로 챕터 1 최고(115,999)보다 항상 위. 챕터 2 클리어 · 실제 판만 제출(패배·나가기·봇·측정·시험 결제 판 제외), 최고점 저장은 챕터 1과 같은 `lb:`·`gc:`·`pgs:`(`ch2LeaderboardScore`, `src/systems/ch2Leaderboard.ts`). 챕터 1 식은 그대로
 - iOS 업적 14개는 안드로이드에 아직 없다(각각 Play Console 등록·아이콘 필요 — 원하면 다음에).
 
 ## 코드

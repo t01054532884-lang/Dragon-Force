@@ -55,6 +55,7 @@ import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
 import { ch2ChestState, ch2QuitGold, settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
+import { reportCh2Clear } from '../systems/ch2Leaderboard';
 import { GOLD } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
@@ -2408,6 +2409,8 @@ export class Defense implements DefenseMode, CardOwner {
       if (res.paid) Progress.save(res.progress);
       r.rewards = res.rewards;
       r.newChests = res.paid ? ch2ChestState(res.progress, this.opts.stage, this.opts.diff).reached.filter((x, i) => x && !before[i]).length : 0;
+      // 2팀 12/23: 챕터 2 클리어 기록을 랭킹에(토스 · iOS · 안드로이드, 시험 결제 판 제외). 기다리지 않음 — 실패해도 결과 화면 그대로
+      if (clear && !this.opts.payTest) void reportCh2Clear({ diff: this.opts.diff ?? 'easy', stage: this.opts.stage, wallLeft: this.lineHp, wallMax: this.lineMax });
     }
     if (!clear || this.opts.bot) return void this.showResult(r);
     // 승리 순간 0.5초 느리게(게임 속도 30%, 12/21 외부 피드백 결과 연출 0~0.5초): 마지막 처치 연출이 천천히 → 결과 화면

@@ -16,6 +16,22 @@ export function leaderboardScore(d: Difficulty, stageId: number, remainingMs: nu
   return (DIFF_INDEX[d] * STAGE_SLOT + stageId) * 1000 + sec;
 }
 
+/**
+ * 챕터 2 점수(제작자 2026-12-23 "챕터 2 기록도 랭킹에", 관리자팀 규칙 — 같은 순위표에 넣음, 챕터 1 식은 그대로).
+ * 점수 = (칸 × 40 + 단계 1~20) × 1000 + 성벽 남은 비율(천분율 0~999). 칸: 쉬움 3 · 어려움 4
+ * → 2-1 쉬움 121,xxx ~ 2-20 어려움 180,xxx. 챕터 1 최고(매우 어려움 35단계 115,999)보다 항상 위.
+ * 어려움 > 쉬움, 높은 단계가 위, 같은 단계면 성벽이 많이 남은 쪽이 위. 만점 성벽은 999로 자르고 음수는 0.
+ */
+export const CH2_DIFF_SLOT: Record<'easy' | 'hard', number> = { easy: 3, hard: 4 };
+export const CH2_STAGES = 20;
+export function ch2LeaderboardScore(diff: 'easy' | 'hard', stage: number, wallLeft: number, wallMax: number): number {
+  // 내부 장면 단계(21~40)로 들어와도 1~20으로
+  const n = stage > CH2_STAGES ? stage - CH2_STAGES : stage;
+  if (!Number.isInteger(n) || n < 1 || n > CH2_STAGES) return 0;
+  const permille = wallMax > 0 ? Math.max(0, Math.min(999, Math.floor((wallLeft / wallMax) * 1000))) : 0;
+  return (CH2_DIFF_SLOT[diff] * STAGE_SLOT + n) * 1000 + permille;
+}
+
 const LB = 'lb:';
 /** iOS 게임센터(1.1.0)는 따로 'gc:' — 토스·iOS 계정이 달라 최고점 기록을 섞지 않는다 */
 export const GC_PREFIX = 'gc:';
