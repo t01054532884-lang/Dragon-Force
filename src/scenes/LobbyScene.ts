@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { STAGES } from '../data/stages';
 import { CH2_STAGE_COUNT, ch2Stage } from '../data/chapter2';
-import { CH2_UNLOCK, ch2LockText, ch2MaxOpen, ch2StageOpen, ch2Unlocked, grantCh2Unlock } from '../systems/chapter2Unlock';
+import { CH2_UNLOCK, ch2LockText, ch2MaxOpen, ch2StageOpen, ch2Unlocked, ch2OpenBanner, grantCh2Unlock, markCh2OpenSeen } from '../systems/chapter2Unlock';
 import { DRAGONS, ELEMENT_LABEL, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_RELEASED, DIFFICULTY_UNLOCK_AT, maxStage, regionOf, STAGE_COUNT, type Difficulty } from '../data/economy';
 import { cpVerdict, recommendedCp } from '../data/power';
@@ -579,12 +579,15 @@ export class LobbyScene extends Phaser.Scene {
    * 10·20단계 클리어 축하(2026-11-26 제작자): 쉬움·어려움 10·20단계를 처음 깨서 룬 상자 10회권이 선물함에 들어갔으면 한 번.
    * 여러 개가 한꺼번이면(소급 지급) 한 창에 모아서. "선물함 가기"는 선물함으로.
    */
-  /** 챕터 2 열림(12/21 제작자): 조건을 막 만족하면 개봉권 10장을 선물함에 넣고 배너 한 번(기존 이용자도 한 번만) */
+  /** 챕터 2(12/21 제작자, 12/22 관리자팀): 쉬움 20을 깨면 개봉권 10장을 선물함에(드래곤 수 상관없이 한 번만). 배너는 열렸을 때 한 번 */
   private maybeCh2Popup(then: () => void): void {
     if (DEMO) return then();
     const r = grantCh2Unlock(Progress.load(), gameNow());
-    if (!r.added) return then();
-    Progress.save(r.progress);
+    if (r.added) Progress.save(r.progress);
+    // 배너는 열렸을 때만(12/22: 쉬움 20만 깨고 잠긴 사람은 선물만 받고, 3마리가 되면 그때 배너)
+    const b = ch2OpenBanner(r.progress, r.added);
+    if (!b.show) return then();
+    Progress.save(markCh2OpenSeen(r.progress));
     playSfx(this, 'sfx-reward-rare');
     const m = modal(this, 660, 640, '챕터 2 열림!', { closeOnBackdrop: true, ribbonColor: 0xd84315, depth: 900 });
     if (this.textures.exists('ui-ticket')) {
@@ -593,8 +596,8 @@ export class LobbyScene extends Phaser.Scene {
       this.tweens.add({ targets: im, scale: im.scale * 1.08, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
     m.body(text(this, 0, 20, '새 전장이 열렸어요!', TYPE.title, COLOR.gold, true, true).setOrigin(0.5));
-    m.body(text(this, 0, 90, `세 드래곤으로 성벽을 지켜요
-선물함에 무료 드래곤 개봉권 ${CH2_UNLOCK.tickets}장을 넣어드렸어요!`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(6));
+    m.body(text(this, 0, 90, b.tickets ? `세 드래곤으로 성벽을 지켜요
+선물함에 무료 드래곤 개봉권 ${CH2_UNLOCK.tickets}장을 넣어드렸어요!` : '세 드래곤으로 성벽을 지켜요', TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(6));
     m.body(button(this, -140, 210, 240, 72, '선물함 가기', () => { m.close(); this.scene.start('gifts'); }, { kind: 'secondary', size: TYPE.caption }).root);
     m.body(button(this, 140, 210, 240, 72, '챕터 2로', () => { m.close(); this.ch2 = true; this.scene.restart(); }, { kind: 'growth', size: TYPE.caption }).root);
     m.box.once('destroy', then);

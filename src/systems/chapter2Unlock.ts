@@ -1,6 +1,6 @@
 /**
  * 챕터 2 열기(제작자 12/21, 관리자팀 전달): 드래곤 3마리 이상 보유 + 챕터 1 쉬움 20단계 클리어.
- * 열릴 때 로비에서 "챕터 2 열림" 배너 + 선물함에 무료 드래곤 개봉권 10장(기존 이용자도 조건을 만족하면 한 번만).
+ * 쉬움 20을 깨면 선물함에 무료 드래곤 개봉권 10장(드래곤 수 상관없이 한 번만, 12/22). 열릴 때 로비에서 "챕터 2 열림" 배너 한 번.
  * 들어가는 길: 로비 단계 선택(챕터 1·2 전환) → 2-n → 출전 편대(FormationScene) → 전투(dev/defense startDefense).
  * 진행 기록은 Progress.ch2.cleared(깬 단계). n단계는 1이거나 n-1을 깼으면 열림.
  */
@@ -14,7 +14,7 @@ export const CH2_UNLOCK = { dragons: 3, easyStage: 20, tickets: 10, giftId: 'ch2
 export const ownedDragons = (p: PlayerProgress): number => DRAGON_ORDER.filter((id) => p.dragons[id]?.unlocked).length;
 
 export function ch2Unlocked(p: PlayerProgress): boolean {
-  return ownedDragons(p) >= CH2_UNLOCK.dragons && p.difficulty.easy.cleared.includes(CH2_UNLOCK.easyStage);
+  return ownedDragons(p) >= CH2_UNLOCK.dragons && ch2EasyCleared(p);
 }
 
 /** 잠겼을 때 안내 한 줄 */
@@ -36,14 +36,45 @@ export function ch2MaxOpen(p: PlayerProgress): number {
 
 export const ch2StageOpen = (p: PlayerProgress, n: number): boolean => n >= 1 && n <= ch2MaxOpen(p);
 
-/** 조건을 막 만족했으면 개봉권 10장을 선물함에(한 번만). added = 이번에 넣음 → 로비가 "챕터 2 열림" 배너 */
+/**
+ * 쉬움 20단계를 깨면 드래곤 수와 상관없이 개봉권 10장을 선물함에(한 번만, 관리자팀 12/22: 2마리 이하는 3마리를 모을 길이 없었음).
+ * 그때 아직 잠겨 있으면 granted에 CH2_OPEN_WAIT를 남겨, 나중에 3마리가 되는 순간 '챕터 2 열림' 배너를 띄운다.
+ */
+export const CH2_OPEN_WAIT = 'ch2-open-wait';
+/** '챕터 2 열림' 배너를 이미 띄움(granted에 남김, 기기 사이 동기화) */
+export const CH2_OPEN_SEEN = 'ch2-open-seen';
+
+export const ch2EasyCleared = (p: PlayerProgress): boolean => p.difficulty.easy.cleared.includes(CH2_UNLOCK.easyStage);
+
 export function grantCh2Unlock(p: PlayerProgress, now: number): { added: boolean; progress: PlayerProgress } {
-  if (!ch2Unlocked(p)) return { added: false, progress: p };
-  return addGift(p, {
+  if (!ch2EasyCleared(p)) return { added: false, progress: p };
+  const open = ch2Unlocked(p);
+  const r = addGift(p, {
     id: CH2_UNLOCK.giftId, kind: 'tickets', amount: CH2_UNLOCK.tickets, title: `무료 드래곤 개봉권 ${CH2_UNLOCK.tickets}장`,
-    body: '챕터 2 열림 축하 선물', source: '챕터 2 열림', sender: 'system', createdAt: now, expiresAt: null,
+    body: open ? '챕터 2 열림 축하 선물' : `드래곤 ${CH2_UNLOCK.dragons}마리를 모으면 챕터 2가 열려요`,
+    source: open ? '챕터 2 열림' : '쉬움 20단계 클리어 선물', sender: 'system', createdAt: now, expiresAt: null,
   });
+  if (!r.added || open) return r;
+  return { added: true, progress: { ...r.progress, mailbox: { ...r.progress.mailbox, granted: [...r.progress.mailbox.granted, CH2_OPEN_WAIT] } } };
 }
+
+/**
+ * 로비 '챕터 2 열림' 배너를 띄울지. 개봉권을 이번에 넣었으면 tickets: true(선물함 안내 문구).
+ * - 열려 있고 이번에 선물을 넣음 → 배너(예전과 같음)
+ * - 잠긴 채 선물을 먼저 받았다가(CH2_OPEN_WAIT) 이제 열림 → 배너 한 번
+ * - 예전 판에서 열림과 함께 선물을 받은 사람은 이미 배너를 봤으므로 안 띄움
+ */
+export function ch2OpenBanner(p: PlayerProgress, justAdded: boolean): { show: boolean; tickets: boolean } {
+  if (!ch2Unlocked(p)) return { show: false, tickets: false };
+  const g = p.mailbox.granted;
+  if (g.includes(CH2_OPEN_SEEN)) return { show: false, tickets: false };
+  if (justAdded && !g.includes(CH2_OPEN_WAIT)) return { show: true, tickets: true };
+  if (g.includes(CH2_OPEN_WAIT)) return { show: true, tickets: false };
+  return { show: false, tickets: false };
+}
+
+export const markCh2OpenSeen = (p: PlayerProgress): PlayerProgress =>
+  p.mailbox.granted.includes(CH2_OPEN_SEEN) ? p : { ...p, mailbox: { ...p.mailbox, granted: [...p.mailbox.granted, CH2_OPEN_SEEN] } };
 
 /** 챕터 2 n단계 클리어 기록(저장) */
 export function recordCh2Clear(n: number): void {
