@@ -3359,11 +3359,14 @@ export class GameScene extends Phaser.Scene {
       this.drawPauseMain(add);
       return;
     }
-    const g = computeRunGold(this.runSummary('quit'));
-    const note = this.elapsed < 30_000 ? '30초가 지나기 전에 포기하면 보상이 없어요' : '지금까지 모은 골드의 50%만 받아요';
+    // 챕터 2(2팀 12/22, 관리자팀 결정): 같은 규칙(30초 전 0, 그 뒤 50%)을 챕터 2 정산값으로 — 디펜스가 금액을 줌
+    const dq = this.defense?.quitInfo?.();
+    const early = dq ? dq.early : this.elapsed < 30_000;
+    const total = dq ? dq.gold : computeRunGold(this.runSummary('quit')).total;
+    const note = early ? '30초가 지나기 전에 포기하면 보상이 없어요' : '지금까지 모은 골드의 50%만 받아요';
     add(plate(this, 360, 680, 600, 480, { r: 28 }));
     add(ribbon(this, 360, 440, 400, '정말 포기할까요?', COLOR.danger, 74));
-    add(ktext(this, 360, 560, `${note}\n받는 골드 ${g.total}G`, TYPE.body, COLOR.gold, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(10));
+    add(ktext(this, 360, 560, `${note}\n받는 골드 ${total}G`, TYPE.body, COLOR.gold, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(10));
     button(700, '포기 확정', 'danger', () => {
       this.pauseLayer.forEach((o) => o.destroy());
       this.pauseLayer = [];

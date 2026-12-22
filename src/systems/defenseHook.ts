@@ -38,6 +38,8 @@ export interface DefenseMode {
   evoDmg?(e: Enemy, tag: string): number;
   /** 일시정지 창 머리 한 줄(2팀 12/22: 챕터 1 "21단계"가 나오던 것 → "어려움 2-1 · 웨이브 5/15 · Lv.3 · 처치 12") */
   pauseLine?(): string;
+  /** 포기 확인 창(2팀 12/22): 지금 포기하면 받을 골드와 30초 전인지 */
+  quitInfo?(): { gold: number; early: boolean };
   /** 일시정지 창 "이번 판에 얻은 스킬"(챕터 2 강화 카드). 없으면 챕터 1 스킬 목록 */
   pauseSkills?(): { icon?: string; glyph: string; name: string; sub: string; color: number }[];
 }

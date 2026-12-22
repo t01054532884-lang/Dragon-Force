@@ -37,7 +37,7 @@ import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
-import { ch2BattleBgFiles } from '../ui/ch2StageBg';
+import { ch2BattleBgFiles, ch2BattleBgKey } from '../ui/ch2StageBg';
 import { drawCh2HudBand } from '../ui/ch2HudBand';
 import { CH2_MOB_ART_RULES, ch2MobArtKeys } from '../ui/ch2MobArt';
 import { UPGRADES } from '../data/upgrades';
@@ -49,7 +49,8 @@ import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
-import { ch2ChestState, settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
+import { ch2ChestState, ch2QuitGold, settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
+import { GOLD } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
@@ -501,6 +502,8 @@ export class Defense implements DefenseMode, CardOwner {
     Object.assign(ch2, EVO_ART, BOSS_ART);
     preloadSfx(scene, SCALE_FX_SFX);
     if (this.depthOn) Object.assign(ch2, DEPTH_ART, ch2BattleBgFiles(this.opts.stage)); // 2팀 12/22: 단계 배경(제작자 확정)
+    // 단계 배경이 있으면 옛 풀밭 ch2-bg는 읽지 않음(시험 맵처럼 단계가 없을 때만 대체 그림으로)
+    if (ch2BattleBgKey(this.opts.stage)) delete ch2['ch2-bg'];
     if (this.art3dOn) Object.assign(ch2, ART3D);
     for (const [k, file] of Object.entries(ch2)) {
       if (scene.textures.exists(k)) continue;
@@ -2093,6 +2096,17 @@ export class Defense implements DefenseMode, CardOwner {
     };
   }
 
+  /** 포기 확인 창: 지금 포기하면 받을 골드(정산과 같은 계산, 관리자팀 12/22) */
+  quitInfo(): { gold: number; early: boolean } {
+    const early = this.t < GOLD.quitGraceMs;
+    if (!this.opts.stage) return { gold: 0, early };
+    const gold = ch2QuitGold(Progress.load(), {
+      stage: this.opts.stage, diff: this.opts.diff, ids: this.opts.ids, sec: Math.round(this.t / 1000), ms: this.t,
+      normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: false, chest: { ...this.chest },
+    });
+    return { gold, early };
+  }
+
   /** 일시정지 머리 줄(2팀 12/22) */
   pauseLine(): string {
     const total = this.plan.waves.length;
@@ -2138,6 +2152,7 @@ export class Defense implements DefenseMode, CardOwner {
       const res = settleCh2(Progress.load(), {
         runId: this.runId, stage: this.opts.stage, diff: this.opts.diff, clear, ids: this.opts.ids, sec: r.sec,
         normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: clear, chest: r.chest,
+        quit: !clear && reason === 'quit', ms: this.t,
       });
       if (res.paid) Progress.save(res.progress);
       r.rewards = res.rewards;
