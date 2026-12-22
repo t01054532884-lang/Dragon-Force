@@ -2171,6 +2171,8 @@ export class GameScene extends Phaser.Scene {
               this.stampFx(act.x, act.y, act.r, 520, 7);
               if (!act.lob) this.cameras.main.shake(150, 0.008);
               this.defense!.patternHit!(act, e, dmg);
+              // 어려움 위험 지대(1팀): 이 갈래에서도 성벽 지속 피해가 들어가야 함
+              if (e.lingers && e.active) this.defense!.lingerHit?.(act.x, dmg, e);
             },
           });
           break;
@@ -2202,7 +2204,8 @@ export class GameScene extends Phaser.Scene {
               if (act.slowPlayer) this.slowPlayerFor(1500, 0.35);
             }
             // 어려움 8단계: 보스 원형 공격 자리에 위험 지대가 잠시 남음(최대 3개 — 맵 전체를 덮지 않게)
-            if (e.lingers && e.active) {
+            if (e.lingers && e.active && this.defense?.lingerHit) this.defense.lingerHit(act.x, dmg, e);
+            else if (e.lingers && e.active) {
               if (this.dangerZones.length >= 3) this.dangerZones.shift()!.g.destroy();
               const zr = act.r * 0.7;
               // 그림(zone-danger, 용암 균열)이 있으면 그림 — 가장자리가 부드러워 판정 반지름보다 조금 크게
