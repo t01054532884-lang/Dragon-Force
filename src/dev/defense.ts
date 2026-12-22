@@ -38,6 +38,7 @@ import { combatPower, recommendedCp } from '../data/power';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { ch2BattleBgFiles } from '../ui/ch2StageBg';
+import { drawCh2HudBand } from '../ui/ch2HudBand';
 import { CH2_MOB_ART_RULES, ch2MobArtKeys } from '../ui/ch2MobArt';
 import { UPGRADES } from '../data/upgrades';
 import { DEFENSE_PASSIVES, LEVEL_RULES, LevelUps, UPS, shapeTable } from './defenseLevelUp';
@@ -850,6 +851,9 @@ export class Defense implements DefenseMode, CardOwner {
     s.heartIcon?.setVisible(false);
     // 웨이브 글자는 위쪽 가운데 시간 알약 자리(원래 시간 글자는 숨김)
     this.ui.wave = ktext(s, 360, 104, '', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
+    // 2팀 12/22: 위쪽 글자(단계 이름 · Lv · 웨이브 · 처치) 뒤에 옅은 어두운 띠. 깊이 150 = 몬스터·효과(10 안팎)보다 앞,
+    // 게임 HUD(Lv · 처치 · 일시정지 200~)와 디펜스 글자(900~)보다 뒤 — 글자는 늘 몬스터 앞
+    drawCh2HudBand(s, 150);
     // 화면배치안 1: 웨이브 글자 위에 단계 이름(작게)
     if (this.opts.stage) {
       const st = STAGES.find((x) => x.id === this.plan.sceneStage);

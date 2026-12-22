@@ -25,6 +25,12 @@ export const CH2_BG_RULES = {
   /** 바닥 어둡게(곱하는 색). 밝은 사막·붉은 바닥은 더 어둡게, 원래 어두운 바닥은 그대로 */
   tint: { 25: 0x8e8e8e, 26: 0x969696, 27: 0x8e8e8e, 28: 0x9a9a9a, 31: 0xe6e6e6, 36: 0xffffff } as Record<number, number>,
   defaultTint: 0xb8b8b8,
+  /**
+   * 바닥 베일(12/22 관리자팀: 2-6 바닥이 여우와 같은 주황·붉은색 → 조금 어둡고 채도 낮게, 2-5·2-7·2-8 같이).
+   * 곱하는 tint로는 채도가 안 내려가서, 지평선 아래에만 옅은 회청색 사각형 한 장을 덮어 섞음. [색, 투명도]
+   * 2-8은 원래 어두운 바닥이라 어둡게 하지 않고 회색으로 채도만 낮춤(어두운 석상 몬스터가 묻히지 않게)
+   */
+  floorVeil: { 25: [0x242834, 0.34], 26: [0x242834, 0.36], 27: [0x242834, 0.28], 28: [0x5a5a60, 0.22] } as Record<number, [number, number]>,
 };
 
 /** 그림 번호(32~35 → 31, 37~40 → 36) — ART_FILES 경로에서 읽음 */
@@ -55,6 +61,8 @@ export function drawCh2BattleBg(s: Phaser.Scene, stage: number | undefined, H: n
   const src = s.textures.get(key).getSourceImage() as { width: number; height: number };
   const tint = CH2_BG_RULES.tint[n] ?? CH2_BG_RULES.defaultTint;
   const at = CH2_BG_RULES.twoLayer ? CH2_BG_RULES.horizonAtTwo : CH2_BG_RULES.horizonAt;
+  const veil = CH2_BG_RULES.floorVeil[n];
+  if (veil) s.add.rectangle(360, H * at, 720, H * (1 - at), veil[0], veil[1]).setOrigin(0.5, 0).setScrollFactor(0).setDepth(0.51);
   // 바닥(그림의 1-hz)이 화면의 (1-at)를 채우는 높이 — 가로가 720보다 좁아지지 않게
   const dispH = Math.max((H * (1 - at)) / (1 - hz), (720 * src.height) / src.width);
   const dispW = (dispH * src.width) / src.height;
