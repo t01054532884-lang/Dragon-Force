@@ -229,9 +229,42 @@ export class DefenseFx {
         t.refresh();
       }
     }
+    // 12/22 관리자팀(도형 정리): 딱딱한 18px 줄무늬 → 위아래가 흐린 빛 띠 + 그 안의 흐린 빗금(ch2-warn-band)
+    if (!s.textures.exists('ch2-warn-band')) {
+      const t = s.textures.createCanvas('ch2-warn-band', 48, 40);
+      if (t) {
+        const ctx = t.getContext();
+        const glow = ctx.createLinearGradient(0, 0, 0, 40);
+        glow.addColorStop(0, 'rgba(255,255,255,0)');
+        glow.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+        glow.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 48, 40);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        for (let x = -24; x < 72; x += 24) {
+          ctx.beginPath();
+          ctx.moveTo(x, 30);
+          ctx.lineTo(x + 10, 30);
+          ctx.lineTo(x + 20, 10);
+          ctx.lineTo(x + 10, 10);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // 빗금 위아래 끝도 흐리게
+        ctx.globalCompositeOperation = 'destination-in';
+        const fade = ctx.createLinearGradient(0, 0, 0, 40);
+        fade.addColorStop(0, 'rgba(0,0,0,0)');
+        fade.addColorStop(0.3, 'rgba(0,0,0,1)');
+        fade.addColorStop(0.7, 'rgba(0,0,0,1)');
+        fade.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fade;
+        ctx.fillRect(0, 0, 48, 40);
+        t.refresh();
+      }
+    }
     const tint = boss ? 0xff1f1f : 0xff9800;
     const y = 300;
-    const bands = [y - 40, y + 40].map((by, i) => s.add.tileSprite(360, by, 720, 18, 'fx-warn-stripe').setTint(tint).setAlpha(0).setScrollFactor(0).setDepth(44).setTilePosition(i * 12, 0));
+    const bands = [y - 44, y + 44].map((by, i) => s.add.tileSprite(360, by, 720, 40, 'ch2-warn-band').setTint(tint).setAlpha(0).setScrollFactor(0).setDepth(44).setTilePosition(i * 12, 0).setBlendMode(Phaser.BlendModes.ADD));
     const t = ktext(s, 360, y, msg, 40, boss ? 0xff5252 : 0xffb74d, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(44).setAlpha(0);
     const all = [...bands, t];
     s.tweens.add({ targets: all, alpha: 1, duration: 160 });

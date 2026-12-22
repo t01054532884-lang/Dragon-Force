@@ -7,6 +7,7 @@
  * - 진화한 드래곤의 3타는 각성과 같은 크기 ×1.35 · 피해 ×1.3
  */
 import Phaser from 'phaser';
+import { ensureSoftFx, SOFT_GLOW, SOFT_RING } from '../ui/softFx';
 import { M } from '../data/stats';
 import { markTip, tipSeen } from '../systems/Settings';
 import { playSfx } from '../systems/Sfx';
@@ -160,10 +161,14 @@ export class DefenseEvo {
       const x = cx + (k - (r.length - 1) / 2) * 200;
       const y = cy - 110;
       const key = `top-${p.d.id}`;
-      const ring = add(s.add.circle(x, y, 74, 0x1b1530, 0.92).setStrokeStyle(5, 0xffd54f).setDepth(D + 2));
+      // 12/22: 원 도형 → 흐린 어두운 바탕 + 흐린 금빛 고리(누르는 자리는 바탕 그림의 원)
+      ensureSoftFx(s);
+      const ring = add(s.add.image(x, y, SOFT_GLOW).setTint(0x1b1530).setAlpha(0.95).setDisplaySize(176, 176).setDepth(D + 2));
+      ring.setInteractive(new Phaser.Geom.Circle(64, 64, 54), Phaser.Geom.Circle.Contains);
+      add(s.add.image(x, y, SOFT_RING).setTint(0xffd54f).setDisplaySize(168, 168).setDepth(D + 2.1));
       const img = s.textures.exists(key) ? add(s.add.image(x, y - 6, key).setDisplaySize(112, 112).setDepth(D + 3)) : null;
       add(s.add.text(x, y + 92, p.e.name, { fontFamily: 'sans-serif', fontSize: '22px', fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 5 }).setOrigin(0.5).setDepth(D + 3));
-      ring.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+      ring.on('pointerdown', () => {
         if (picked) return;
         picked = true;
         go(p);
@@ -183,8 +188,10 @@ export class DefenseEvo {
       const sp = add(s.add.image(x + Math.cos(a) * 50, y - 20 + Math.sin(a) * 40, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(D + 2).setScale(0.2));
       s.tweens.add({ targets: sp, scale: 0.7, angle: 90, alpha: { from: 1, to: 0 }, delay: k * 60, duration: 420 });
     }
-    const ring = add(s.add.circle(x, y, 20, 0xffd54f, 0.5).setBlendMode(Phaser.BlendModes.ADD).setDepth(D + 1));
-    s.tweens.add({ targets: ring, radius: 90, alpha: 0, duration: 500 });
+    // 12/22: 금색 원 도형 → 흐린 금빛 고리 그림이 퍼짐
+    ensureSoftFx(s);
+    const ring = add(s.add.image(x, y, SOFT_RING).setTint(0xffd54f).setAlpha(0.9).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(48, 48).setDepth(D + 1));
+    s.tweens.add({ targets: ring, displayWidth: 220, displayHeight: 220, alpha: 0, duration: 500 });
     this.after(520, done);
   }
 

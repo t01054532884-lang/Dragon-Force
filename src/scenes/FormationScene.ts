@@ -16,6 +16,7 @@ import { COLOR, tint, TYPE } from '../ui/theme';
 import { ELEMENT_CHIP } from './DragonsScene';
 import { FORTRESS_KEY } from './FortressScene';
 import { preloadFortIcons } from '../ui/fortIcons';
+import { ensureSoftFx, SOFT_GLOW, SOFT_RING } from '../ui/softFx';
 
 /**
  * 챕터 2 출전 편대 화면(기획팀 UI 개선안 2·3·5절, 관리자팀 승인 12/21 — 개발 2팀).
@@ -232,15 +233,19 @@ export class FormationScene extends Phaser.Scene {
     const x = SLOT_X[i];
     const pk = main ? 'ch2-form-pedestal-main' : 'ch2-form-pedestal';
     if (main) {
-      const glow = this.A(this.add.ellipse(x, y + 34, 230, 90, 0xffb940, 0.22).setBlendMode(Phaser.BlendModes.ADD));
-      this.tweens.add({ targets: glow, alpha: 0.08, yoyo: true, repeat: -1, duration: 1100, ease: 'Sine.InOut' });
+      // 12/22: 타원 도형 → 흐린 빛 그림(SOFT_GLOW)을 납작하게
+      ensureSoftFx(this);
+      const glow = this.A(this.add.image(x, y + 34, SOFT_GLOW).setDisplaySize(250, 100).setTint(0xffb940).setAlpha(0.32).setBlendMode(Phaser.BlendModes.ADD));
+      this.tweens.add({ targets: glow, alpha: 0.12, yoyo: true, repeat: -1, duration: 1100, ease: 'Sine.InOut' });
     }
     if (this.textures.exists(pk)) {
       const ped = this.A(this.add.image(x, y + 40, pk));
       ped.setScale((main ? 210 : 170) / ped.width);
     }
     if (this.sel === i) {
-      const ring = this.A(this.add.ellipse(x, y + 22, main ? 200 : 164, main ? 74 : 60).setStrokeStyle(5, COLOR.gold, 1));
+      // 12/22: 타원 테두리 도형 → 흐린 금빛 고리 그림(SOFT_RING)을 납작하게
+      ensureSoftFx(this);
+      const ring = this.A(this.add.image(x, y + 22, SOFT_RING).setDisplaySize(main ? 230 : 190, main ? 92 : 76).setTint(0xffe7a0).setBlendMode(Phaser.BlendModes.ADD)); // 금색 받침 테두리 위에서 보이게 밝은 금빛·더하기
       this.tweens.add({ targets: ring, alpha: 0.4, yoyo: true, repeat: -1, duration: 500 });
     }
     // 드래곤(위로 살짝 띄움) — 빈 칸은 + 표시

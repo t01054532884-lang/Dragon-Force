@@ -1553,9 +1553,25 @@ export class Defense implements DefenseMode, CardOwner {
 
   private rushWarn(x: number): void {
     const s = this.s;
-    // 돌진 떼 경고: 지금 판과 같은 붉은 띠(세로)
-    const warn = s.add.rectangle(x, this.view.centerY, 120, this.view.height, 0xff3d3d, 0.16).setDepth(3);
-    s.tweens.add({ targets: warn, alpha: { from: 0.2, to: 1 }, duration: 150, yoyo: true, repeat: 1, onComplete: () => warn.destroy() });
+    // 돌진 떼 경고(12/22 관리자팀: 반투명 사각형 → 그림): 가장자리가 흐린 붉은 길 + 아래로 흐르는 화살표 + 방어선 앞 땅 균열(ch2-fx-crack).
+    // 위치·시간(0.6초)은 예전 그대로
+    rushArt(s);
+    // 화면 위 끝 ~ 방어선까지만(성벽 아래 카드 칸은 덮지 않음)
+    const h = this.lineY - this.view.y;
+    const cy = this.view.y + h / 2;
+    const lane = s.add.image(x, cy, 'ch2-rush-lane').setDisplaySize(170, h).setDepth(3).setBlendMode(Phaser.BlendModes.ADD);
+    const arrows = s.add.tileSprite(x, cy, 128, h, 'ch2-rush-arrow').setDepth(3.05).setBlendMode(Phaser.BlendModes.ADD);
+    const parts: Phaser.GameObjects.GameObject[] = [lane, arrows];
+    s.tweens.add({ targets: arrows, tilePositionY: -256, duration: 600 });
+    if (s.textures.exists('ch2-fx-crack')) {
+      const cr = s.add.image(x, this.lineY - 150, 'ch2-fx-crack').setRotation(Math.PI / 2).setDisplaySize(300, 170).setDepth(3.1).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff6a4a);
+      const sx = cr.scaleX;
+      const sy = cr.scaleY;
+      cr.setScale(sx * 0.5, sy * 0.5);
+      s.tweens.add({ targets: cr, scaleX: sx, scaleY: sy, duration: 220, ease: 'Back.Out' });
+      parts.push(cr);
+    }
+    s.tweens.add({ targets: parts, alpha: { from: 0.2, to: 0.85 }, duration: 150, yoyo: true, repeat: 1, onComplete: () => parts.forEach((o) => o.destroy()) });
   }
 
   /**
@@ -2153,6 +2169,56 @@ export function startDefense(game: Phaser.Game, ids: [DragonId, DragonId, Dragon
   if (game.scene.isActive('game')) game.scene.stop('game');
   game.scene.start('game', { stageId: d.plan.sceneStage, dragonId: ids[0], seed: Math.floor(Math.random() * 1e6), difficulty: 'easy', anyDragon: true, defense: d });
   return d;
+}
+
+/**
+ * 돌진 경고 그림 2장(한 번만 만듦): 캔버스 그라데이션이라 가장자리가 흐림(도형 테두리 없음).
+ * - ch2-rush-lane 128×512: 가운데 붉고 양옆·위아래로 사라지는 길
+ * - ch2-rush-arrow 128×128 반복: 흐린 아래쪽 화살표(갈매기 모양) — 타일로 흘려 내림
+ */
+function rushArt(s: Phaser.Scene): void {
+  if (!s.textures.exists('ch2-rush-lane')) {
+    const c = s.textures.createCanvas('ch2-rush-lane', 128, 512);
+    if (c) {
+      const ctx = c.getContext();
+      const gx = ctx.createLinearGradient(0, 0, 128, 0);
+      gx.addColorStop(0, 'rgba(255,40,20,0)');
+      gx.addColorStop(0.3, 'rgba(255,50,25,0.32)');
+      gx.addColorStop(0.5, 'rgba(255,80,40,0.5)');
+      gx.addColorStop(0.7, 'rgba(255,50,25,0.32)');
+      gx.addColorStop(1, 'rgba(255,40,20,0)');
+      ctx.fillStyle = gx;
+      ctx.fillRect(0, 0, 128, 512);
+      // 위아래 끝도 흐리게(destination-in)
+      ctx.globalCompositeOperation = 'destination-in';
+      const gy = ctx.createLinearGradient(0, 0, 0, 512);
+      gy.addColorStop(0, 'rgba(0,0,0,0)');
+      gy.addColorStop(0.18, 'rgba(0,0,0,1)');
+      gy.addColorStop(0.85, 'rgba(0,0,0,1)');
+      gy.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gy;
+      ctx.fillRect(0, 0, 128, 512);
+      c.refresh();
+    }
+  }
+  if (!s.textures.exists('ch2-rush-arrow')) {
+    const c = s.textures.createCanvas('ch2-rush-arrow', 128, 128);
+    if (c) {
+      const ctx = c.getContext();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(255,90,40,0.9)';
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = 'rgba(255,170,120,0.75)';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(34, 44);
+      ctx.lineTo(64, 74);
+      ctx.lineTo(94, 44);
+      ctx.stroke();
+      c.refresh();
+    }
+  }
 }
 
 // ───────── 고르기 장면 ─────────
