@@ -3275,4 +3275,13 @@ export const EN: Record<string, string> = {
  "{0} 방어선이 무너졌어요": "{0}: The defense line has fallen",
  "2-{0} · {1}": "2-{0} · {1}",
  "챕터 2 {0} {1}/{2}": "Chapter 2 {0} {1}/{2}",
+ "웨이브 5 엘리트를 처치하면 열려요": "Unlocks when you defeat the Wave 5 Elite",
+ "웨이브 10 중간 보스를 처치하면 열려요": "Unlocks when you defeat the Wave 10 Mid-boss",
+ "상자가 열렸어요 — 로비에서 받기": "Chest unlocked — claim it in the Lobby",
+ "2-{0} 상자": "2-{0} Chests",
+ "어려움 2-{0} 상자": "Hard 2-{0} Chests",
+ "2-{0} {1}% 상자": "2-{0} {1}% Chest",
+ "어려움 2-{0} {1}% 상자": "Hard 2-{0} {1}% Chest",
+ "← 어려움 2-{0}": "← Hard 2-{0}",
+ "요새 단계 {0}/{1}  어려움 2-{2} 권장 {3}": "Fortress level {0}/{1}  Hard 2-{2} recommended {3}",
 };

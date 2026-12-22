@@ -43,6 +43,7 @@ export class FortressScene extends Phaser.Scene {
   private back: { key: string; data?: object } = { key: 'lobby' };
   /** 편대(디펜스 시작 전)에서 왔으면 그 단계 — 권장 요새 단계 표시 */
   private fromStage = 0;
+  private fromDiff = 'easy';
   private stage: Stage | null = null;
 
   constructor() {
@@ -51,6 +52,7 @@ export class FortressScene extends Phaser.Scene {
 
   init(data: { from?: string; stage?: number; diff?: string }): void {
     this.fromStage = data?.stage ?? 0;
+    this.fromDiff = data?.diff === 'hard' ? 'hard' : 'easy';
     // 편대로 돌아갈 때 난이도도 그대로(12/22 어려움)
     this.back = data?.from ? { key: data.from, data: data.stage ? { stage: data.stage, diff: data.diff } : undefined } : { key: 'lobby' };
   }
@@ -89,7 +91,7 @@ export class FortressScene extends Phaser.Scene {
     const sum = fortSum(fortLevels(p));
     // 이름 아래 줄: 요새 단계 합 / 28, 편대에서 왔으면 그 단계 권장(2-n 권장 = n [임시])
     const rec = this.fromStage ? fortRecommended(this.fromStage) : 0;
-    const sub = rec ? `요새 단계 ${sum}/${FORT_MAX_SUM}  2-${this.fromStage} 권장 ${rec}` : `요새 단계 ${sum}/${FORT_MAX_SUM}`;
+    const sub = !rec ? `요새 단계 ${sum}/${FORT_MAX_SUM}` : this.fromDiff === 'hard' ? `요새 단계 ${sum}/${FORT_MAX_SUM}  어려움 2-${this.fromStage} 권장 ${rec}` : `요새 단계 ${sum}/${FORT_MAX_SUM}  2-${this.fromStage} 권장 ${rec}`;
     const stage = upgradeStage(this, {
       title: '요새 강화',
       bg: { key: 'ch2-bg', top: -40 },

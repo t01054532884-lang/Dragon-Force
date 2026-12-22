@@ -47,7 +47,7 @@ import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
-import { settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
+import { ch2ChestState, settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
@@ -291,6 +291,8 @@ export interface DefenseResult {
   centerPct?: number[];
   /** 이번 판 보상(챕터 2 정산 chapter2Reward, 봇·측정 판은 없음) */
   rewards?: Ch2RewardLine[];
+  /** 이번 판에 새로 도달한 단계 상자 칸 수(2팀 12/22: 결과 화면 "상자가 열렸어요 — 로비에서 받기") */
+  newChests?: number;
   bombDmg: number;
   level: number;
   powerK: number;
@@ -2102,12 +2104,14 @@ export class Defense implements DefenseMode, CardOwner {
     // 챕터 2 진행 기록(봇·측정 판은 저장 안 함): 깬 단계 → 다음 단계 열림
     // 챕터 2 정산(봇·측정 판은 지급·저장 안 함): 골드·출전 3마리 카드·단계 상자 칸·최초 클리어 선물, 깬 단계 → 다음 단계 열림
     if (this.opts.stage && !this.opts.bot && ((this.opts.cp === undefined && this.opts.mainCp === undefined && this.opts.powerK === undefined) || this.opts.payTest)) {
+      const before = ch2ChestState(Progress.load(), this.opts.stage, this.opts.diff).reached;
       const res = settleCh2(Progress.load(), {
         runId: this.runId, stage: this.opts.stage, diff: this.opts.diff, clear, ids: this.opts.ids, sec: r.sec,
         normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: clear, chest: r.chest,
       });
       if (res.paid) Progress.save(res.progress);
       r.rewards = res.rewards;
+      r.newChests = res.paid ? ch2ChestState(res.progress, this.opts.stage, this.opts.diff).reached.filter((x, i) => x && !before[i]).length : 0;
     }
     if (!clear || this.opts.bot) return void this.showResult(r);
     // 승리 순간 0.5초 느리게(게임 속도 30%, 12/21 외부 피드백 결과 연출 0~0.5초): 마지막 처치 연출이 천천히 → 결과 화면
@@ -2152,6 +2156,7 @@ export class Defense implements DefenseMode, CardOwner {
       stage: st,
       diff,
       rewards: resultRewards(r.rewards),
+      newChests: r.newChests,
       onRetry: () => startDefense(s.game, this.opts.ids, st ? { stage: st, diff } : {}),
       onNext: r.clear && st && st < CH2_STAGE_COUNT ? () => s.scene.start('formation', { stage: st + 1, diff }) : undefined,
       onFormation: st ? () => s.scene.start('formation', { stage: st, diff }) : undefined,

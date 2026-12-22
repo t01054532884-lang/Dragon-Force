@@ -50,6 +50,8 @@ export interface DefenseResultOpts {
   /** 챕터 2 난이도(1팀 12/22, 없으면 쉬움). 화면 표시는 2팀: 어려움이면 단계 앞에 "어려움" + 어려움 방패 배지 */
   diff?: Ch2Diff;
   rewards?: ResultReward[];
+  /** 이번 판에 새로 도달한 단계 상자 칸 수 — 1 이상이면 "상자가 열렸어요 — 로비에서 받기" 한 줄(상자 보상은 로비에서 받음) */
+  newChests?: number;
   onRetry: () => void;
   /** 승리 + 다음 단계가 있을 때만 */
   onNext?: () => void;
@@ -218,6 +220,8 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   // 챕터 2 보상(기획팀 문서 7-1, 1팀이 결과에 넣음): 골드·출전 3마리 카드·단계 상자·선물함 몫 — 한 줄 4칸, 많으면 두 줄(패배는 한 줄)
   const rewards = (o.rewards ?? []).filter((x) => x.amount > 0).slice(0, win ? 8 : 4);
   const tight = rewards.length > 4 || (!win && rewards.length > 0); // 보상 두 줄(또는 패배 + 보상)이면 칸·그래프를 줄여 버튼이 화면 안에 들어오게
+  // 상자 한 줄까지 있으면(12/22) 통계 칸·그래프 줄을 조금 더 줄여 그 한 줄 높이만큼 되찾음(아래 버튼이 화면 밖으로 안 나가게)
+  const squeeze = tight && !!o.newChests && o.newChests > 0;
   if (rewards.length) {
     const n = rewards.length;
     const per = Math.min(4, n);
@@ -250,6 +254,18 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     });
     y += rows * step + 10;
   }
+  // 단계 상자(12/22 관리자팀): 상자 보상은 로비에서 눌러 받음 → 이번 판에 새로 도달한 칸이 있을 때만 한 줄
+  if (o.newChests && o.newChests > 0) {
+    const cy = y + 14;
+    const line = pin(text(scene, 360 + 18, cy, '상자가 열렸어요 — 로비에서 받기', 22, COLOR.gold, true, true).setOrigin(0.5), 6);
+    if (has('ic-gift')) {
+      const ic = pin(scene.add.image(line.x - line.width / 2 - 24, cy, 'ic-gift'), 6);
+      ic.setScale(34 / Math.max(ic.width, ic.height));
+      enter(ic, 2.4, { alpha: 0, scale: 0 }, { alpha: 1, scale: ic.scale }, 260);
+    }
+    enter(line, 2.4, { alpha: 0 }, { alpha: 1 }, 260, 'Linear');
+    y += squeeze ? 28 : 36;
+  }
   // ---- 통계 4칸: 아이콘 + 큰 숫자 + 작은 이름
   const total = o.stage ? ch2Stage(o.stage).waves.length : 15;
   const mm = Math.floor(r.sec / 60);
@@ -263,7 +279,7 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   const sAt = win ? 2.8 : 1.8;
   stats.forEach((st, i) => {
     const x = 108 + i * 168;
-    const c = pin(matPlate(scene, x, y + 56, 156, 112, 'stone'), 5);
+    const c = pin(matPlate(scene, x, y + 56, 156, squeeze ? 100 : 112, 'stone'), 5);
     enter(c, sAt + i * 0.06, { alpha: 0, y: y + 86 }, { alpha: 1, y: y + 56 }, 260, 'Cubic.easeOut');
     const icon = st.icon && has(st.icon) ? pin(scene.add.image(x - 46, y + 38, st.icon), 6) : pin(text(scene, x - 46, y + 38, st.glyph, 26, COLOR.text, true, true).setOrigin(0.5), 6);
     if (icon instanceof Phaser.GameObjects.Image) icon.setScale(40 / Math.max(icon.width, icon.height));
@@ -274,7 +290,7 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     enter(val, sAt + i * 0.06, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
     if (st.rollTo !== undefined) roll(val, st.rollTo, sAt + 0.1, (v) => v.toLocaleString());
   });
-  y += 128;
+  y += squeeze ? 112 : 128;
   // ---- 패배: 어디서 무너졌나(아이콘 + 한 줄)
   if (!win) {
     const msg = collapseReason(r.wall, r.wallPattern ?? 0);
@@ -287,7 +303,7 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     y += 76;
   }
   // ---- 피해 그래프: 초상 + 속성 색 막대 + %
-  const rowH = tight ? 38 : 50;
+  const rowH = squeeze ? 34 : tight ? 38 : 50;
   const gH = 64 + r.share.length * rowH;
   const gp = pin(matPlate(scene, 360, y + gH / 2, 660, gH, 'stone'), 5);
   enter(gp, sAt + 0.2, { alpha: 0 }, { alpha: 1 }, 250, 'Linear');
