@@ -43,6 +43,11 @@ describe('ja 사전(초안)', () => {
     expect(tr('레드 드래곤')).toBe('レッドドラゴン');
     expect(tr('3단계')).toBe('ステージ3');
     expect(tr('30초')).toBe('30秒');
-    expect(tr('정말 팔까요?')).toBe(EN['정말 팔까요?']); // 아직 일본어 없는 문장 → 영어
+    expect(tr('정말 팔까요?')).toBe(JA['정말 팔까요?']);
+    // 일본어에 없는 문장 → 영어(12/22 사전을 다 채운 뒤에는 한 문장을 뺀 사본으로 확인)
+    const { ['정말 팔까요?']: _omit, ...rest } = JA;
+    registerDict('ja', rest);
+    expect(tr('정말 팔까요?')).toBe(EN['정말 팔까요?']);
+    registerDict('ja', JA);
   });
 });
