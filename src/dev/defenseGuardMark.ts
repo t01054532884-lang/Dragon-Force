@@ -1,12 +1,12 @@
 /**
  * 챕터 2 방패병 표시(개발 2팀, 관리자팀 12/22): 방패가 있는 적(def.guard > 0 — 방패병 0.5 · 중갑 엘리트 0.2) 머리 위에 작은 방패(있는 그림 ic-shield).
- * 방패가 깨지면(HP가 CH2_GUARD.breakAt 이하 — 이때부터 관통이 지나감, 1팀 ch2Wall.ts) 하늘색 조각(막힐 때와 같은 연출)과 함께 방패가 튀어 사라진다.
+ * 방패가 깨지면(1팀 판정 guardStopsPierce가 정면에서도 false — HP가 CH2_GUARD.breakAt 이하, 이때부터 관통이 지나감) 하늘색 조각(막힐 때와 같은 연출)과 함께 방패가 튀어 사라진다.
  * 처음 만나는 단계에서 한 번 안내 한 줄(있는 안내 방식: GameScene.banner + 설정의 한 번 본 안내).
  * 판정은 건드리지 않음 — 화면 표시만. 도형은 쓰지 않음.
  */
 import type Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
-import { CH2_GUARD } from '../systems/ch2Wall';
+import { guardStopsPierce } from '../systems/ch2Wall';
 import { markTip, tipSeen } from '../systems/Settings';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -48,7 +48,7 @@ export class GuardMarks {
       const top = skin ? skin.y - skin.displayHeight * 0.5 : e.y - e.def.radius;
       const sz = size(skin ? skin.displayHeight : e.def.radius * 2);
       img.setDisplaySize(sz, sz).setPosition(skin?.x ?? e.x, top + sz * 0.1).setAlpha(skin ? skin.alpha : 1);
-      if (e.hp <= e.maxHp * CH2_GUARD.breakAt) this.breakOff(e, img);
+      if (!guardStopsPierce((e.def as Any).guard ?? 0, true, e.hp, e.maxHp)) this.breakOff(e, img);
     }
   }
 

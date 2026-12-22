@@ -1476,6 +1476,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (!x) {
       if (ui.key) for (const o of ui.all) o.setVisible(false);
       ui.key = '';
+      this.fx2?.setComboLow(false);
       return;
     }
     const e = x.e;
@@ -1490,6 +1491,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (ui.key !== key) {
       ui.key = key;
       for (const o of ui.all) o.setVisible(true);
+      this.fx2?.setComboLow(true); // 2팀: 연속 배지가 페이즈 글자를 가리지 않게
       ui.name.setText(e.def.name);
       ui.phase.setText(ph);
       ui.fill.setTint(mid ? 0xff9100 : e.phase >= 2 ? 0xd500f9 : 0xff1744);
