@@ -59,6 +59,7 @@ import { GOLD } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
+import { circleWarn } from './defenseWarnFx';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -1367,6 +1368,12 @@ export class Defense implements DefenseMode, CardOwner {
     }
   }
 
+  /** 2팀 12/22: 원 예고 빛 그림(defenseWarnFx). 봇은 빈 목록(아무것도 안 그림, 판정은 그대로) */
+  circleWarn(act: { x: number; r: number; ms: number }): Phaser.GameObjects.GameObject[] | null {
+    if (this.opts.bot) return [];
+    return circleWarn(this.s, act.x, this.lineY, act.r, act.ms, ((this.s as Any).atk?.warn as number | undefined) ?? 0xff4f8b);
+  }
+
   patternHit(act: EnemyAction, e: Enemy, dmg: number): void {
     if (this.ended) return;
     const ly = this.lineY;
@@ -1507,21 +1514,47 @@ export class Defense implements DefenseMode, CardOwner {
     // 14-15: 중간 보스가 45초 안에 안 죽으면 물러남(처치 아님 — 카드·상자 없음)
     const leave = this.bosses.filter((x) => x.b.phase1Only && x.e.active && this.t - x.at > DEF_TUNE.midLeaveMs);
     for (const x of leave) this.midRetreat(x.e);
+    const placed: { x: number; y: number; w: number }[] = [];
+    const now = this.t;
     for (const { e, b, bar } of this.bosses) {
-      if (!e.active) continue;
+      const ek = e as Any;
+      if (!e.active) {
+        if (ek.rageGlow) {
+          (ek.rageGlow as Phaser.GameObjects.Image).destroy();
+          ek.rageGlow = undefined;
+        }
+        continue;
+      }
       if (bar) {
-        // 2팀 12/22: 막 들어온 엘리트·보스의 머리 위 막대와 % 글자가 위 HUD(단계 이름·웨이브 알약, 보스 고정 막대)에 겹쳐 잘리던 것 → HUD 밑에서 멈춤(표시만)
+        // 2팀 12/22(관리자팀): 머리 위 막대는 몸에 붙어 있고, 머리가 위 HUD(단계 이름·웨이브 알약·배속 버튼, 보스 고정 막대) 밑으로 내려오기 전에는 숨겼다가 부드럽게 나타남. 표시만
         const hudBottom = this.view.y + (this.ui.boss?.key ? DEF_TUNE.bossBarY + 32 : 162) + 18; // 162: 배속 버튼 아래 끝
-        const top = Math.max(e.y - e.def.radius * 1.35 - 10, hudBottom);
+        let top = e.y - e.def.radius * 1.35 - 10;
         const w = bar.fill.getData('w') as number;
+        // 엘리트 둘이 붙어 있으면 막대끼리 겹치지 않게 나중 것을 한 칸(24px) 위로
+        for (const o of placed) if (Math.abs(o.x - e.x) < (o.w + w) / 2 + 6 && Math.abs(o.y - top) < 22) top = o.y - 24;
+        placed.push({ x: e.x, y: top, w });
         const r = Math.max(0, e.hp / e.maxHp);
         bar.bg.setPosition(e.x, top);
         bar.fill.setPosition(e.x - w / 2, top).setDisplaySize(Math.max(1, w * r), 8);
         const p = Math.ceil(r * 100);
         if (bar.pct.getData('p') !== p) bar.pct.setData('p', p).setText(`${p}%`);
         bar.pct.setPosition(e.x, top - 8);
-        const onScreen = e.y > this.view.y; // 아직 화면 위 밖이면 막대만 떠 있지 않게
-        if (bar.bg.visible !== onScreen) for (const o of [bar.bg, bar.fill, bar.pct]) o.setVisible(onScreen);
+        const show = top - 16 >= hudBottom; // % 글자(top − 8, 높이 약 16)까지 HUD 밑
+        const dt = Math.min(100, now - ((ek.barT as number | undefined) ?? now));
+        ek.barT = now;
+        const a = Phaser.Math.Clamp(((ek.barA as number | undefined) ?? 0) + (show ? 1 : -1) * (dt / 250), 0, 1); // 0.25초에 걸쳐 나타남·사라짐
+        ek.barA = a;
+        for (const o of [bar.bg, bar.fill, bar.pct]) o.setVisible(a > 0.01).setAlpha(a);
+        ek.barAnchor = { x: e.x - w / 2 - 12, y: top, a }; // 엘리트 방패 표시 자리(defenseGuardMark)
+      }
+      // 2팀 12/22: 분노한 동안 몸에 옅은 붉은 빛(같은 그림을 붉게 칠해 조금 크게 뒤에) — 배너를 놓쳐도 알 수 있게
+      const raging = !!(ek.hardEnraged || ek.hardLow);
+      if (raging && !this.opts.bot) {
+        const skin = (ek.skin ?? e) as Phaser.GameObjects.Image;
+        if (!ek.rageGlow) ek.rageGlow = this.s.add.image(skin.x, skin.y, skin.texture.key).setTintMode(Phaser.TintModes.FILL).setTint(0xff2a1a).setBlendMode(Phaser.BlendModes.ADD).setDepth(skin.depth - 0.02);
+        const g = ek.rageGlow as Phaser.GameObjects.Image;
+        const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+        g.setPosition(skin.x, skin.y).setScale(skin.scaleX * 1.16, skin.scaleY * 1.16).setFlipX(skin.flipX).setAlpha((0.22 + 0.16 * pulse) * skin.alpha);
       }
       // 어려움(12/22): 엘리트 격노 · 최종 보스 체력 50% · 30% 아래 빨라짐
       const hm = b.hard;

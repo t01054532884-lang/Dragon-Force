@@ -2159,6 +2159,22 @@ export class GameScene extends Phaser.Scene {
       }
       case 'circleHit': {
         const W = this.atk.warn;
+        // 2팀 12/22: 챕터 2는 원 도형 대신 빛 그림(성벽 윗선 아래는 안 그림) — defenseWarnFx. 판정·시간은 아래 그대로
+        const own = this.defense?.circleWarn?.(act);
+        if (own) {
+          const dmg = act.damage * e.damageMult;
+          this.hazards.push({
+            left: act.ms,
+            objs: own,
+            run: () => {
+              own.forEach((o) => o.destroy());
+              this.stampFx(act.x, act.y, act.r, 520, 7);
+              if (!act.lob) this.cameras.main.shake(150, 0.008);
+              this.defense!.patternHit!(act, e, dmg);
+            },
+          });
+          break;
+        }
         const warn = this.add.circle(act.x, act.y, act.r, W, 0.12).setStrokeStyle(5, W, 0.95).setDepth(4);
         // 예고 안에서 맵 바닥 효과가 차오름(그림이 없으면 예전처럼 색 원)
         const fill: Phaser.GameObjects.Image | Phaser.GameObjects.Arc = this.atkDecal

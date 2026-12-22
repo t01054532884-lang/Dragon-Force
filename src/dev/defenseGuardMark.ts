@@ -15,6 +15,8 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ICON = 'ic-shield';
 /** 방패 크기: 적 그림 높이의 45%(먼 적은 작게), 26~44px */
 const size = (h: number): number => Math.max(26, Math.min(44, h * 0.45));
+/** 엘리트·보스: 막대 왼쪽 끝에 붙는 작은 방패 */
+const ANCHOR_SIZE = 20;
 /** 방패를 막 깨뜨린 순간과 같은 하늘색(1팀 pierceStop 연출 색) */
 const SHARDS = [0x9be7ff, 0xe1f5fe, 0xffffff] as const;
 /** 두 줄(한 줄이면 안내 글자가 화면 양옆으로 나감). 번역 사전은 줄마다 */
@@ -51,9 +53,15 @@ export class GuardMarks {
         continue;
       }
       const skin = (e as Any).skin as Phaser.GameObjects.Image | undefined;
-      const top = skin ? skin.y - skin.displayHeight * 0.5 : e.y - e.def.radius;
-      const sz = size(skin ? skin.displayHeight : e.def.radius * 2);
-      img.setDisplaySize(sz, sz).setPosition(skin?.x ?? e.x, top + sz * 0.1).setAlpha(skin ? skin.alpha : 1);
+      const anchor = (e as Any).barAnchor as { x: number; y: number; a: number } | undefined;
+      if (anchor) {
+        // 엘리트·보스(관리자팀 12/22): 방패가 머리 위 막대와 %를 가리지 않게 막대 왼쪽 끝에 작게, 막대와 같이 숨고 나타남
+        img.setDisplaySize(ANCHOR_SIZE, ANCHOR_SIZE).setPosition(anchor.x, anchor.y).setAlpha(anchor.a).setVisible(anchor.a > 0.01);
+      } else {
+        const top = skin ? skin.y - skin.displayHeight * 0.5 : e.y - e.def.radius;
+        const sz = size(skin ? skin.displayHeight : e.def.radius * 2);
+        img.setDisplaySize(sz, sz).setPosition(skin?.x ?? e.x, top + sz * 0.1).setAlpha(skin ? skin.alpha : 1);
+      }
       if (!guardStopsPierce((e.def as Any).guard ?? 0, true, e.hp, e.maxHp)) this.breakOff(e, img);
     }
   }
