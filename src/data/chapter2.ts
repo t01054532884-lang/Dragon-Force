@@ -114,7 +114,7 @@ export function roleKinds(stageId: number): Record<Ch2Role, EnemyKind[]> {
  * behind: 방패(중갑) 줄 바로 뒤에 숨어 따라오는 잡몹 수(잡몹 총수에서 뺌)
  */
 export interface Ch2Group { role: Ch2Role; n: number; at?: number[]; burst?: boolean; side?: 'alt'; shape?: 'scatter' | 'v' | 'column' | 'diag'; behind?: number }
-export interface Ch2Boss { kind: EnemyKind; rank: 'elite1' | 'elite2' | 'boss'; stageId: number; hpMult?: number; phase1Only?: boolean; at: number; /** 소형 엘리트(2-1~2-5 2웨이브): 크기 ×0.8, 돌진 패턴 1개 */ mini?: boolean }
+export interface Ch2Boss { kind: EnemyKind; rank: 'elite1' | 'elite2' | 'boss'; stageId: number; hpMult?: number; phase1Only?: boolean; at: number; /** 어려움: 같은 엘리트 두 번째(따라오는 잡몹 무리 없음) */ twin?: boolean; /** 어려움 엘리트 · 보스 변형(ch2HardMods) */ hard?: Ch2HardMods; /** 소형 엘리트(2-1~2-5 2웨이브): 크기 ×0.8, 돌진 패턴 1개 */ mini?: boolean }
 export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' | 'elite' | 'ranged' | 'boss'; mix?: Ch2Mix; sits?: Ch2Sit[]; /** 이 웨이브의 주된 적 역할(묶음 표, 보스 웨이브는 없음) */ main?: Ch2Main }
 
 // ───────── 몹 고유 행동(기획팀 12/21 몹행동 문서 1절) · 상황 웨이브(자리상황웨이브 문서 1절) [임시] ─────────
@@ -422,6 +422,65 @@ export const DEFENSE_STAGE_TUNE: Partial<Record<number, Ch2StageTune>> = {
   10: { hp: { somnir: 0.75, urban: 0.74, cloud_whale: 0.8, rift_watcher: 0.8 } }, // 6~8차 보정 그대로(기획팀 12/21 11차: 2-10은 남기고 2-6~9를 올림)
 };
 
+// ───────── 어려움 전투(관리자팀 12/22 · 기획 검토서 v0.3 5절 · 7절) [임시] ─────────
+export const CH2_HARD = {
+  /** 웨이브 5 · 13 같은 엘리트 2마리, 두 번째는 1.5초 늦게(첫 공격 시간차) */
+  eliteTwinMs: 1500,
+  /** 원거리 · 자폭 비율 ×1.5(잡몹 자리에서 바꿔 총수 그대로 → 돌진 잡몹이 줄어듦) */
+  rangedMult: 1.5,
+  bomberMult: 1.5,
+  /** 엘리트가 늘어난 만큼 일반 잡몹 수 ×0.9 */
+  groupMult: 0.9,
+  /** 엘리트 체력 30% 아래 공격 간격 −20%(patternSpeed 1 / 0.8) */
+  eliteEnrage: { at: 0.3, speed: 1.25 },
+};
+
+/** 어려움 보스 변형 5개(다섯 단계마다 하나씩, 앞 구간 것 유지). 예고 시간은 그대로 */
+export interface Ch2HardMods {
+  /** 엘리트: 체력 30% 아래 공격 빨라짐 */
+  enrage?: { at: number; speed: number };
+  /** ① 최종 보스 체력 50% 아래 공격 간격 −10% */
+  halfHaste?: number;
+  /** ② 공격 범위 배율(최종 2-6~ · 중간 2-16~) */
+  area?: number;
+  /** 중간 보스: 2페이즈까지(2-6~) · 처음부터 공격 간격 −10%(2-11~) */
+  midPhase2?: boolean;
+  haste?: number;
+  /** ③ 최종 보스 일부 공격 2번 연속(2-11~) */
+  echo?: boolean;
+  /** ④ 원형 공격 뒤 위험 지대가 잠깐 남음(2-16~) */
+  linger?: boolean;
+  /** ⑤ 최종 보스 체력 30% 아래 공격 +15%(2-16~) */
+  lowHaste?: { at: number; speed: number };
+}
+
+export function ch2HardMods(n: number, who: 'mid' | 'final' | 'elite'): Ch2HardMods {
+  if (who === 'elite') return { enrage: CH2_HARD.eliteEnrage };
+  if (who === 'mid') {
+    const m: Ch2HardMods = {};
+    if (n >= 6) m.midPhase2 = true;
+    if (n >= 11) m.haste = 1 / 0.9;
+    if (n >= 16) m.area = 1.1;
+    return m;
+  }
+  const m: Ch2HardMods = { halfHaste: 1 / 0.9 };
+  if (n >= 6) m.area = 1.1;
+  if (n >= 11) m.echo = true;
+  if (n >= 16) { m.linger = true; m.lowHaste = { at: 0.3, speed: 1.15 }; }
+  return m;
+}
+
+/** 어려움 원거리 · 자폭 비율 */
+function hardMix(m: Ch2Mix | undefined): Ch2Mix | undefined {
+  if (!m) return m;
+  const o: Ch2Mix = { ...m };
+  if (o.ranged) o.ranged *= CH2_HARD.rangedMult;
+  if (o.rangedFixed) o.rangedFixed = Math.round(o.rangedFixed * CH2_HARD.rangedMult);
+  if (o.bomber) o.bomber *= CH2_HARD.bomberMult;
+  if (o.bomberFixed) o.bomberFixed = Math.round(o.bomberFixed * CH2_HARD.bomberMult);
+  return o;
+}
+
 /** 단계 보정 swap: 역할별 목록에서 적을 바꾸고 겹치면 하나로 */
 function swapKinds(k: Record<Ch2Role, EnemyKind[]>, swap?: Partial<Record<EnemyKind, EnemyKind>>): Record<Ch2Role, EnemyKind[]> {
   if (!swap) return k;
@@ -446,18 +505,29 @@ export function ch2Stage(n: number, diff: Ch2Diff = 'easy'): Ch2Stage {
     const w = i + 1;
     const mi = (CH2_MAIN_WAVES as readonly number[]).indexOf(w);
     const bosses: Ch2Boss[] = [];
-    if (w === CH2_RULES.eliteWave[0]) bosses.push({ kind: e1, rank: 'elite1', stageId, at: 2000 });
+    const hard = diff === 'hard';
+    // 어려움: 웨이브 5 · 13 같은 엘리트 2마리(두 번째 1.5초 늦게), 엘리트 격노 · 보스 변형
+    const el = (b: Ch2Boss): Ch2Boss[] => hard ? [{ ...b, hard: ch2HardMods(n, 'elite') }, { ...b, at: b.at + CH2_HARD.eliteTwinMs, twin: true, hard: ch2HardMods(n, 'elite') }] : [b];
+    if (w === CH2_RULES.eliteWave[0]) bosses.push(...el({ kind: e1, rank: 'elite1', stageId, at: 2000 }));
     // 기획 초반 60초: 2-1~2-5 2웨이브 15초(판 시작 약 45초)에 소형 엘리트(첫 엘리트, 체력 ×0.25), 잡으면 전술 카드 1장(엘리트 처치 카드)
     if (w === 2 && n <= CH2_RULES.miniEliteUntil) bosses.push({ kind: e1, rank: 'elite1', stageId, at: 15000, hpMult: CH2_RULES.miniEliteHp, mini: true });
-    if (w === CH2_RULES.midBossWave) bosses.push(mid);
-    if (w === CH2_RULES.eliteWave[1]) bosses.push({ kind: e2, rank: 'elite2', stageId, at: 2000 });
-    if (w === 14 && CH2_REGION_LAST.includes(n)) bosses.push({ kind: prev.eliteSpawns[0].eliteId as EnemyKind, rank: 'elite1', stageId: prev.id, at: 6000 });
-    if (w === CH2_RULES.bossWave) bosses.push({ kind: st.bossId as EnemyKind, rank: 'boss', stageId, at: 3000 });
+    if (w === CH2_RULES.midBossWave) bosses.push(hard ? { ...mid, hard: mid.rank === 'boss' ? ch2HardMods(n, 'mid') : ch2HardMods(n, 'elite') } : mid);
+    if (w === CH2_RULES.eliteWave[1]) bosses.push(...el({ kind: e2, rank: 'elite2', stageId, at: 2000 }));
+    // 어려움: 웨이브 14 엘리트는 모든 단계에
+    if (w === 14 && (hard || CH2_REGION_LAST.includes(n))) {
+      const b: Ch2Boss = { kind: prev.eliteSpawns[0].eliteId as EnemyKind, rank: 'elite1', stageId: prev.id, at: 6000 };
+      bosses.push(hard ? { ...b, hard: ch2HardMods(n, 'elite') } : b);
+    }
+    if (w === CH2_RULES.bossWave) {
+      const b: Ch2Boss = { kind: st.bossId as EnemyKind, rank: 'boss', stageId, at: 3000 };
+      bosses.push(hard ? { ...b, hard: ch2HardMods(n, 'final') } : b);
+    }
     // 쉬움 2-1의 1~3웨이브는 처음 배우는 구간(EARLY_2_1) 그대로(관리자팀 12/22)
     const early = diff === 'easy' && n === 1 && EARLY_2_1[i];
     const mg = !early && mi >= 0 ? mainGroups(CH2_BUNDLES[bundle][mi], w, mages.length > 0) : undefined;
     const shift = n >= CH2_WAVE_SHIFT.from ? (w >= 3 && w <= 7 ? CH2_WAVE_SHIFT.early : w >= 8 && w <= 14 ? CH2_WAVE_SHIFT.late : 1) : 1;
-    const groups = (early ? EARLY_2_1[i] : mg ? mg.groups : t.groups).map((g) => (shift === 1 ? g : { ...g, n: Math.max(1, Math.round(g.n * shift)) }));
+    const gk = shift * (hard ? CH2_HARD.groupMult : 1);
+    const groups = (early ? EARLY_2_1[i] : mg ? mg.groups : t.groups).map((g) => (gk === 1 ? g : { ...g, n: Math.max(1, Math.round(g.n * gk)) }));
     const sits: Ch2Sit[] = (sitTable[n] ?? []).filter(([sw]) => sw === w).flatMap(([, kinds, side]) => kinds.map((kind) => {
       // B: 몰리는 쪽은 단계마다 번갈아(홀수 오른쪽), 반대쪽에서 소형 엘리트(2웨이브 소형 엘리트와 같은 값)
       const sd: Ch2Sit['side'] = side ?? (n % 2 ? 'right' : 'left');
@@ -466,7 +536,7 @@ export function ch2Stage(n: number, diff: Ch2Diff = 'easy'): Ch2Stage {
       if (n === 1 && kind === 'A') sit.hint = true;
       return sit;
     }));
-    const wave: Ch2Wave = { groups: groups.map((g) => ({ ...g })), bosses, warn: mg ? mg.warn : t.warn, mix: ch2Mix(n, w), sits: sits.length ? sits : undefined };
+    const wave: Ch2Wave = { groups: groups.map((g) => ({ ...g })), bosses, warn: mg ? mg.warn : t.warn, mix: hard ? hardMix(ch2Mix(n, w)) : ch2Mix(n, w), sits: sits.length ? sits : undefined };
     if (mi >= 0) wave.main = mg ? mg.main : CH2_BUNDLES[bundle][mi];
     return wave;
   });

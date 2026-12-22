@@ -84,7 +84,8 @@ export class DefenseBoss {
       }
       if (k.slam && t >= k.slam.at) this.land(e, k);
       if (t < k.next) continue;
-      k.next = t + (mid ? BOSS_RULES.midEveryMs : BOSS_RULES.everyMs);
+      // 어려움: 보스 공격 간격 배율(patternSpeed)을 강타 · 소환에도. 쉬움은 1
+      k.next = t + (mid ? BOSS_RULES.midEveryMs : BOSS_RULES.everyMs) / (e.patternSpeed || 1);
       if (k.turn++ % 2 === 0) this.slam(e, k);
       else this.summon(e, mid);
     }

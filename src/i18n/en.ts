@@ -2619,6 +2619,7 @@ export const EN: Record<string, string> = {
  "신기루 사막": "Mirage Desert",
  "균열의 핵": "Rift Core",
  "{0} — 최종 페이즈!": "{0} — Final Phase!",
+ "{0} 분노!": "{0} Enraged!",
  "  ·  천공 균열 지대 완료!": "  ·  Sky Rift Complete!",
  "전투 스킬": "Combat Skill",
  "{0} · 왕국 정복 {1}% · 천공 균열 {2}/{3}": "{0} · Kingdom Conquest {1}% · Sky Rift {2}/{3}",

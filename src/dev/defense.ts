@@ -1067,7 +1067,8 @@ export class Defense implements DefenseMode, CardOwner {
     if (this.bosses.some((x) => x.e.active && x.b.phase1Only)) this.waveBanner = this.bannerOf('중간 보스가 아직 살아 있어요!', '#ff8a65');
     w.bosses.forEach((b, bi) => {
       q.push({ at: b.at, kind: b.kind, x: this.view.centerX + (bi % 2 ? 160 : 0), elite: true, boss: b });
-      // 보스 군단: 보스·엘리트와 함께 잡몹 무리
+      // 보스 군단: 보스·엘리트와 함께 잡몹 무리(어려움 두 번째 엘리트는 무리 없이)
+      if (b.twin) return;
       const kind = pick('chase');
       this.pushPack(q, 12, b.at + 400, this.view.centerX + (bi % 2 ? 160 : 0), () => kind, 360);
     });
@@ -1518,14 +1519,34 @@ export class Defense implements DefenseMode, CardOwner {
         if (bar.pct.getData('p') !== p) bar.pct.setData('p', p).setText(`${p}%`);
         bar.pct.setPosition(e.x, top - 8);
       }
-      if (b.rank !== 'boss' || b.phase1Only) continue;
+      // 어려움(12/22): 엘리트 격노 · 최종 보스 체력 50% · 30% 아래 빨라짐
+      const hm = b.hard;
+      if (hm) {
+        const r = e.hp / e.maxHp;
+        const hk = e as Any;
+        if (hm.enrage && !hk.hardEnraged && r <= hm.enrage.at) {
+          hk.hardEnraged = true;
+          e.patternSpeed *= hm.enrage.speed;
+          s.fx?.burst(e.x, e.y, [0xff3b3b, 0xff8a65], 10, 60, 10);
+        }
+        if (hm.halfHaste && !hk.hardHalf && r <= 0.5) {
+          hk.hardHalf = true;
+          e.patternSpeed *= hm.halfHaste;
+        }
+        if (hm.lowHaste && !hk.hardLow && r <= hm.lowHaste.at) {
+          hk.hardLow = true;
+          e.patternSpeed *= hm.lowHaste.speed;
+          s.banner(`${e.def.name} 분노!`, '#ff5252');
+        }
+      }
+      if (b.rank !== 'boss' || (b.phase1Only && !hm?.midPhase2)) continue;
       if (e.phase === 1 && e.hp <= e.maxHp * (e.def.phaseAt ?? PATTERN.graymane.phaseAt)) {
         e.phase = 2;
         e.resetPattern(1000);
         e.enterPhase2();
         s.banner(`${e.def.name} — 보스 2페이즈!`, '#ff8a65');
       }
-      if (e.phase === 2 && e.def.phase3At && e.def.patterns3 && e.hp <= e.maxHp * e.def.phase3At) {
+      if (e.phase === 2 && !b.phase1Only && e.def.phase3At && e.def.patterns3 && e.hp <= e.maxHp * e.def.phase3At) {
         e.phase = 3;
         e.resetPattern(1200);
         e.enterPhase3();
@@ -1580,6 +1601,14 @@ export class Defense implements DefenseMode, CardOwner {
       }
       const skip = this.stageTune?.dropPatterns?.[b.kind];
       if (skip) e.patternSkip = skip;
+      // 어려움 보스 변형: 범위 · 연속 공격 · 남는 위험 지대 · 중간 보스 간격(예고 시간은 그대로)
+      const hm = b.hard;
+      if (hm) {
+        if (hm.area) e.areaMult = hm.area;
+        if (hm.echo) e.echo = true;
+        if (hm.linger) e.lingers = true;
+        if (hm.haste) e.patternSpeed *= hm.haste;
+      }
       const final = this.opts.stage ? b.rank === 'boss' && !b.phase1Only : true;
       if (final) this.finalBoss = e;
     }
