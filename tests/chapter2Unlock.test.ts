@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProgress, type PlayerProgress } from '../src/systems/Progress';
-import { CH2_OPEN_SEEN, CH2_OPEN_WAIT, CH2_UNLOCK, ch2LockText, ch2MaxOpen, ch2OpenBanner, ch2StageOpen, ch2Unlocked, grantCh2Unlock, markCh2OpenSeen } from '../src/systems/chapter2Unlock';
+import { CH2_ESSENCE, CH2_OPEN_SEEN, CH2_OPEN_WAIT, CH2_UNLOCK, ch2LockText, ch2MaxOpen, ch2OpenBanner, ch2StageOpen, ch2Unlocked, grantCh2Unlock, markCh2OpenSeen } from '../src/systems/chapter2Unlock';
 import { DRAGON_ORDER } from '../src/data/dragons';
 
 const withState = (dragons: number, easy20: boolean, cleared: number[] = []): PlayerProgress => {
@@ -77,5 +77,49 @@ describe('챕터 2 열기', () => {
     const old2 = { ...withState(2, true), mailbox: old.mailbox };
     expect(grantCh2Unlock(old2, 5).added).toBe(false);
     expect(ch2OpenBanner(old2, false).show).toBe(false);
+  });
+});
+
+describe('챕터 2 영웅 정수(C안, 12/22)', () => {
+  const gift = (p: PlayerProgress, id: string) => p.mailbox.gifts.find((x) => x.id === id);
+  it('1마리 + 쉬움 20: 개봉권과 정수 둘 다', () => {
+    const a = grantCh2Unlock(withState(1, true), 1);
+    expect(a.added).toBe(true);
+    expect(a.ticketsAdded).toBe(true);
+    expect(gift(a.progress, CH2_UNLOCK.giftId)?.amount).toBe(10);
+    const e = gift(a.progress, CH2_ESSENCE.giftId);
+    expect(e?.kind).toBe('epicEssence');
+    expect(e?.amount).toBe(1);
+    expect(e?.body).toContain('챕터 2 편대');
+  });
+  it('2마리 + 쉬움 20: 개봉권만', () => {
+    const a = grantCh2Unlock(withState(2, true), 1);
+    expect(gift(a.progress, CH2_UNLOCK.giftId)).toBeTruthy();
+    expect(gift(a.progress, CH2_ESSENCE.giftId)).toBeUndefined();
+    expect(a.progress.mailbox.granted).not.toContain(CH2_ESSENCE.giftId);
+  });
+  it('개봉권만 받은 1마리 저장: 정수만 추가, 배너용 ticketsAdded는 false', () => {
+    const one = withState(1, true);
+    const old = { ...one, mailbox: { ...one.mailbox, gifts: [], granted: [CH2_UNLOCK.giftId, CH2_OPEN_WAIT] } };
+    const r = grantCh2Unlock(old, 5);
+    expect(r.added).toBe(true);
+    expect(r.ticketsAdded).toBe(false);
+    expect(gift(r.progress, CH2_UNLOCK.giftId)).toBeUndefined();
+    expect(gift(r.progress, CH2_ESSENCE.giftId)?.amount).toBe(1);
+    expect(ch2OpenBanner(r.progress, r.ticketsAdded).show).toBe(false);
+  });
+  it('이미 정수를 받은 저장: 다시 안 줌', () => {
+    const a = grantCh2Unlock(withState(1, true), 1);
+    const again = grantCh2Unlock(a.progress, 2);
+    expect(again.added).toBe(false);
+    expect(again.progress.mailbox.gifts.filter((x) => x.id === CH2_ESSENCE.giftId)).toHaveLength(1);
+    // 정수로 2마리가 된 뒤에도 그대로
+    const two = withState(2, true);
+    expect(grantCh2Unlock({ ...two, mailbox: a.progress.mailbox }, 3).added).toBe(false);
+  });
+  it('쉬움 20 전에는 정수 없음', () => {
+    const r = grantCh2Unlock(withState(1, false), 1);
+    expect(r.added).toBe(false);
+    expect(gift(r.progress, CH2_ESSENCE.giftId)).toBeUndefined();
   });
 });

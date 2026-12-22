@@ -585,7 +585,7 @@ export class LobbyScene extends Phaser.Scene {
     const r = grantCh2Unlock(Progress.load(), gameNow());
     if (r.added) Progress.save(r.progress);
     // 배너는 열렸을 때만(12/22: 쉬움 20만 깨고 잠긴 사람은 선물만 받고, 3마리가 되면 그때 배너)
-    const b = ch2OpenBanner(r.progress, r.added);
+    const b = ch2OpenBanner(r.progress, r.ticketsAdded);
     if (!b.show) return then();
     Progress.save(markCh2OpenSeen(r.progress));
     playSfx(this, 'sfx-reward-rare');

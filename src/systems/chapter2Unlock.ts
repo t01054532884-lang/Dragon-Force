@@ -10,6 +10,8 @@ import { addGift } from './Mailbox';
 import { Progress, type PlayerProgress } from './Progress';
 
 export const CH2_UNLOCK = { dragons: 3, easyStage: 20, tickets: 10, giftId: 'ch2-unlock' };
+/** 제작자 12/22 C안: 쉬움 20을 깼는데 드래곤이 1마리뿐이면 영웅 정수 1개 더(개봉권과 따로 판정, 계정당 한 번) */
+export const CH2_ESSENCE = { giftId: 'ch2-unlock-essence', amount: 1, maxDragons: 1 };
 
 export const ownedDragons = (p: PlayerProgress): number => DRAGON_ORDER.filter((id) => p.dragons[id]?.unlocked).length;
 
@@ -46,8 +48,23 @@ export const CH2_OPEN_SEEN = 'ch2-open-seen';
 
 export const ch2EasyCleared = (p: PlayerProgress): boolean => p.difficulty.easy.cleared.includes(CH2_UNLOCK.easyStage);
 
-export function grantCh2Unlock(p: PlayerProgress, now: number): { added: boolean; progress: PlayerProgress } {
-  if (!ch2EasyCleared(p)) return { added: false, progress: p };
+/**
+ * 쉬움 20 클리어 선물. added = 무엇이든 새로 넣음(저장 필요), ticketsAdded = 개봉권을 이번에 넣음(배너 판정용).
+ * 영웅 정수는 개봉권을 받았는지와 상관없이 "지금 1마리 + 정수 기록 없음"이면 넣는다(이미 개봉권만 받은 저장도).
+ */
+export function grantCh2Unlock(p: PlayerProgress, now: number): { added: boolean; ticketsAdded: boolean; progress: PlayerProgress } {
+  if (!ch2EasyCleared(p)) return { added: false, ticketsAdded: false, progress: p };
+  const lone = ownedDragons(p) <= CH2_ESSENCE.maxDragons;
+  const t = grantCh2Tickets(p, now);
+  if (!lone) return { added: t.added, ticketsAdded: t.added, progress: t.progress };
+  const e = addGift(t.progress, {
+    id: CH2_ESSENCE.giftId, kind: 'epicEssence', amount: CH2_ESSENCE.amount, title: `영웅 드래곤 정수 ${CH2_ESSENCE.amount}개`,
+    body: '챕터 2 편대를 꾸릴 수 있게 드리는 선물이에요', source: '쉬움 20단계 클리어 선물', sender: 'system', createdAt: now, expiresAt: null,
+  });
+  return { added: t.added || e.added, ticketsAdded: t.added, progress: e.progress };
+}
+
+function grantCh2Tickets(p: PlayerProgress, now: number): { added: boolean; progress: PlayerProgress } {
   const open = ch2Unlocked(p);
   const r = addGift(p, {
     id: CH2_UNLOCK.giftId, kind: 'tickets', amount: CH2_UNLOCK.tickets, title: `무료 드래곤 개봉권 ${CH2_UNLOCK.tickets}장`,

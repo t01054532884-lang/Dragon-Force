@@ -3078,6 +3078,7 @@ export const EN: Record<string, string> = {
   "챕터 2 열림 축하 선물": "Chapter 2 unlock gift",
   "챕터 2 열림": "Chapter 2 unlocked",
   "쉬움 20단계 클리어 선물": "Easy Stage 20 clear gift",
+  "챕터 2 편대를 꾸릴 수 있게 드리는 선물이에요": "A gift to help you build your Chapter 2 squad",
   "세 드래곤으로 성벽을 지켜요": "Defend the wall with three dragons",
   "다음 단계": "Next Stage",
   "나가기": "Exit",
