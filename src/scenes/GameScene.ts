@@ -293,6 +293,8 @@ export class GameScene extends Phaser.Scene {
   // 화면 고정 UI
   private hud!: Phaser.GameObjects.Graphics;
   private timeText!: Phaser.GameObjects.Text;
+  private hpShownHp = NaN;
+  private hpShownMax = NaN;
   private hudSlowAt = -1e9; // 토스: 처치·HP·웨이브 글자 마지막 갱신 시각(drawHud)
   private killText!: Phaser.GameObjects.Text;
   private levelText!: Phaser.GameObjects.Text;
@@ -876,6 +878,7 @@ export class GameScene extends Phaser.Scene {
     this.killText = ktext(this, 690, 40, '처치 0', TYPE.caption, COLOR.text, true, true).setOrigin(1, 0.5).setScrollFactor(0).setDepth(UI_DEPTH);
     this.levelText = ktext(this, 34, 105, 'Lv.1', TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5).setScrollFactor(0).setDepth(UI_DEPTH);
     this.hpText = ktext(this, 222, 41, '', 18, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(UI_DEPTH + 1);
+    this.hpShownHp = NaN; // 다시 시작하면 글자도 새로
     if (this.textures.exists('ic-heart')) this.heartIcon = this.add.image(40, 41, 'ic-heart').setDisplaySize(46, 46).setScrollFactor(0).setDepth(UI_DEPTH + 1);
     this.skillText = this.add.text(110, 62, '', { ...style, fontSize: '22px', lineSpacing: 6 }).setScrollFactor(0).setDepth(UI_DEPTH).setVisible(false);
     this.bossText = this.add.text(360, 234, '', { ...style, fontSize: '24px', align: 'center' }).setOrigin(0.5, 1).setScrollFactor(0).setDepth(UI_DEPTH + 1);
@@ -1112,7 +1115,12 @@ export class GameScene extends Phaser.Scene {
     this.levelText.setText(`Lv.${this.level}`);
     const sh = this.shieldUntil - this.elapsed;
     this.shieldText.setText(sh > 0 ? `수호막 ${Math.ceil(sh / 1000)}초` : '');
-    if (hudSlow) this.hpText.setText(`${shownCeil(this.hp)} / ${shownCeil(this.stats.maxHp)}`); // 1.1.3 표기 ×10
+    // 2팀 12/22: HP가 바뀔 때만 글자를 다시 만듦(매 프레임 숫자 → 글자 변환 비용)
+    if (hudSlow && (this.hp !== this.hpShownHp || this.stats.maxHp !== this.hpShownMax)) {
+      this.hpShownHp = this.hp;
+      this.hpShownMax = this.stats.maxHp;
+      this.hpText.setText(`${shownCeil(this.hp)} / ${shownCeil(this.stats.maxHp)}`); // 1.1.3 표기 ×10
+    }
     const icons = (kinds: string[]) =>
       UPGRADES.filter((u) => kinds.includes(u.kind) && (this.upgradeLevels.get(u.id) ?? 0) > 0)
         .map((u) => `${u.icon}${this.upgradeLevels.get(u.id)}`)

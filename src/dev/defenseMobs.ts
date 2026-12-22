@@ -55,6 +55,8 @@ const GOLD = 0xffc83d;
 export class DefenseMobs {
   private readonly bombers = new Map<Enemy, { size: number; tint: boolean }>();
   private readonly ranged = new Map<Enemy, { glow?: Phaser.GameObjects.Image }>();
+  /** 원거리형 조준선(12/22 관리자팀: 흰 적 위에서 예고 빛이 안 보임 → 주황 · 빨강 빛 + 성벽까지 진한 선). 한 장에 모두 그림 */
+  private aimG?: Phaser.GameObjects.Graphics;
   private readonly marks = new Map<Enemy, { o: Phaser.GameObjects.Text; until: number }>();
   private readonly sits: SitLog[] = [];
   private wants: { slot: number; tags: Ch2Tag[]; until: number }[] = [];
@@ -332,7 +334,9 @@ export class DefenseMobs {
         playSfx(s, 'sfx-roulette-tick', { pitch: 1.9, vol: 0.45 });
       }
     } else this.beepT = 0;
-    // 원거리형: 쏘기 0.5초 전 몸이 빛남(같은 그림을 밝게 겹침)
+    // 원거리형: 쏘기 0.5초 전 몸이 빛남(같은 그림을 주황 · 빨강으로 1.3배 겹침) + 성벽까지 조준선. 판정 · 시간은 그대로
+    if (!this.aimG && this.ranged.size) this.aimG = s.add.graphics().setDepth(6).setBlendMode(Phaser.BlendModes.NORMAL);
+    this.aimG?.clear();
     for (const [e, r] of this.ranged) {
       if (!e.active) {
         r.glow?.destroy();
@@ -343,7 +347,7 @@ export class DefenseMobs {
       const on = left !== undefined && left < MOB_RULES.rangedGlowMs && ly - e.y < (MOB_RULES.rangedStopM + 3) * M;
       const skin = ((e as Any).skin ?? e) as Phaser.GameObjects.Image;
       if (on && !r.glow) {
-        r.glow = s.add.image(skin.x, skin.y, skin.texture.key).setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff0a0).setAlpha(0).setDepth(skin.depth + 0.01);
+        r.glow = s.add.image(skin.x, skin.y, skin.texture.key).setTintMode(Phaser.TintModes.FILL).setTint(0xff6a00, 0xff6a00, 0xe53935, 0xe53935).setAlpha(0).setDepth(skin.depth - 0.01);
       }
       if (r.glow) {
         if (!on) {
@@ -351,7 +355,11 @@ export class DefenseMobs {
           r.glow = undefined;
         } else {
           const a = 1 - Math.max(0, left!) / MOB_RULES.rangedGlowMs;
-          r.glow.setPosition(skin.x, skin.y).setScale(skin.scaleX * (1.05 + 0.1 * a), skin.scaleY * (1.05 + 0.1 * a)).setFlipX(skin.flipX).setAlpha(0.35 + 0.6 * a);
+          r.glow.setPosition(skin.x, skin.y).setScale(skin.scaleX * (1.3 + 0.1 * a), skin.scaleY * (1.3 + 0.1 * a)).setFlipX(skin.flipX).setAlpha(0.5 + 0.45 * a);
+          // 조준선: 검은 테두리 위 주황 → 빨강, 쏘기 직전 굵게
+          const g = this.aimG!;
+          g.lineStyle(7 + 3 * a, 0x1a0500, 0.55).lineBetween(e.x, e.y, e.x, ly);
+          g.lineStyle(3 + 2 * a, a > 0.6 ? 0xff1f1f : 0xff8a00, 0.6 + 0.4 * a).lineBetween(e.x, e.y, e.x, ly);
         }
       }
     }
@@ -478,6 +486,8 @@ export class DefenseMobs {
 
   destroy(): void {
     for (const r of this.ranged.values()) r.glow?.destroy();
+    this.aimG?.destroy();
+    this.aimG = undefined;
     for (const m of this.marks.values()) m.o.destroy();
     this.ranged.clear();
     this.marks.clear();
