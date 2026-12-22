@@ -798,8 +798,9 @@ export class BasicAttack {
     }
     if (nova) this.breathNova(x, y, range, art ? artKey : null);
     for (const a of dirs) {
-      g.slice(x, y, range, a - m.arc / 2, a + m.arc / 2).fillPath();
-      if (!art) g.strokePath();
+      // 2팀 12/24(제작자 규칙 "드래곤 공격에 부채꼴·원뿔 도형 잔상 금지", 관리자팀 2-12 캡처): 그림이 있으면 부채꼴 면을 그리지 않고 그림만.
+      // 예전엔 0.06 부채꼴을 그림 밑에 같이 깔았는데, 공격 속도가 빠른 후반(바하무트 브레스 · 크림슨 베기)에 0.2초짜리 면이 여러 장 겹쳐 진한 단색 부채꼴로 남았다. 판정(아래 arc)은 그대로
+      if (!art) g.slice(x, y, range, a - m.arc / 2, a + m.arc / 2).fillPath().strokePath();
       else {
         const s = this.h.scene.add.image(x + Math.cos(a) * range * 0.55, y + Math.sin(a) * range * 0.55, artKey).setDepth(8).setRotation(a).setDisplaySize(range * 1.1, range * 1.1);
         this.h.scene.tweens.add({ targets: s, alpha: 0, scale: s.scale * 1.15, duration: 220, onComplete: () => s.destroy() });

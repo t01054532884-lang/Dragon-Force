@@ -229,7 +229,8 @@ export class Skills {
       // 잔불 부채: 지나간 부채꼴에 2초 불바닥. 1.0.8 제작자 "부채꼴 잔상만 남음" → 불바닥 그림을 부채꼴 안에 흩어 깔고(범위 부채꼴은 아주 옅게 밑에만)
       const sc = this.h.scene;
       const g = sc.add.graphics({ x, y }).setDepth(3.8);
-      g.fillStyle(0xff7043, 0.04).slice(0, 0, range, dir - half, dir + half).fillPath();
+      // 2팀 12/24: 불바닥 그림이 있으면 부채꼴 면은 그리지 않음(부채꼴 도형 잔상 금지). 그림이 없을 때만 옅은 범위
+      if (!sc.textures.exists('fx-fire-ground')) g.fillStyle(0xff7043, 0.04).slice(0, 0, range, dir - half, dir + half).fillPath();
       const fire: Phaser.GameObjects.Image[] = [];
       const shown = this.breathFields.take(); // 12/20: 넘으면 판정만(그림 없음)
       if (!shown) g.setVisible(false);
@@ -265,7 +266,8 @@ export class Skills {
     const sc = this.h.scene;
     sc.time.delayedCall(700, () => this.breathBursts.release());
     const base = sc.add.graphics({ x, y }).setDepth(3.8);
-    base.fillStyle(0xff6d00, 0.04).slice(0, 0, range, dir - half, dir + half).fillPath();
+    // 2팀 12/24: 불덩이 그림이 있으면 밑의 부채꼴 면은 그리지 않음(부채꼴 도형 잔상 금지)
+    if (!sc.textures.exists('fx-fireball')) base.fillStyle(0xff6d00, 0.04).slice(0, 0, range, dir - half, dir + half).fillPath();
     sc.tweens.add({ targets: base, alpha: 0, duration: 420, onComplete: () => base.destroy() });
     const colors = [0xffe066, 0xffb347, 0xff7a1a, 0xff4500];
     for (let i = 0; i < 26; i++) {
