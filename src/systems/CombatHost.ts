@@ -37,4 +37,6 @@ export interface CombatHost {
   element?: string;
   /** 1.0.5: 이 자리 근처의 적 탄 하나를 지운다(용의 수호환). 지웠으면 true */
   eraseShot?(x: number, y: number, r: number): boolean;
+  /** 챕터 2: 이 적이 관통을 막으면 true(방패병 정면, 방패가 아직 안 깨짐) — 탄은 여기서 멈춤 */
+  pierceStop?(e: Enemy): boolean;
 }

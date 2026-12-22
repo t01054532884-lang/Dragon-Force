@@ -578,6 +578,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     const host: CombatHost = {
+      pierceStop: (e) => !!this.defense?.pierceStop?.(e, this.player.x, this.player.y),
       scene: this,
       player: this.player,
       facing: this.facing,
@@ -2412,7 +2413,7 @@ export class GameScene extends Phaser.Scene {
     if (heal <= 0) return;
     this.gearHealUsed += heal;
     // 챕터 2: 목걸이 흡혈도 성벽으로(다른 회복과 같은 10초 5% 상한 안, 12/22)
-    if (this.defense?.healWall) return void this.defense.healWall(heal / this.stats.maxHp);
+    if (this.defense?.healWall) return void this.defense.healWall(heal / this.stats.maxHp, true);
     this.hp = Math.min(this.stats.maxHp, this.hp + heal);
   }
 
@@ -2557,7 +2558,7 @@ export class GameScene extends Phaser.Scene {
     this.basic.onKill(enemy, tag.startsWith('basic'));
     if (this.runes.killHealChance > 0 && Math.random() < this.runes.killHealChance) {
       // 챕터 2: 성벽을 채움(다른 회복과 같은 10초 5% 상한, 12/22)
-      if (this.defense?.healWall) this.defense.healWall(0.02);
+      if (this.defense?.healWall) this.defense.healWall(0.02, true);
       else {
         const amount = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * 0.02); // 신성한 빛 룬
         if (amount > 0) this.hp += amount;
