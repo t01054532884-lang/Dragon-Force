@@ -38,6 +38,7 @@ import { combatPower, recommendedCp } from '../data/power';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { ch2BattleBgFiles } from '../ui/ch2StageBg';
+import { CH2_MOB_ART_RULES, ch2MobArtKeys } from '../ui/ch2MobArt';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
@@ -466,7 +467,9 @@ export class Defense implements DefenseMode, CardOwner {
 
   preload(scene: Phaser.Scene): void {
     const keys = new Set<string>();
-    for (const id of this.plan.stageIds) for (const e of STAGE_ART_READY.enemy[id] ?? []) keys.add(`art-e-${e}`);
+    // 2팀 12/22 시안: 이 판에 실제로 나오는 몬스터 그림만(빌려 오는 단계 전체 → 역할·엘리트·보스·소환물)
+    if (CH2_MOB_ART_RULES.onlyUsed && this.opts.stage) for (const k of ch2MobArtKeys(this.plan)) keys.add(k);
+    else for (const id of this.plan.stageIds) for (const e of STAGE_ART_READY.enemy[id] ?? []) keys.add(`art-e-${e}`);
     for (const id of this.opts.ids) keys.add(`top-${id}`);
     for (const k of ['passive-clock', 'skill-meteor', 'fx-fire-ground', 'ui-bar-frame', 'ui-bar-fill', ...DefenseMobs.preloadKeys(this.opts.stage ?? 1)]) keys.add(k);
     preloadSfx(scene, ['sfx-roulette-tick', 'sfx-explode']); // 자폭형 삐 소리·폭발

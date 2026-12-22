@@ -21,6 +21,8 @@ export const ART3D_RULES = {
   dragonFill: 0.85,
   /** 공성 거인: 기본 3/4, 'side'면 옆모습 */
   siegeView: 'q34' as 'q34' | 'side',
+  /** 2팀 12/22 시안: 적은 단계 전용 그림(art-e-*)이 읽혔으면 그대로, Tripo는 전용 그림이 없을 때만(바하무트 뒷모습은 그대로) */
+  ownArtFirst: true,
 };
 
 const NAMES = ['archer', 'knight', 'mage', 'shield'];
@@ -41,6 +43,7 @@ const ENEMY_ART_SCALE = 3.6;
 function enemyKey(e: Enemy): string | null {
   // 보스(중간 보스 포함)는 자기 그림 그대로: 등장 배너 초상(art-e-*)과 실제 모습이 같아야 함(외부 피드백 12/21: 우르반 배너는 파란 골렘인데 실제는 황금 공성 거인)
   if (e.def.rank === 'boss') return null;
+  if (ART3D_RULES.ownArtFirst && e.skin?.texture.key === `art-${e.def.texture}`) return null;
   if (e.def.rank !== 'normal') return `ch2-3d-siege_${ART3D_RULES.siegeView}`;
   const b = e.def.behavior;
   const role = b === 'tank' ? 'shield' : b === 'ranged' ? 'archer' : b === 'summoner' ? 'mage' : 'knight';
