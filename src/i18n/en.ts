@@ -3086,10 +3086,10 @@ export const EN: Record<string, string> = {
   "나가기": "Exit",
   // 챕터 2 타격감 2단계(개발 1팀 12/20)
   "연속": "Combo",
-  "보스 웨이브!": "Boss wave!",
-  "중간 보스 웨이브!": "Mid-boss wave!",
-  "엘리트 웨이브!": "Elite wave!",
-  "대규모 웨이브!": "Big wave!",
+  "보스 웨이브!": "Boss Wave!",
+  "중간 보스 웨이브!": "Mid-Boss Wave!",
+  "엘리트 웨이브!": "Elite Wave!",
+  "대규모 웨이브!": "Big Wave!",
   "{0} 각성!": "{0} awakened!",
   // 챕터 2 카드·디펜스 패시브(요청서 10절, 개발 1팀 12/20)
   "비늘 장벽": "Scale Barrier",
