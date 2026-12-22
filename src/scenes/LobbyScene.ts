@@ -3,7 +3,7 @@ import { makeTextures } from '../textures';
 import { STAGES } from '../data/stages';
 import { CH2_STAGE_COUNT, ch2Stage } from '../data/chapter2';
 import { CH2_UNLOCK, ch2LockText, ch2Unlocked, ch2OpenBanner, grantCh2Unlock, markCh2OpenSeen } from '../systems/chapter2Unlock';
-import { ch2DiffLabel, ch2DiffMaxOpen, ch2DiffStageOpen, ch2HardLockText, ch2HardNoticeDue, ch2HardOpen, ch2HardShown, markCh2HardNotice, type Ch2Diff } from '../ui/ch2Diff';
+import { ch2DiffCleared, ch2DiffLabel, ch2DiffMaxOpen, ch2DiffStageOpen, ch2HardLockText, ch2HardNoticeDue, ch2HardOpen, ch2HardShown, markCh2HardNotice, type Ch2Diff } from '../ui/ch2Diff';
 import { DRAGONS, ELEMENT_LABEL, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_RELEASED, DIFFICULTY_UNLOCK_AT, maxStage, regionOf, STAGE_COUNT, type Difficulty } from '../data/economy';
 import { cpVerdict, recommendedCp } from '../data/power';
@@ -183,8 +183,34 @@ export class LobbyScene extends Phaser.Scene {
     tickStamina();
     this.time.addEvent({ delay: 1000, loop: true, callback: tickStamina });
 
+    // 개발 모드에서는 미출시 난이도도 보여 시험 플레이. 보이는 난이도가 하나뿐이면 탭을 그리지 않는다.
+    // 데모(?demo=1)는 출시 화면과 같게 보여야 하므로 미출시 난이도를 숨긴다
+    // (2026-11-23) 개발 모드에서도 미출시 난이도는 숨김(제작자: 심사·이용자에게 보이면 안 됨). 시험할 때만 ?dev=1&unreleased=1
+    const showUnreleased = dev && !DEMO && new URLSearchParams(location.search).has('unreleased');
+    const shownDiffs = DIFFICULTIES.filter((k) => DIFFICULTY_RELEASED[k] || showUnreleased);
+    // 챕터 1·2 전환(12/21 제작자: 드래곤 3마리 + 쉬움 20 클리어로 열림). 챕터 2를 고르면 난이도 탭 대신 2-n 단계 판
+    const ch2Open = !this.lobbyTut && ch2Unlocked(p);
+    if (!ch2Open) this.ch2 = false;
+    // 챕터 2 어려움(12/22 관리자팀: 첫 출시 40단계): 챕터 2에서도 챕터 1처럼 위 줄 = 챕터, 아래 줄 = 쉬움/어려움
+    const ch2HardTab = this.ch2 && ch2HardShown();
+    if (!ch2HardTab) this.ch2Diff = 'easy';
+    const hardOpen = ch2HardOpen(p);
+    if (this.ch2Diff === 'hard' && !hardOpen) this.ch2Diff = 'easy';
+    if (this.ch2 && (this.ch2Stage < 1 || !ch2DiffStageOpen(p, this.ch2Diff, this.ch2Stage))) this.ch2Stage = ch2DiffMaxOpen(p, this.ch2Diff);
+    // 탭 두 줄(챕터 + 난이도)이면 단계 상자 판을 위로 올려 줄임(12/22 관리자팀: 탭이 막대·% 글자를 덮음)
+    const twoTabRows = !this.lobbyTut && (this.ch2 ? ch2HardTab : shownDiffs.length > 1);
+
     // ── 날개 배너: 단계 이름 · 난이도 · 진행도
     const s0 = STAGES.find((st) => st.id === this.stageId);
+    // 챕터 2(12/22 관리자팀): "2-n · 단계 이름" + "쉬움/어려움 · 챕터 2 n/20"(챕터 2는 지역 묶음 이름이 없음)
+    if (this.ch2) {
+      const st2 = STAGES.find((x) => x.id === 20 + this.ch2Stage);
+      const d2 = this.ch2Diff;
+      wingBanner(this, 360, 222, 430, `2-${this.ch2Stage} · ${st2?.name ?? ''}`, {
+        sub: `챕터 2 ${ch2DiffLabel(d2)} ${ch2DiffCleared(p, d2)}/${CH2_STAGE_COUNT}`,
+        emblem: d2 === 'hard' && this.textures.exists('badge-hard') ? 'badge-hard' : 'ic-banner',
+      });
+    } else {
     wingBanner(this, 360, 222, 430, `${this.stageId}단계 · ${s0 ? s0.name : '준비 중'}`, {
       // 고른 단계가 1~20이면 왕국 정복 %만, 21~30이면 천공 균열 지대 n/10만(1.0.7 관리자팀 12/4: 21단계 전 이용자가 "천공 균열"을 헷갈림)
       sub: this.stageId > STAGE_COUNT
@@ -199,6 +225,7 @@ export class LobbyScene extends Phaser.Scene {
       // 어려움이면 배너 문장을 어려움 배지로(badge-hard, 요청서 6 ⑤)
       emblem: curDiff === 'hard' && this.textures.exists('badge-hard') ? 'badge-hard' : curDiff === 'extreme' && this.textures.exists('badge-extreme') ? 'badge-extreme' : 'ic-banner', // 매우 어려움 배지(2026-11-27 Higgsfield)
     });
+    }
 
     // ── 양옆 바로가기
     const live = eventActive(now);
@@ -267,38 +294,24 @@ export class LobbyScene extends Phaser.Scene {
     infoT.setX(nameT.x + nameT.width + 12);
 
     // ── 단계 상자(2026-11-23 제작자 요청: 25·50·100% 대신 단계마다, 드래곤 아래, 보상은 받기 전 비공개)
-    this.progressChests(p, curDiff);
+    this.progressChests(p, curDiff, twoTabRows);
 
     // (2026-11-23 제작자 결정) 로비의 드래곤 바꾸기 줄은 없앰 — 출격 드래곤은 드래곤 화면의 "출격하기"로만 정하고, 로비는 그 드래곤만 보여 줌.
     // 그 자리는 진행도 상자를 크게.
 
     // ── 난이도 탭: 출시한 난이도만 보인다(기획자 요청 1, 2026-11-20 — 심사 2.1 미완성 노출 방지). 진행 데이터는 그대로 둔다.
-    // 개발 모드에서는 미출시 난이도도 보여 시험 플레이. 보이는 난이도가 하나뿐이면 탭을 그리지 않는다.
-    // 데모(?demo=1)는 출시 화면과 같게 보여야 하므로 미출시 난이도를 숨긴다
-    // (2026-11-23) 개발 모드에서도 미출시 난이도는 숨김(제작자: 심사·이용자에게 보이면 안 됨). 시험할 때만 ?dev=1&unreleased=1
-    const showUnreleased = dev && !DEMO && new URLSearchParams(location.search).has('unreleased');
-    const shownDiffs = DIFFICULTIES.filter((k) => DIFFICULTY_RELEASED[k] || showUnreleased);
     const labels = shownDiffs.map((k) => {
       const released = DIFFICULTY_RELEASED[k];
       const real = released && p.difficulty[k].unlocked.length > 0;
       return released ? `${DIFFICULTY_LABEL[k]}${real ? '' : ' 잠김'}` : `${DIFFICULTY_LABEL[k]} · 출시 예정`;
     });
-    // 챕터 1·2 전환(12/21 제작자: 드래곤 3마리 + 쉬움 20 클리어로 열림). 챕터 2를 고르면 난이도 탭 대신 2-n 단계 판
-    const ch2Open = !this.lobbyTut && ch2Unlocked(p);
-    if (!ch2Open) this.ch2 = false;
-    // 챕터 2 어려움(12/22 관리자팀: 첫 출시 40단계): 챕터 2에서도 챕터 1처럼 위 줄 = 챕터, 아래 줄 = 쉬움/어려움
-    const ch2HardTab = this.ch2 && ch2HardShown();
-    if (!ch2HardTab) this.ch2Diff = 'easy';
-    const hardOpen = ch2HardOpen(p);
-    if (this.ch2Diff === 'hard' && !hardOpen) this.ch2Diff = 'easy';
-    if (!this.lobbyTut) tabs(this, (this.ch2 ? ch2HardTab : shownDiffs.length > 1) ? 852 : 914, ['챕터 1', ch2Open ? '챕터 2' : '챕터 2 잠김'], this.ch2 ? 1 : 0, (i) => {
+    if (!this.lobbyTut) tabs(this, twoTabRows ? 860 : 914, ['챕터 1', ch2Open ? '챕터 2' : '챕터 2 잠김'], this.ch2 ? 1 : 0, (i) => {
       if (i === 1 && !ch2Open) return void this.lockedBanner(ch2LockText(p));
       if ((i === 1) === this.ch2) return;
       this.ch2 = i === 1;
       this.scene.restart();
     });
-    if (this.ch2 && (this.ch2Stage < 1 || !ch2DiffStageOpen(p, this.ch2Diff, this.ch2Stage))) this.ch2Stage = ch2DiffMaxOpen(p, this.ch2Diff);
-    if (ch2HardTab) tabs(this, 914, ['쉬움', hardOpen ? '어려움' : '어려움 잠김'], this.ch2Diff === 'hard' ? 1 : 0, (i) => {
+    if (ch2HardTab) tabs(this, 918, ['쉬움', hardOpen ? '어려움' : '어려움 잠김'], this.ch2Diff === 'hard' ? 1 : 0, (i) => {
       const d: Ch2Diff = i === 1 ? 'hard' : 'easy';
       if (d === 'hard' && !hardOpen) return void this.lockedBanner(ch2HardLockText());
       if (d === this.ch2Diff) return;
@@ -306,7 +319,7 @@ export class LobbyScene extends Phaser.Scene {
       this.ch2Stage = ch2DiffMaxOpen(p, d);
       this.scene.restart();
     });
-    if (shownDiffs.length > 1 && !this.ch2) tabs(this, 914, labels, shownDiffs.indexOf(curDiff), (i) => {
+    if (shownDiffs.length > 1 && !this.ch2) tabs(this, this.lobbyTut ? 914 : 918, labels, shownDiffs.indexOf(curDiff), (i) => {
       const k = shownDiffs[i];
       const real = DIFFICULTY_RELEASED[k] && p.difficulty[k].unlocked.length > 0;
       if (real) {
@@ -1028,18 +1041,22 @@ export class LobbyScene extends Phaser.Scene {
    * 상태: 닫힘(아직) → 반짝임(도달 — 눌러서 받기) → 열린 상자(받음). 최초 보상이라 다시 와도 열린 채로 남는다.
    * 보상 내용은 받기 전까지 보여 주지 않는다.
    */
-  private progressChests(p: ReturnType<typeof Progress.load>, diff: Difficulty): void {
+  private progressChests(p: ReturnType<typeof Progress.load>, diff: Difficulty, compact = false): void {
     const stage = this.stageId;
     const reach = stageReach(p, diff, stage);
     const others = claimableStageBoxes(p, diff).filter((c) => c.stage !== stage);
-    plate(this, 360, 786, 680, 184, { r: 26, fill: 0x1d1733 });
-    text(this, 44, 716, `${DIFFICULTY_LABEL[diff]} ${stage}단계 상자`, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5);
-    text(this, 676, 716, others.length ? `다른 단계에 받을 상자 ${others.length}개` : '첫 달성 때 한 번', TYPE.tiny, others.length ? COLOR.ok : COLOR.textSub, true, true).setOrigin(1, 0.5);
+    // compact(탭 두 줄 860·918): 판 676~826 — 위는 옆 바로가기 글자(~672), 아래는 탭(위 끝 832)에 닿지 않게. 한 줄이면 예전 판 694~878
+    const L = compact
+      ? { cy: 751, h: 150, head: 698, chestY: 754, size: 88, by: 784, pctY: 811 }
+      : { cy: 786, h: 184, head: 716, chestY: 790, size: 112, by: 812, pctY: 854 };
+    plate(this, 360, L.cy, 680, L.h, { r: 26, fill: 0x1d1733 });
+    text(this, 44, L.head, `${DIFFICULTY_LABEL[diff]} ${stage}단계 상자`, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5);
+    text(this, 676, L.head, others.length ? `다른 단계에 받을 상자 ${others.length}개` : '첫 달성 때 한 번', TYPE.tiny, others.length ? COLOR.ok : COLOR.textSub, true, true).setOrigin(1, 0.5);
 
     // 진행 막대(참고 화면처럼 상자 뒤로 지나감): 0 → 25 → 50 → 100%
     const x0 = 70;
     const x1 = 650;
-    const by = 812;
+    const by = L.by;
     const at = (pct: number) => x0 + (x1 - x0) * pct;
     const PCT = [0.25, 0.5, 1] as const;
     this.add.rectangle((x0 + x1) / 2, by, x1 - x0 + 16, 26, 0x0e0b18).setStrokeStyle(3, COLOR.outline);
@@ -1048,12 +1065,12 @@ export class LobbyScene extends Phaser.Scene {
 
     CHEST_TIERS.forEach((tier, i) => {
       const x = Math.min(at(PCT[i]), 612);
-      const y = 790;
+      const y = L.chestY;
       const state = stageChestState(p, diff, stage, tier);
       const box = tier === 3 && stage % 5 === 0 ? 'dragon' : 'gold';
-      const size = 112;
+      const size = L.size;
       const parts = this.chestArt(x, y, box, size, state);
-      text(this, x, by + 42, `${Math.round(PCT[i] * 100)}%`, 20, COLOR.text, true, true).setOrigin(0.5);
+      text(this, x, L.pctY, `${Math.round(PCT[i] * 100)}%`, 20, COLOR.text, true, true).setOrigin(0.5);
       const hit = this.add.zone(x, y, size, size + 20).setInteractive({ useHandCursor: true });
       hit.on('pointerdown', () => {
         if (state === 'opened') return this.toast('이미 받은 상자예요');

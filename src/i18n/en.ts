@@ -3271,4 +3271,6 @@ export const EN: Record<string, string> = {
  "더 강한 몬스터가 성벽으로 몰려와요": "Stronger monsters are storming the wall",
  "어려움으로": "Go to Hard",
  "{0} 방어선이 무너졌어요": "{0}: The defense line has fallen",
+ "2-{0} · {1}": "2-{0} · {1}",
+ "챕터 2 {0} {1}/{2}": "Chapter 2 {0} {1}/{2}",
 };
