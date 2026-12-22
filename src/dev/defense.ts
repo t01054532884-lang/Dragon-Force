@@ -196,6 +196,8 @@ export const DEF_TUNE = {
 const STAGE_IDS = [21, 22, 23, 24, 26];
 /** 장면은 24단계로 연다(쉬움 체력·피해 배율 = 범위 중 가장 높은 값) */
 const SCENE_STAGE = 24;
+/** 챕터 2 동시 적 상한(챕터 1은 SWARM.maxEnemies 170 그대로). 소환물 · 분열은 이 줄을 거치지 않음 */
+export const CH2_MAX_ENEMIES = 140;
 /**
  * [보충] 웨이브(요청서 3-3) — 새 적 없음, 21~26단계 기존 적 그대로(행동·수치·그림), 목표만 방어선.
  * n = 적 수 배율 곱하기 전. role: chase 잡몹 · rush 돌진 묶음 · tank 앞줄 · ranged 뒷줄 · charge 돌진형 · mage 마법
@@ -319,7 +321,7 @@ export interface DefenseResult {
   /** 남은 방어선 % */
   linePct: number;
   /** 방어선 피해 출처(원거리 비중 %) */
-  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number; healPct?: number; healGearPct?: number; pierceBlocked?: number };
+  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number; healPct?: number; healGearPct?: number; pierceBlocked?: number; capWaitSec?: number };
   ult: number;
   levelUps: LevelUps['log'];
   rerolls?: LevelUps['rerollLog'];
@@ -922,7 +924,11 @@ export class Defense implements DefenseMode, CardOwner {
       const y0 = DEF_TUNE.wallBarY - H / 2;
       g.clear().fillStyle(0x000000, 0.6).fillRoundedRect(this.ui.barX, y0, W, H, 6).fillStyle(0xff7043, 1).fillRoundedRect(this.ui.barX, y0, Math.max(1, W * r), H, 6);
     }
-    this.ui.hpText.setText(`${shownValue(Math.max(0, this.lineHp)).toLocaleString()} / ${shownValue(this.lineMax).toLocaleString()}`);
+    const hk = `${shownValue(Math.max(0, this.lineHp))}/${shownValue(this.lineMax)}`;
+    if (hk !== this.hpTextKey) {
+      this.hpTextKey = hk;
+      this.ui.hpText.setText(`${shownValue(Math.max(0, this.lineHp)).toLocaleString()} / ${shownValue(this.lineMax).toLocaleString()}`);
+    }
     const left = Math.max(0, Math.ceil((this.waveMs - this.waveT) / 1000));
     const boss = this.bosses.find((x) => x.e.active);
     const head = `웨이브 ${this.wave + 1}/${this.plan.waves.length}`;
@@ -1219,7 +1225,11 @@ export class Defense implements DefenseMode, CardOwner {
     }
     // 생성
     while (this.queue.length && this.queue[0].at <= this.waveT) {
-      if (s.enemies.countActive() >= SWARM.maxEnemies && !this.queue[0].elite) break; // 170 넘으면 다음 프레임으로 미룸
+      // 동시 적 상한(관리자팀 12/22: 챕터 2는 170 → 140, 2-20 붐빌 때 느려짐). 넘치면 버리지 않고 다음 프레임으로 미룸(총 적 수 · 경험치 그대로). 엘리트 · 보스는 안 막힘
+      if (s.enemies.countActive() >= CH2_MAX_ENEMIES && !this.queue[0].elite) {
+        this.capWaitMs += delta;
+        break;
+      }
       const q = this.queue.shift()!;
       if (q.kind === '__warn__') {
         this.rushWarn(q.x);
@@ -2054,6 +2064,10 @@ export class Defense implements DefenseMode, CardOwner {
     return true;
   }
   private pierceBlocked = 0;
+  /** 상한 때문에 생성이 밀린 시간 합(ms, 측정용) */
+  private capWaitMs = 0;
+  /** 성벽 HP 글자: 값이 바뀔 때만 다시 만듦(2팀 12/22: 매 프레임 toLocaleString) */
+  private hpTextKey = '';
 
   /** 방패(정면 피해 감소)를 무시하는 공격: 3타·폭발·연쇄 폭발·화상(기획 세마리조작 4절 제안) */
   ignoreGuard(tag: string): boolean {
@@ -2195,7 +2209,7 @@ export class Defense implements DefenseMode, CardOwner {
       lastScale: this.lastScaleUsed,
       defPassive: { ...this.defPassive },
       linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
-      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10, healGearPct: Math.round((this.wallHealedGear / Math.max(1, this.lineMax)) * 1000) / 10, pierceBlocked: this.pierceBlocked },
+      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10, healGearPct: Math.round((this.wallHealedGear / Math.max(1, this.lineMax)) * 1000) / 10, pierceBlocked: this.pierceBlocked, capWaitSec: Math.round(this.capWaitMs / 100) / 10 },
       ult: this.ultUsed,
       levelUps: this.lv.log,
       rerolls: this.lv.rerollLog,
