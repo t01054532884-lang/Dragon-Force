@@ -437,20 +437,19 @@ export const CH2_HARD = {
   eliteEnrage: { at: 0.3, speed: 1.25 },
 };
 
-/** 어려움 보스 변형 5개(다섯 단계마다 하나씩, 앞 구간 것 유지). 예고 시간은 그대로 */
+/** 어려움 보스 변형(다섯 단계마다 하나씩, 앞 구간 것 유지). 예고 시간은 그대로.
+ * 12/23 관리자팀: 범위 +10%는 원 · 고리 공격이 성벽에 늘 맞아 효과가 없어 뺌(어려움 102판이 이미 목표보다 어려워 피해 +10%로 바꾸지 않음) */
 export interface Ch2HardMods {
   /** 엘리트: 체력 30% 아래 공격 빨라짐 */
   enrage?: { at: number; speed: number };
   /** ① 최종 보스 체력 50% 아래 공격 간격 −10% */
   halfHaste?: number;
-  /** ② 공격 범위 배율(최종 2-6~ · 중간 2-16~) */
-  area?: number;
   /** 중간 보스: 2페이즈까지(2-6~) · 처음부터 공격 간격 −10%(2-11~) */
   midPhase2?: boolean;
   haste?: number;
   /** ③ 최종 보스 일부 공격 2번 연속(2-11~) */
   echo?: boolean;
-  /** ④ 원형 공격 뒤 위험 지대가 잠깐 남음(2-16~) */
+  /** ④ 원형 공격 뒤 위험 지대: 디펜스에서는 성벽 3초 지속 피해(기록 이름 hardLinger, 2-16~) */
   linger?: boolean;
   /** ⑤ 최종 보스 체력 30% 아래 공격 +15%(2-16~) */
   lowHaste?: { at: number; speed: number };
@@ -462,11 +461,9 @@ export function ch2HardMods(n: number, who: 'mid' | 'final' | 'elite'): Ch2HardM
     const m: Ch2HardMods = {};
     if (n >= 6) m.midPhase2 = true;
     if (n >= 11) m.haste = 1 / 0.9;
-    if (n >= 16) m.area = 1.1;
     return m;
   }
   const m: Ch2HardMods = { halfHaste: 1 / 0.9 };
-  if (n >= 6) m.area = 1.1;
   if (n >= 11) m.echo = true;
   if (n >= 16) { m.linger = true; m.lowHaste = { at: 0.3, speed: 1.15 }; }
   return m;

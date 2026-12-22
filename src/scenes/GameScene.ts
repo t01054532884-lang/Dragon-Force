@@ -2186,7 +2186,8 @@ export class GameScene extends Phaser.Scene {
               if (act.slowPlayer) this.slowPlayerFor(1500, 0.35);
             }
             // 어려움 8단계: 보스 원형 공격 자리에 위험 지대가 잠시 남음(최대 3개 — 맵 전체를 덮지 않게)
-            if (e.lingers && e.active) {
+            if (e.lingers && e.active && this.defense?.lingerHit) this.defense.lingerHit(act.x, dmg, e);
+            else if (e.lingers && e.active) {
               if (this.dangerZones.length >= 3) this.dangerZones.shift()!.g.destroy();
               const zr = act.r * 0.7;
               // 그림(zone-danger, 용암 균열)이 있으면 그림 — 가장자리가 부드러워 판정 반지름보다 조금 크게

@@ -28,6 +28,8 @@ export interface DefenseMode {
   adaptAction?(e: Enemy, act: EnemyAction): EnemyAction | null;
   /** 변경 6: 범위 패턴 판정 순간(드래곤 대신 방어선과 겹치는지) */
   patternHit?(act: EnemyAction, e: Enemy, dmg: number): void;
+  /** 어려움 위험 지대: 디펜스는 드래곤이 피하지 않아 성벽 지속 피해로 */
+  lingerHit?(x: number, dmg: number, e: Enemy): void;
   /** 화면 연출용 실제 시간(카드 고르기·필살기 조준 중에도 흐름) */
   realTick?(rawDelta: number): void;
   /** 타격감 2차(12/21): 적중 순간(지속 피해 제외) — 히트스톱·흔들림·치명타 연출 */

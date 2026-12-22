@@ -49,12 +49,12 @@ describe('챕터 2 어려움 전투(12/22)', () => {
   it('보스 변형 5개가 다섯 단계마다 하나씩', () => {
     expect(ch2HardMods(3, 'final')).toEqual({ halfHaste: 1 / 0.9 });
     expect(ch2HardMods(3, 'mid')).toEqual({});
-    expect(ch2HardMods(8, 'final')).toMatchObject({ area: 1.1 });
+    expect(ch2HardMods(8, 'final')).toEqual({ halfHaste: 1 / 0.9 });
     expect(ch2HardMods(8, 'mid')).toEqual({ midPhase2: true });
     expect(ch2HardMods(13, 'final')).toMatchObject({ echo: true });
     expect(ch2HardMods(13, 'mid').haste).toBeCloseTo(1 / 0.9);
     expect(ch2HardMods(18, 'final')).toMatchObject({ linger: true, lowHaste: { at: 0.3, speed: 1.15 } });
-    expect(ch2HardMods(18, 'mid').area).toBe(1.1);
+    expect(ch2HardMods(18, 'mid')).not.toHaveProperty('area');
     // 쉬움 보스에는 변형 없음
     for (let n = 1; n <= 20; n++) for (const w of ch2Stage(n).waves) for (const b of w.bosses) expect(b.hard).toBeUndefined();
     expect(ch2Stage(18, 'hard').waves[14].bosses[0].hard?.linger).toBe(true);

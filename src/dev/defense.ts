@@ -1319,6 +1319,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.mobs?.update(delta);
     this.evo?.update();
     this.boss?.update(this.bosses.filter((x) => x.e.active && x.b.rank === 'boss').map((x) => ({ e: x.e, mid: !!x.b.phase1Only })));
+    this.tickLinger();
     this.fx2?.update(delta);
     this.atk?.update(this.atkDragons);
     this.strike?.update();
@@ -1367,6 +1368,25 @@ export class Defense implements DefenseMode, CardOwner {
     }
   }
 
+  /** 어려움 원형 공격 뒤 위험 지대(12/23): 성벽에 3초 동안 약한 지속 피해(공격 피해의 25%를 6번에 나눠), 기록 이름 hardLinger */
+  private lingerDots: { x: number; left: number; next: number; per: number; src: Enemy }[] = [];
+  lingerHit(x: number, dmg: number, e: Enemy): void {
+    if (this.ended) return;
+    const n = 6;
+    this.lingerDots.push({ x, left: n, next: this.t + 500, per: (dmg * 0.25 * this.wallMult) / n, src: e });
+  }
+  private tickLinger(): void {
+    if (!this.lingerDots.length) return;
+    for (const d of this.lingerDots) {
+      while (d.left > 0 && this.t >= d.next) {
+        d.left--;
+        d.next += 500;
+        this.hurtWall(d.per, 'pattern', d.x, d.src, 'hardLinger');
+      }
+    }
+    this.lingerDots = this.lingerDots.filter((d) => d.left > 0);
+  }
+
   patternHit(act: EnemyAction, e: Enemy, dmg: number): void {
     if (this.ended) return;
     const ly = this.lineY;
@@ -1376,7 +1396,9 @@ export class Defense implements DefenseMode, CardOwner {
     else if (act.kind === 'ringHit') { hit = Math.abs(act.y - ly) < act.outer; x = act.x; }
     else if (act.kind === 'coneHit') { hit = ly - act.y <= act.r && Math.sin(act.angle) > 0; x = act.x + Math.cos(act.angle) * (ly - act.y) / Math.max(0.2, Math.sin(act.angle)); }
     else if (act.kind === 'lineHit') { hit = ly - act.y <= act.length && Math.sin(act.angle) > 0; x = act.x + Math.cos(act.angle) * (ly - act.y) / Math.max(0.2, Math.sin(act.angle)); }
-    const pat = (act as { pat?: string }).pat;
+    // 어려움 2번 연속(echo)으로 다시 떨어진 공격은 기록 이름 앞에 echo:
+    const pat0 = (act as { pat?: string }).pat;
+    const pat = (act as { echoed?: boolean }).echoed ? `echo:${pat0 ?? act.kind}` : pat0;
     const lm = pat && LINGER.has(pat) ? DEF_TUNE.lingerWallMult : 1;
     if (hit) this.hurtWall(dmg * this.wallMult * lm, e.def.rank === 'normal' ? 'ranged' : 'pattern', Phaser.Math.Clamp(x, this.view.x, this.view.right), e, pat ?? act.kind);
   }
@@ -1608,7 +1630,6 @@ export class Defense implements DefenseMode, CardOwner {
       // 어려움 보스 변형: 범위 · 연속 공격 · 남는 위험 지대 · 중간 보스 간격(예고 시간은 그대로)
       const hm = b.hard;
       if (hm) {
-        if (hm.area) e.areaMult = hm.area;
         if (hm.echo) e.echo = true;
         if (hm.linger) e.lingers = true;
         if (hm.haste) e.patternSpeed *= hm.haste;
