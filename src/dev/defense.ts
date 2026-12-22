@@ -1651,6 +1651,16 @@ export class Defense implements DefenseMode, CardOwner {
     });
   }
 
+  /** 성벽 몫(관리자팀 12/22: 맞을 때마다 배열을 만들지 않게 판 시작 뒤 한 번만 계산 — 판 중에는 드래곤 최대 체력 · 받는 피해 배율이 안 바뀜) */
+  private wallKCache: { always: number; alwaysWeak: number; thorns: number } | null = null;
+  private wallK(): { always: number; alwaysWeak: number; thorns: number } {
+    if (!this.wallKCache) {
+      const team = this.wallTeam();
+      this.wallKCache = { always: wallAlwaysMult(team, false), alwaysWeak: wallAlwaysMult(team, true), thorns: wallShare(team, (m) => m.thorns) };
+    }
+    return this.wallKCache;
+  }
+
   /** 성벽 몫 계산용 편대(메인 + 보조): 최대 체력 · 받는 피해 배율 · 가시 · 샌드 약화 감소 */
   private wallTeam(): WallMember[] {
     const s = this.s as Any;
@@ -1709,8 +1719,8 @@ export class Defense implements DefenseMode, CardOwner {
     // B안(12/22): 필살기 '받는 피해 감소'(화이트 · 스톤 등, 겹치면 큰 것 하나)를 성벽에, 스톤이 있으면 일반 몹 박치기 −15%, 합쳐서 40%까지
     // + 상시 감소(갑옷 · 장비 옵션 · 룬 · 스톤 특성 받는 피해 감소, 샌드 약화 감소)를 최대 체력 비율로 평균, 모두 합쳐 50%까지
     const guards = [((s as Any).signature?.reduce as number) ?? 0, ...this.subs.map((b) => ((b.sig as Any)?.reduce as number) ?? 0)];
-    const team = this.wallTeam();
-    dmg *= wallDamageMult(guards, kind === 'contact' && src?.def.rank === 'normal' && this.opts.ids.includes('stone'), wallAlwaysMult(team, !!src?.weakened));
+    const wk = this.wallK();
+    dmg *= wallDamageMult(guards, kind === 'contact' && src?.def.rank === 'normal' && this.opts.ids.includes('stone'), src?.weakened ? wk.alwaysWeak : wk.always);
     // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
     if (this.barrierLeft > 0 || this.lastScaleLeft > 0) {
       if (this.barrierLeft > 0) this.scaleFx?.block(x, this.lineY - 20, this.t);
@@ -1744,7 +1754,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.wallLog[kind] += dmg;
     // 장비 가시(12/22): 성벽에 몸으로 부딪친 적에게 받은 피해 × 가시(최대 체력 비율 평균). 챕터 1처럼 엘리트 · 보스에게도, 상한 뒤 피해 기준
     if (kind === 'contact' && src?.active) {
-      const th = wallShare(this.wallTeam(), (m) => m.thorns);
+      const th = this.wallK().thorns;
       if (th > 0) s.hitEnemy(src, { source: 'active', coef: 0, flat: dmg * th, tag: 'thorns' });
     }
     if (!this.lastScaleUsed && this.lineHp > 0 && this.lineHp < this.lineMax * DEF_TUNE.lastScaleAt) this.lastScale();
