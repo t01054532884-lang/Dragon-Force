@@ -3,7 +3,8 @@ import { makeTextures } from '../textures';
 import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, ELEMENT_LABEL, GROWTH, RARITY_COLOR, type DragonId } from '../data/dragons';
 import { econRarity, ESSENCE } from '../data/economy';
 import { CH2_WALL_EFFECT, ch2WallNote } from '../ui/ch2WallNotes';
-import { ch2Stage, CH2_TAGS, dragonTags, type Ch2Diff, type Ch2Tag } from '../data/chapter2';
+import { CH2_STYLE_HINT } from '../ui/ch2StageHint';
+import { ch2Stage, CH2_STYLE_LABEL, type Ch2Style, CH2_TAGS, dragonTags, type Ch2Diff, type Ch2Tag } from '../data/chapter2';
 import { FAMILY, pairSyn, SYN_ART, SYN_NAME, type SynId } from '../dev/defenseSynergy';
 import { shownPower } from '../data/shown';
 import { Progress } from '../systems/Progress';
@@ -158,6 +159,7 @@ export class FormationScene extends Phaser.Scene {
     // 머리: ← 단계 이름
     const back = this.A(text(this, 40, TOP, this.diff === 'hard' ? `← 어려움 2-${this.stage}` : `← ${st.label}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
     back.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.back());
+    this.drawStageHint(st.style, TOP + 46);
     // 요새 강화(2026-12-22): 디펜스 시작 전에 방어선을 올리는 곳 — 오른쪽 위(토스 닫기 줄 아래)
     this.A(button(this, 600, TOP, 200, 60, '요새 강화', () => this.scene.start(FORTRESS_KEY, { from: 'formation', stage: this.stage, diff: this.diff }), { kind: 'secondary', size: TYPE.caption, icon: 'fort-wall' }).root);
 
@@ -247,6 +249,38 @@ export class FormationScene extends Phaser.Scene {
     this.goBtn = button(this, 470, by, 300, 74, full ? '출전!' : '드래곤 필요', () => this.go(), { kind: 'cta' });
     this.A(this.goBtn.root);
     this.goBtn.setEnabled(full);
+  }
+
+  /** 단계 성격 한 줄(관리자팀 12/22): "처치형  약한 적이 떼로 몰려와요 · [아이콘]광역 추천" — 왼쪽 정렬, 넘치면 줄임 */
+  private drawStageHint(style: Ch2Style, y: number): void {
+    const h = CH2_STYLE_HINT[style];
+    if (!h) return;
+    const row = this.A(this.add.container(40, y));
+    let x = 0;
+    const add = (o: Phaser.GameObjects.Text | Phaser.GameObjects.Image, w: number, gap: number) => {
+      row.add(o.setX(x + (o instanceof Phaser.GameObjects.Image ? w / 2 : 0)));
+      x += w + gap;
+    };
+    const tx = (s: string, c: number) => text(this, 0, 0, s, TYPE.tiny, c, true, true).setOrigin(0, 0.5);
+    const lab = tx(CH2_STYLE_LABEL[style], COLOR.gold);
+    add(lab, lab.width, 12);
+    const desc = tx(h.text, COLOR.text);
+    add(desc, desc.width, 8);
+    if (h.rec.length) {
+      const dot = tx('·', COLOR.textDim);
+      add(dot, dot.width, 8);
+    }
+    h.rec.forEach((t) => {
+      if (this.textures.exists(ROLE_ICON[t])) add(this.add.image(0, 0, ROLE_ICON[t]).setDisplaySize(26, 26), 26, 4);
+      const r = tx(t, COLOR.ok);
+      add(r, r.width, 8);
+    });
+    if (h.rec.length) {
+      const r = tx('추천', COLOR.text);
+      add(r, r.width, 0);
+    }
+    const maxW = 640;
+    if (x > maxW) row.setScale(maxW / x);
   }
 
   private drawSlot(i: number, id: DragonId | null, y: number): void {

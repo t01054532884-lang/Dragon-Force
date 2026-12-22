@@ -1658,8 +1658,37 @@ export class Defense implements DefenseMode, CardOwner {
     this.healRecent.push({ t: this.t, hp });
     this.lineHp += hp;
     this.wallHealed += hp;
-    if (!this.opts.bot && hp >= this.lineMax * 0.005) this.s.popText?.(this.view.centerX, this.lineY - 40, `+${shownPower(hp)}`, '#c8ffb0');
+    if (!this.opts.bot) this.showWallHeal(hp);
     return hp;
+  }
+
+  /** 2팀 12/22: 성벽 회복 숫자는 성벽 HP 막대 오른쪽 위(화면 고정)에 — 가운데 드래곤 · 피해 숫자와 안 겹치게.
+   *  0.6초 안의 회복은 한 숫자로 합치고, 성벽 최대치 0.5% 미만(흡혈 · 흡수 한 번)은 모았다가 넘으면 띄움 */
+  private wallHealPop: { t: Phaser.GameObjects.Text; sum: number; at: number } | null = null;
+  private wallHealAcc = 0;
+  private showWallHeal(hp: number): void {
+    const s = this.s;
+    const live = this.wallHealPop && this.t - this.wallHealPop.at < 600 ? this.wallHealPop : null;
+    if (!live) {
+      this.wallHealAcc += hp;
+      if (this.wallHealAcc < this.lineMax * 0.005) return;
+      hp = this.wallHealAcc;
+    }
+    this.wallHealAcc = 0;
+    const x = 360 + DEF_TUNE.wallBarW / 2 - 6;
+    const y = DEF_TUNE.wallBarY - 30;
+    if (live) {
+      live.sum += hp;
+      live.t.setText(`+${shownPower(live.sum)}`).setY(y).setAlpha(1);
+      s.tweens.killTweensOf(live.t);
+    } else {
+      this.wallHealPop?.t.destroy();
+      const t = ktext(s, x, y, `+${shownPower(hp)}`, 22, 0x8dff9a, true, true).setOrigin(1, 0.5).setScrollFactor(0).setDepth(903);
+      this.wallHealPop = { t, sum: hp, at: this.t };
+    }
+    const pop = this.wallHealPop!;
+    pop.at = this.t;
+    s.tweens.add({ targets: pop.t, y: y - 18, alpha: 0, delay: 350, duration: 650, ease: 'Quad.Out', onComplete: () => { if (this.wallHealPop === pop) this.wallHealPop = null; pop.t.destroy(); } });
   }
 
   private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern' | 'bomber', x: number, src?: Enemy | null, pat?: string): void {
