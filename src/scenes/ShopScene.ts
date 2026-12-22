@@ -163,6 +163,13 @@ export class ShopScene extends Phaser.Scene {
       card.add(img);
       card.add(text(this, 46, -58, def.name, TYPE.body, COLOR.text, true, true).setOrigin(0.5));
       const desc = text(this, 46, -22, def.desc, 16, COLOR.textSub, true).setOrigin(0.5).setWordWrapWidth(170).setAlign('center');
+      // 12/22 2팀: 띄어쓰기가 없는 일본어(爪飾り、鱗の鎧、…)는 줄바꿈이 안 돼 카드 밖으로 나감 → 가운데에 가까운 쉼표에서 두 줄, 그래도 넓으면 줄임
+      if (desc.width > 172 && !desc.text.includes('\n')) {
+        const t = desc.text, mid = t.length / 2;
+        const cut = [...t].map((ch, i) => ('、,，'.includes(ch) ? i : -1)).filter((i) => i > 0).sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid))[0];
+        if (cut !== undefined) desc.setText(`${t.slice(0, cut + 1)}\n${t.slice(cut + 1).trimStart()}`);
+        if (desc.width > 172) desc.setScale(172 / desc.width);
+      }
       card.add(desc);
       this.boxButtons(box, EQ + 56, 142, 58, TYPE.caption, x);
       // 무료 개봉권(출석·활동 보상, 2026-11-21): 가진 만큼 1회씩

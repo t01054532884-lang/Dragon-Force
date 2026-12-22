@@ -198,7 +198,9 @@ export class EventScene extends Phaser.Scene {
     this.A(text(this, 40, 346, `다음 기회까지 ${toNext}판`, 17, 0xbbdefb, true, true).setOrigin(0, 0.5));
     this.keep(button(this, 628, 314, 120, 52, '확률', () => this.openOdds(), { kind: 'secondary', size: TYPE.caption }));
     // 칸이 모두 같은 크기라 고지 한 줄(관리자팀 승인 조건): 칸별 확률은 "확률" 창(이 화면 안)
-    this.A(text(this, 684, 356, '칸 크기와 확률은 다를 수 있어요', 15, 0xbbdefb, true, true).setOrigin(1, 0.5));
+    // 12/22 2팀: 일본어처럼 긴 번역은 왼쪽 끝이 룰렛 꼭대기 장식(x 300~420) 밑으로 들어가 가려졌음 → 너비 250까지(넘으면 줄임)
+    const oddsNote = this.A(text(this, 684, 356, '칸 크기와 확률은 다를 수 있어요', 15, 0xbbdefb, true, true).setOrigin(1, 0.5));
+    if (oddsNote.width > 250) oddsNote.setScale(250 / oddsNote.width);
 
     // 1.1.0 그림 룰렛판(기획팀 도형 → 그림 요청): 금속 테두리(전구 23개) + 얼음·눈 칸 + 용 발톱 포인터 + 가운데 버튼.
     // 칸은 보상 종류별 1칸·모두 같은 크기(기획팀 12/10: 다른 게임처럼, 확률은 "확률" 창). 추첨은 규칙 쪽(Progress.spin) 실제 확률표 그대로.
