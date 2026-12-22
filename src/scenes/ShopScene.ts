@@ -20,7 +20,7 @@ import { AD_SKIP } from '../data/adSkip';
 import { cloud } from '../systems/Cloud';
 import { iapProduct, type IapHistoryItem } from '../data/iap';
 import { PLATFORM } from '../platform';
-import { equipDef, EQUIPS, SLOT_ICON, SLOT_LABEL } from '../data/equipment';
+import { EQUIP_RARITY_LABEL, equipDef, equipRarity, EQUIPS, MYTHIC_COLOR, SLOT_ICON, SLOT_LABEL } from '../data/equipment';
 import { specialDef } from '../data/specials';
 import { openAllCount, poolOf, Progress, ticketsOf, type BoxResult, type Reward } from '../systems/Progress';
 import { groupResults } from '../data/boxGroups';
@@ -674,14 +674,19 @@ export class ShopScene extends Phaser.Scene {
       const x = n === 1 ? 360 : many ? 360 + ((i % cols) - (cols - 1) / 2) * cw : 92 + (i % 5) * 134;
       const y = n === 1 ? 600 : many ? 340 + (Math.floor(i / cols) + 0.5) * 250 * fit : 470 + Math.floor(i / 5) * 270;
       const big = n === 1 ? 1.6 : fit;
-      const { color, title, sub, portrait, image, icon } = describe(res);
+      const { color, title, sub, portrait, image, icon, mythic } = describe(res);
       const card = add(this.add.container(x, y));
       card.add(plate(this, 0, 0, 124 * big, 230 * big, { r: 18, fill: 0x221a33 }));
       const g = this.add.graphics();
       g.lineStyle(5, color, 1).strokeRoundedRect(-62 * big + 4, -115 * big + 4, 124 * big - 8, 230 * big - 8, 14);
       card.add(g);
       if (portrait) card.add(this.add.image(0, -40 * big, `portrait-${portrait}`).setDisplaySize(108 * big, 108 * big));
-      else if (image && this.textures.exists(image)) card.add(this.add.image(0, -40 * big, image).setDisplaySize(96 * big, 96 * big));
+      else if (image && this.textures.exists(image)) {
+        // 신화 장비: 칸 바탕·테두리를 그림 뒤에(장비 화면 칸과 같은 모양)
+        if (mythic && this.textures.exists('slot-mythic')) card.add(this.add.image(0, -40 * big, 'slot-mythic').setDisplaySize(104 * big, 104 * big));
+        if (mythic && this.textures.exists('frame-mythic')) card.add(this.add.image(0, -40 * big, 'frame-mythic').setDisplaySize(114 * big, 114 * big));
+        card.add(this.add.image(0, -40 * big, image).setDisplaySize((mythic ? 84 : 96) * big, (mythic ? 84 : 96) * big));
+      }
       else card.add(text(this, 0, -40 * big, icon, 50 * big, color).setOrigin(0.5));
       card.add(text(this, 0, 30 * big, title, 17 * big, COLOR.text, true, true).setOrigin(0.5, 0).setWordWrapWidth(116 * big).setAlign('center'));
       card.add(text(this, 0, 76 * big, sub, 16 * big, color, true, true).setOrigin(0.5, 0));
@@ -830,7 +835,7 @@ export class ShopScene extends Phaser.Scene {
   }
 }
 
-function describe(res: BoxResult): { color: number; title: string; sub: string; portrait?: string; image?: string; icon: string } {
+function describe(res: BoxResult): { color: number; title: string; sub: string; portrait?: string; image?: string; icon: string; mythic?: boolean } {
   switch (res.kind) {
     case 'essence':
       return {
@@ -849,7 +854,10 @@ function describe(res: BoxResult): { color: number; title: string; sub: string; 
     }
     case 'equipment': {
       const d = equipDef(res.item.itemId)!;
-      return { color: RARITY_COLOR[res.item.rarity], image: itemIcon(res.item.itemId, d.slot, res.item.rarity), icon: SLOT_ICON[d.slot], title: `${d.name}\n${SLOT_LABEL[d.slot]}`, sub: RARITY_LABEL[res.item.rarity] };
+      // 신화(저장은 legendary + 신화 uid): 전설로 보이지 않게 신화 그림·색·이름, 칸 바탕·테두리(제작자 12/22). 색은 얼음빛 흰색(하늘빛은 희귀 파랑과 비슷해서)
+      const er = equipRarity(res.item);
+      const myth = er === 'mythic';
+      return { color: myth ? MYTHIC_COLOR.from : RARITY_COLOR[res.item.rarity], image: itemIcon(res.item.itemId, d.slot, er), icon: SLOT_ICON[d.slot], title: `${d.name}\n${SLOT_LABEL[d.slot]}`, sub: EQUIP_RARITY_LABEL[er], mythic: myth };
     }
     case 'gold':
       return { color: 0xffd34d, image: 'ui-gold', icon: '🪙', title: '골드', sub: `+${res.gold.toLocaleString()}G` };

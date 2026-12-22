@@ -17,8 +17,8 @@ export const ART_KEYS = [
 ] as const;
 export type ArtKey = (typeof ART_KEYS)[number];
 
-/** 장비 그림은 등급마다 색이 다르다(일반 구리·희귀 파랑·영웅 보라·전설 금). 기본 등급(starter)은 일반 그림을 쓴다. */
-export const EQUIP_RARITIES = ['common', 'rare', 'epic', 'legendary'] as const;
+/** 장비 그림은 등급마다 색이 다르다(일반 구리·희귀 파랑·영웅 보라·전설 금·신화 무지개 다이아 — 제작자 12/22 1안). 기본 등급(starter)은 일반 그림을 쓴다. */
+export const EQUIP_RARITIES = ['common', 'rare', 'epic', 'legendary', 'mythic'] as const;
 export const equipIcon = (slot: 'weapon' | 'armor' | 'necklace' | 'ring', rarity: string) =>
   `equip-${slot}-${(EQUIP_RARITIES as readonly string[]).includes(rarity) ? rarity : 'common'}`;
 /** 1.1.3 특화형 장비 8종: 종류마다 그림 1장(equip-item-<아이디>, 등급은 테두리·빛 색으로). 표준형은 부위 × 등급 그림 그대로 */
@@ -216,6 +216,9 @@ export const ART_FILES: Record<string, string> = {
   // 12차분(공유 링크, scripts/process_art_batch12.py): water·arcane 마법진(위 목록), 빛줄기, 보상 테두리 4등급, 어려움 오라 2·위험 지대
   'fx-unlock-rays': 'fx/fx-unlock-rays.webp',
   ...Object.fromEntries(['common', 'rare', 'epic', 'legendary'].map((g) => [`frame-${g}`, `frame/frame-${g}.webp`])),
+  // 신화 장비 칸(제작자 12/22 1안 무지개 다이아): 테두리(384 정사각, 가운데 투명) + 칸 바탕. 쓰는 곳은 src/ui/mythicFrame.ts
+  'frame-mythic': 'frame/frame-mythic.webp',
+  'slot-mythic': 'frame/slot-mythic.webp',
   ...Object.fromEntries(['aura-enrage', 'aura-elite', 'zone-danger'].map((k) => [k, `hard/${k}.webp`])),
   // 13차분(v1.2 마지막 묶음, scripts/process_art_batch13.py): 어려움 배지·최초 클리어 카드 테두리·20단계 왕관·폭죽·보스 2마리 막대 틀
   ...Object.fromEntries(['badge-hard', 'badge-extreme', 'fx-death-burst', 'fx-death-warn', 'frame-hard', 'hard-clear-crown', 'fx-confetti', 'ui-boss-bar'].map((k) => [k, `hard/${k}.webp`])),

@@ -12,7 +12,7 @@ import { COLOR } from './theme';
  * - 탭하면 바로 끝. 같은 대상을 5초 안에 다시 하면 0.5초 짧은 판(번쩍 + 롤업 + 배너).
  * - 등급은 파편 수 · 빛줄기 색(tint)만 다름. 파티클 60개 이하, 끝나면 만든 것 모두 지움.
  */
-export type FxRarity = 'starter' | 'common' | 'rare' | 'epic' | 'legendary';
+export type FxRarity = 'starter' | 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export interface FxRow {
   icon?: string;
   label: string;
@@ -57,8 +57,8 @@ export function preloadUi2(scene: Phaser.Scene): void {
   for (const [k, f] of Object.entries(UI2_ART)) if (!scene.textures.exists(k)) scene.load.image(k, f);
 }
 
-const RARITY_TINT: Record<FxRarity, number> = { starter: 0xfff1c2, common: 0xfff1c2, rare: 0x6ec8ff, epic: 0xc68cff, legendary: 0xffc93c };
-const PARTS: Record<FxRarity, number> = { starter: 12, common: 12, rare: 14, epic: 17, legendary: 20 };
+const RARITY_TINT: Record<FxRarity, number> = { starter: 0xfff1c2, common: 0xfff1c2, rare: 0x6ec8ff, epic: 0xc68cff, legendary: 0xffc93c, mythic: 0x7fe3ff }; // 신화 = MYTHIC_COLOR.to(하늘빛 다이아)
+const PARTS: Record<FxRarity, number> = { starter: 12, common: 12, rare: 14, epic: 17, legendary: 20, mythic: 24 };
 export const UPGRADE_FX = { dim: 0.6, popMs: 300, flashAt: 450, flashMs: 80, rollAt: 500, rollMs: 500, bannerAt: 700, holdMs: 1700, shortMs: 500, repeatWindowMs: 5000, maxParticles: 60 };
 
 let last: { key: string; at: number } | null = null;

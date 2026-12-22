@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { RARITIES } from '../data/economy';
 import { EQUIP_BASE, EQUIP_BONUS, EQUIP_RARITIES, EQUIP_RARITY_LABEL, EQUIP_RULES, equipAuraRarity, equipBonus, equipDef, equipRarity, EXTRA_STAT_LABEL, isMythic, itemValues, MYTHIC_COLOR, MYTHIC_SPECIAL, nextEquipRarity, sellNeedsConfirm, sellPrice, SLOT_LABEL, SLOTS, type EquipRarity, type Slot } from '../data/equipment';
-import { mythicFrame } from '../ui/mythicFrame';
+import { mythicSlot } from '../ui/mythicFrame';
 import { bulkSellList, canSell, fuseCandidates, isEquipped, Progress, type EquipmentItem, type PlayerProgress } from '../systems/Progress';
 import type { Rarity } from '../data/economy';
 import { loadout } from '../systems/Loadout';
@@ -173,7 +173,7 @@ export class EquipScene extends Phaser.Scene {
       const back = this.textures.exists(orb)
         ? this.A(this.add.image(0, 0, orb).setDisplaySize(74, 74))
         : this.A(this.add.circle(0, 0, 30, RC(rarity), 0.35).setStrokeStyle(3, RC(rarity), 0.95));
-      const icon = this.A(this.add.image(0, 0, equipIcon(slot, rarity === 'mythic' ? 'legendary' : rarity)).setDisplaySize(52, 52));
+      const icon = this.A(this.add.image(0, 0, equipIcon(slot, rarity)).setDisplaySize(52, 52));
       return { back, icon };
     });
     let t = 0;
@@ -220,8 +220,8 @@ export class EquipScene extends Phaser.Scene {
       const it = p.equipment.items.find((x2) => x2.uid === uid);
       const on = this.slot === s;
       if (on) A(this.add.rectangle(x, y, 132, 132, COLOR.cta, 0.9).setStrokeStyle(4, COLOR.outline));
-      const box = A(slotBox(this, x, y, 116, { icon: it ? itemIcon(it.itemId, s, it.rarity) : undefined, rarity: it ? RC(equipRarity(it)) : undefined }));
-      if (it && isMythic(it)) mythicFrame(this, x, y, 116).forEach((o) => A(o as Phaser.GameObjects.Image));
+      const box = A(slotBox(this, x, y, 116, { icon: it ? itemIcon(it.itemId, s, equipRarity(it)) : undefined, rarity: it ? RC(equipRarity(it)) : undefined }));
+      if (it && isMythic(it)) mythicSlot(this, box, 116);
       A(text(this, x, y - 76, SLOT_LABEL[s], TYPE.tiny, on ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5));
       if (it) box.add(text(this, 0, 44, `Lv.${it.level}`, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
       if (it && it.level < EQUIP_RULES.maxLevel && p.gold >= EQUIP_RULES.upgradeCost(it.level)) box.add(text(this, 44, -42, '▲', 24, COLOR.ok, true, true).setOrigin(0.5));
@@ -279,8 +279,8 @@ export class EquipScene extends Phaser.Scene {
       const y = 762 + Math.floor(i / 5) * 124;
       const sel = this.selected === it.uid;
       if (sel) A(this.add.rectangle(x, y, 122, 122, COLOR.cta, 0.95).setStrokeStyle(4, COLOR.outline));
-      const box = A(slotBox(this, x, y, 106, { icon: itemIcon(it.itemId, this.slot, it.rarity), rarity: RC(equipRarity(it)) }));
-      if (isMythic(it)) mythicFrame(this, x, y, 106).forEach((o) => A(o as Phaser.GameObjects.Image));
+      const box = A(slotBox(this, x, y, 106, { icon: itemIcon(it.itemId, this.slot, equipRarity(it)), rarity: RC(equipRarity(it)) }));
+      if (isMythic(it)) mythicSlot(this, box, 106);
       box.add(text(this, 0, 40, `Lv.${it.level}`, 15, COLOR.text, true, true).setOrigin(0.5));
       if (isEquipped(p, it.uid)) box.add(badge(this, -30, -40, '장착', COLOR.teal));
       if (it.locked) box.add(glyph(this, 38, -38, 'ic-lock', 24));
@@ -343,8 +343,9 @@ export class EquipScene extends Phaser.Scene {
 
     // 장비 그림(판 위로 반쯤) · X
     this.P(this.add.circle(360, top + 4, 84, 0x140d08, 0.95).setStrokeStyle(5, rc, 1), 2);
-    this.P(slotBox(this, 360, top + 4, 132, { icon: itemIcon(it.itemId, this.slot, it.rarity), rarity: rc }), 3);
-    if (isMythic(it)) mythicFrame(this, 360, top + 4, 132).forEach((o) => this.P(o as Phaser.GameObjects.Image, 4));
+    const pbox = slotBox(this, 360, top + 4, 132, { icon: itemIcon(it.itemId, this.slot, equipRarity(it)), rarity: rc });
+    if (isMythic(it)) mythicSlot(this, pbox, 132);
+    this.P(pbox, 3);
     this.PB(button(this, 640, top + 44, 64, 64, '✕', () => this.closeItem(), { kind: 'secondary', size: TYPE.heading }));
 
     // 이름 + 등급·레벨
@@ -451,7 +452,7 @@ export class EquipScene extends Phaser.Scene {
       title: '장비 강화',
       bg: { key: 'dg-forge-bg', top: 0 },
       pedestal: { key: 'dg-anvil', y: 520, w: 330, h: 290 },
-      hero: { key: itemIcon(it.itemId, this.slot, it.rarity), y: 290, size: 220, aura: it.rarity === 'common' ? null : `aura-equip-${it.rarity}` }, // 신화도 그림이 오기 전엔 전설 오라
+      hero: { key: itemIcon(it.itemId, this.slot, equipRarity(it)), y: 290, size: 220, aura: it.rarity === 'common' ? null : `aura-equip-${equipRarity(it)}` }, // 신화 오라 그림(aura-equip-mythic)은 아직 없음 → 신화는 오라 없이(전설 금빛을 쓰지 않음)
       name: equipDef(it.itemId)!.name,
       nameColor: RC(equipRarity(it)),
       nameY: 560,
@@ -474,8 +475,9 @@ export class EquipScene extends Phaser.Scene {
       const on = s === this.slot;
       // 고른 칸: 금색 칠 대신 어두운 판 + 밝은 테두리(디자인 가이드: 금테는 화면당 1곳, 12/21)
       if (on) st.add(this.add.rectangle(x, y, 124, 124, 0x2a2f45, 1).setStrokeStyle(4, 0xf4ecdc, 0.95), 7);
-      const box = st.add(slotBox(this, x, y, 108, { icon: w ? itemIcon(w.itemId, s, w.rarity) : undefined, rarity: w ? RC(equipRarity(w)) : undefined }), 8);
-      if (w && isMythic(w)) mythicFrame(this, x, y, 108).forEach((o) => st.add(o as Phaser.GameObjects.Image, 9));
+      const wbox = slotBox(this, x, y, 108, { icon: w ? itemIcon(w.itemId, s, equipRarity(w)) : undefined, rarity: w ? RC(equipRarity(w)) : undefined });
+      if (w && isMythic(w)) mythicSlot(this, wbox, 108);
+      const box = st.add(wbox, 8);
       if (w) box.add(text(this, 0, 40, `Lv.${w.level}`, 15, COLOR.text, true, true).setOrigin(0.5));
       if (w && w.level < EQUIP_RULES.maxLevel && p.gold >= EQUIP_RULES.upgradeCost(w.level)) box.add(this.add.circle(42, -42, 11, COLOR.danger).setStrokeStyle(3, 0xffffff));
       st.add(text(this, x, y + 74, SLOT_LABEL[s], 15, on ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5), 8);
@@ -629,7 +631,7 @@ export class EquipScene extends Phaser.Scene {
     const B0 = EQUIP_BASE[this.slot];
     const lv = it.level + 1;
     upgradeFx(this, {
-      kind: 'equip', art: itemIcon(it.itemId, this.slot, it.rarity), rarity: it.rarity, key: `equip:${it.uid}`,
+      kind: 'equip', art: itemIcon(it.itemId, this.slot, equipRarity(it)), rarity: equipRarity(it), key: `equip:${it.uid}`,
       title: `+${lv} 강화 성공!`,
       ...(this.stageOpen ? { stage: { x: 360, y: 290, hero: this.stageHero } } : {}),
       rows: [{ icon: SLOT_STAT_ICON[this.slot], label: B0.a, from: itemValues(it.itemId, equipRarity(it), it.level).a, to: itemValues(it.itemId, equipRarity(it), lv).a, fmt: (n) => `+${Math.round(n * 100) / 100}${B0.unitA}` }],
