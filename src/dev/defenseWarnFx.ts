@@ -120,3 +120,12 @@ export function lingerMark(s: Phaser.Scene, x: number, lineY: number, ms: number
   s.tweens.add({ targets: img, alpha: 0.6, duration: 200 });
   s.tweens.add({ targets: img, alpha: 0, delay: Math.max(0, ms - 400), duration: 400, onComplete: () => img.destroy() });
 }
+
+/** 탄 길 예고(곧은 lineWarn): 적에서 탄이 날아갈 방향으로 빛줄기(끝으로 갈수록 진함), 시간이 갈수록 밝아짐. 판정 없음(탄은 따로 날아감) */
+export function aimWarn(s: Phaser.Scene, x: number, y: number, angle: number, length: number, width: number, ms: number, color: number): Phaser.GameObjects.Image {
+  ensureTextures(s);
+  const beam = s.add.image(x, y, BEAM).setOrigin(0.5, 0).setRotation(angle - Math.PI / 2).setDisplaySize(Math.max(14, width * 1.6), Math.max(8, length))
+    .setTint(color).setBlendMode(Phaser.BlendModes.ADD).setDepth(4).setAlpha(0.15);
+  s.tweens.add({ targets: beam, alpha: 0.55, duration: ms, ease: 'Quad.In' });
+  return beam;
+}

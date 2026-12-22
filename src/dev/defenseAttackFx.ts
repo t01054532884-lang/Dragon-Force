@@ -268,7 +268,13 @@ export class DefenseAttackFx implements AttackStyle {
     if (st - this.strikeAt < 150) {
       if (st - this.pack.t > 400) this.pack = { t: st, n: 0 };
       if (++this.pack.n === ATK_RULES.strikePack) {
+        // 2팀 12/24: 화면에 하나만(드래곤 셋의 3타가 겹쳐 3~4개가 흐리게 남음) — 앞 글자는 지우고 새 자리에
+        if (this.packText?.active) {
+          s.tweens.killTweensOf(this.packText);
+          this.packText.destroy();
+        }
         const t = ktext(s, e.x, e.y - 40, '묶음 처치!', 34, 0xffd34d, true, true).setOrigin(0.5).setDepth(12);
+        this.packText = t;
         s.tweens.add({ targets: t, y: e.y - 100, scale: { from: 1.3, to: 1 }, alpha: { from: 1, to: 0 }, duration: 800, ease: 'Cubic.Out', onComplete: () => t.destroy() });
       }
     }
@@ -299,6 +305,8 @@ export class DefenseAttackFx implements AttackStyle {
   private stopAt = new WeakMap<Enemy, number>();
   private strikeAt = -1e9;
   private pack = { t: -1e9, n: 0 };
+  /** 2팀 12/24: 떠 있는 "묶음 처치!" 글자(동시에 하나만) */
+  private packText: Phaser.GameObjects.Text | null = null;
   addTrauma(v: number): void {
     this.trauma = Math.min(1, this.trauma + v);
   }

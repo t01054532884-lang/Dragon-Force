@@ -1305,6 +1305,8 @@ export class GameScene extends Phaser.Scene {
   private bannerClock = 0;
 
   private banner(text: string, color: string): void {
+    // 2팀 12/24(관리자팀 2-12 캡처): 같은 문구가 떠 있거나 줄에 있으면 한 줄만(카드 두 장을 연달아 써 "비늘 장벽!"이 두 줄로 겹침)
+    if (this.bannerQ.some(([t]) => t === text) || this.banners.some((b) => b.active && b.text === text)) return;
     this.bannerQ.push([text, color]);
     this.pumpBanner();
   }
@@ -1320,7 +1322,8 @@ export class GameScene extends Phaser.Scene {
   private showBanner(text: string, color: string): void {
     // 1.0.8 제작자 제보: 같은 자리(y 420)에 문구가 겹쳐 "18웨이브 1돌파!랑"처럼 깨져 보임 → 떠 있는 문구 아래 빈자리에, 최대 3줄
     this.banners = this.banners.filter((b) => b.active);
-    if (this.banners.length >= 3) {
+    // 2팀 12/24: 챕터 2(디펜스)는 한 번에 최대 2줄 — 전장 가운데를 덜 가리게. 챕터 1은 3줄 그대로
+    if (this.banners.length >= (this.defense ? 2 : 3)) {
       const old = this.banners.shift()!;
       this.tweens.killTweensOf(old);
       old.destroy();
@@ -1328,15 +1331,29 @@ export class GameScene extends Phaser.Scene {
     const t = this.add
       .text(360, 420, text, { fontFamily: 'sans-serif', fontSize: '44px', fontStyle: 'bold', color, stroke: '#000', strokeThickness: 8, align: 'center' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(UI_DEPTH + 5);
-    const last = this.banners[this.banners.length - 1];
-    if (last) t.setY(Math.max(420, last.y + last.displayHeight / 2 + 10 + t.displayHeight / 2));
     this.banners.push(t);
+    this.layoutBanners(t);
     this.tweens.add({
       targets: t, alpha: 0, delay: 1800, duration: 600,
       onComplete: () => {
         t.destroy();
         this.banners = this.banners.filter((b) => b !== t);
       },
+    });
+  }
+
+  /**
+   * 2팀 12/24: 떠 있는 문구를 y 420부터 다시 쌓음. 예전에는 새 문구를 '마지막 문구 아래'에만 붙여서, 앞 문구가 사라져도 줄이 계속 내려가
+   * 챕터 2에서 "레드 각성!"이 방어선 체력 막대 뒤 · "대량 습격!"이 카드 칸 위까지 내려갔다. 새 문구는 바로 그 자리, 남은 문구는 0.12초에 걸쳐 올라감
+   */
+  private layoutBanners(fresh?: Phaser.GameObjects.Text): void {
+    let y = 420;
+    let prevH = 0;
+    this.banners.forEach((b, i) => {
+      if (i > 0) y += prevH / 2 + 10 + b.displayHeight / 2;
+      prevH = b.displayHeight;
+      if (b === fresh || Math.abs(b.y - y) < 1) b.setY(y);
+      else this.tweens.add({ targets: b, y, duration: 120, ease: 'Quad.Out' });
     });
   }
 
@@ -2133,6 +2150,12 @@ export class GameScene extends Phaser.Scene {
     }
     switch (act.kind) {
       case 'lineWarn': {
+        // 2팀 12/24: 챕터 2는 탄 길 예고도 단색 선 대신 빛줄기 그림(곧은 선만, 휘는 돌진은 아래 기존)
+        const ownAim = this.defense?.aimWarn?.(act);
+        if (ownAim) {
+          this.hazards.push({ left: act.ms, run: () => ownAim.forEach((o) => o.destroy()), objs: ownAim });
+          break;
+        }
         const g = this.add.graphics().setDepth(4);
         g.lineStyle(act.width, this.atk.warn, 0.35);
         if (act.curve) {

@@ -32,6 +32,8 @@ export interface DefenseMode {
   circleWarn?(act: { x: number; r: number; ms: number }): Phaser.GameObjects.GameObject[] | null;
   /** 2팀 12/23: 부채꼴·직선 예고를 디펜스가 직접 그림(닿으면 띠, 못 닿으면 빈 목록). null이면 GameScene 기존 그림 */
   sweepWarn?(act: EnemyAction): Phaser.GameObjects.GameObject[] | null;
+  /** 2팀 12/24: 탄 길 예고(lineWarn)를 빛줄기 그림으로. null이면 GameScene 기존 선 */
+  aimWarn?(act: EnemyAction): Phaser.GameObjects.GameObject[] | null;
   /** 어려움 위험 지대: 디펜스는 드래곤이 피하지 않아 성벽 지속 피해로 */
   lingerHit?(x: number, dmg: number, e: Enemy): void;
   /** 화면 연출용 실제 시간(카드 고르기·필살기 조준 중에도 흐름) */

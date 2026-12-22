@@ -60,7 +60,7 @@ import { GOLD } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
-import { bandFlash, circleWarn, lingerMark, reachWall, sweepWarn } from './defenseWarnFx';
+import { aimWarn, bandFlash, circleWarn, lingerMark, reachWall, sweepWarn } from './defenseWarnFx';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -1377,6 +1377,13 @@ export class Defense implements DefenseMode, CardOwner {
     if (act.kind !== 'coneHit' && act.kind !== 'lineHit') return null;
     if (this.opts.bot) return [];
     return sweepWarn(this.s, act, this.lineY, ((this.s as Any).atk?.warn as number | undefined) ?? 0xff4f8b);
+  }
+
+  /** 2팀 12/24: 탄 길 예고(곧은 lineWarn)를 빛줄기 그림으로(2-12 보일락 사방 탄막이 단색 부채꼴처럼 보임). 휘는 돌진은 null → 기존 선 */
+  aimWarn(act: EnemyAction): Phaser.GameObjects.GameObject[] | null {
+    if (act.kind !== 'lineWarn' || act.curve) return null;
+    if (this.opts.bot) return [];
+    return [aimWarn(this.s, act.x, act.y, act.angle, act.length, act.width, act.ms, ((this.s as Any).atk?.warn as number | undefined) ?? 0xff4f8b)];
   }
 
   /** 2팀 12/22: 원 예고 빛 그림(defenseWarnFx). 봇은 빈 목록(아무것도 안 그림, 판정은 그대로) */
