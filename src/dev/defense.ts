@@ -1510,7 +1510,9 @@ export class Defense implements DefenseMode, CardOwner {
     for (const { e, b, bar } of this.bosses) {
       if (!e.active) continue;
       if (bar) {
-        const top = e.y - e.def.radius * 1.35 - 10;
+        // 2팀 12/22: 막 들어온 엘리트·보스의 머리 위 막대와 % 글자가 위 HUD(단계 이름·웨이브 알약, 보스 고정 막대)에 겹쳐 잘리던 것 → HUD 밑에서 멈춤(표시만)
+        const hudBottom = this.view.y + (this.ui.boss?.key ? DEF_TUNE.bossBarY + 32 : 162) + 18; // 162: 배속 버튼 아래 끝
+        const top = Math.max(e.y - e.def.radius * 1.35 - 10, hudBottom);
         const w = bar.fill.getData('w') as number;
         const r = Math.max(0, e.hp / e.maxHp);
         bar.bg.setPosition(e.x, top);
@@ -1518,6 +1520,8 @@ export class Defense implements DefenseMode, CardOwner {
         const p = Math.ceil(r * 100);
         if (bar.pct.getData('p') !== p) bar.pct.setData('p', p).setText(`${p}%`);
         bar.pct.setPosition(e.x, top - 8);
+        const onScreen = e.y > this.view.y; // 아직 화면 위 밖이면 막대만 떠 있지 않게
+        if (bar.bg.visible !== onScreen) for (const o of [bar.bg, bar.fill, bar.pct]) o.setVisible(onScreen);
       }
       // 어려움(12/22): 엘리트 격노 · 최종 보스 체력 50% · 30% 아래 빨라짐
       const hm = b.hard;
