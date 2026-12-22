@@ -47,6 +47,8 @@ export interface ResultReward {
 export interface DefenseResultOpts {
   /** 챕터 2 단계 번호(없으면 시험 판) */
   stage?: number;
+  /** 챕터 2 난이도(12/22 어려움 추가). 어려움이면 단계 앞에 "어려움" + 어려움 방패 배지 */
+  diff?: 'easy' | 'hard';
   rewards?: ResultReward[];
   onRetry: () => void;
   /** 승리 + 다음 단계가 있을 때만 */
@@ -64,7 +66,7 @@ export { MEDAL_RULES, medalFor, collapseReason } from './defenseResultRules';
 import { MEDAL_RULES, medalFor, collapseReason } from './defenseResultRules';
 
 const D = 2000;
-const IMG_KEYS = ['att-rays', 'res-victory', 'res-defeat', 'medal-gold', 'medal-silver', 'medal-bronze', 'ic-trophy', 'ic-swords', 'ic-shield', 'ic-target', 'ic-gift', 'ui-gold', 'ui-panel-stone'];
+const IMG_KEYS = ['badge-hard', 'att-rays', 'res-victory', 'res-defeat', 'medal-gold', 'medal-silver', 'medal-bronze', 'ic-trophy', 'ic-swords', 'ic-shield', 'ic-target', 'ic-gift', 'ui-gold', 'ui-panel-stone'];
 const EXTRA_FILES: Record<string, string> = {
   'ch2-form-pedestal': 'art/ch2/form/ch2-form-pedestal.webp',
   'ch2-form-pedestal-main': 'art/ch2/form/ch2-form-pedestal-main.webp',
@@ -151,8 +153,15 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     const t = pin(text(scene, 360, top + 120, win ? '승리' : '패배', 64, win ? COLOR.gold : COLOR.danger, true, true).setOrigin(0.5), 2);
     enter(t, 0.5, { alpha: 0, scale: 1.4 }, { alpha: 1, scale: 1 }, 420);
   }
-  const stageLabel = o.stage ? `2-${o.stage}` : '';
-  const sub = win ? (stageLabel ? `${stageLabel} 방어 성공` : '방어 성공!') : '방어선이 무너졌어요';
+  const hard = o.diff === 'hard';
+  const stageLabel = o.stage ? (hard ? `어려움 2-${o.stage}` : `2-${o.stage}`) : '';
+  const sub = win ? (stageLabel ? `${stageLabel} 방어 성공` : '방어 성공!') : hard && stageLabel ? `${stageLabel} 방어선이 무너졌어요` : '방어선이 무너졌어요';
+  // 어려움: 제목 왼쪽 위에 어려움 방패 배지(메달 반대쪽, 승패 모두) — 챕터 1 어려움 배지 그림 그대로
+  if (hard && has('badge-hard')) {
+    const img = pin(scene.add.image(108, top + 84, 'badge-hard'), 3);
+    const s = 112 / Math.max(img.width, img.height);
+    enter(img, 0.6, { alpha: 0, scale: s * 1.8, angle: 20 }, { alpha: 1, scale: s, angle: 10 }, 320);
+  }
   const subT = pin(text(scene, 360, top + 228, sub, 32, win ? COLOR.gold : 0xff8a80, true, true).setOrigin(0.5), 2);
   enter(subT, 0.75, { alpha: 0, y: top + 248 }, { alpha: 1, y: top + 228 }, 300, 'Cubic.easeOut');
   // ---- 메달(승리만): 1.8초에 박힘
