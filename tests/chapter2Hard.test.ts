@@ -65,8 +65,9 @@ describe('챕터 2 어려움 뼈대', () => {
     const t = a.progress.mailbox.gifts.find((g) => g.id === 'ch2:hard:5:tickets');
     expect(t?.amount).toBe(6);
     expect(t?.title).toBe('무료 드래곤 개봉권 6장');
-    // 루비 = 상자 115 + 첫 클리어 200
-    expect(a.progress.rubies - p.rubies).toBe(115 + 200);
+    // 루비 = 첫 클리어 200(상자는 로비에서 받음)
+    expect(a.progress.rubies - p.rubies).toBe(200);
+    expect(ch2Save(a.progress, 'hard').reach).toEqual([51, 52, 53]);
     // 반복: 카드 2장, 첫 클리어 루비 없음
     const b = settleCh2(a.progress, run({ runId: 'h2', stage: 5 }), 2);
     expect(b.progress.dragons.red.cards - a.progress.dragons.red.cards).toBe(2);

@@ -2,8 +2,8 @@
  * 챕터 2 클리어 보상(제작자 12/21, 기획팀 외부피드백1221 문서 7절): 챕터 1 settleRun과 같은 구조, 저장 키는 따로.
  * - 골드: 챕터 1 computeRunGold 그대로, 쉬움 (20+n)단계 값(단계 배율 2.0). 실패는 공식대로 50%
  * - 출전 3마리 카드: 각각 최초 2장 · 반복 1장(DIFFICULTY_REWARD.easy.cards), Lv.40이면 카드 대신 골드. 실패 0
- * - 단계 상자 25·50·100% 칸(웨이브 5 엘리트 · 웨이브 10 중간 보스 · 클리어): 골드 200·300·500 그대로,
- *   루비만 CH2_RULES.chestRubyMult(0.5) → 10·15·50. 5단계마다 100% 칸 레드 조각 5. 칸마다 계정당 1번, 판 끝에 바로 지급
+ * - 단계 상자 25·50·100% 칸(웨이브 5 엘리트 · 웨이브 10 중간 보스 · 클리어, 난이도별 CH2_DIFF): 판 끝에는 도달만 기록(reach),
+ *   로비에서 claimCh2Chest로 눌러 받음(제작자 12/22: 챕터 1 단계 상자와 같은 방식). 칸마다 난이도별 계정당 1번. 예전에 판 끝에 받은 칸(chests)은 받은 것으로 봄
  * - 최초 클리어: 행동력 5 → 선물함(id clear:ch2:easy:<n>), 2-5·10·15·20 선물[임시] → 선물함(CH2_MILESTONE_GIFTS)
  * - 봇·측정 판은 부르지 않음(defense.ts), 같은 runId는 한 번만(rewardedRunIds)
  */
@@ -70,18 +70,12 @@ export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): 
   if (r.chest.elite || r.clear) reached.push(1);
   if (r.chest.mid || r.clear) reached.push(2);
   if (r.clear) reached.push(3);
-  const opened = new Set(ch2Save(next, diff).chests);
-  let frags = 0;
-  for (const t of reached) {
-    const k = ch2ChestKey(r.stage, t);
-    if (opened.has(k)) continue;
-    opened.add(k);
-    const c = ch2ChestReward(r.stage, t, diff);
-    gold += c.gold;
-    rubies += c.rubies;
-    frags += c.fragments;
-  }
-  next = withCh2Save(next, diff, { ...ch2Save(next, diff), chests: [...opened].sort((a, b) => a - b) });
+  // 도달만 기록(받기는 로비). 이미 받은 칸은 그대로
+  const sv = ch2Save(next, diff);
+  const reach = new Set(sv.reach);
+  for (const t of reached) reach.add(ch2ChestKey(r.stage, t));
+  next = withCh2Save(next, diff, { ...sv, reach: [...reach].sort((a, b) => a - b) });
+  const frags = 0;
   // 출전 3마리 카드(클리어만)
   const cardLines: Ch2RewardLine[] = [];
   if (r.clear) {
@@ -143,3 +137,40 @@ const GIFT_NAME: Partial<Record<GiftKind, (n: number) => string>> = {
   tickets: (n) => `무료 드래곤 개봉권 ${n}장`, runeTickets: (n) => `룬 상자 ${n}회권`, universalFragments: (n) => `범용 조각 ${n}개`, epicEssence: (n) => `영웅 드래곤 정수 ${n}개`,
 };
 const giftTitle = (kind: GiftKind, n: number, fallback: string): string => GIFT_NAME[kind]?.(n) ?? fallback;
+
+/** 상자 칸(0 = 25% 웨이브 5 엘리트, 1 = 50% 중간 보스, 2 = 100% 클리어) */
+export type Ch2ChestSlot = 0 | 1 | 2;
+const SLOTS: Ch2ChestSlot[] = [0, 1, 2];
+const tierOf = (slot: Ch2ChestSlot) => (slot + 1) as 1 | 2 | 3;
+
+/** 한 단계 상자 세 칸의 상태(2팀 로비 상자 판). reached = 도달(예전에 받은 칸 포함), claimed = 받음 */
+export function ch2ChestState(p: PlayerProgress, n: number, diff: Ch2Diff = 'easy'): { reached: [boolean, boolean, boolean]; claimed: [boolean, boolean, boolean]; rubies: [number, number, number] } {
+  const sv = ch2Save(p, diff);
+  const keys = SLOTS.map((sl) => ch2ChestKey(n, tierOf(sl)));
+  const claimed = keys.map((k) => sv.chests.includes(k)) as [boolean, boolean, boolean];
+  const reached = keys.map((k, i) => claimed[i] || sv.reach.includes(k)) as [boolean, boolean, boolean];
+  return { reached, claimed, rubies: [...CH2_DIFF[diff].chestRubies] };
+}
+
+/** 상자 한 칸 받기. 도달 안 했거나 이미 받았으면 ok: false이고 저장은 그대로 */
+export function claimCh2Chest(p: PlayerProgress, n: number, diff: Ch2Diff, slot: Ch2ChestSlot): { ok: boolean; progress: PlayerProgress; rubies: number; gold: number; fragments: number } {
+  const st = ch2ChestState(p, n, diff);
+  if (!st.reached[slot] || st.claimed[slot]) return { ok: false, progress: p, rubies: 0, gold: 0, fragments: 0 };
+  const c = ch2ChestReward(n, tierOf(slot), diff);
+  const sv = ch2Save(p, diff);
+  let next = withCh2Save(p, diff, { ...sv, chests: [...sv.chests, ch2ChestKey(n, tierOf(slot))].sort((a, b) => a - b) });
+  next = { ...next, gold: next.gold + c.gold, rubies: next.rubies + c.rubies };
+  if (c.fragments) next = addFragments(next, 'red', c.fragments);
+  return { ok: true, progress: next, rubies: c.rubies, gold: c.gold, fragments: c.fragments };
+}
+
+/** 받을 수 있는 상자 칸 수(로비 빨간 점). diff를 안 주면 두 난이도 합 */
+export function ch2ChestClaimable(p: PlayerProgress, diff?: Ch2Diff): number {
+  const ds: Ch2Diff[] = diff ? [diff] : ['easy', 'hard'];
+  let k = 0;
+  for (const d of ds) for (let n = 1; n <= 20; n++) {
+    const st = ch2ChestState(p, n, d);
+    for (const sl of SLOTS) if (st.reached[sl] && !st.claimed[sl]) k++;
+  }
+  return k;
+}
