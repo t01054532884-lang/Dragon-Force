@@ -2565,6 +2565,7 @@ export class GameScene extends Phaser.Scene {
     this.swarms?.onKill(enemy); // 21~30 분열 몹 → 작은 2마리
     const mini = !!this.swarms?.isMini(enemy);
     this.basic.onKill(enemy, tag.startsWith('basic'));
+    this.defense?.subKill?.(enemy, tag); // 챕터 2 옆 칸: 그 드래곤의 처치 효과(화이트 처치 회복 · 블랙 파편 등)
     if (this.runes.killHealChance > 0 && Math.random() < this.runes.killHealChance) {
       // 챕터 2: 성벽을 채움(다른 회복과 같은 10초 5% 상한, 12/22)
       if (this.defense?.healWall) this.defense.healWall(0.02, true);

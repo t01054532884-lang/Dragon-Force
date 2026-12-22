@@ -40,6 +40,8 @@ export interface DefenseMode {
   healWall?(pct: number, gear?: boolean): number;
   /** 챕터 2 방패병: 이 자리(드래곤)에서 쏜 관통 공격을 이 적이 막는지 */
   pierceStop?(e: Enemy, fromX: number, fromY: number): boolean;
+  /** 옆 칸 드래곤이 처치(tag = sub0: · sub1:로 시작): 그 드래곤 기본 공격의 처치 효과 */
+  subKill?(e: Enemy, tag: string): void;
   /** 일시정지 창 머리 한 줄(2팀 12/22: 챕터 1 "21단계"가 나오던 것 → "어려움 2-1 · 웨이브 5/15 · Lv.3 · 처치 12") */
   pauseLine?(): string;
   /** 포기 확인 창(2팀 12/22): 지금 포기하면 받을 골드와 30초 전인지 */
