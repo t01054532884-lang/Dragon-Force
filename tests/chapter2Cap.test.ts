@@ -9,8 +9,12 @@ describe('챕터 2 동시 적 상한', () => {
     expect(src).toMatch(/export const CH2_MAX_ENEMIES = 140;/);
     expect(SWARM.maxEnemies).toBe(170);
   });
+  it('어려움만 120(관리자팀 12/23), 같은 줄에서 난이도로 고름', () => {
+    expect(src).toMatch(/export const CH2_MAX_ENEMIES_HARD = 120;/);
+    expect(src).toMatch(/countActive\(\) >= \(this\.opts\.diff === 'hard' \? CH2_MAX_ENEMIES_HARD : CH2_MAX_ENEMIES\) && !this\.queue\[0\]\.elite/);
+  });
   it('상한에 닿으면 큐에서 빼지 않고 다음 프레임으로(엘리트는 안 막힘)', () => {
-    const i = src.indexOf('countActive() >= CH2_MAX_ENEMIES && !this.queue[0].elite');
+    const i = src.indexOf("countActive() >= (this.opts.diff === 'hard' ? CH2_MAX_ENEMIES_HARD : CH2_MAX_ENEMIES) && !this.queue[0].elite");
     expect(i).toBeGreaterThan(0);
     const after = src.slice(i, i + 200);
     expect(after).toMatch(/break;/);

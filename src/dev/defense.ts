@@ -59,7 +59,7 @@ import { GOLD } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
-import { bandFlash, circleWarn } from './defenseWarnFx';
+import { bandFlash, circleWarn, lingerMark, reachWall, sweepWarn } from './defenseWarnFx';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -200,6 +200,8 @@ const STAGE_IDS = [21, 22, 23, 24, 26];
 const SCENE_STAGE = 24;
 /** 챕터 2 동시 적 상한(챕터 1은 SWARM.maxEnemies 170 그대로). 소환물 · 분열은 이 줄을 거치지 않음 */
 export const CH2_MAX_ENEMIES = 140;
+/** 어려움만 동시 적 상한 120(관리자팀 12/23: 어려움 2-20 FPS) — 넘치면 똑같이 미룸(버리지 않음) */
+export const CH2_MAX_ENEMIES_HARD = 120;
 /**
  * [보충] 웨이브(요청서 3-3) — 새 적 없음, 21~26단계 기존 적 그대로(행동·수치·그림), 목표만 방어선.
  * n = 적 수 배율 곱하기 전. role: chase 잡몹 · rush 돌진 묶음 · tank 앞줄 · ranged 뒷줄 · charge 돌진형 · mage 마법
@@ -1232,7 +1234,7 @@ export class Defense implements DefenseMode, CardOwner {
     // 생성
     while (this.queue.length && this.queue[0].at <= this.waveT) {
       // 동시 적 상한(관리자팀 12/22: 챕터 2는 170 → 140, 2-20 붐빌 때 느려짐). 넘치면 버리지 않고 다음 프레임으로 미룸(총 적 수 · 경험치 그대로). 엘리트 · 보스는 안 막힘
-      if (s.enemies.countActive() >= CH2_MAX_ENEMIES && !this.queue[0].elite) {
+      if (s.enemies.countActive() >= (this.opts.diff === 'hard' ? CH2_MAX_ENEMIES_HARD : CH2_MAX_ENEMIES) && !this.queue[0].elite) {
         this.capWaitMs += delta;
         break;
       }
@@ -1369,6 +1371,13 @@ export class Defense implements DefenseMode, CardOwner {
     }
   }
 
+  /** 2팀 12/23: 부채꼴 · 직선 예고 — 성벽에 닿는 공격만 성벽 윗선 띠(직선은 빛줄기도), 못 닿으면 아무것도 안 그림. 판정은 patternHit와 같은 식(reachWall) */
+  sweepWarn(act: EnemyAction): Phaser.GameObjects.GameObject[] | null {
+    if (act.kind !== 'coneHit' && act.kind !== 'lineHit') return null;
+    if (this.opts.bot) return [];
+    return sweepWarn(this.s, act, this.lineY, ((this.s as Any).atk?.warn as number | undefined) ?? 0xff4f8b);
+  }
+
   /** 2팀 12/22: 원 예고 빛 그림(defenseWarnFx). 봇은 빈 목록(아무것도 안 그림, 판정은 그대로) */
   circleWarn(act: { x: number; r: number; ms: number }): Phaser.GameObjects.GameObject[] | null {
     if (this.opts.bot) return [];
@@ -1381,6 +1390,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (this.ended) return;
     const n = 6;
     this.lingerDots.push({ x, left: n, next: this.t + 500, per: (dmg * 0.25 * this.wallMult) / n, src: e });
+    if (!this.opts.bot) lingerMark(this.s, x, this.lineY, n * 500); // 2팀 12/23: 성벽 HP가 3초 줄어드는 이유가 보이게 맞은 자리에 불씨 그림
   }
   private tickLinger(): void {
     if (!this.lingerDots.length) return;
@@ -1409,6 +1419,10 @@ export class Defense implements DefenseMode, CardOwner {
     const lm = pat && LINGER.has(pat) ? DEF_TUNE.lingerWallMult : 1;
     if (hit) this.hurtWall(dmg * this.wallMult * lm, e.def.rank === 'normal' ? 'ranged' : 'pattern', Phaser.Math.Clamp(x, this.view.x, this.view.right), e, pat ?? act.kind);
     // 2팀 12/22: 원·고리 예고 띠가 맞는 순간 한 번 번쩍임(화면만)
+    if (hit && !this.opts.bot && (act.kind === 'coneHit' || act.kind === 'lineHit')) {
+      const w = reachWall(act, ly);
+      if (w) bandFlash(this.s, w.x, ly, w.half, ((this.s as Any).atk?.warn as number | undefined) ?? 0xff4f8b);
+    }
     if (!this.opts.bot && (act.kind === 'circleHit' || act.kind === 'ringHit')) bandFlash(this.s, act.x, ly, act.kind === 'ringHit' ? act.outer : act.r, ((this.s as Any).atk?.warn as number | undefined) ?? 0xff4f8b);
   }
 

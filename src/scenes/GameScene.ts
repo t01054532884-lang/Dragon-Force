@@ -2220,6 +2220,13 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'coneHit': {
+        // 2팀 12/23: 챕터 2는 부채꼴 도형 대신 성벽 윗선 띠(닿을 때만) — 판정은 아래 run과 같음
+        const ownCone = this.defense?.sweepWarn?.(act);
+        if (ownCone) {
+          const dmg = act.damage * e.damageMult;
+          this.hazards.push({ left: act.ms, objs: ownCone, run: () => { ownCone.forEach((o) => o.destroy()); this.defense!.patternHit!(act, e, dmg); } });
+          break;
+        }
         const g = this.add.graphics({ x: act.x, y: act.y }).setDepth(4);
         if (act.breath) g.fillStyle(this.atk.fx[0], 0.2).slice(0, 0, act.r, act.angle - act.half, act.angle + act.half).fillPath();
         g.fillStyle(this.atk.warn, 0.18).slice(0, 0, act.r, act.angle - act.half, act.angle + act.half).fillPath();
@@ -2294,6 +2301,13 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'lineHit': {
+        // 2팀 12/23: 챕터 2는 직사각형 대신 빛줄기 + 성벽 윗선 띠(닿을 때만)
+        const ownLine = this.defense?.sweepWarn?.(act);
+        if (ownLine) {
+          const dmg = act.damage * e.damageMult;
+          this.hazards.push({ left: act.ms, objs: ownLine, run: () => { ownLine.forEach((o) => o.destroy()); this.defense!.patternHit!(act, e, dmg); } });
+          break;
+        }
         // 직선 범위(검기·뿌리·가시): 예고 직사각형 → 시간이 지나면 판정. 예고와 판정 위치가 같다.
         const cx = act.x + (Math.cos(act.angle) * act.length) / 2;
         const cy = act.y + (Math.sin(act.angle) * act.length) / 2;
