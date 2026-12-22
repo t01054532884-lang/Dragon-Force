@@ -155,8 +155,25 @@ export class LobbyScene extends Phaser.Scene {
     if (this.lobbyTut) this.stageId = 1;
     if (this.stageId === 0 || !dp.unlocked.includes(this.stageId)) this.stageId = Math.max(1, ...dp.unlocked.filter((s) => STAGES.some((st) => st.id === s)));
 
-    // 단계별 배경(받은 단계만, 그림 요청서 10). 챕터 2를 골랐으면 챕터 2 전투 배경(12/22 관리자팀)
-    drawLobbyBackdrop(this, this.stageId, this.ch2 && !this.lobbyTut && ch2Unlocked(p) ? 2 : 1);
+    // 개발 모드에서는 미출시 난이도도 보여 시험 플레이. 보이는 난이도가 하나뿐이면 탭을 그리지 않는다.
+    // 데모(?demo=1)는 출시 화면과 같게 보여야 하므로 미출시 난이도를 숨긴다
+    // (2026-11-23) 개발 모드에서도 미출시 난이도는 숨김(제작자: 심사·이용자에게 보이면 안 됨). 시험할 때만 ?dev=1&unreleased=1
+    const showUnreleased = dev && !DEMO && new URLSearchParams(location.search).has('unreleased');
+    const shownDiffs = DIFFICULTIES.filter((k) => DIFFICULTY_RELEASED[k] || showUnreleased);
+    // 챕터 1·2 전환(12/21 제작자: 드래곤 3마리 + 쉬움 20 클리어로 열림). 챕터 2를 고르면 난이도 탭 대신 2-n 단계 판
+    const ch2Open = !this.lobbyTut && ch2Unlocked(p);
+    if (!ch2Open) this.ch2 = false;
+    // 챕터 2 어려움(12/22 관리자팀: 첫 출시 40단계): 챕터 2에서도 챕터 1처럼 위 줄 = 챕터, 아래 줄 = 쉬움/어려움
+    const ch2HardTab = this.ch2 && ch2HardShown();
+    if (!ch2HardTab) this.ch2Diff = 'easy';
+    const hardOpen = ch2HardOpen(p);
+    if (this.ch2Diff === 'hard' && !hardOpen) this.ch2Diff = 'easy';
+    if (this.ch2 && (this.ch2Stage < 1 || !ch2DiffStageOpen(p, this.ch2Diff, this.ch2Stage))) this.ch2Stage = ch2DiffMaxOpen(p, this.ch2Diff);
+    // 탭 두 줄(챕터 + 난이도)이면 단계 상자 판을 위로 올려 줄임(12/22 관리자팀: 탭이 막대·% 글자를 덮음)
+    const twoTabRows = !this.lobbyTut && (this.ch2 ? ch2HardTab : shownDiffs.length > 1);
+
+    // 단계별 배경(받은 단계만, 그림 요청서 10). 챕터 2의 2-n은 이름을 빌려 쓰는 20+n단계 그림(12/22 관리자팀: 21 난파선·24 등대·31 시계탑)
+    drawLobbyBackdrop(this, this.ch2 ? 20 + this.ch2Stage : this.stageId);
     playMusic(this, 'bgm-lobby'); // 메뉴 화면끼리는 같은 곡을 끊지 않고 이어 감
     const d = DRAGONS[p.selectedDragonId];
     const o = p.dragons[d.id];
@@ -183,23 +200,6 @@ export class LobbyScene extends Phaser.Scene {
     };
     tickStamina();
     this.time.addEvent({ delay: 1000, loop: true, callback: tickStamina });
-
-    // 개발 모드에서는 미출시 난이도도 보여 시험 플레이. 보이는 난이도가 하나뿐이면 탭을 그리지 않는다.
-    // 데모(?demo=1)는 출시 화면과 같게 보여야 하므로 미출시 난이도를 숨긴다
-    // (2026-11-23) 개발 모드에서도 미출시 난이도는 숨김(제작자: 심사·이용자에게 보이면 안 됨). 시험할 때만 ?dev=1&unreleased=1
-    const showUnreleased = dev && !DEMO && new URLSearchParams(location.search).has('unreleased');
-    const shownDiffs = DIFFICULTIES.filter((k) => DIFFICULTY_RELEASED[k] || showUnreleased);
-    // 챕터 1·2 전환(12/21 제작자: 드래곤 3마리 + 쉬움 20 클리어로 열림). 챕터 2를 고르면 난이도 탭 대신 2-n 단계 판
-    const ch2Open = !this.lobbyTut && ch2Unlocked(p);
-    if (!ch2Open) this.ch2 = false;
-    // 챕터 2 어려움(12/22 관리자팀: 첫 출시 40단계): 챕터 2에서도 챕터 1처럼 위 줄 = 챕터, 아래 줄 = 쉬움/어려움
-    const ch2HardTab = this.ch2 && ch2HardShown();
-    if (!ch2HardTab) this.ch2Diff = 'easy';
-    const hardOpen = ch2HardOpen(p);
-    if (this.ch2Diff === 'hard' && !hardOpen) this.ch2Diff = 'easy';
-    if (this.ch2 && (this.ch2Stage < 1 || !ch2DiffStageOpen(p, this.ch2Diff, this.ch2Stage))) this.ch2Stage = ch2DiffMaxOpen(p, this.ch2Diff);
-    // 탭 두 줄(챕터 + 난이도)이면 단계 상자 판을 위로 올려 줄임(12/22 관리자팀: 탭이 막대·% 글자를 덮음)
-    const twoTabRows = !this.lobbyTut && (this.ch2 ? ch2HardTab : shownDiffs.length > 1);
 
     // ── 날개 배너: 단계 이름 · 난이도 · 진행도
     const s0 = STAGES.find((st) => st.id === this.stageId);

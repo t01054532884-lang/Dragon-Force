@@ -498,22 +498,17 @@ export function drawScreenBackdrop(scene: Phaser.Scene): Phaser.GameObjects.Grap
 }
 
 /** 로비 배경 임시 그림: 보랏빛→어두운 남색 그라데이션 + 용암 지평선 + 별 */
-/** 챕터 2 로비 배경(12/22 관리자팀): 챕터 2 전투 배경. 지금은 20단계 모두 한 장(ch2-bg 720×1280, 로비와 같은 9:16) */
-const CH2_LOBBY_BG: { key: string; file: string } = { key: 'ch2-bg', file: 'ch2/ch2-bg.jpg' };
-
-export function drawLobbyBackdrop(scene: Phaser.Scene, stageId?: number, chapter: 1 | 2 = 1): Phaser.GameObjects.GameObject {
+export function drawLobbyBackdrop(scene: Phaser.Scene, stageId?: number): Phaser.GameObjects.GameObject {
   // 세로가 긴 화면: 비율을 지킨 채 높이에 맞춰 키움(양옆은 조금 잘림 — 빈 띠 대신)
   const fit = (img: Phaser.GameObjects.Image) => img.setDisplaySize((720 * fullH(scene)) / 1280, fullH(scene));
   // 단계별 배경(그림 요청서 10): 받은 단계면 그 그림. 처음이면 공통 배경을 먼저 보이고 다 읽히면 바꿔 끼운다.
-  // 챕터 2면 챕터 2 전투 배경(단계별 그림이 생기면 CH2_LOBBY_BG를 단계로 고르게)
-  const stageKey = chapter === 2 ? CH2_LOBBY_BG.key : stageId && ART_FILES[`lobby-bg-${stageId}`] ? `lobby-bg-${stageId}` : '';
-  const stageFile = chapter === 2 ? CH2_LOBBY_BG.file : ART_FILES[stageKey];
+  const stageKey = stageId && ART_FILES[`lobby-bg-${stageId}`] ? `lobby-bg-${stageId}` : '';
   if (stageKey) {
-    // 다른 단계 배경은 메모리에서 내린다(1080×1920 한 장이 약 8MB). 챕터 1로 돌아오면 챕터 2 배경도(전투가 다시 읽음)
-    for (const k of scene.textures.getTextureKeys()) if ((/^lobby-bg-\d+$/.test(k) || k === CH2_LOBBY_BG.key) && k !== stageKey) scene.textures.remove(k);
+    // 다른 단계 배경은 메모리에서 내린다(1080×1920 한 장이 약 8MB). 챕터 2 전투 기본 배경 ch2-bg도 로비에선 내림(전투가 다시 읽음)
+    for (const k of scene.textures.getTextureKeys()) if ((/^lobby-bg-\d+$/.test(k) || k === 'ch2-bg') && k !== stageKey) scene.textures.remove(k);
     if (scene.textures.exists(stageKey)) return fit(scene.add.image(360, 640, stageKey));
     const img = fit(scene.add.image(360, 640, scene.textures.exists('lobby-bg') ? 'lobby-bg' : '__DEFAULT'));
-    scene.load.image(stageKey, `art/${stageFile}`);
+    scene.load.image(stageKey, `art/${ART_FILES[stageKey]}`);
     scene.load.once(`filecomplete-image-${stageKey}`, () => {
       if (img.active) fit(img.setTexture(stageKey));
     });
