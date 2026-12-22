@@ -31,6 +31,8 @@ export const CH2_BG_RULES = {
    * 2-2는 반대로 짙은 남색 몬스터(전기뱀장어 늑대·초롱아귀)가 짙은 파란 바닥에 묻혀서 밝은 회청색으로 바닥을 조금 띄움.
    * 2-8은 원래 어두운 바닥이라 어둡게 하지 않고 회색으로 채도만 낮춤(어두운 석상 몬스터가 묻히지 않게)
    */
+  /** 베일 위쪽 끝을 서서히(12/22 관리자팀: 2-8 지평선에서 풍경과 바닥이 가로줄로 끊겨 보임) — 화면 px(720 기준) */
+  veilFadePx: 56,
   floorVeil: { 22: [0x7a8290, 0.22], 25: [0x242834, 0.34], 26: [0x242834, 0.36], 27: [0x242834, 0.28], 28: [0x5a5a60, 0.22] } as Record<number, [number, number]>,
 };
 
@@ -38,6 +40,7 @@ export const CH2_BG_RULES = {
 const artNo = (key: string): number => Number(/lobby-bg-(\d+)\.jpg$/.exec(ART_FILES[key] ?? '')?.[1] ?? 0);
 
 const lobbyKey = (stage?: number): string | null => (stage && ART_FILES[`lobby-bg-${20 + stage}`] ? `lobby-bg-${20 + stage}` : null);
+const VEIL_FADE = 'ch2-veil-fade';
 export const CH2_STAGEBG_RE = /^ch2-stagebg-\d+$/;
 
 /** 2-n 전투 배경 텍스처 키(그림이 없으면 null) */
@@ -69,7 +72,24 @@ export function drawCh2BattleBg(s: Phaser.Scene, stage: number | undefined, H: n
   const tint = CH2_BG_RULES.tint[n] ?? CH2_BG_RULES.defaultTint;
   const at = CH2_BG_RULES.twoLayer ? CH2_BG_RULES.horizonAtTwo : CH2_BG_RULES.horizonAt;
   const veil = CH2_BG_RULES.floorVeil[n];
-  if (veil) s.add.rectangle(360, H * at, 720, H * (1 - at), veil[0], veil[1]).setOrigin(0.5, 0).setScrollFactor(0).setDepth(0.51);
+  if (veil) {
+    // 위쪽 fade 구간 = 흰 세로 그라데이션 그림 한 장(1×64)에 베일 색을 곱함, 그 아래는 사각형 한 장
+    const f = CH2_BG_RULES.veilFadePx;
+    if (!s.textures.exists(VEIL_FADE)) {
+      const tex = s.textures.createCanvas(VEIL_FADE, 1, 64);
+      if (tex) {
+        const ctx = tex.getContext();
+        const g = ctx.createLinearGradient(0, 0, 0, 64);
+        g.addColorStop(0, 'rgba(255,255,255,0)');
+        g.addColorStop(1, 'rgba(255,255,255,1)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 1, 64);
+        tex.refresh();
+      }
+    }
+    if (s.textures.exists(VEIL_FADE)) s.add.image(360, H * at, VEIL_FADE).setOrigin(0.5, 0).setDisplaySize(720, f).setTint(veil[0]).setAlpha(veil[1]).setScrollFactor(0).setDepth(0.51);
+    s.add.rectangle(360, H * at + f, 720, H * (1 - at) - f, veil[0], veil[1]).setOrigin(0.5, 0).setScrollFactor(0).setDepth(0.51);
+  }
   // 바닥(그림의 1-hz)이 화면의 (1-at)를 채우는 높이 — 가로가 720보다 좁아지지 않게
   const dispH = Math.max((H * (1 - at)) / (1 - hz), (720 * src.height) / src.width);
   const dispW = (dispH * src.width) / src.height;
