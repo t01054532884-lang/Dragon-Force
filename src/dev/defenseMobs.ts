@@ -54,9 +54,8 @@ const GOLD = 0xffc83d;
 
 export class DefenseMobs {
   private readonly bombers = new Map<Enemy, { size: number; tint: boolean }>();
-  private readonly ranged = new Map<Enemy, { glow?: Phaser.GameObjects.Image }>();
-  /** 원거리형 조준선(12/22 관리자팀: 흰 적 위에서 예고 빛이 안 보임 → 주황 · 빨강 빛 + 성벽까지 진한 선). 한 장에 모두 그림 */
-  private aimG?: Phaser.GameObjects.Graphics;
+  private readonly ranged = new Map<Enemy, { glow?: Phaser.GameObjects.Image; beam?: Phaser.GameObjects.Image; hit?: Phaser.GameObjects.Image }>();
+  /** 원거리형 조준 빛줄기(12/22 관리자팀: 막대 도형 대신 이펙트) — 적마다 빛줄기 그림 1장 + 맞을 자리 작은 빛 1장. 그림은 캔버스로 한 번만 만듦 */
   private readonly marks = new Map<Enemy, { o: Phaser.GameObjects.Text; until: number }>();
   private readonly sits: SitLog[] = [];
   private wants: { slot: number; tags: Ch2Tag[]; until: number }[] = [];
@@ -335,11 +334,12 @@ export class DefenseMobs {
       }
     } else this.beepT = 0;
     // 원거리형: 쏘기 0.5초 전 몸이 빛남(같은 그림을 주황 · 빨강으로 1.3배 겹침) + 성벽까지 조준선. 판정 · 시간은 그대로
-    if (!this.aimG && this.ranged.size) this.aimG = s.add.graphics().setDepth(6).setBlendMode(Phaser.BlendModes.NORMAL);
-    this.aimG?.clear();
+    if (this.ranged.size) ensureAimTextures(s);
     for (const [e, r] of this.ranged) {
       if (!e.active) {
         r.glow?.destroy();
+        r.beam?.destroy();
+        r.hit?.destroy();
         this.ranged.delete(e);
         continue;
       }
@@ -353,13 +353,19 @@ export class DefenseMobs {
         if (!on) {
           r.glow.destroy();
           r.glow = undefined;
+          r.beam?.destroy();
+          r.hit?.destroy();
+          r.beam = r.hit = undefined;
         } else {
           const a = 1 - Math.max(0, left!) / MOB_RULES.rangedGlowMs;
           r.glow.setPosition(skin.x, skin.y).setScale(skin.scaleX * (1.3 + 0.1 * a), skin.scaleY * (1.3 + 0.1 * a)).setFlipX(skin.flipX).setAlpha(0.5 + 0.45 * a);
-          // 조준선: 검은 테두리 위 주황 → 빨강, 쏘기 직전 굵게
-          const g = this.aimG!;
-          g.lineStyle(7 + 3 * a, 0x1a0500, 0.55).lineBetween(e.x, e.y, e.x, ly);
-          g.lineStyle(3 + 2 * a, a > 0.6 ? 0xff1f1f : 0xff8a00, 0.6 + 0.4 * a).lineBetween(e.x, e.y, e.x, ly);
+          // 조준 빛줄기(2팀 12/22): 적 쪽 옅고 성벽 쪽 진하게, 가운데 밝고 가장자리 흐리게, 주황 → 빨강. 성벽 윗선에서 멈추고 맞을 자리에 작은 빛. 드래곤(깊이 10) 뒤
+          const endY = ly - AIM.wallTop;
+          const len = Math.max(0, endY - e.y);
+          r.beam ??= s.add.image(e.x, e.y, AIM.beamKey).setOrigin(0.5, 0).setDepth(6).setBlendMode(Phaser.BlendModes.ADD).setTint(0xffa040, 0xffa040, 0xff2a1a, 0xff2a1a);
+          r.hit ??= s.add.image(e.x, endY, AIM.dotKey).setDepth(6).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff3a1f);
+          r.beam!.setPosition(e.x, e.y).setDisplaySize(AIM.beamW * (1 + 0.5 * a), len).setAlpha(0.55 + 0.45 * a).setVisible(len > 8);
+          r.hit!.setPosition(e.x, endY).setDisplaySize(AIM.dotSize * (0.7 + 0.6 * a), AIM.dotSize * 0.6 * (0.7 + 0.6 * a)).setAlpha(0.5 + 0.5 * a).setVisible(len > 8);
         }
       }
     }
@@ -486,11 +492,55 @@ export class DefenseMobs {
 
   destroy(): void {
     for (const r of this.ranged.values()) r.glow?.destroy();
-    this.aimG?.destroy();
-    this.aimG = undefined;
+    for (const r of this.ranged.values()) {
+      r.beam?.destroy();
+      r.hit?.destroy();
+    }
     for (const m of this.marks.values()) m.o.destroy();
     this.ranged.clear();
     this.marks.clear();
     this.bombers.clear();
+  }
+}
+
+/** 원거리 조준 빛줄기 설정(2팀 12/22, 표시만). wallTop: 방어선(lineY)에서 성벽 윗선까지 위로 px */
+const AIM = { beamKey: 'ch2-aim-beam', dotKey: 'ch2-aim-dot', beamW: 26, dotSize: 46, wallTop: 120 };
+
+/** 빛줄기·맞을 자리 빛 그림을 캔버스로 한 번만 만듦(흰색 → 색은 tint). 도형 오브젝트를 매 프레임 그리지 않음 */
+function ensureAimTextures(s: Phaser.Scene): void {
+  if (!s.textures.exists(AIM.beamKey)) {
+    const W = 32;
+    const H = 256;
+    const c = s.textures.createCanvas(AIM.beamKey, W, H);
+    if (c) {
+      const ctx = c.getContext();
+      const img = ctx.createImageData(W, H);
+      for (let y = 0; y < H; y++) {
+        const v = 0.2 + 0.8 * Math.pow(y / (H - 1), 1.4); // 적 쪽(위) 옅게 → 성벽 쪽(아래) 진하게
+        for (let x = 0; x < W; x++) {
+          const d = (x - (W - 1) / 2) / ((W - 1) / 2);
+          const h = Math.exp(-d * d * 4.5); // 가운데 밝고 가장자리 흐리게
+          const i = (y * W + x) * 4;
+          img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+          img.data[i + 3] = Math.round(255 * h * v);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      c.refresh();
+    }
+  }
+  if (!s.textures.exists(AIM.dotKey)) {
+    const N = 64;
+    const c = s.textures.createCanvas(AIM.dotKey, N, N);
+    if (c) {
+      const ctx = c.getContext();
+      const g = ctx.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.6)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, N, N);
+      c.refresh();
+    }
   }
 }

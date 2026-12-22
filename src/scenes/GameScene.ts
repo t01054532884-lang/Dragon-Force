@@ -994,7 +994,8 @@ export class GameScene extends Phaser.Scene {
     // 엘리트 슬롯(마름모 2개): 회색 대기 · 주황 등장 · 녹색 처치 · 붉은색 흡수
     const slotColor = { pending: 0x555555, warning: 0xffb74d, alive: 0xffb74d, killed: 0x3ddc84, absorbed: 0xff1744 };
     // 비교표 ①: 칸마다 그 단계 엘리트 그림을 작게(상태 색은 tint). 그림이 없을 때만 예전 마름모
-    d.eliteSlots.forEach((st, i) => {
+    // 2팀 12/22: 챕터 2(디펜스)는 엘리트를 따로 다룸 → 1장 엘리트 칸(회색 그림 2개)이 '처치' 아래 글자 자국처럼 남던 것 숨김
+    if (!this.defense) d.eliteSlots.forEach((st, i) => {
       const cx = 600 + i * 40;
       const cy = 80;
       const kind = d.stage.eliteSpawns[i]?.eliteId;
