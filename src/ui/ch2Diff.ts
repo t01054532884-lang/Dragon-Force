@@ -7,6 +7,16 @@
  *   - 여는 단계는 추천값(쉬움 2-10 클리어 뒤, GPT 검토 전) — 1팀 상수가 생기면 그것을 읽게 바꾼다
  *   - 어려움 단계 진행은 저장이 없어 1단계만 열린 것으로 보여 준다
  * 1팀 커밋이 나오면 아래 함수의 본문만 1팀 함수로 바꾸면 된다(화면 코드는 그대로).
+ *
+ * 연결 때 바꿀 이름(1팀 12/22 확정 — 값 10만 GPT 검토 전 임시):
+ *   Ch2Diff                 → data/chapter2.ts  Ch2Diff
+ *   CH2_HARD_UNLOCK_AT      → systems/chapter2Unlock.ts  CH2_HARD_UNLOCK_AT
+ *   ch2HardOpen(p)          → ch2HardUnlocked(p)
+ *   ch2DiffStageOpen(p,d,n) → ch2StageOpen(p, n, d)
+ *   ch2DiffMaxOpen(p,d)     → ch2MaxOpen(p, d)
+ *   ch2HardNoticeDue / markCh2HardNotice → ch2HardOpenBanner(p) / markCh2HardOpenSeen(p)(mailbox.granted에 남김, 기기 사이 동기화 — 로비에서 Progress.save)
+ *   ch2HardShown()          → 지우고 늘 true
+ *   결과 화면: defense.ts showDefenseResult 호출에 diff 한 줄(1팀 파일, 연결 때 1팀과 함께) · 편대 { stage, diff }는 이미 넘김
  */
 import { DIFFICULTY_LABEL } from '../data/economy';
 import { CH2_STAGE_COUNT } from '../data/chapter2';
