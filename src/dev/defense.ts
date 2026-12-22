@@ -36,7 +36,7 @@ import { SCALE_FX_ART, SCALE_FX_SFX, ScaleFx } from './defenseScaleFx';
 import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
 import { shownPower } from '../data/shown';
-import { CH2_WALL, wallDamageMult, wallHealAmount } from '../systems/ch2Wall';
+import { CH2_WALL, wallAlwaysMult, wallDamageMult, wallHealAmount, wallShare, type WallMember } from '../systems/ch2Wall';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { ch2BattleBgFiles, ch2BattleBgKey } from '../ui/ch2StageBg';
@@ -219,6 +219,9 @@ interface Sub {
   id: DragonId;
   img: Phaser.GameObjects.Image;
   stats: Any;
+  /** 성벽 몫(12/22): 장비 가시 · 샌드 약화 감소 */
+  gear?: Any;
+  traitMult?: number;
   basic: BasicAttack;
   sig: Signature;
   facing: Phaser.Math.Vector2;
@@ -782,7 +785,7 @@ export class Defense implements DefenseMode, CardOwner {
       img.setRotation(0);
       const facing = new Phaser.Math.Vector2(0, -1);
       const tag = `sub${i}:`;
-      const sub = { id, img, stats, facing } as Sub;
+      const sub = { id, img, stats, facing, gear: built.gear, traitMult: built.traitMult } as Sub;
       const hit = (e: Enemy, spec: HitSpec): boolean => {
         const amt = spec.flat != null ? spec.flat : resolveDamage(stats, { ...spec, bonus: 1 }).amount * this.slotK(i + 1);
         return s.hitEnemy(e, { ...spec, flat: amt, tag: tag + (spec.tag ?? spec.source), colors: PALETTE[id] });
@@ -1648,6 +1651,16 @@ export class Defense implements DefenseMode, CardOwner {
     });
   }
 
+  /** 성벽 몫 계산용 편대(메인 + 보조): 최대 체력 · 받는 피해 배율 · 가시 · 샌드 약화 감소 */
+  private wallTeam(): WallMember[] {
+    const s = this.s as Any;
+    const weakCut = (id: DragonId, tm: number) => (DRAGONS[id].trait.id === 'weakGuard' ? DRAGONS[id].trait.value * tm : 0);
+    return [
+      { hp: s.stats.maxHp, taken: s.stats.damageTaken ?? 1, thorns: s.gear?.thorns ?? 0, weakCut: weakCut(this.opts.ids[0], s.traitMult ?? 1) },
+      ...this.subs.map((b) => ({ hp: b.stats.maxHp, taken: b.stats.damageTaken ?? 1, thorns: b.gear?.thorns ?? 0, weakCut: weakCut(b.id, b.traitMult ?? 1) })),
+    ];
+  }
+
   /** B안(12/22): 드래곤 회복(최대 HP 비율) → 성벽 회복. 최근 10초 상한 안에서, 찬 만큼만 */
   healWall(pct: number): number {
     if (!(pct > 0) || this.ended || this.lineHp <= 0) return 0;
@@ -1665,8 +1678,10 @@ export class Defense implements DefenseMode, CardOwner {
   private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern' | 'bomber', x: number, src?: Enemy | null, pat?: string): void {
     const s = this.s;
     // B안(12/22): 필살기 '받는 피해 감소'(화이트 · 스톤 등, 겹치면 큰 것 하나)를 성벽에, 스톤이 있으면 일반 몹 박치기 −15%, 합쳐서 40%까지
+    // + 상시 감소(갑옷 · 장비 옵션 · 룬 · 스톤 특성 받는 피해 감소, 샌드 약화 감소)를 최대 체력 비율로 평균, 모두 합쳐 50%까지
     const guards = [((s as Any).signature?.reduce as number) ?? 0, ...this.subs.map((b) => ((b.sig as Any)?.reduce as number) ?? 0)];
-    dmg *= wallDamageMult(guards, kind === 'contact' && src?.def.rank === 'normal' && this.opts.ids.includes('stone'));
+    const team = this.wallTeam();
+    dmg *= wallDamageMult(guards, kind === 'contact' && src?.def.rank === 'normal' && this.opts.ids.includes('stone'), wallAlwaysMult(team, !!src?.weakened));
     // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
     if (this.barrierLeft > 0 || this.lastScaleLeft > 0) {
       if (this.barrierLeft > 0) this.scaleFx?.block(x, this.lineY - 20, this.t);
@@ -1698,6 +1713,11 @@ export class Defense implements DefenseMode, CardOwner {
     this.wallByPat.set(wp, (this.wallByPat.get(wp) ?? 0) + dmg);
     this.lineHp -= dmg;
     this.wallLog[kind] += dmg;
+    // 장비 가시(12/22): 성벽에 몸으로 부딪친 적에게 받은 피해 × 가시(최대 체력 비율 평균). 챕터 1처럼 엘리트 · 보스에게도, 상한 뒤 피해 기준
+    if (kind === 'contact' && src?.active) {
+      const th = wallShare(this.wallTeam(), (m) => m.thorns);
+      if (th > 0) s.hitEnemy(src, { source: 'active', coef: 0, flat: dmg * th, tag: 'thorns' });
+    }
     if (!this.lastScaleUsed && this.lineHp > 0 && this.lineHp < this.lineMax * DEF_TUNE.lastScaleAt) this.lastScale();
     this.waveWall[this.wave] = (this.waveWall[this.wave] ?? 0) + dmg;
     this.mobs?.onWall(dmg);
@@ -2402,7 +2422,7 @@ function botCards(d: Defense): void {
   }
 }
 
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][] } }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   // 봇 측정(12/22 관리자팀): 신화 목걸이 · 반지 끼우기. 주면 장비를 이 목록으로 바꿔 저장(빈 목록 = 모두 뺌), 판 시작 때 그대로 읽힘
   // 봇 측정(12/22 관리자팀): 실제 육성 상태로 재기. 연구소 · 드래곤 레벨과 별 · 장비(부위 순서 무기 · 갑옷 · 목걸이 · 반지)를 저장에 넣음. cp를 안 주면 이 능력치 그대로 싸움
@@ -2414,7 +2434,9 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
     const items = (o.prog.equip ?? []).map(([itemId, rarity, level], i) => ({ uid: `e${800000 + i}`, itemId, rarity, level, locked: false }));
     const equipped = { weapon: null, armor: null, necklace: null, ring: null } as Record<string, string | null>;
     items.forEach((it, i) => (equipped[slots[i]] = it.uid));
-    Progress.save({ ...p, upgrades: { ...p.upgrades, ...o.prog.upgrades }, dragons, equipment: { ...p.equipment, items, equipped: equipped as typeof p.equipment.equipped } });
+    const rn = o.prog.runes;
+    const specials = rn === undefined ? p.specials : (Object.fromEntries(Object.entries(p.specials).map(([id, v]) => { const lv = typeof rn === 'number' ? rn : rn[id]; return [id, lv === undefined ? v : { ...v, unlocked: lv > 0, level: lv }]; })) as typeof p.specials);
+    Progress.save({ ...p, upgrades: { ...p.upgrades, ...o.prog.upgrades }, dragons, specials, equipment: { ...p.equipment, items, equipped: equipped as typeof p.equipment.equipped } });
   }
   if (o.gear) {
     const p = Progress.load();

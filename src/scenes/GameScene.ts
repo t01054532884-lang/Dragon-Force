@@ -2556,8 +2556,12 @@ export class GameScene extends Phaser.Scene {
     const mini = !!this.swarms?.isMini(enemy);
     this.basic.onKill(enemy, tag.startsWith('basic'));
     if (this.runes.killHealChance > 0 && Math.random() < this.runes.killHealChance) {
-      const amount = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * 0.02); // 신성한 빛 룬
-      if (amount > 0) this.hp += amount;
+      // 챕터 2: 성벽을 채움(다른 회복과 같은 10초 5% 상한, 12/22)
+      if (this.defense?.healWall) this.defense.healWall(0.02);
+      else {
+        const amount = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * 0.02); // 신성한 빛 룬
+        if (amount > 0) this.hp += amount;
+      }
     }
     if (enemy.rank === 'normal' && !enemy.def.noReward && !mini) {
       this.normalKills++; // 소환수·분신은 처치 수·웨이브 목표에 넣지 않음
