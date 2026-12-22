@@ -3285,4 +3285,5 @@ export const EN: Record<string, string> = {
  "← 어려움 2-{0}": "← Hard 2-{0}",
  "요새 단계 {0}/{1}  어려움 2-{2} 권장 {3}": "Fortress level {0}/{1}  Hard 2-{2} recommended {3}",
  "{0} · 웨이브 {1}/{2} · Lv.{3} · 처치 {4}": "{0} · Wave {1}/{2} · Lv.{3} · Kills {4}",
+ "승리!": "Victory!",
 };

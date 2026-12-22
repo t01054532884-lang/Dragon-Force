@@ -130,7 +130,7 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   const roll = (t: Phaser.GameObjects.Text, to: number, at: number, fmt: (n: number) => string) => {
     t.setText(fmt(0));
     const item: (typeof rolls)[number] = { t, to, fmt };
-    item.c = scene.tweens.addCounter({ from: 0, to, delay: at * 1000, duration: 600, ease: 'Cubic.easeOut', onUpdate: (tw) => t.setText(fmt(Math.round(tw.getValue() ?? 0))) });
+    item.c = scene.tweens.addCounter({ from: 0, to, delay: at * 1000, duration: 600, ease: 'Cubic.easeOut', onUpdate: (tw) => t.setText(fmt(Math.round(tw.getValue() ?? 0))), onComplete: () => t.setText(fmt(to)) }); // 마지막 프레임에 onUpdate가 안 오면 107처럼 1 모자라게 멈춤(12/22)
     rolls.push(item);
   };
 
@@ -148,16 +148,21 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   // ---- 제목(이 화면의 유일한 금테 = 승리 그림 자체)
   const tKey = win ? 'res-victory' : 'res-defeat';
   if (has(tKey)) {
-    const img = pin(scene.add.image(360, top + 120, tKey), 2);
+    // 승패 그림은 리본 가운데가 빈 그림(챕터 1처럼 글자를 얹음, 관리자팀 12/22 "금색 리본 안이 비어 있음")
+    // 글자 자리: 그림 원본 px로 승리 리본 중심 +43, 패배 +17(챕터 1 결과 화면 28·11 ÷ 배율 0.653)
+    const img = scene.add.image(0, 0, tKey);
     const s = Math.min(520 / img.width, 190 / img.height);
-    enter(img, 0.5, { alpha: 0, y: top + 50, scale: s * 1.3 }, { alpha: 1, y: top + 120, scale: s }, 420);
+    img.setScale(s);
+    const label = text(scene, 0, (win ? 43 : 17) * s, win ? '승리!' : '패배', Math.round(66 * s), win ? 0x4a2a00 : 0xffe0d0, true, true).setOrigin(0.5);
+    const box = pin(scene.add.container(360, top + 120, [img, label]), 2);
+    enter(box, 0.5, { alpha: 0, y: top + 50, scale: 1.3 }, { alpha: 1, y: top + 120, scale: 1 }, 420);
   } else {
     const t = pin(text(scene, 360, top + 120, win ? '승리' : '패배', 64, win ? COLOR.gold : COLOR.danger, true, true).setOrigin(0.5), 2);
     enter(t, 0.5, { alpha: 0, scale: 1.4 }, { alpha: 1, scale: 1 }, 420);
   }
   const hard = o.diff === 'hard';
   const stageLabel = o.stage ? (hard ? `어려움 2-${o.stage}` : `2-${o.stage}`) : '';
-  const sub = win ? (stageLabel ? `${stageLabel} 방어 성공` : '방어 성공!') : hard && stageLabel ? `${stageLabel} 방어선이 무너졌어요` : '방어선이 무너졌어요';
+  const sub = win ? (stageLabel ? `${stageLabel} 방어 성공` : '방어 성공!') : stageLabel ? `${stageLabel} 방어선이 무너졌어요` : '방어선이 무너졌어요'; // 쉬움도 "2-1 방어선이…"(12/22, 승리 문구와 같게)
   // 어려움: 제목 왼쪽 위에 어려움 방패 배지(메달 반대쪽, 승패 모두) — 챕터 1 어려움 배지 그림 그대로
   if (hard && has('badge-hard')) {
     const img = pin(scene.add.image(108, top + 84, 'badge-hard'), 3);
@@ -205,13 +210,15 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     const name = pin(text(scene, x, baseY + 92, DRAGONS[d.id]?.name ?? d.id, 18, COLOR.text, true, true).setOrigin(0.5), 5);
     enter(name, at + 0.1, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
     if (si === mvp && mvpOn) {
-      const ty = baseY - size + 10;
+      // 가운데(큰) 드래곤은 트로피가 제목 아래 줄("…방어선이 무너졌어요")과 겹쳐서(관리자팀 12/22) 그림 오른쪽 위로
+      const ty = main ? baseY - size + 60 : baseY - size + 10;
+      const tx = main ? x + 96 : x;
       if (has('ic-trophy')) {
-        const tro = pin(scene.add.image(x, ty, 'ic-trophy'), 6);
+        const tro = pin(scene.add.image(tx, ty, 'ic-trophy'), 6);
         const s2 = 58 / Math.max(tro.width, tro.height);
         enter(tro, 1.7, { alpha: 0, scale: s2 * 2 }, { alpha: 1, scale: s2 }, 300);
       }
-      const tag = pin(text(scene, x, ty + 40, 'MVP', 22, COLOR.gold, true, true).setOrigin(0.5), 6);
+      const tag = pin(text(scene, tx, ty + 40, 'MVP', 22, COLOR.gold, true, true).setOrigin(0.5), 6);
       enter(tag, 1.75, { alpha: 0, scale: 1.6 }, { alpha: 1, scale: 1 }, 260);
     }
   });
@@ -219,9 +226,11 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   let y = baseY + 140;
   // 챕터 2 보상(기획팀 문서 7-1, 1팀이 결과에 넣음): 골드·출전 3마리 카드·단계 상자·선물함 몫 — 한 줄 4칸, 많으면 두 줄(패배는 한 줄)
   const rewards = (o.rewards ?? []).filter((x) => x.amount > 0).slice(0, win ? 8 : 4);
-  const tight = rewards.length > 4 || (!win && rewards.length > 0); // 보상 두 줄(또는 패배 + 보상)이면 칸·그래프를 줄여 버튼이 화면 안에 들어오게
+  const chestLine = !!o.newChests && o.newChests > 0;
+  // 12/22: 승리 + 보상 한 줄 + 상자 줄이어도 아래 버튼이 450×800에서 잘려서 같이 줄임
+  const tight = rewards.length > 4 || (!win && rewards.length > 0) || (rewards.length > 0 && chestLine); // 보상 두 줄(또는 패배 + 보상)이면 칸·그래프를 줄여 버튼이 화면 안에 들어오게
   // 상자 한 줄까지 있으면(12/22) 통계 칸·그래프 줄을 조금 더 줄여 그 한 줄 높이만큼 되찾음(아래 버튼이 화면 밖으로 안 나가게)
-  const squeeze = tight && !!o.newChests && o.newChests > 0;
+  const squeeze = tight && chestLine;
   if (rewards.length) {
     const n = rewards.length;
     const per = Math.min(4, n);

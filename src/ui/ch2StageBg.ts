@@ -28,9 +28,10 @@ export const CH2_BG_RULES = {
   /**
    * 바닥 베일(12/22 관리자팀: 2-6 바닥이 여우와 같은 주황·붉은색 → 조금 어둡고 채도 낮게, 2-5·2-7·2-8 같이).
    * 곱하는 tint로는 채도가 안 내려가서, 지평선 아래에만 옅은 회청색 사각형 한 장을 덮어 섞음. [색, 투명도]
+   * 2-2는 반대로 짙은 남색 몬스터(전기뱀장어 늑대·초롱아귀)가 짙은 파란 바닥에 묻혀서 밝은 회청색으로 바닥을 조금 띄움.
    * 2-8은 원래 어두운 바닥이라 어둡게 하지 않고 회색으로 채도만 낮춤(어두운 석상 몬스터가 묻히지 않게)
    */
-  floorVeil: { 25: [0x242834, 0.34], 26: [0x242834, 0.36], 27: [0x242834, 0.28], 28: [0x5a5a60, 0.22] } as Record<number, [number, number]>,
+  floorVeil: { 22: [0x7a8290, 0.22], 25: [0x242834, 0.34], 26: [0x242834, 0.36], 27: [0x242834, 0.28], 28: [0x5a5a60, 0.22] } as Record<number, [number, number]>,
 };
 
 /** 그림 번호(32~35 → 31, 37~40 → 36) — ART_FILES 경로에서 읽음 */
@@ -42,6 +43,12 @@ export const CH2_STAGEBG_RE = /^ch2-stagebg-\d+$/;
 /** 2-n 전투 배경 텍스처 키(그림이 없으면 null) */
 export function ch2BattleBgKey(stage?: number): string | null {
   return lobbyKey(stage) ? `ch2-stagebg-${20 + stage!}` : null;
+}
+
+/** 그림 속 지평선(그림 높이 비율) — 요새 화면이 성벽을 바닥에 맞출 때 */
+export function ch2BgHorizon(stage?: number): number {
+  const lk = lobbyKey(stage);
+  return (lk && CH2_BG_RULES.horizon[artNo(lk)]) || CH2_BG_RULES.defaultHorizon;
 }
 
 /** 전투 preload에 더할 파일(키 → 경로) */
