@@ -504,8 +504,8 @@ export function drawLobbyBackdrop(scene: Phaser.Scene, stageId?: number): Phaser
   // 단계별 배경(그림 요청서 10): 받은 단계면 그 그림. 처음이면 공통 배경을 먼저 보이고 다 읽히면 바꿔 끼운다.
   const stageKey = stageId && ART_FILES[`lobby-bg-${stageId}`] ? `lobby-bg-${stageId}` : '';
   if (stageKey) {
-    // 다른 단계 배경은 메모리에서 내린다(1080×1920 한 장이 약 8MB). 챕터 2 전투 기본 배경 ch2-bg도 로비에선 내림(전투가 다시 읽음)
-    for (const k of scene.textures.getTextureKeys()) if ((/^lobby-bg-\d+$/.test(k) || k === 'ch2-bg') && k !== stageKey) scene.textures.remove(k);
+    // 다른 단계 배경은 메모리에서 내린다(1080×1920 한 장이 약 8MB). 챕터 2 전투 배경(ch2-bg, ch2-stagebg-N)도 로비에선 내림(전투가 다시 읽음)
+    for (const k of scene.textures.getTextureKeys()) if ((/^lobby-bg-\d+$/.test(k) || /^ch2-stagebg-\d+$/.test(k) || k === 'ch2-bg') && k !== stageKey) scene.textures.remove(k);
     if (scene.textures.exists(stageKey)) return fit(scene.add.image(360, 640, stageKey));
     const img = fit(scene.add.image(360, 640, scene.textures.exists('lobby-bg') ? 'lobby-bg' : '__DEFAULT'));
     scene.load.image(stageKey, `art/${ART_FILES[stageKey]}`);

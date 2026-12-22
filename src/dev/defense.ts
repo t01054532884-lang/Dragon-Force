@@ -37,6 +37,7 @@ import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
+import { ch2BattleBgFiles } from '../ui/ch2StageBg';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
@@ -486,7 +487,7 @@ export class Defense implements DefenseMode, CardOwner {
     ch2['ch2-ribbon-recommend'] = 'art/ch2/ui/ch2-ribbon-recommend.webp';
     Object.assign(ch2, EVO_ART, BOSS_ART);
     preloadSfx(scene, SCALE_FX_SFX);
-    if (this.depthOn) Object.assign(ch2, DEPTH_ART);
+    if (this.depthOn) Object.assign(ch2, DEPTH_ART, ch2BattleBgFiles(this.opts.stage)); // 2팀 12/22 시안: 단계 배경
     if (this.art3dOn) Object.assign(ch2, ART3D);
     for (const [k, file] of Object.entries(ch2)) {
       if (scene.textures.exists(k)) continue;
@@ -574,7 +575,7 @@ export class Defense implements DefenseMode, CardOwner {
     }
     if (this.depthOn) {
       this.depth = new Depth(s, this.view.y, this.lineY, this.laneY);
-      this.depth.setup(this.view.x);
+      this.depth.setup(this.view.x, this.opts.stage);
     }
     this.makeUi();
     // 타격감 2단계(관리자팀 12/20): 물들임·연속 처치·초상 컷·경고 띠·배속·각성, 큰 수 줄임 표기

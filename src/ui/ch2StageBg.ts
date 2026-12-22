@@ -1,0 +1,55 @@
+/**
+ * 챕터 2 전투 배경 단계별 시안(관리자팀 12/22, 개발 2팀) — 2-n은 이름을 빌려 쓰는 20+n단계 로비 그림(lobby-bg-21~40)을 쓴다.
+ * 로비 그림은 지평선이 그림 높이 43~50%라 그대로 쓰면 적이 하늘에서 내려온다 →
+ * 그림을 키우고 위로 올려 지평선을 화면 위 CH2_BG_RULES.horizonAt에 두고, 그 아래는 모두 바닥(적은 화면 위 끝에서 나옴).
+ * 몬스터·투사체·위험 표시·성벽이 잘 보이게 바닥을 조금 어둡게(단계별 tint). 판정·밸런스 값은 건드리지 않는다(그림만).
+ * 그림이 없거나 읽기에 실패하면 null → 호출하는 쪽이 기존 ch2-bg를 그린다. 배경은 단계마다 한 장만 메모리에.
+ * 텍스처 키는 ch2-stagebg-<20+n>(같은 파일): GameScene.create의 releaseLobbyArt가 lobby-bg-*를 내리므로 이름을 따로 둔다.
+ */
+import type Phaser from 'phaser';
+import { ART_FILES } from './art';
+
+export const CH2_BG_RULES = {
+  /** 지평선을 둘 화면 높이 비율(위에서) */
+  horizonAt: 0.15,
+  /** 그림 속 지평선(바닥이 시작하는 줄) — 그림 높이 비율. 원본 그림 번호(STAGE_ART_ALIAS 적용 뒤) 기준, 눈으로 잰 값 */
+  horizon: { 21: 0.5, 22: 0.5, 23: 0.5, 24: 0.5, 25: 0.47, 26: 0.47, 27: 0.45, 28: 0.47, 29: 0.46, 30: 0.46, 31: 0.44, 36: 0.47 } as Record<number, number>,
+  defaultHorizon: 0.47,
+  /** 바닥 어둡게(곱하는 색). 밝은 사막·붉은 바닥은 더 어둡게, 원래 어두운 바닥은 그대로 */
+  tint: { 25: 0x8e8e8e, 26: 0x969696, 27: 0x8e8e8e, 28: 0x9a9a9a, 31: 0xe6e6e6, 36: 0xffffff } as Record<number, number>,
+  defaultTint: 0xb8b8b8,
+};
+
+/** 그림 번호(32~35 → 31, 37~40 → 36) — ART_FILES 경로에서 읽음 */
+const artNo = (key: string): number => Number(/lobby-bg-(\d+)\.jpg$/.exec(ART_FILES[key] ?? '')?.[1] ?? 0);
+
+const lobbyKey = (stage?: number): string | null => (stage && ART_FILES[`lobby-bg-${20 + stage}`] ? `lobby-bg-${20 + stage}` : null);
+export const CH2_STAGEBG_RE = /^ch2-stagebg-\d+$/;
+
+/** 2-n 전투 배경 텍스처 키(그림이 없으면 null) */
+export function ch2BattleBgKey(stage?: number): string | null {
+  return lobbyKey(stage) ? `ch2-stagebg-${20 + stage!}` : null;
+}
+
+/** 전투 preload에 더할 파일(키 → 경로) */
+export function ch2BattleBgFiles(stage?: number): Record<string, string> {
+  const lk = lobbyKey(stage);
+  return lk ? { [ch2BattleBgKey(stage)!]: `art/${ART_FILES[lk]}` } : {};
+}
+
+/** 단계 배경을 그린다(화면 고정, 깊이 0.5). 그릴 수 없으면 null */
+export function drawCh2BattleBg(s: Phaser.Scene, stage: number | undefined, H: number): Phaser.GameObjects.Image | null {
+  const key = ch2BattleBgKey(stage);
+  if (!key || !s.textures.exists(key)) return null;
+  // 다른 단계 배경·기본 ch2-bg는 내림(한 장만)
+  for (const k of s.textures.getTextureKeys()) if ((CH2_STAGEBG_RE.test(k) && k !== key) || k === 'ch2-bg') s.textures.remove(k);
+  const n = artNo(lobbyKey(stage)!);
+  const hz = CH2_BG_RULES.horizon[n] ?? CH2_BG_RULES.defaultHorizon;
+  const src = s.textures.get(key).getSourceImage() as { width: number; height: number };
+  // 바닥(그림의 1-hz)이 화면의 (1-horizonAt)를 채우는 높이 — 가로가 720보다 좁아지지 않게
+  const dispH = Math.max((H * (1 - CH2_BG_RULES.horizonAt)) / (1 - hz), (720 * src.height) / src.width);
+  const dispW = (dispH * src.width) / src.height;
+  const top = H * CH2_BG_RULES.horizonAt - hz * dispH;
+  return s.add.image(360, top, key).setOrigin(0.5, 0).setDisplaySize(dispW, dispH).setScrollFactor(0).setDepth(0.5)
+    .setTint(CH2_BG_RULES.tint[n] ?? CH2_BG_RULES.defaultTint);
+}

@@ -10,6 +10,7 @@
  */
 import type Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
+import { drawCh2BattleBg } from '../ui/ch2StageBg';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -82,10 +83,11 @@ export class Depth {
   }
 
   /** 배경·성벽(장면 만들 때 한 번) */
-  setup(viewX: number): void {
+  setup(viewX: number, stage?: number): void {
     const s = this.s;
     const H = s.scale.height;
-    if (s.textures.exists('ch2-bg')) s.add.image(360, H / 2, 'ch2-bg').setScrollFactor(0).setDisplaySize(720, H).setDepth(0.5);
+    // 2팀 12/22 시안: 2-n 단계 그림(lobby-bg-(20+n))을 바닥으로 — 없으면 기존 ch2-bg
+    if (!drawCh2BattleBg(s, stage, H) && s.textures.exists('ch2-bg')) s.add.image(360, H / 2, 'ch2-bg').setScrollFactor(0).setDisplaySize(720, H).setDepth(0.5);
     if (s.textures.exists('ch2-wall')) {
       // 성벽 그림: 드래곤 받침 중심이 그림 위에서 약 72px → 드래곤 줄(laneY)에 맞춤
       this.wall = s.add.image(viewX + 360, this.laneY - 72, 'ch2-wall').setOrigin(0.5, 0).setDepth(4.6);
