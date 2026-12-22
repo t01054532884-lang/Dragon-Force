@@ -1580,7 +1580,7 @@ export class Defense implements DefenseMode, CardOwner {
       playSfx(s, b.rank === 'boss' ? 'sfx-boss-appear' : 'sfx-warn');
     }
     const e = s.spawnEnemy(q.kind, q.x, y, hp) as Enemy;
-    e.damageMult = this.dmgMult; // 14-9: 일반·엘리트·보스 모두 같은 기본 피해(MID_EASE eliteDmg·bossDmg 안 씀)
+    e.damageMult = this.dmgMult * (this.stageTune?.dmg?.[q.kind] ?? 1); // 단계 보정 dmg(12/22). 14-9: 일반·엘리트·보스 모두 같은 기본 피해(MID_EASE eliteDmg·bossDmg 안 씀)
     const base = (q.rush ? SWARM.rush.speed : 1) * mm.speed;
     this.baseSpeed.set(e, base);
     this.mobs?.onSpawn(e, q as MobQ);
