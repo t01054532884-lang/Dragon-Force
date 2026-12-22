@@ -3288,4 +3288,5 @@ export const EN: Record<string, string> = {
  "승리!": "Victory!",
  "성벽에 부딪히는 일반 몹 피해 15% 감소": "Normal mobs deal 15% less damage to the wall",
  "회복 스킬이 성벽을 채워요": "Healing skills repair the wall",
+ "성벽 효과: 일반 몹 피해 15% 감소 · 회복": "Wall: normal mobs −15% damage · Healing",
 };
