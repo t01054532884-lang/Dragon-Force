@@ -27,14 +27,16 @@ import { shownPower } from '../data/shown';
  */
 function screenBackground(scene: Phaser.Scene, key: string): void {
   if (!ART_FILES[key]) return;
-  const put = () => {
-    if (!scene.sys.isActive() || !scene.textures.exists(key)) return;
+  // 12/22 2팀: 이미 읽어 둔 배경이면 create() 안에서 바로 그리는데, 그때는 장면 상태가 CREATING이라 isActive()가 false →
+  // 두 번째 방문(로비에 다녀온 뒤 · 다시 시작)부터 배경이 안 그려졌음(dca43b3부터, 모든 메뉴 화면). 바로 그릴 때는 상태를 묻지 않는다
+  const put = (now = false) => {
+    if ((!now && !scene.sys.isActive()) || !scene.textures.exists(key)) return;
     const h = fullH(scene);
     scene.add.image(360, -offY(scene) + h / 2, key).setDisplaySize((720 * h) / 1280, h).setDepth(-10);
     scene.add.rectangle(360, -offY(scene) + h / 2, 720, h, COLOR.bg, 0.5).setDepth(-9);
   };
   for (const k of scene.textures.getTextureKeys()) if (k.startsWith('scrbg-') && k !== key && !bgLoading.has(k)) scene.textures.remove(k);
-  if (scene.textures.exists(key)) return put();
+  if (scene.textures.exists(key)) return put(true);
   // 1.0.5: 같은 배경을 쓰는 화면(패스·루비 패스·신규 패스)을 빨리 오가면 같은 그림을 두 번 읽다 "Texture key already in use"가 나고
   // 두 번째 화면 배경이 안 나왔다 → 그림이 텍스처로 들어오는 순간(addtexture-<키>)에 그리고, 읽는 중이면 다시 읽지 않는다
   const onAdd = () => put();
