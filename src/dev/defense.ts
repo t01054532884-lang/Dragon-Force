@@ -1839,6 +1839,13 @@ export class Defense implements DefenseMode, CardOwner {
   /** 보상 중복 방지(같은 판을 두 번 정산하지 않게) */
   private readonly runId = `ch2-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+  /** 12/22 B 측정: 옆 칸 처치가 메인 BasicAttack.onKill만 불러서 옆 칸 화이트 처치 회복 · 블랙 파편이 안 나오던 것 */
+  subKill(e: Enemy, tag: string): void {
+    const m = /^sub(\d):(.*)$/.exec(tag);
+    if (!m) return;
+    this.subs[Number(m[1])]?.basic.onKill(e, m[2].startsWith('basic'));
+  }
+
   onKill(e: Enemy): void {
     this.attached.delete(e);
     if (!this.ended) this.killRank[e.def.rank === 'normal' ? 'normal' : e.def.rank === 'boss' ? 'boss' : 'elite']++;
