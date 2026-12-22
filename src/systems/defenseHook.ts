@@ -36,4 +36,6 @@ export interface DefenseMode {
   ignoreGuard?(tag: string): boolean;
   /** 챕터 2 진화 · 에픽 피해 배율(용살자 엘리트 · 보스 +25% 등) */
   evoDmg?(e: Enemy, tag: string): number;
+  /** 챕터 2 회복(관리자팀 12/22 B안): 드래곤 회복(최대 HP 비율)을 성벽 회복으로 바꿈. 실제로 찬 양(성벽 HP) */
+  healWall?(pct: number): number;
 }

@@ -375,20 +375,28 @@ export interface Ch2StageTune {
  * 적 수만 구간별 ×1.15 · 1.25 · 1.25 · 1.25, 2-10 ×1.05 · 2-20 ×1.1, 체력 보정을 되돌린 2-3 · 13 · 16 · 18은 ×1.05.
  * 12차(마지막 다듬기, 기획팀): 2-2 · 2-4 ×1.17, 2-3 ×1.2, 나머지는 고정. 다시 잴 때마다 이 줄만 고친다.
  */
-export const CH2_COUNT_CURVE: readonly number[] = [
-  1.2, 1.05, 0.55, 1.05, 0.7, 0.75, 0.8, 0.65, 0.65, 0.45, // 12차: 2-2 · 3 · 4 (11차 10/10 · 19/20 · 10/10) 조금 올림
-  1.05, 1.5, 0.9, 1.15, 1.65, 1.5, 1.7, 0.95, 1.95, 1.5,
-];
+/*
+ * 13차(관리자팀 12/22, 40단계 조합과 함께): 단계마다 따로 맞춘 값(2-9~13이 0.65 → 0.45 → 1.05 → 1.5 → 0.9로 튐)을 버리고
+ * 완만한 곡선 하나로: 2-1 0.70에서 단계마다 +0.045(2-10 1.105 · 2-11 1.15 · 2-20 1.555), 보스 단계 2-10 · 2-20만 × CH2_BOSS_STAGE_COUNT.
+ * 어긋나는 단계는 CH2_COUNT_FIX에서만 조금 고친다 [임시]
+ */
+export const CH2_BOSS_STAGE_COUNT = 0.9;
+export const CH2_COUNT_FIX: Partial<Record<number, number>> = {};
+export const CH2_COUNT_CURVE: readonly number[] = Array.from({ length: 20 }, (_, i) => {
+  const n = i + 1;
+  const v = (0.7 + 0.045 * i) * (n === 10 || n === 20 ? CH2_BOSS_STAGE_COUNT : 1) * (CH2_COUNT_FIX[n] ?? 1);
+  return Math.round(v * 1000) / 1000;
+});
+/** 2-11부터 약한 편대가 첫 진화 전에 무너지는 것(관리자팀 12/22): 3~7웨이브 적 수 × early, 8~14웨이브 × late로 옮김(총량 비슷) [임시] */
+export const CH2_WAVE_SHIFT = { from: 11, early: 0.85, late: 1.1 };
 
 /**
  * 구간별 적 체력 배율(12/21 5차: 승률 목표가 기획팀 구간표로 바뀜 — 2-1~5 80~90% · 2-6~10 72~80% · 2-11~15 62~70% · 2-16~20 55~60%,
  * 보스 단계는 앞 단계 평균 −20%p 이내). 5차 구간 결과 62·52·56·48% → 적 수만 줄이면 경험치·카드도 줄어 효과가 약해서 체력으로 같이 낮춤.
  * 일반·엘리트·보스 모두에 곱함.
  */
-export const CH2_HP_CURVE: readonly number[] = [
-  0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85,
-  0.93, 0.93, 0.93, 0.93, 0.93, 0.97, 0.97, 0.97, 0.97, 0.97,
-];
+// 13차(12/22): 구간마다 계단(0.85 → 0.93 → 0.97)이던 것을 완만하게 — 2-1 0.85에서 단계마다 +0.0065(2-20 0.97)
+export const CH2_HP_CURVE: readonly number[] = Array.from({ length: 20 }, (_, i) => Math.round((0.85 + 0.0065 * i) * 1000) / 1000);
 
 /**
  * 단계별 웨이브 길이(초, 제작자 12/21: 챕터 2 한 판 5~8분·최대 8분, 앞 단계 5분 쪽 · 보스 단계 2-10·2-20은 7~8분 쪽).
@@ -447,7 +455,8 @@ export function ch2Stage(n: number, diff: Ch2Diff = 'easy'): Ch2Stage {
     // 쉬움 2-1의 1~3웨이브는 처음 배우는 구간(EARLY_2_1) 그대로(관리자팀 12/22)
     const early = diff === 'easy' && n === 1 && EARLY_2_1[i];
     const mg = !early && mi >= 0 ? mainGroups(CH2_BUNDLES[bundle][mi], w, mages.length > 0) : undefined;
-    const groups = early ? EARLY_2_1[i] : mg ? mg.groups : t.groups;
+    const shift = n >= CH2_WAVE_SHIFT.from ? (w >= 3 && w <= 7 ? CH2_WAVE_SHIFT.early : w >= 8 && w <= 14 ? CH2_WAVE_SHIFT.late : 1) : 1;
+    const groups = (early ? EARLY_2_1[i] : mg ? mg.groups : t.groups).map((g) => (shift === 1 ? g : { ...g, n: Math.max(1, Math.round(g.n * shift)) }));
     const sits: Ch2Sit[] = (sitTable[n] ?? []).filter(([sw]) => sw === w).flatMap(([, kinds, side]) => kinds.map((kind) => {
       // B: 몰리는 쪽은 단계마다 번갈아(홀수 오른쪽), 반대쪽에서 소형 엘리트(2웨이브 소형 엘리트와 같은 값)
       const sd: Ch2Sit['side'] = side ?? (n % 2 ? 'right' : 'left');

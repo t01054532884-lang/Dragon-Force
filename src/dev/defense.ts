@@ -35,6 +35,7 @@ import { DefenseFx, FX2 } from './defenseFx';
 import { SCALE_FX_ART, SCALE_FX_SFX, ScaleFx } from './defenseScaleFx';
 import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
+import { shownPower } from '../data/shown';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
@@ -58,6 +59,13 @@ type Any = any;
 const LINGER = new Set<string>(['pull', 'slowZone', 'area', 'march', 'lineRadial', 'brand']);
 
 export const DEF_TUNE = {
+  /** B안(관리자팀 12/22): 드래곤 회복 → 성벽 회복. 화이트 필살기(최대 HP 30% + 5%)가 성벽 최대치 3%가 되는 비율 [임시] */
+  wallHealK: 0.03 / 0.35,
+  /** 회복 상한: 최근 wallHealWinMs 동안 성벽 최대치의 wallHealCap까지(여러 마리 · 연속 발동으로 안 무너지는 일 막기) [임시] */
+  wallHealCap: 0.05,
+  wallHealWinMs: 10_000,
+  /** B안: 스톤이 편대에 있으면 일반 몹 박치기 피해 −15%(한 번만, 챕터 2만) [임시] */
+  stoneContactCut: 0.15,
   /** [보충] 난이도 손잡이 3개: 적 체력 배율(defenseHpMult) */
   defenseHpMult: 1.24, // 12/21 10차: 옆 칸 0.4 → 0.6으로 편대 화력 약 +24% → 적 체력 같이(관리자팀 결정, 9차 측정)
   /** [보충] 적 수 배율(defenseCountMult): 웨이브 표의 수에 곱함(엘리트 제외) */
@@ -300,7 +308,7 @@ export interface DefenseResult {
   /** 남은 방어선 % */
   linePct: number;
   /** 방어선 피해 출처(원거리 비중 %) */
-  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number };
+  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number; healPct?: number };
   ult: number;
   levelUps: LevelUps['log'];
   rerolls?: LevelUps['rerollLog'];
@@ -367,6 +375,8 @@ export class Defense implements DefenseMode, CardOwner {
   readonly waveWall: number[] = [];
   /** 1초 합 상한용: 최근 1초 피해 기록 */
   private recent: { t: number; dmg: number }[] = [];
+  private healRecent: { t: number; hp: number }[] = [];
+  private wallHealed = 0;
   private bornAt = new WeakMap<Enemy, number>();
   /** 방어선 피해를 낸 적(봇 분석) */
   readonly wallBy = new Map<string, number>();
@@ -804,11 +814,11 @@ export class Defense implements DefenseMode, CardOwner {
         invuln: () => {},
         element: DRAGONS[id].element,
         eraseShot: () => false,
-        heal: () => {},
+        heal: (pct: number) => this.healWall(pct),
       } as CombatHost;
       sub.basic = new BasicAttack(host, DRAGONS[id].basic, NO_TRAITS, built.perm);
       sub.basic.prefer = (e) => this.coverTarget(i + 1, e);
-      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * this.slotK(i + 1), () => {}, sigTier(built.own?.level ?? 1));
+      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * this.slotK(i + 1), (pct) => this.healWall(pct), sigTier(built.own?.level ?? 1));
       // 시작하자마자 쓰지 않게: 쿨타임 절반부터
       (sub.sig as Any).cd = (sub.sig as Any).cooldownMs * 0.5;
       this.subs.push(sub);
@@ -1629,8 +1639,24 @@ export class Defense implements DefenseMode, CardOwner {
     });
   }
 
+  /** B안(12/22): 드래곤 회복(최대 HP 비율) → 성벽 회복. 최근 10초 상한 안에서, 찬 만큼만 */
+  healWall(pct: number): number {
+    if (!(pct > 0) || this.ended || this.lineHp <= 0) return 0;
+    this.healRecent = this.healRecent.filter((x) => this.t - x.t < DEF_TUNE.wallHealWinMs);
+    const used = this.healRecent.reduce((a, x) => a + x.hp, 0);
+    const hp = Math.min(this.lineMax * pct * DEF_TUNE.wallHealK, this.lineMax * DEF_TUNE.wallHealCap - used, this.lineMax - this.lineHp);
+    if (hp <= 0) return 0;
+    this.healRecent.push({ t: this.t, hp });
+    this.lineHp += hp;
+    this.wallHealed += hp;
+    if (!this.opts.bot && hp >= this.lineMax * 0.005) this.s.popText?.(this.view.centerX, this.lineY - 40, `+${shownPower(hp)}`, '#c8ffb0');
+    return hp;
+  }
+
   private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern' | 'bomber', x: number, src?: Enemy | null, pat?: string): void {
     const s = this.s;
+    // B안: 스톤이 편대에 있으면 일반 몹 박치기 피해 −15%(한 번만)
+    if (kind === 'contact' && src?.def.rank === 'normal' && this.opts.ids.includes('stone')) dmg *= 1 - DEF_TUNE.stoneContactCut;
     // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
     if (this.barrierLeft > 0 || this.lastScaleLeft > 0) {
       if (this.barrierLeft > 0) this.scaleFx?.block(x, this.lineY - 20, this.t);
@@ -2069,7 +2095,7 @@ export class Defense implements DefenseMode, CardOwner {
       lastScale: this.lastScaleUsed,
       defPassive: { ...this.defPassive },
       linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
-      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10 },
+      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10 },
       ult: this.ultUsed,
       levelUps: this.lv.log,
       rerolls: this.lv.rerollLog,

@@ -610,6 +610,8 @@ export class GameScene extends Phaser.Scene {
         return true;
       },
       heal: (pct) => {
+        // 챕터 2: 메인 드래곤 회복도 성벽으로(12/22 B안 — 회복 연결이 비어 있던 오류)
+        if (this.defense?.healWall) return this.defense.healWall(pct);
         const amount = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * pct);
         if (amount <= 0) return 0;
         this.hp += amount;
