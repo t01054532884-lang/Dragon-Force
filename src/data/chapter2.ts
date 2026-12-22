@@ -115,7 +115,7 @@ export function roleKinds(stageId: number): Record<Ch2Role, EnemyKind[]> {
  */
 export interface Ch2Group { role: Ch2Role; n: number; at?: number[]; burst?: boolean; side?: 'alt'; shape?: 'scatter' | 'v' | 'column' | 'diag'; behind?: number }
 export interface Ch2Boss { kind: EnemyKind; rank: 'elite1' | 'elite2' | 'boss'; stageId: number; hpMult?: number; phase1Only?: boolean; at: number; /** 소형 엘리트(2-1~2-5 2웨이브): 크기 ×0.8, 돌진 패턴 1개 */ mini?: boolean }
-export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' | 'elite' | 'ranged' | 'boss'; mix?: Ch2Mix; sits?: Ch2Sit[] }
+export interface Ch2Wave { groups: Ch2Group[]; bosses: Ch2Boss[]; warn?: 'raid' | 'elite' | 'ranged' | 'boss'; mix?: Ch2Mix; sits?: Ch2Sit[]; /** 이 웨이브의 주된 적 역할(묶음 표, 보스 웨이브는 없음) */ main?: Ch2Main }
 
 // ───────── 몹 고유 행동(기획팀 12/21 몹행동 문서 1절) · 상황 웨이브(자리상황웨이브 문서 1절) [임시] ─────────
 export const MOB_RULES = {
@@ -183,6 +183,35 @@ const SITS: Partial<Record<number, [number, Ch2SitKind[], Ch2Sit['side']?][]>> =
   8: [[6, ['E']], [12, ['C', 'D']]],
   9: [[4, ['A'], 'alt'], [11, ['B']]],
   10: [[4, ['D']], [8, ['C', 'E']]],
+  // 관리자팀 12/22: 쉬움 2-11~20 상황 웨이브 5개(5 · 10 · 13 · 15 피함, 그 단계 묶음에서 주된 적과 겹치지 않는 웨이브) [임시]
+  12: [[4, ['A'], 'left']],
+  14: [[8, ['D']]],
+  16: [[9, ['C']]],
+  18: [[6, ['E']]],
+  20: [[6, ['C', 'D']]],
+};
+/** 어려움 상황 웨이브(기획 검토서 v0.3 · 40단계 조합표 12/22) [임시] */
+const HARD_SITS: Partial<Record<number, [number, Ch2SitKind[], Ch2Sit['side']?][]>> = {
+  1: [[4, ['A'], 'left'], [6, ['E']], [8, ['C']], [11, ['A'], 'right']],
+  2: [[4, ['A'], 'right'], [7, ['C']], [9, ['B']], [12, ['E']]],
+  3: [[4, ['E']], [6, ['D']], [8, ['C']], [11, ['B']]],
+  4: [[3, ['A']], [6, ['D']], [8, ['E']], [11, ['B']]],
+  5: [[4, ['B']], [7, ['E']], [9, ['C']], [12, ['D']]],
+  6: [[3, ['A']], [6, ['C']], [8, ['D']], [11, ['E']]],
+  7: [[4, ['B']], [6, ['E']], [9, ['D']], [12, ['C']]],
+  8: [[3, ['B']], [6, ['E']], [9, ['A']], [12, ['C', 'D']]],
+  9: [[4, ['A'], 'alt'], [7, ['D']], [9, ['C']], [11, ['B']]],
+  10: [[4, ['D']], [6, ['A']], [8, ['C', 'E']], [12, ['B']]],
+  11: [[4, ['C']], [8, ['E']], [12, ['C', 'D']]],
+  12: [[4, ['A']], [7, ['D']], [11, ['C', 'E']]],
+  13: [[3, ['E']], [8, ['B']], [12, ['C', 'D']]],
+  14: [[4, ['D']], [9, ['C']], [11, ['A', 'E']]],
+  15: [[4, ['B']], [8, ['C', 'D']], [12, ['E']]],
+  16: [[4, ['E']], [7, ['C', 'D']], [11, ['B']], [12, ['C']]],
+  17: [[3, ['C']], [6, ['B']], [9, ['D', 'E']], [12, ['A']]],
+  18: [[4, ['D']], [7, ['C', 'E']], [9, ['A']], [12, ['C', 'D']]],
+  19: [[3, ['B']], [6, ['C', 'D']], [9, ['E']], [12, ['A', 'E']]],
+  20: [[4, ['C', 'E']], [7, ['B']], [9, ['C', 'D']], [12, ['D', 'E']]],
 };
 
 /** 드래곤 역할 태그(자리상황웨이브 문서 1-1, 편대 화면 카드 아래 작은 글자 · 봇 상황 자리 바꾸기) */
@@ -225,9 +254,89 @@ const TEMPLATE: { groups: Ch2Group[]; warn?: Ch2Wave['warn'] }[] = [
   { groups: [{ role: 'chase', n: 40 }, { role: 'ranged', n: 8, at: [8000, 20000] }], warn: 'boss' },
 ];
 
+// ───────── 40단계 몬스터 조합(관리자팀 12/22 승인 C안: 웨이브마다 주된 적을 바꾸고 처치형 · 버팀형을 번갈아) [임시] ─────────
+/** 주된 적: 떼 · 돌격 · 방패 · 사격 · 돌진 · 술사, 대군(raid) 3종, 방패+사격 2종 */
+export type Ch2Main = 'chase' | 'rush' | 'tank' | 'ranged' | 'charge' | 'mage' | 'chaseRaid' | 'rushRaid' | 'mixRaid' | 'tankRanged' | 'tankRangedRaid';
+/** 웨이브 묶음: K 처치형(약한 적 많이) · T 버팀형(단단하거나 성벽을 세게 치는 적 적게) · M 혼합 */
+export type Ch2Bundle = 'K1' | 'K2' | 'T1' | 'T2' | 'M';
+export type Ch2Style = 'kill' | 'hold' | 'mix';
+export const CH2_BUNDLE_STYLE: Record<Ch2Bundle, Ch2Style> = { K1: 'kill', K2: 'kill', T1: 'hold', T2: 'hold', M: 'mix' };
+export const CH2_STYLE_LABEL: Record<Ch2Style, string> = { kill: '처치형', hold: '버팀형', mix: '혼합' };
+/** 보스 웨이브(5 · 10 · 13 · 15)를 뺀 11개 웨이브 순서 */
+export const CH2_MAIN_WAVES = [1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 14] as const;
+export const CH2_BUNDLES: Record<Ch2Bundle, Ch2Main[]> = {
+  K1: ['chase', 'rush', 'chase', 'ranged', 'rush', 'chaseRaid', 'tank', 'rush', 'chase', 'ranged', 'mixRaid'],
+  K2: ['rush', 'chase', 'ranged', 'chase', 'tank', 'rushRaid', 'chase', 'mage', 'rush', 'chase', 'mixRaid'],
+  T1: ['chase', 'tank', 'ranged', 'charge', 'tank', 'ranged', 'charge', 'chase', 'tank', 'ranged', 'tankRanged'],
+  T2: ['ranged', 'chase', 'charge', 'tank', 'ranged', 'tank', 'mage', 'charge', 'ranged', 'tank', 'tankRangedRaid'],
+  M: ['chase', 'ranged', 'rush', 'tank', 'charge', 'chaseRaid', 'ranged', 'tank', 'rush', 'mage', 'mixRaid'],
+};
+/** 주된 적별 웨이브 모양(적 수는 아래에서 그 웨이브 원래 틀의 체력 합에 맞춰 늘이고 줄임 → 버팀형은 수가 준 만큼만 단단해짐) */
+const MAIN_RECIPE: Record<Ch2Main, { groups: Ch2Group[]; warn?: Ch2Wave['warn'] }> = {
+  chase: { groups: [{ role: 'chase', n: 26 }, { role: 'rush', n: 6, at: [12000] }] },
+  rush: { groups: [{ role: 'rush', n: 20, at: [3000, 9000, 15000, 21000], side: 'alt' }, { role: 'chase', n: 10 }] },
+  tank: { groups: [{ role: 'tank', n: 8, at: [3000, 12000], behind: 4 }, { role: 'chase', n: 10 }] },
+  ranged: { groups: [{ role: 'ranged', n: 10, at: [4500, 13500] }, { role: 'tank', n: 2, at: [3000] }, { role: 'chase', n: 12 }], warn: 'ranged' },
+  charge: { groups: [{ role: 'charge', n: 8, at: [4000, 12000, 20000] }, { role: 'chase', n: 12 }] },
+  mage: { groups: [{ role: 'mage', n: 3, at: [6000, 15000] }, { role: 'tank', n: 3, at: [3000] }, { role: 'chase', n: 14 }] },
+  chaseRaid: { groups: [{ role: 'chase', n: 60, burst: true }, { role: 'rush', n: 10, at: [8000, 18000] }], warn: 'raid' },
+  rushRaid: { groups: [{ role: 'rush', n: 36, at: [3000, 8000, 13000, 18000], side: 'alt' }, { role: 'chase', n: 20, burst: true }], warn: 'raid' },
+  mixRaid: { groups: [{ role: 'chase', n: 45, burst: true }, { role: 'rush', n: 18, at: [6000, 12000, 18000], side: 'alt' }, { role: 'tank', n: 4, at: [3000] }], warn: 'raid' },
+  tankRanged: { groups: [{ role: 'tank', n: 8, at: [3000, 13000] }, { role: 'ranged', n: 10, at: [4500, 14500] }, { role: 'chase', n: 12 }], warn: 'ranged' },
+  tankRangedRaid: { groups: [{ role: 'tank', n: 10, at: [3000, 13000] }, { role: 'ranged', n: 12, at: [4500, 14500] }, { role: 'chase', n: 30, burst: true }, { role: 'mage', n: 2, at: [7000] }], warn: 'raid' },
+};
+/** 역할별 기준 체력(적 hp 값 그대로: 떼 14 · 돌격 13 · 방패 40 · 사격 15 · 돌진 24 · 술사 15) — 웨이브 체력 합 맞춤에만 씀 */
+const ROLE_HP: Record<Ch2Role, number> = { chase: 14, rush: 13, tank: 40, ranged: 15, charge: 24, mage: 15 };
+const groupsHp = (gs: Ch2Group[]) => gs.reduce((a, g) => a + g.n * ROLE_HP[g.role], 0);
+/**
+ * 단계별 묶음과 떼 · 돌격 적(SEASON2_STAGE_ROWS 전용 몬스터 이름). 바로 앞 단계와 떼 · 묶음이 겹치지 않음,
+ * 어려움은 같은 번호 쉬움과 묶음 · 떼가 다름(떼는 같은 지역 옆 단계에서 빌리고, 돌격은 그 단계 쉬움의 떼).
+ */
+export const CH2_MIX_TABLE: Record<Ch2Diff, [Ch2Bundle, EnemyKind, EnemyKind][]> = {
+  easy: ([
+    ['K1', 'drift_jelly', 'volt_eel'], ['M', 'volt_eel', 'drift_jelly'], ['T1', 'coral_lump', 'volt_eel'], ['K2', 'storm_gull', 'volt_eel'],
+    ['M', 'sand_lurker', 'mirage_fox'], ['T2', 'mirage_fox', 'sand_lurker'], ['K1', 'scorched_hound', 'mirage_fox'], ['T1', 'sand_spirit', 'scorched_hound'],
+    ['K2', 'sky_ray', 'dream_moth'], ['M', 'rift_spawn', 'dream_moth'], ['T2', 'cog_rat', 'clock_bat'], ['K1', 'steam_bot', 'cog_rat'],
+    ['T1', 'drill_mole', 'cog_rat'], ['K2', 'clock_bat', 'drill_mole'], ['M', 'steam_bot', 'clock_bat'], ['T2', 'chain_wraith', 'seal_wisp'],
+    ['K1', 'echo_bat', 'seal_wisp'], ['T1', 'mist_ghost', 'echo_bat'], ['K2', 'lethe_eel', 'mist_ghost'], ['M', 'chain_wraith', 'lethe_eel'],
+  ] as [Ch2Bundle, string, string][]).map(([b, c, r]) => [b, c as EnemyKind, r as EnemyKind]),
+  hard: ([
+    ['T1', 'volt_eel', 'drift_jelly'], ['K2', 'coral_lump', 'volt_eel'], ['M', 'storm_gull', 'coral_lump'], ['T2', 'drift_jelly', 'storm_gull'],
+    ['K1', 'mirage_fox', 'sand_lurker'], ['M', 'scorched_hound', 'mirage_fox'], ['T1', 'sand_spirit', 'scorched_hound'], ['K2', 'sand_lurker', 'sand_spirit'],
+    ['T2', 'rift_spawn', 'sky_ray'], ['K1', 'sky_ray', 'rift_spawn'], ['M', 'steam_bot', 'cog_rat'], ['T2', 'drill_mole', 'steam_bot'],
+    ['K1', 'clock_bat', 'drill_mole'], ['T1', 'cog_rat', 'clock_bat'], ['K2', 'drill_mole', 'steam_bot'], ['M', 'echo_bat', 'chain_wraith'],
+    ['T2', 'mist_ghost', 'echo_bat'], ['K1', 'chain_wraith', 'mist_ghost'], ['T1', 'echo_bat', 'lethe_eel'], ['K2', 'mist_ghost', 'chain_wraith'],
+  ] as [Ch2Bundle, string, string][]).map(([b, c, r]) => [b, c as EnemyKind, r as EnemyKind]),
+};
+/** 소환형(술사)은 같은 지역에만 있을 때 씀(지금은 사막 2-5~2-8뿐). 없으면 술사 웨이브는 사격으로 */
+function regionMage(stageId: number): EnemyKind[] {
+  const [a, b] = regionOf(stageId);
+  const out: EnemyKind[] = [];
+  for (let id = a; id <= b; id++) for (const k of stageRow(id).enemyPool as EnemyKind[]) if (roleOf(k) === 'mage' && !out.includes(k)) out.push(k);
+  return out;
+}
+/** 주된 적 표를 웨이브 무리로: 그 웨이브 원래 틀의 체력 합에 맞춰 수를 늘이고 줄임. 술사가 없으면 술사 → 사격 */
+function mainGroups(main: Ch2Main, w: number, hasMage: boolean): { main: Ch2Main; groups: Ch2Group[]; warn?: Ch2Wave['warn'] } {
+  const m: Ch2Main = main === 'mage' && !hasMage ? 'ranged' : main;
+  const rec = MAIN_RECIPE[m];
+  const base = rec.groups.filter((g) => hasMage || g.role !== 'mage');
+  const k = groupsHp(TEMPLATE[w - 1].groups) / groupsHp(base);
+  const groups = base.map((g) => {
+    // 술사는 소환까지 하니 많아야 4(원래 틀 2~3)
+    const n = Math.min(g.role === 'mage' ? 4 : Infinity, Math.max(1, Math.round(g.n * k)));
+    const out: Ch2Group = { ...g, n };
+    if (g.behind) out.behind = Math.max(0, Math.round(g.behind * k));
+    return out;
+  });
+  return { main: m, groups, warn: rec.warn };
+}
+
 export interface Ch2Stage {
   n: number;
   diff: Ch2Diff;
+  /** 웨이브 묶음 · 성격(처치형 · 버팀형 · 혼합) */
+  bundle: Ch2Bundle;
+  style: Ch2Style;
   /** 적 묶음을 가져오는 챕터 1 단계(20+n) */
   stageId: number;
   label: string;
@@ -266,20 +375,28 @@ export interface Ch2StageTune {
  * 적 수만 구간별 ×1.15 · 1.25 · 1.25 · 1.25, 2-10 ×1.05 · 2-20 ×1.1, 체력 보정을 되돌린 2-3 · 13 · 16 · 18은 ×1.05.
  * 12차(마지막 다듬기, 기획팀): 2-2 · 2-4 ×1.17, 2-3 ×1.2, 나머지는 고정. 다시 잴 때마다 이 줄만 고친다.
  */
-export const CH2_COUNT_CURVE: readonly number[] = [
-  1.2, 1.05, 0.55, 1.05, 0.7, 0.75, 0.8, 0.65, 0.65, 0.45, // 12차: 2-2 · 3 · 4 (11차 10/10 · 19/20 · 10/10) 조금 올림
-  1.05, 1.5, 0.9, 1.15, 1.65, 1.5, 1.7, 0.95, 1.95, 1.5,
-];
+/*
+ * 13차(관리자팀 12/22, 40단계 조합과 함께): 단계마다 따로 맞춘 값(2-9~13이 0.65 → 0.45 → 1.05 → 1.5 → 0.9로 튐)을 버리고
+ * 완만한 곡선 하나로: 2-1 0.70에서 단계마다 +0.045(2-10 1.105 · 2-11 1.15 · 2-20 1.555), 보스 단계 2-10 · 2-20만 × CH2_BOSS_STAGE_COUNT.
+ * 어긋나는 단계는 CH2_COUNT_FIX에서만 조금 고친다 [임시]
+ */
+export const CH2_BOSS_STAGE_COUNT = 0.9;
+export const CH2_COUNT_FIX: Partial<Record<number, number>> = {};
+export const CH2_COUNT_CURVE: readonly number[] = Array.from({ length: 20 }, (_, i) => {
+  const n = i + 1;
+  const v = (0.7 + 0.045 * i) * (n === 10 || n === 20 ? CH2_BOSS_STAGE_COUNT : 1) * (CH2_COUNT_FIX[n] ?? 1);
+  return Math.round(v * 1000) / 1000;
+});
+/** 2-11부터 약한 편대가 첫 진화 전에 무너지는 것(관리자팀 12/22): 3~7웨이브 적 수 × early, 8~14웨이브 × late로 옮김(총량 비슷) [임시] */
+export const CH2_WAVE_SHIFT = { from: 11, early: 0.85, late: 1.1 };
 
 /**
  * 구간별 적 체력 배율(12/21 5차: 승률 목표가 기획팀 구간표로 바뀜 — 2-1~5 80~90% · 2-6~10 72~80% · 2-11~15 62~70% · 2-16~20 55~60%,
  * 보스 단계는 앞 단계 평균 −20%p 이내). 5차 구간 결과 62·52·56·48% → 적 수만 줄이면 경험치·카드도 줄어 효과가 약해서 체력으로 같이 낮춤.
  * 일반·엘리트·보스 모두에 곱함.
  */
-export const CH2_HP_CURVE: readonly number[] = [
-  0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85,
-  0.93, 0.93, 0.93, 0.93, 0.93, 0.97, 0.97, 0.97, 0.97, 0.97,
-];
+// 13차(12/22): 구간마다 계단(0.85 → 0.93 → 0.97)이던 것을 완만하게 — 2-1 0.85에서 단계마다 +0.0065(2-20 0.97)
+export const CH2_HP_CURVE: readonly number[] = Array.from({ length: 20 }, (_, i) => Math.round((0.85 + 0.0065 * i) * 1000) / 1000);
 
 /**
  * 단계별 웨이브 길이(초, 제작자 12/21: 챕터 2 한 판 5~8분·최대 8분, 앞 단계 5분 쪽 · 보스 단계 2-10·2-20은 7~8분 쪽).
@@ -321,8 +438,12 @@ export function ch2Stage(n: number, diff: Ch2Diff = 'easy'): Ch2Stage {
   const mid: Ch2Boss = CH2_REGION_FIRST.includes(n)
     ? { kind: e2, rank: 'elite2', stageId, at: 2000 }
     : { kind: prev.bossId as EnemyKind, rank: 'boss', stageId: prev.id, hpMult: CH2_RULES.midBossHp, phase1Only: true, at: 3000 };
+  const [bundle, chaseKind, rushKind] = CH2_MIX_TABLE[diff][n - 1];
+  const mages = regionMage(stageId);
+  const sitTable = diff === 'hard' ? HARD_SITS : SITS;
   const waves: Ch2Wave[] = TEMPLATE.map((t, i) => {
     const w = i + 1;
+    const mi = (CH2_MAIN_WAVES as readonly number[]).indexOf(w);
     const bosses: Ch2Boss[] = [];
     if (w === CH2_RULES.eliteWave[0]) bosses.push({ kind: e1, rank: 'elite1', stageId, at: 2000 });
     // 기획 초반 60초: 2-1~2-5 2웨이브 15초(판 시작 약 45초)에 소형 엘리트(첫 엘리트, 체력 ×0.25), 잡으면 전술 카드 1장(엘리트 처치 카드)
@@ -331,8 +452,12 @@ export function ch2Stage(n: number, diff: Ch2Diff = 'easy'): Ch2Stage {
     if (w === CH2_RULES.eliteWave[1]) bosses.push({ kind: e2, rank: 'elite2', stageId, at: 2000 });
     if (w === 14 && CH2_REGION_LAST.includes(n)) bosses.push({ kind: prev.eliteSpawns[0].eliteId as EnemyKind, rank: 'elite1', stageId: prev.id, at: 6000 });
     if (w === CH2_RULES.bossWave) bosses.push({ kind: st.bossId as EnemyKind, rank: 'boss', stageId, at: 3000 });
-    const groups = n === 1 && EARLY_2_1[i] ? EARLY_2_1[i] : t.groups;
-    const sits: Ch2Sit[] = (SITS[n] ?? []).filter(([sw]) => sw === w).flatMap(([, kinds, side]) => kinds.map((kind) => {
+    // 쉬움 2-1의 1~3웨이브는 처음 배우는 구간(EARLY_2_1) 그대로(관리자팀 12/22)
+    const early = diff === 'easy' && n === 1 && EARLY_2_1[i];
+    const mg = !early && mi >= 0 ? mainGroups(CH2_BUNDLES[bundle][mi], w, mages.length > 0) : undefined;
+    const shift = n >= CH2_WAVE_SHIFT.from ? (w >= 3 && w <= 7 ? CH2_WAVE_SHIFT.early : w >= 8 && w <= 14 ? CH2_WAVE_SHIFT.late : 1) : 1;
+    const groups = (early ? EARLY_2_1[i] : mg ? mg.groups : t.groups).map((g) => (shift === 1 ? g : { ...g, n: Math.max(1, Math.round(g.n * shift)) }));
+    const sits: Ch2Sit[] = (sitTable[n] ?? []).filter(([sw]) => sw === w).flatMap(([, kinds, side]) => kinds.map((kind) => {
       // B: 몰리는 쪽은 단계마다 번갈아(홀수 오른쪽), 반대쪽에서 소형 엘리트(2웨이브 소형 엘리트와 같은 값)
       const sd: Ch2Sit['side'] = side ?? (n % 2 ? 'right' : 'left');
       const sit: Ch2Sit = { kind, side: sd, at: MOB_RULES.sitAt };
@@ -340,14 +465,22 @@ export function ch2Stage(n: number, diff: Ch2Diff = 'easy'): Ch2Stage {
       if (n === 1 && kind === 'A') sit.hint = true;
       return sit;
     }));
-    return { groups: groups.map((g) => ({ ...g })), bosses, warn: t.warn, mix: ch2Mix(n, w), sits: sits.length ? sits : undefined };
+    const wave: Ch2Wave = { groups: groups.map((g) => ({ ...g })), bosses, warn: mg ? mg.warn : t.warn, mix: ch2Mix(n, w), sits: sits.length ? sits : undefined };
+    if (mi >= 0) wave.main = mg ? mg.main : CH2_BUNDLES[bundle][mi];
+    return wave;
   });
+  const kinds = swapKinds(roleKinds(stageId), DEFENSE_STAGE_TUNE[n]?.swap);
+  kinds.chase = [chaseKind];
+  kinds.rush = [rushKind];
+  if (mages.length) kinds.mage = mages;
   return {
     n,
     diff,
+    bundle,
+    style: CH2_BUNDLE_STYLE[bundle],
     stageId,
     label: `2-${n}`,
-    kinds: swapKinds(roleKinds(stageId), DEFENSE_STAGE_TUNE[n]?.swap),
+    kinds,
     waves,
     recCp: Math.round(recommendedCp(19 + n, 'easy') * CH2_RULES.formationMult * CH2_DIFF[diff].recMult),
     chestWaves: [CH2_RULES.eliteWave[0], CH2_RULES.midBossWave, CH2_RULES.bossWave],

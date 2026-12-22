@@ -36,6 +36,8 @@ export interface DefenseMode {
   ignoreGuard?(tag: string): boolean;
   /** 챕터 2 진화 · 에픽 피해 배율(용살자 엘리트 · 보스 +25% 등) */
   evoDmg?(e: Enemy, tag: string): number;
+  /** 챕터 2 회복(관리자팀 12/22 B안): 드래곤 회복(최대 HP 비율)을 성벽 회복으로 바꿈. 실제로 찬 양(성벽 HP) */
+  healWall?(pct: number): number;
   /** 일시정지 창 머리 한 줄(2팀 12/22: 챕터 1 "21단계"가 나오던 것 → "어려움 2-1 · 웨이브 5/15 · Lv.3 · 처치 12") */
   pauseLine?(): string;
   /** 포기 확인 창(2팀 12/22): 지금 포기하면 받을 골드와 30초 전인지 */

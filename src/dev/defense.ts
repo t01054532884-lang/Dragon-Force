@@ -35,6 +35,8 @@ import { DefenseFx, FX2 } from './defenseFx';
 import { SCALE_FX_ART, SCALE_FX_SFX, ScaleFx } from './defenseScaleFx';
 import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
+import { shownPower } from '../data/shown';
+import { CH2_WALL, wallDamageMult, wallHealAmount } from '../systems/ch2Wall';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { ch2BattleBgFiles, ch2BattleBgKey } from '../ui/ch2StageBg';
@@ -307,7 +309,7 @@ export interface DefenseResult {
   /** 남은 방어선 % */
   linePct: number;
   /** 방어선 피해 출처(원거리 비중 %) */
-  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number };
+  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number; healPct?: number };
   ult: number;
   levelUps: LevelUps['log'];
   rerolls?: LevelUps['rerollLog'];
@@ -374,6 +376,8 @@ export class Defense implements DefenseMode, CardOwner {
   readonly waveWall: number[] = [];
   /** 1초 합 상한용: 최근 1초 피해 기록 */
   private recent: { t: number; dmg: number }[] = [];
+  private healRecent: { t: number; hp: number }[] = [];
+  private wallHealed = 0;
   private bornAt = new WeakMap<Enemy, number>();
   /** 방어선 피해를 낸 적(봇 분석) */
   readonly wallBy = new Map<string, number>();
@@ -816,11 +820,11 @@ export class Defense implements DefenseMode, CardOwner {
         invuln: () => {},
         element: DRAGONS[id].element,
         eraseShot: () => false,
-        heal: () => {},
+        heal: (pct: number) => this.healWall(pct),
       } as CombatHost;
       sub.basic = new BasicAttack(host, DRAGONS[id].basic, NO_TRAITS, built.perm);
       sub.basic.prefer = (e) => this.coverTarget(i + 1, e);
-      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * this.slotK(i + 1), () => {}, sigTier(built.own?.level ?? 1));
+      sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * this.slotK(i + 1), (pct) => this.healWall(pct), sigTier(built.own?.level ?? 1));
       // 시작하자마자 쓰지 않게: 쿨타임 절반부터
       (sub.sig as Any).cd = (sub.sig as Any).cooldownMs * 0.5;
       this.subs.push(sub);
@@ -1644,8 +1648,25 @@ export class Defense implements DefenseMode, CardOwner {
     });
   }
 
+  /** B안(12/22): 드래곤 회복(최대 HP 비율) → 성벽 회복. 최근 10초 상한 안에서, 찬 만큼만 */
+  healWall(pct: number): number {
+    if (!(pct > 0) || this.ended || this.lineHp <= 0) return 0;
+    this.healRecent = this.healRecent.filter((x) => this.t - x.t < CH2_WALL.healWinMs);
+    const used = this.healRecent.reduce((a, x) => a + x.hp, 0);
+    const hp = wallHealAmount(this.lineMax, this.lineHp, pct, used);
+    if (hp <= 0) return 0;
+    this.healRecent.push({ t: this.t, hp });
+    this.lineHp += hp;
+    this.wallHealed += hp;
+    if (!this.opts.bot && hp >= this.lineMax * 0.005) this.s.popText?.(this.view.centerX, this.lineY - 40, `+${shownPower(hp)}`, '#c8ffb0');
+    return hp;
+  }
+
   private hurtWall(dmg: number, kind: 'contact' | 'ranged' | 'elite' | 'pattern' | 'bomber', x: number, src?: Enemy | null, pat?: string): void {
     const s = this.s;
+    // B안(12/22): 필살기 '받는 피해 감소'(화이트 · 스톤 등, 겹치면 큰 것 하나)를 성벽에, 스톤이 있으면 일반 몹 박치기 −15%, 합쳐서 40%까지
+    const guards = [((s as Any).signature?.reduce as number) ?? 0, ...this.subs.map((b) => ((b.sig as Any)?.reduce as number) ?? 0)];
+    dmg *= wallDamageMult(guards, kind === 'contact' && src?.def.rank === 'normal' && this.opts.ids.includes('stone'));
     // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
     if (this.barrierLeft > 0 || this.lastScaleLeft > 0) {
       if (this.barrierLeft > 0) this.scaleFx?.block(x, this.lineY - 20, this.t);
@@ -2084,7 +2105,7 @@ export class Defense implements DefenseMode, CardOwner {
       lastScale: this.lastScaleUsed,
       defPassive: { ...this.defPassive },
       linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
-      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10 },
+      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10 },
       ult: this.ultUsed,
       levelUps: this.lv.log,
       rerolls: this.lv.rerollLog,
@@ -2381,7 +2402,7 @@ function botCards(d: Defense): void {
   }
 }
 
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; cpMult?: number; diff?: Ch2Diff; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][] } }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][] } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   // 봇 측정(12/22 관리자팀): 신화 목걸이 · 반지 끼우기. 주면 장비를 이 목록으로 바꿔 저장(빈 목록 = 모두 뺌), 판 시작 때 그대로 읽힘
   // 봇 측정(12/22 관리자팀): 실제 육성 상태로 재기. 연구소 · 드래곤 레벨과 별 · 장비(부위 순서 무기 · 갑옷 · 목걸이 · 반지)를 저장에 넣음. cp를 안 주면 이 능력치 그대로 싸움
@@ -2410,12 +2431,19 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
     let res: DefenseResult | null = null;
     const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, cpMult: o.cpMult, diff: o.diff, mainCp: o.mainCp, depth: o.depth, stage: o.stage, bot: true, fort: o.fort === 'max' ? FORT_FULL : o.fort === 'rec' ? fortCheapest(fortRecommended(o.stage ?? 1)) : o.fort, onEnd: (r) => (res = r) });
     const g = game as Any;
-    g.loop.wake();
+    // 측정 전용(seed를 주면): 판이 열리기 전에도 실제 프레임 대신 같은 간격으로만 진행(같은 시드 = 같은 결과, 12/22)
+    const fixed = o.seed !== undefined;
+    let tw = performance.now();
+    if (fixed) g.loop.sleep();
+    else g.loop.wake();
     const wait = () => {
       const s = game.scene.getScene('game') as Any;
       if (s?.sys.settings.status === 5 && s.player && s.defense === d) play(s);
       else {
-        if (g.loop.frame === 0 || document.hidden) g.headlessStep(performance.now(), 16.667);
+        // 그림을 읽는 동안은 멈춤: 읽기가 끝나는 걸음이 컴퓨터 속도에 따라 달라지지 않게
+        const loading = (game.scene.getScenes(true) as Any[]).some((sc) => sc.load?.isLoading());
+        if (fixed) { if (!loading) g.headlessStep((tw += 16.667), 16.667); }
+        else if (g.loop.frame === 0 || document.hidden) g.headlessStep(performance.now(), 16.667);
         setTimeout(wait, 20);
       }
     };
@@ -2423,6 +2451,14 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
     const shortMain = mainBasic.range < 5 * M;
     const play = (s: Any) => {
       g.loop.sleep();
+      // 측정 전용(12/22): 그림 읽기 시간에 따라 앞에서 쓴 Math.random 수가 달라져 같은 시드도 흔들림 → 판이 시작되는 순간 다시 고정
+      if (o.seed !== undefined) {
+        let st = o.seed >>> 0;
+        Math.random = () => { st = (st + 0x6d2b79f5) >>> 0; let r = Math.imul(st ^ (st >>> 15), 1 | st); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+        // 실제 프레임으로 돈 앞부분의 물리 누적 시간을 비움(남은 몇 ms 때문에 한 걸음씩 어긋남)
+        if (s.physics?.world) s.physics.world._elapsed = 0;
+      }
+      const step = o.stepMs ?? 16.667;
       let t = performance.now();
       const frames: number[] = [];
       const chunk = () => {
@@ -2464,9 +2500,10 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
 
           }
           if (res) break;
+          if (fixed && s.load.isLoading()) break;
           const t0 = performance.now();
-          t += 16.667;
-          g.headlessStep(t, 16.667);
+          t += step;
+          g.headlessStep(t, step);
           s.cameras.main.preRender();
           frames.push(performance.now() - t0);
           if (s.elapsed > (o.maxSec ?? (o.stage ? 900 : 400)) * 1000) {
@@ -2476,8 +2513,11 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
         }
         if (res) {
           g.loop.wake();
-          resolve({ ...(res as DefenseResult) });
-        } else setTimeout(chunk, 0);
+          // 측정 전용: 같은 시드 비교용 상태 지문(12/22)
+          const es = (s.enemies.getChildren() as Enemy[]).filter((e) => e.active);
+          const fp = { el: Math.round(s.elapsed), n: es.length, pos: Math.round(es.reduce((a2, e) => a2 + e.x + e.y, 0)), rng: String(s.rng.state()).slice(0, 24), lv: s.level, px: Math.round(s.player.x) };
+          resolve({ ...(res as DefenseResult), fp } as DefenseResult);
+        } else setTimeout(chunk, fixed && s.load.isLoading() ? 5 : 0);
       };
       chunk();
     };

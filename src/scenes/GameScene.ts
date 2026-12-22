@@ -610,6 +610,8 @@ export class GameScene extends Phaser.Scene {
         return true;
       },
       heal: (pct) => {
+        // 챕터 2: 메인 드래곤 회복도 성벽으로(12/22 B안 — 회복 연결이 비어 있던 오류)
+        if (this.defense?.healWall) return this.defense.healWall(pct);
         const amount = Math.min(this.stats.maxHp - this.hp, this.stats.maxHp * pct);
         if (amount <= 0) return 0;
         this.hp += amount;
@@ -2409,6 +2411,8 @@ export class GameScene extends Phaser.Scene {
     const heal = Math.min(amount * this.gear.lifesteal, cap - this.gearHealUsed);
     if (heal <= 0) return;
     this.gearHealUsed += heal;
+    // 챕터 2: 목걸이 흡혈도 성벽으로(다른 회복과 같은 10초 5% 상한 안, 12/22)
+    if (this.defense?.healWall) return void this.defense.healWall(heal / this.stats.maxHp);
     this.hp = Math.min(this.stats.maxHp, this.hp + heal);
   }
 
