@@ -405,7 +405,7 @@ export const CH2_HP_CURVE: readonly number[] = Array.from({ length: 20 }, (_, i)
  */
 export const CH2_WAVE_SEC: readonly number[] = [
   21, 22, 22.5, 23, 24, 25, 25.5, 26, 26.5, 27,
-  27, 27, 27.5, 28, 28, 28.5, 29, 29, 29.5, 29, // 7차: 2-20 클리어 최대 484초 → 29초
+  27, 27, 27.5, 28, 28, 28.5, 28, 28, 28.5, 28, // 7차: 2-20 클리어 최대 484초 → 29초. 12/22 B: 2-20 최대 491초(마지막 보스 70~85초) → 2-17~20 1초씩 줄임(14웨이브 × 1초)
 ];
 
 export const DEFENSE_STAGE_TUNE: Partial<Record<number, Ch2StageTune>> = {

@@ -322,7 +322,7 @@ export interface DefenseResult {
   /** 남은 방어선 % */
   linePct: number;
   /** 방어선 피해 출처(원거리 비중 %) */
-  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number; healPct?: number; healGearPct?: number; pierceBlocked?: number; capWaitSec?: number };
+  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number; healPct?: number; healGearPct?: number; pierceBlocked?: number; capWaitSec?: number; tags?: Record<string, number> };
   ult: number;
   levelUps: LevelUps['log'];
   rerolls?: LevelUps['rerollLog'];
@@ -2160,6 +2160,13 @@ export class Defense implements DefenseMode, CardOwner {
     return best;
   }
 
+  /** 측정 전용(12/22): 피해 태그별 비율(%) — 앞자리(sub0:)는 그대로, 상위 10개 */
+  private tagShare(log: Record<string, number>): Record<string, number> {
+    const e = Object.entries(log).filter(([k]) => k !== 'bomb' && k !== 'syn:bomberBlast');
+    const tot = e.reduce((a, [, v]) => a + v, 0) || 1;
+    return Object.fromEntries(e.sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => [k, Math.round((v / tot) * 1000) / 10]));
+  }
+
   // ───────── 끝 ─────────
   result(clear: boolean, reason?: string): DefenseResult {
     const s = this.s;
@@ -2225,7 +2232,7 @@ export class Defense implements DefenseMode, CardOwner {
       lastScale: this.lastScaleUsed,
       defPassive: { ...this.defPassive },
       linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
-      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10, healGearPct: Math.round((this.wallHealedGear / Math.max(1, this.lineMax)) * 1000) / 10, pierceBlocked: this.pierceBlocked, capWaitSec: Math.round(this.capWaitMs / 100) / 10 },
+      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10, healGearPct: Math.round((this.wallHealedGear / Math.max(1, this.lineMax)) * 1000) / 10, pierceBlocked: this.pierceBlocked, capWaitSec: Math.round(this.capWaitMs / 100) / 10, tags: this.tagShare(log) },
       ult: this.ultUsed,
       levelUps: this.lv.log,
       rerolls: this.lv.rerollLog,
