@@ -62,7 +62,8 @@ it('단계 보정(12/21 7차): 2-10은 원래 구성, 보정은 몇 단계 몹 �
   expect(Object.values(ch2Stage(10).kinds).flat()).toContain('rift_spawn');
   expect(Object.keys(DEFENSE_STAGE_TUNE).map(Number).sort((a, b) => a - b)).toEqual([8, 10]);
   for (const t of Object.values(DEFENSE_STAGE_TUNE)) {
-    expect(Object.keys(t!)).toEqual(['hp']);
+    // 12/23 관리자팀: 2-10만 감시자 피해 · 앞 웨이브 수 보정을 더 씀
+    expect(Object.keys(t!).filter((k) => !['hp', 'dmg', 'earlyCount'].includes(k))).toEqual([]);
     for (const v of Object.values(t!.hp!)) expect(v).toBeGreaterThanOrEqual(0.5);
   }
 });

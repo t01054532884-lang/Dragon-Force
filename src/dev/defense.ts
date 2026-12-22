@@ -49,7 +49,7 @@ import { UPGRADES } from '../data/upgrades';
 import { DEFENSE_PASSIVES, LEVEL_RULES, LevelUps, UPS, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
-import { CH2_COUNT_CURVE, CH2_DIFF, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_COUNT_CURVE, CH2_DIFF, CH2_HARD, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
@@ -550,9 +550,11 @@ export class Defense implements DefenseMode, CardOwner {
     this.kinds = [...new Set(Object.values(this.plan.kinds).flat())];
     // 어려움(12/22): 적 체력 · 공격 기본 배율 CH2_DIFF.hard [임시]. 쉬움은 1 그대로
     const dv = this.opts.stage ? CH2_DIFF[this.opts.diff ?? 'easy'] : CH2_DIFF.easy;
-    this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult * (this.opts.stage ? CH2_HP_CURVE[this.opts.stage - 1] ?? 1 : 1) * dv.enemyHp;
+    // 어려움 구간 배율(CH2_HARD.bandHp · bandDmg, 12/23). 쉬움은 1
+    const band = this.opts.stage && this.opts.diff === 'hard' ? Math.floor((this.opts.stage - 1) / 5) : -1;
+    this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult * (this.opts.stage ? CH2_HP_CURVE[this.opts.stage - 1] ?? 1 : 1) * dv.enemyHp * (band >= 0 ? CH2_HARD.bandHp[band] : 1);
     // 14-9: 디펜스 적 피해 = 단계 기본 피해(difficulty) × 방어선 피해 배율. 챕터 1 MID_EASE 피해 보정(30단계 ×2.0 등)은 안 씀
-    this.dmgMult = s.director.damageMult * dv.enemyDmg;
+    this.dmgMult = s.director.damageMult * dv.enemyDmg * (band >= 0 ? CH2_HARD.bandDmg[band] : 1);
     let k = this.opts.powerK ?? 1;
     if (this.opts.cp) {
       const cp = this.opts.cp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage, this.opts.diff).recCp / CH2_RULES.formationMult : recommendedCp(SCENE_STAGE, 'easy')) : this.opts.cp;
@@ -972,7 +974,9 @@ export class Defense implements DefenseMode, CardOwner {
     const pick = (role: Role) => this.plan.kinds[role][Math.floor(rnd() * this.plan.kinds[role].length)];
     const curve = this.opts.stage ? CH2_COUNT_CURVE[this.opts.stage - 1] ?? 1 : 1;
     const wk = this.waveMs / DEF_TUNE.waveMs; // 웨이브가 짧은 단계: 고정 등장 시각도 같은 비율로 당기고, 적 수는 √만큼만 줄임
-    const cnt = (n: number) => Math.max(1, Math.round(n * DEF_TUNE.defenseCountMult * curve * Math.sqrt(wk) * (this.stageTune?.countMult ?? 1)));
+    const ec = this.stageTune?.earlyCount;
+    const early = ec && i < ec.waves ? ec.mult : 1;
+    const cnt = (n: number) => Math.max(1, Math.round(n * DEF_TUNE.defenseCountMult * curve * Math.sqrt(wk) * (this.stageTune?.countMult ?? 1) * early));
     const q: typeof this.queue = [];
     const span = this.waveMs * 0.85;
     for (const g of w.groups) {
