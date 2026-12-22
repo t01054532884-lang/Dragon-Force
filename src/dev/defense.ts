@@ -225,6 +225,8 @@ export interface DefenseOpts {
   powerK?: number;
   /** 메인 전투력을 이 값에 맞춤(같은 배율을 보조에도). 'rec' = 24단계 쉬움 권장 전투력 */
   cp?: number | 'rec';
+  /** 측정 전용: cp 목표에 곱함(권장 1.2 · 1.4배 같은 성장 비교, 12/22) */
+  cpMult?: number;
   /** 측정 전용(기획팀 12/21 레드 무강화 확인): 메인만 이 전투력으로 맞추고 보조는 저장값 그대로. 'ch1' = 쉬움 20 권장(챕터 2가 막 열린 사람) */
   mainCp?: number | 'ch1';
   /** 영상용(관리자팀 12/21): 전투력 맞춘 판(cp)도 보상 지급 → 결과 화면 보상 칸이 보임. 개발 지도에서만, 저장은 시험 계정(녹화 크롬 새 프로필) */
@@ -520,7 +522,7 @@ export class Defense implements DefenseMode, CardOwner {
     let k = this.opts.powerK ?? 1;
     if (this.opts.cp) {
       const cp = this.opts.cp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage, this.opts.diff).recCp / CH2_RULES.formationMult : recommendedCp(SCENE_STAGE, 'easy')) : this.opts.cp;
-      k = Math.pow(cp / combatPower(s.stats.attack, s.stats.maxHp, s.stats.speed, 0), 1 / 1.1);
+      k = Math.pow((cp * (this.opts.cpMult ?? 1)) / combatPower(s.stats.attack, s.stats.maxHp, s.stats.speed, 0), 1 / 1.1);
     }
     if (this.opts.mainCp) {
       const cp = this.opts.mainCp === 'ch1' ? recommendedCp(20, 'easy') : this.opts.mainCp;
@@ -2325,7 +2327,7 @@ function botCards(d: Defense): void {
   }
 }
 
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][] } }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; cpMult?: number; diff?: Ch2Diff; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][] } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   // 봇 측정(12/22 관리자팀): 신화 목걸이 · 반지 끼우기. 주면 장비를 이 목록으로 바꿔 저장(빈 목록 = 모두 뺌), 판 시작 때 그대로 읽힘
   // 봇 측정(12/22 관리자팀): 실제 육성 상태로 재기. 연구소 · 드래곤 레벨과 별 · 장비(부위 순서 무기 · 갑옷 · 목걸이 · 반지)를 저장에 넣음. cp를 안 주면 이 능력치 그대로 싸움
@@ -2352,7 +2354,7 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
   if (o.mob) Object.assign(MOB_RULES, o.mob);
   return new Promise((resolve) => {
     let res: DefenseResult | null = null;
-    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, mainCp: o.mainCp, depth: o.depth, stage: o.stage, bot: true, fort: o.fort === 'max' ? FORT_FULL : o.fort === 'rec' ? fortCheapest(fortRecommended(o.stage ?? 1)) : o.fort, onEnd: (r) => (res = r) });
+    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, cpMult: o.cpMult, diff: o.diff, mainCp: o.mainCp, depth: o.depth, stage: o.stage, bot: true, fort: o.fort === 'max' ? FORT_FULL : o.fort === 'rec' ? fortCheapest(fortRecommended(o.stage ?? 1)) : o.fort, onEnd: (r) => (res = r) });
     const g = game as Any;
     g.loop.wake();
     const wait = () => {
