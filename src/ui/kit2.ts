@@ -54,14 +54,18 @@ export function wingBanner(scene: Phaser.Scene, x: number, y: number, w: number,
   g.fillStyle(goldDeep, 1).fillRoundedRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, h / 2 - 6);
   g.fillStyle(0x3a2a6b, 1).fillRoundedRect(-w / 2 + 10, -h / 2 + 10, w - 20, h - 20, h / 2 - 10);
   g.fillStyle(0xffffff, 0.12).fillRoundedRect(-w / 2 + 16, -h / 2 + 12, w - 32, (h - 24) * 0.4, 12);
-  const items: Phaser.GameObjects.GameObject[] = [g, text(scene, 0, opts.sub ? -8 : 0, title, 34, COLOR.gold, true, true).setOrigin(0.5)];
-  if (opts.sub) items.push(text(scene, 0, 22, opts.sub, TYPE.tiny, COLOR.textSub, true).setOrigin(0.5));
+  // 긴 이름(영어 "Stage 3 · Abandoned Hunting Grounds" 등)은 띠 안쪽 폭에 맞춰 줄임(12/22)
+  const fitIn = (t: Phaser.GameObjects.Text, maxW: number) => (t.width > maxW ? t.setScale(maxW / t.width) : t);
+  const items: Phaser.GameObjects.GameObject[] = [g, fitIn(text(scene, 0, opts.sub ? -6 : 0, title, 34, COLOR.gold, true, true).setOrigin(0.5), w - 48)];
+  if (opts.sub) items.push(fitIn(text(scene, 0, 23, opts.sub, TYPE.tiny, COLOR.textSub, true).setOrigin(0.5), w - 64));
   if (opts.emblem && scene.textures.exists(opts.emblem)) {
+    // 가운데 문장(12/22 관리자팀: 단계 이름 윗부분을 가림) — 조금 올리고(위 끝 -90 → -94) 줄여서 아래 끝을 이름 글자 위로(-14 → -34)
+    const ey = -h / 2 - 22;
     const e = scene.add.graphics();
-    e.fillStyle(COLOR.outline, 1).fillCircle(0, -h / 2 - 10, 38);
-    e.fillStyle(gold, 1).fillCircle(0, -h / 2 - 10, 34);
-    e.fillStyle(0x3a2a6b, 1).fillCircle(0, -h / 2 - 10, 27);
-    items.push(e, scene.add.image(0, -h / 2 - 10, opts.emblem).setDisplaySize(50, 50));
+    e.fillStyle(COLOR.outline, 1).fillCircle(0, ey, 30);
+    e.fillStyle(gold, 1).fillCircle(0, ey, 26);
+    e.fillStyle(0x3a2a6b, 1).fillCircle(0, ey, 20);
+    items.push(e, scene.add.image(0, ey, opts.emblem).setDisplaySize(38, 38));
   }
   return scene.add.container(x, y, items);
 }

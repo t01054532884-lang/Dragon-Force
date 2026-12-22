@@ -155,7 +155,8 @@ export class LobbyScene extends Phaser.Scene {
     if (this.lobbyTut) this.stageId = 1;
     if (this.stageId === 0 || !dp.unlocked.includes(this.stageId)) this.stageId = Math.max(1, ...dp.unlocked.filter((s) => STAGES.some((st) => st.id === s)));
 
-    drawLobbyBackdrop(this, this.stageId); // 단계별 배경(받은 단계만, 그림 요청서 10)
+    // 단계별 배경(받은 단계만, 그림 요청서 10). 챕터 2를 골랐으면 챕터 2 전투 배경(12/22 관리자팀)
+    drawLobbyBackdrop(this, this.stageId, this.ch2 && !this.lobbyTut && ch2Unlocked(p) ? 2 : 1);
     playMusic(this, 'bgm-lobby'); // 메뉴 화면끼리는 같은 곡을 끊지 않고 이어 감
     const d = DRAGONS[p.selectedDragonId];
     const o = p.dragons[d.id];
