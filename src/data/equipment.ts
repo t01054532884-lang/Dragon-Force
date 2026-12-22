@@ -16,8 +16,8 @@ export const equipUid = (r: EquipRarity, n: number): string => `${r === 'mythic'
 /** 저장할 rarity(신화는 'legendary') */
 export const storedRarity = (r: EquipRarity): Rarity => (r === 'mythic' ? 'legendary' : r);
 export const EQUIP_RARITY_LABEL: Record<EquipRarity, string> = { common: '일반', rare: '희귀', epic: '영웅', legendary: '전설', mythic: '신화' };
-/** 신화 색: 진홍 → 금(그림 frame-mythic이 오기 전 코드 테두리) */
-export const MYTHIC_COLOR = { from: 0xd81b3c, to: 0xffc83d } as const;
+/** 신화 색: 얼음빛 흰색 → 하늘빛(제작자 12/22 1안 무지개 다이아 그림에 맞춤). 밝은 색이라 어두운 바탕에만 글자로 쓴다 */
+export const MYTHIC_COLOR = { from: 0xe4f4ff, to: 0x7fe3ff } as const;
 
 // 개발 6단계 v1.2 8장 — 장비 4슬롯 · Lv.1~10 · 동일 장비 3개 합성.
 // 무기 공격력·갑옷 HP 기본치와 +5%/Lv은 원문. 강화비는 제작자 임시(Lv.1→2 100G, 단계마다 ×1.25, 올림).

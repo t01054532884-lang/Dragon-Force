@@ -17,8 +17,8 @@ export const ART_KEYS = [
 ] as const;
 export type ArtKey = (typeof ART_KEYS)[number];
 
-/** 장비 그림은 등급마다 색이 다르다(일반 구리·희귀 파랑·영웅 보라·전설 금). 기본 등급(starter)은 일반 그림을 쓴다. */
-export const EQUIP_RARITIES = ['common', 'rare', 'epic', 'legendary'] as const;
+/** 장비 그림은 등급마다 색이 다르다(일반 구리·희귀 파랑·영웅 보라·전설 금·신화 무지개 다이아 — 제작자 12/22 1안). 기본 등급(starter)은 일반 그림을 쓴다. */
+export const EQUIP_RARITIES = ['common', 'rare', 'epic', 'legendary', 'mythic'] as const;
 export const equipIcon = (slot: 'weapon' | 'armor' | 'necklace' | 'ring', rarity: string) =>
   `equip-${slot}-${(EQUIP_RARITIES as readonly string[]).includes(rarity) ? rarity : 'common'}`;
 /** 1.1.3 특화형 장비 8종: 종류마다 그림 1장(equip-item-<아이디>, 등급은 테두리·빛 색으로). 표준형은 부위 × 등급 그림 그대로 */
@@ -216,6 +216,9 @@ export const ART_FILES: Record<string, string> = {
   // 12차분(공유 링크, scripts/process_art_batch12.py): water·arcane 마법진(위 목록), 빛줄기, 보상 테두리 4등급, 어려움 오라 2·위험 지대
   'fx-unlock-rays': 'fx/fx-unlock-rays.webp',
   ...Object.fromEntries(['common', 'rare', 'epic', 'legendary'].map((g) => [`frame-${g}`, `frame/frame-${g}.webp`])),
+  // 신화 장비 칸(제작자 12/22 1안 무지개 다이아): 테두리(384 정사각, 가운데 투명) + 칸 바탕. 쓰는 곳은 src/ui/mythicFrame.ts
+  'frame-mythic': 'frame/frame-mythic.webp',
+  'slot-mythic': 'frame/slot-mythic.webp',
   ...Object.fromEntries(['aura-enrage', 'aura-elite', 'zone-danger'].map((k) => [k, `hard/${k}.webp`])),
   // 13차분(v1.2 마지막 묶음, scripts/process_art_batch13.py): 어려움 배지·최초 클리어 카드 테두리·20단계 왕관·폭죽·보스 2마리 막대 틀
   ...Object.fromEntries(['badge-hard', 'badge-extreme', 'fx-death-burst', 'fx-death-warn', 'frame-hard', 'hard-clear-crown', 'fx-confetti', 'ui-boss-bar'].map((k) => [k, `hard/${k}.webp`])),
@@ -244,8 +247,8 @@ export const ART_FILES: Record<string, string> = {
   // 화면 배경 7장(2026-11-25 Higgsfield, scripts/process_art_scrbg.py): 그 화면에 들어갈 때만 읽음(LAZY_ART, src/ui/screen.ts)
   ...Object.fromEntries(['missions', 'gifts', 'pass', 'attendance', 'achievements', 'shop', 'lab', 'dragons', 'equip', 'event'].map((k) => [`scrbg-${k}`, `bg/scrbg-${k}.webp`])),
   // 23차분(2026-11-24, scripts/process_art_batch23.py, 요청서 8): 장비 등급 오라 3(512) · 장비 궤도 받침 4(192) — EquipScene.drawAura·drawOrbit
-  ...Object.fromEntries(['rare', 'epic', 'legendary'].map((r) => [`aura-equip-${r}`, `equip/aura-equip-${r}.webp`])),
-  ...Object.fromEntries(['common', 'rare', 'epic', 'legendary'].map((r) => [`equip-orb-${r}`, `equip/equip-orb-${r}.webp`])),
+  ...Object.fromEntries(['rare', 'epic', 'legendary', 'mythic'].map((r) => [`aura-equip-${r}`, `equip/aura-equip-${r}.webp`])),
+  ...Object.fromEntries(['common', 'rare', 'epic', 'legendary', 'mythic'].map((r) => [`equip-orb-${r}`, `equip/equip-orb-${r}.webp`])),
   // 22차분(2026-11-24, scripts/process_art_batch22.py): 스킨 망토 3·발자국 6·아이콘 9 — 키가 있으면 skinArt.ts 도형 그림 대신 씀
   ...Object.fromEntries(['cape-ember-king', 'cape-frost-crown', 'cape-starlight', 'cape-holy-night'].flatMap((id) => [[`skin-cape-${id}`, `skin/skin-cape-${id}.webp`], [`skin-icon-${id}`, `skin/skin-icon-${id}.webp`]])),
   ...Object.fromEntries(['flame', 'frost', 'star', 'petal', 'spark', 'shadow', 'aurora', 'bell'].flatMap((t) => [[`skin-trail-${t}`, `skin/skin-trail-${t}.webp`], [`skin-icon-trail-${t}`, `skin/skin-icon-trail-${t}.webp`]])),

@@ -118,7 +118,8 @@ export class Depth {
   debris(x: number, y: number): void {
     const s = this.s;
     if (!s.textures.exists('ch2-wall-debris')) return;
-    const im = s.add.image(x, y, 'ch2-wall-debris').setDepth(6.5).setDisplaySize(40, 40).setRotation(Math.random() * 6);
+    // 12/22 새 어두운 석재 성벽: 밝은 사암색 파편 그림을 청회색으로 물들임(그림은 그대로)
+    const im = s.add.image(x, y, 'ch2-wall-debris').setDepth(6.5).setDisplaySize(40, 40).setRotation(Math.random() * 6).setTint(0xa6b0c4);
     s.tweens.add({ targets: im, displayWidth: 110, displayHeight: 110, alpha: 0, duration: 420, ease: 'Cubic.Out', onComplete: () => im.destroy() });
   }
 

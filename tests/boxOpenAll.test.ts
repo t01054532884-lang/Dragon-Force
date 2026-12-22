@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DRAGON_BOX, type BoxId } from '../src/data/economy';
 import { RUNE_BOX } from '../src/data/runes';
 import { groupResults } from '../src/data/boxGroups';
+import { MYTHIC_UID_PREFIX } from '../src/data/equipment';
 import { defaultProgress, openAllCount, openBox, OPEN_ALL_MAX, ticketsOf, type BoxResult, type PlayerProgress } from '../src/systems/Progress';
 
 // 1.1.4 무료 개봉권 모두 열기: 보장·보상이 1회씩 여는 것, 10회와 똑같아야 함
@@ -130,5 +131,10 @@ describe('모두 열기 결과 묶기', () => {
     const g = groupResults(r.results);
     expect(sum(g.map((x) => x.res))).toBe(sum(r.results));
     expect(g.reduce((a, x) => a + x.times, 0)).toBe(30);
+  });
+  it('결과 묶기: 같은 장비라도 신화와 전설은 따로(신화가 전설 칸에 숨지 않음)', () => {
+    const eq = (uid: string) => ({ kind: 'equipment', item: { uid, itemId: 'claw_basic', rarity: 'legendary', level: 1, locked: false } }) as unknown as BoxResult;
+    const g = groupResults([eq('e1'), eq('m1'), eq('e2')].map((r, i) => (i === 1 ? ({ ...r, item: { ...(r as { item: object }).item, uid: `${MYTHIC_UID_PREFIX}1` } } as unknown as BoxResult) : r)));
+    expect(g.map((x) => x.times)).toEqual([2, 1]);
   });
 });
