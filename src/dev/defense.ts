@@ -38,7 +38,11 @@ import { combatPower, recommendedCp } from '../data/power';
 import { shownPower } from '../data/shown';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
-import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
+import { ch2BattleBgFiles, ch2BattleBgKey } from '../ui/ch2StageBg';
+import { drawCh2HudBand } from '../ui/ch2HudBand';
+import { CH2_MOB_ART_RULES, ch2MobArtKeys } from '../ui/ch2MobArt';
+import { UPGRADES } from '../data/upgrades';
+import { DEFENSE_PASSIVES, LEVEL_RULES, LevelUps, UPS, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
 import { CH2_COUNT_CURVE, CH2_DIFF, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
@@ -46,7 +50,8 @@ import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
-import { settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
+import { ch2ChestState, ch2QuitGold, settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
+import { GOLD } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
@@ -297,6 +302,8 @@ export interface DefenseResult {
   centerPct?: number[];
   /** 이번 판 보상(챕터 2 정산 chapter2Reward, 봇·측정 판은 없음) */
   rewards?: Ch2RewardLine[];
+  /** 이번 판에 새로 도달한 단계 상자 칸 수(2팀 12/22: 결과 화면 "상자가 열렸어요 — 로비에서 받기") */
+  newChests?: number;
   bombDmg: number;
   level: number;
   powerK: number;
@@ -461,7 +468,8 @@ export class Defense implements DefenseMode, CardOwner {
       const st = ch2Stage(opts.stage, opts.diff);
       const used = new Set<string>([...Object.values(st.kinds).flat(), ...st.waves.flatMap((w) => w.bosses.map((b) => b.kind))]);
       const stageIds = Object.entries(STAGE_ART_READY.enemy).filter(([, list]) => list.some((k) => used.has(k))).map(([id]) => Number(id));
-      this.plan = { waves: st.waves, kinds: st.kinds, sceneStage: st.stageId, label: st.label, stageIds };
+      // 어려움이면 위 단계 이름 · 일시정지 · 기록에 "어려움 2-n"(2팀 12/22)
+      this.plan = { waves: st.waves, kinds: st.kinds, sceneStage: st.stageId, label: opts.diff === 'hard' ? `어려움 ${st.label}` : st.label, stageIds };
     } else {
       // 시험 맵(요청서 변경 4): 5웨이브, 웨이브 5 엘리트(24단계 엘리트 2)를 잡으면 끝
       const elite = STAGES.find((x) => x.id === SCENE_STAGE)!.eliteSpawns[1].eliteId as EnemyKind;
@@ -480,7 +488,9 @@ export class Defense implements DefenseMode, CardOwner {
 
   preload(scene: Phaser.Scene): void {
     const keys = new Set<string>();
-    for (const id of this.plan.stageIds) for (const e of STAGE_ART_READY.enemy[id] ?? []) keys.add(`art-e-${e}`);
+    // 2팀 12/22: 이 판에 실제로 나오는 몬스터 그림만(빌려 오는 단계 전체 → 역할·엘리트·보스·소환물)
+    if (CH2_MOB_ART_RULES.onlyUsed && this.opts.stage) for (const k of ch2MobArtKeys(this.plan)) keys.add(k);
+    else for (const id of this.plan.stageIds) for (const e of STAGE_ART_READY.enemy[id] ?? []) keys.add(`art-e-${e}`);
     for (const id of this.opts.ids) keys.add(`top-${id}`);
     for (const k of ['passive-clock', 'skill-meteor', 'fx-fire-ground', 'ui-bar-frame', 'ui-bar-fill', ...DefenseMobs.preloadKeys(this.opts.stage ?? 1)]) keys.add(k);
     preloadSfx(scene, ['sfx-roulette-tick', 'sfx-explode']); // 자폭형 삐 소리·폭발
@@ -501,7 +511,9 @@ export class Defense implements DefenseMode, CardOwner {
     ch2['ch2-ribbon-recommend'] = 'art/ch2/ui/ch2-ribbon-recommend.webp';
     Object.assign(ch2, EVO_ART, BOSS_ART);
     preloadSfx(scene, SCALE_FX_SFX);
-    if (this.depthOn) Object.assign(ch2, DEPTH_ART);
+    if (this.depthOn) Object.assign(ch2, DEPTH_ART, ch2BattleBgFiles(this.opts.stage)); // 2팀 12/22: 단계 배경(제작자 확정)
+    // 단계 배경이 있으면 옛 풀밭 ch2-bg는 읽지 않음(시험 맵처럼 단계가 없을 때만 대체 그림으로)
+    if (ch2BattleBgKey(this.opts.stage)) delete ch2['ch2-bg'];
     if (this.art3dOn) Object.assign(ch2, ART3D);
     for (const [k, file] of Object.entries(ch2)) {
       if (scene.textures.exists(k)) continue;
@@ -591,7 +603,7 @@ export class Defense implements DefenseMode, CardOwner {
     }
     if (this.depthOn) {
       this.depth = new Depth(s, this.view.y, this.lineY, this.laneY);
-      this.depth.setup(this.view.x);
+      this.depth.setup(this.view.x, this.opts.stage);
     }
     this.makeUi();
     // 타격감 2단계(관리자팀 12/20): 물들임·연속 처치·초상 컷·경고 띠·배속·각성, 큰 수 줄임 표기
@@ -742,7 +754,7 @@ export class Defense implements DefenseMode, CardOwner {
       s.banners = [];
       // 12/21 알림 줄 세우기 뒤로 챕터 1 이름 배너가 줄에 남아 늦게 떴음 → 줄도 비움. 문구는 "2-1  난파선 해안" 하나(관리자팀)
       if (Array.isArray(s.bannerQ)) s.bannerQ.length = 0;
-      s.banner(`${ch2Stage(this.opts.stage, this.opts.diff).label}  ${s.stage.name}`, '#ffffff');
+      s.banner(`${this.plan.label}  ${s.stage.name}`, '#ffffff');
     }
     this.startWave(0);
     // 모래시계 얼음빛: 적이 자기 갱신(맞은 빛 등)에서 색을 되돌리므로 그 뒤(postupdate)에 칠함 + 2.5D 원근·그림자·정렬·탄 높이
@@ -852,6 +864,9 @@ export class Defense implements DefenseMode, CardOwner {
     s.heartIcon?.setVisible(false);
     // 웨이브 글자는 위쪽 가운데 시간 알약 자리(원래 시간 글자는 숨김)
     this.ui.wave = ktext(s, 360, 104, '', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
+    // 2팀 12/22: 위쪽 글자(단계 이름 · Lv · 웨이브 · 처치) 뒤에 옅은 어두운 띠. 깊이 150 = 몬스터·효과(10 안팎)보다 앞,
+    // 게임 HUD(Lv · 처치 · 일시정지 200~)와 디펜스 글자(900~)보다 뒤 — 글자는 늘 몬스터 앞
+    drawCh2HudBand(s, 150);
     // 화면배치안 1: 웨이브 글자 위에 단계 이름(작게)
     if (this.opts.stage) {
       const st = STAGES.find((x) => x.id === this.plan.sceneStage);
@@ -2107,6 +2122,41 @@ export class Defense implements DefenseMode, CardOwner {
     };
   }
 
+  /** 포기 확인 창: 지금 포기하면 받을 골드(정산과 같은 계산, 관리자팀 12/22) */
+  quitInfo(): { gold: number; early: boolean } {
+    const early = this.t < GOLD.quitGraceMs;
+    if (!this.opts.stage) return { gold: 0, early };
+    const gold = ch2QuitGold(Progress.load(), {
+      stage: this.opts.stage, diff: this.opts.diff, ids: this.opts.ids, sec: Math.round(this.t / 1000), ms: this.t,
+      normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: false, chest: { ...this.chest },
+    });
+    return { gold, early };
+  }
+
+  /** 일시정지 머리 줄(2팀 12/22) */
+  pauseLine(): string {
+    const total = this.plan.waves.length;
+    const k = this.killRank.normal + this.killRank.elite + this.killRank.boss;
+    return `${this.plan.label || '시험 맵'} · 웨이브 ${Math.min(this.wave + 1, total)}/${total} · Lv.${this.s.level} · 처치 ${k}`;
+  }
+
+  /** 일시정지 "이번 판에 얻은 스킬": 드래곤별 기본 공격 강화 + 디펜스 패시브(2팀 12/22, 챕터 1 추적 화염탄 목록 대신) */
+  pauseSkills(): { icon?: string; glyph: string; name: string; sub: string; color: number }[] {
+    const out: { icon?: string; glyph: string; name: string; sub: string; color: number }[] = [];
+    for (const d of this.lv?.ds ?? []) {
+      for (const up of UPS) {
+        const n = d.n[up.id] ?? 0;
+        if (n > 0) out.push({ icon: `top-${d.id}`, glyph: '⚔', name: `${DRAGONS[d.id].short} ${up.name}`, sub: `${'기본 공격'} · Lv.${n}${n >= up.max ? ' (최대)' : `/${up.max}`}`, color: 0xffb74d });
+      }
+    }
+    for (const u of UPGRADES) {
+      const n = this.s.upgradeLevels.get(u.id) ?? 0;
+      if (u.kind !== 'passive' || n <= 0) continue;
+      out.push({ glyph: u.icon, name: DEFENSE_PASSIVES[u.id]?.name ?? u.name, sub: `${'패시브'} · Lv.${n}${n >= u.maxLevel ? ' (최대)' : `/${u.maxLevel}`}`, color: 0x7ee2a8 });
+    }
+    return out;
+  }
+
   end(clear: boolean, reason?: string): void {
     if (this.ended) return;
     this.ended = true;
@@ -2124,12 +2174,15 @@ export class Defense implements DefenseMode, CardOwner {
     // 챕터 2 진행 기록(봇·측정 판은 저장 안 함): 깬 단계 → 다음 단계 열림
     // 챕터 2 정산(봇·측정 판은 지급·저장 안 함): 골드·출전 3마리 카드·단계 상자 칸·최초 클리어 선물, 깬 단계 → 다음 단계 열림
     if (this.opts.stage && !this.opts.bot && ((this.opts.cp === undefined && this.opts.mainCp === undefined && this.opts.powerK === undefined) || this.opts.payTest)) {
+      const before = ch2ChestState(Progress.load(), this.opts.stage, this.opts.diff).reached;
       const res = settleCh2(Progress.load(), {
         runId: this.runId, stage: this.opts.stage, diff: this.opts.diff, clear, ids: this.opts.ids, sec: r.sec,
         normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: clear, chest: r.chest,
+        quit: !clear && reason === 'quit', ms: this.t,
       });
       if (res.paid) Progress.save(res.progress);
       r.rewards = res.rewards;
+      r.newChests = res.paid ? ch2ChestState(res.progress, this.opts.stage, this.opts.diff).reached.filter((x, i) => x && !before[i]).length : 0;
     }
     if (!clear || this.opts.bot) return void this.showResult(r);
     // 승리 순간 0.5초 느리게(게임 속도 30%, 12/21 외부 피드백 결과 연출 0~0.5초): 마지막 처치 연출이 천천히 → 결과 화면
@@ -2174,6 +2227,7 @@ export class Defense implements DefenseMode, CardOwner {
       stage: st,
       diff,
       rewards: resultRewards(r.rewards),
+      newChests: r.newChests,
       onRetry: () => startDefense(s.game, this.opts.ids, st ? { stage: st, diff } : {}),
       onNext: r.clear && st && st < CH2_STAGE_COUNT ? () => s.scene.start('formation', { stage: st + 1, diff }) : undefined,
       onFormation: st ? () => s.scene.start('formation', { stage: st, diff }) : undefined,

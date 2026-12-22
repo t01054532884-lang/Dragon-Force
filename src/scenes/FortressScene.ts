@@ -9,6 +9,7 @@ import { preloadUi2, upgradeFx } from '../ui/upgradeFx';
 import { preloadFortIcons } from '../ui/fortIcons';
 import { FORT_ITEMS, FORT_MAX_SUM, FORT_RULES, fortItem, fortRecommended, fortSum, type FortId, type FortItem } from '../data/fortress';
 import { buyFort, fortLevel, fortLevels, fortNextCost } from '../systems/fortress';
+import { CH2_STAGEBG_RE, ch2BattleBgFiles, ch2BattleBgKey, ch2BgHorizon } from '../ui/ch2StageBg';
 
 export const FORTRESS_KEY = 'fortress';
 
@@ -35,7 +36,8 @@ export const FORT_VIEW: Record<FortId, FortView> = {
   slot: { color: 0xff9a4a, label: '전술 카드 칸', val: (l) => `${FORT_RULES.baseSlots + l}칸` },
 };
 
-const ART: Record<string, string> = { 'ch2-bg': 'art/ch2/ch2-bg.jpg', 'ch2-wall': 'art/ch2/ch2-wall.webp' };
+// 배경(관리자팀 12/22): 옛 풀밭 ch2-bg 대신 들어온 단계(fromStage)의 전투 배경, 단계 없이 들어오면 2-1
+const ART: Record<string, string> = { 'ch2-wall': 'art/ch2/ch2-wall.webp' };
 
 export class FortressScene extends Phaser.Scene {
   private layer: Phaser.GameObjects.GameObject[] = [];
@@ -43,6 +45,7 @@ export class FortressScene extends Phaser.Scene {
   private back: { key: string; data?: object } = { key: 'lobby' };
   /** 편대(디펜스 시작 전)에서 왔으면 그 단계 — 권장 요새 단계 표시 */
   private fromStage = 0;
+  private fromDiff = 'easy';
   private stage: Stage | null = null;
 
   constructor() {
@@ -51,6 +54,7 @@ export class FortressScene extends Phaser.Scene {
 
   init(data: { from?: string; stage?: number; diff?: string }): void {
     this.fromStage = data?.stage ?? 0;
+    this.fromDiff = data?.diff === 'hard' ? 'hard' : 'easy';
     // 편대로 돌아갈 때 난이도도 그대로(12/22 어려움)
     this.back = data?.from ? { key: data.from, data: data.stage ? { stage: data.stage, diff: data.diff } : undefined } : { key: 'lobby' };
   }
@@ -59,7 +63,11 @@ export class FortressScene extends Phaser.Scene {
     preloadArt(this);
     preloadUi2(this);
     preloadFortIcons(this);
-    for (const [k, f] of Object.entries(ART)) if (!this.textures.exists(k)) this.load.image(k, f);
+    for (const [k, f] of Object.entries({ ...ART, ...ch2BattleBgFiles(this.bgStage) })) if (!this.textures.exists(k)) this.load.image(k, f);
+  }
+
+  private get bgStage(): number {
+    return this.fromStage || 1;
   }
 
   onPlatformBack(): boolean {
@@ -68,10 +76,16 @@ export class FortressScene extends Phaser.Scene {
   }
 
   private leave(): void {
+    // 단계 배경은 편대 → 전투가 이어 쓰고 전투가 끝날 때 내림. 로비로 바로 가면 여기서 내림(1080×1920 한 장)
+    const bg = ch2BattleBgKey(this.bgStage);
+    if (this.back.key === 'lobby' && bg) this.events.once('shutdown', () => this.textures.exists(bg) && this.textures.remove(bg));
     this.scene.start(this.back.key, this.back.data);
   }
 
   create(): void {
+    // 다른 단계 배경이 남아 있으면 내림(한 장만)
+    const bgKey = ch2BattleBgKey(this.bgStage);
+    for (const k of this.textures.getTextureKeys()) if (CH2_STAGEBG_RE.test(k) && k !== bgKey) this.textures.remove(k);
     this.layer = [];
     this.input.keyboard?.on('keydown-ESC', () => this.onPlatformBack());
     this.refresh();
@@ -89,10 +103,11 @@ export class FortressScene extends Phaser.Scene {
     const sum = fortSum(fortLevels(p));
     // 이름 아래 줄: 요새 단계 합 / 28, 편대에서 왔으면 그 단계 권장(2-n 권장 = n [임시])
     const rec = this.fromStage ? fortRecommended(this.fromStage) : 0;
-    const sub = rec ? `요새 단계 ${sum}/${FORT_MAX_SUM}  2-${this.fromStage} 권장 ${rec}` : `요새 단계 ${sum}/${FORT_MAX_SUM}`;
+    const sub = !rec ? `요새 단계 ${sum}/${FORT_MAX_SUM}` : this.fromDiff === 'hard' ? `요새 단계 ${sum}/${FORT_MAX_SUM}  어려움 2-${this.fromStage} 권장 ${rec}` : `요새 단계 ${sum}/${FORT_MAX_SUM}  2-${this.fromStage} 권장 ${rec}`;
     const stage = upgradeStage(this, {
       title: '요새 강화',
-      bg: { key: 'ch2-bg', top: -40 },
+      // 단계 배경을 화면 폭에 맞추고, 그림 속 지평선이 성벽(받침 y 470) 조금 위에 오게
+      bg: { key: ch2BattleBgKey(this.bgStage) ?? '', top: Math.round(430 - ch2BgHorizon(this.bgStage) * 1280) },
       pedestal: { key: 'ch2-wall', y: 470, w: 720, h: 309 },
       hero: { key: `fort-${it.id}`, y: 330, size: 230 },
       name: it.name,

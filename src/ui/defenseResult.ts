@@ -47,9 +47,11 @@ export interface ResultReward {
 export interface DefenseResultOpts {
   /** 챕터 2 단계 번호(없으면 시험 판) */
   stage?: number;
-  /** 챕터 2 난이도(1팀 12/22, 없으면 쉬움). 화면 표시는 2팀 */
+  /** 챕터 2 난이도(1팀 12/22, 없으면 쉬움). 화면 표시는 2팀: 어려움이면 단계 앞에 "어려움" + 어려움 방패 배지 */
   diff?: Ch2Diff;
   rewards?: ResultReward[];
+  /** 이번 판에 새로 도달한 단계 상자 칸 수 — 1 이상이면 "상자가 열렸어요 — 로비에서 받기" 한 줄(상자 보상은 로비에서 받음) */
+  newChests?: number;
   onRetry: () => void;
   /** 승리 + 다음 단계가 있을 때만 */
   onNext?: () => void;
@@ -66,7 +68,7 @@ export { MEDAL_RULES, medalFor, collapseReason } from './defenseResultRules';
 import { MEDAL_RULES, medalFor, collapseReason } from './defenseResultRules';
 
 const D = 2000;
-const IMG_KEYS = ['att-rays', 'res-victory', 'res-defeat', 'medal-gold', 'medal-silver', 'medal-bronze', 'ic-trophy', 'ic-swords', 'ic-shield', 'ic-target', 'ic-gift', 'ui-gold', 'ui-panel-stone'];
+const IMG_KEYS = ['badge-hard', 'att-rays', 'res-victory', 'res-defeat', 'medal-gold', 'medal-silver', 'medal-bronze', 'ic-trophy', 'ic-swords', 'ic-shield', 'ic-target', 'ic-gift', 'ui-gold', 'ui-panel-stone'];
 const EXTRA_FILES: Record<string, string> = {
   'ch2-form-pedestal': 'art/ch2/form/ch2-form-pedestal.webp',
   'ch2-form-pedestal-main': 'art/ch2/form/ch2-form-pedestal-main.webp',
@@ -128,7 +130,7 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   const roll = (t: Phaser.GameObjects.Text, to: number, at: number, fmt: (n: number) => string) => {
     t.setText(fmt(0));
     const item: (typeof rolls)[number] = { t, to, fmt };
-    item.c = scene.tweens.addCounter({ from: 0, to, delay: at * 1000, duration: 600, ease: 'Cubic.easeOut', onUpdate: (tw) => t.setText(fmt(Math.round(tw.getValue() ?? 0))) });
+    item.c = scene.tweens.addCounter({ from: 0, to, delay: at * 1000, duration: 600, ease: 'Cubic.easeOut', onUpdate: (tw) => t.setText(fmt(Math.round(tw.getValue() ?? 0))), onComplete: () => t.setText(fmt(to)) }); // 마지막 프레임에 onUpdate가 안 오면 107처럼 1 모자라게 멈춤(12/22)
     rolls.push(item);
   };
 
@@ -146,15 +148,32 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   // ---- 제목(이 화면의 유일한 금테 = 승리 그림 자체)
   const tKey = win ? 'res-victory' : 'res-defeat';
   if (has(tKey)) {
-    const img = pin(scene.add.image(360, top + 120, tKey), 2);
+    // 승패 그림은 리본 가운데가 빈 그림(챕터 1처럼 글자를 얹음, 관리자팀 12/22 "금색 리본 안이 비어 있음")
+    // 글자 자리: 그림 원본 px로 승리 리본 중심 +43, 패배 +17(챕터 1 결과 화면 28·11 ÷ 배율 0.653)
+    const img = scene.add.image(0, 0, tKey);
     const s = Math.min(520 / img.width, 190 / img.height);
-    enter(img, 0.5, { alpha: 0, y: top + 50, scale: s * 1.3 }, { alpha: 1, y: top + 120, scale: s }, 420);
+    img.setScale(s);
+    // 승리: 금색 위 어두운 글자가 안 읽혀서(관리자팀 12/22) 밝은 크림색 + 짙은 갈색 외곽선. 영어·일본어·번체가 길면 리본 안 폭에 맞게 줄임
+    const fs = Math.round(66 * s);
+    const label = text(scene, 0, (win ? 43 : 17) * s, win ? '승리!' : '패배', fs, win ? 0xfff4d6 : 0xffe0d0, true, true,
+      win ? { stroke: '#4a2400', strokeThickness: Math.max(5, Math.round(fs / 5)) } : undefined).setOrigin(0.5);
+    const maxW = (win ? 380 : 330) * s; // 리본 가운데 빈 칸 폭(그림 원본 px 기준)
+    if (label.width > maxW) label.setScale(maxW / label.width);
+    const box = pin(scene.add.container(360, top + 120, [img, label]), 2);
+    enter(box, 0.5, { alpha: 0, y: top + 50, scale: 1.3 }, { alpha: 1, y: top + 120, scale: 1 }, 420);
   } else {
     const t = pin(text(scene, 360, top + 120, win ? '승리' : '패배', 64, win ? COLOR.gold : COLOR.danger, true, true).setOrigin(0.5), 2);
     enter(t, 0.5, { alpha: 0, scale: 1.4 }, { alpha: 1, scale: 1 }, 420);
   }
-  const stageLabel = o.stage ? `2-${o.stage}` : '';
-  const sub = win ? (stageLabel ? `${stageLabel} 방어 성공` : '방어 성공!') : '방어선이 무너졌어요';
+  const hard = o.diff === 'hard';
+  const stageLabel = o.stage ? (hard ? `어려움 2-${o.stage}` : `2-${o.stage}`) : '';
+  const sub = win ? (stageLabel ? `${stageLabel} 방어 성공` : '방어 성공!') : stageLabel ? `${stageLabel} 방어선이 무너졌어요` : '방어선이 무너졌어요'; // 쉬움도 "2-1 방어선이…"(12/22, 승리 문구와 같게)
+  // 어려움: 제목 왼쪽 위에 어려움 방패 배지(메달 반대쪽, 승패 모두) — 챕터 1 어려움 배지 그림 그대로
+  if (hard && has('badge-hard')) {
+    const img = pin(scene.add.image(108, top + 84, 'badge-hard'), 3);
+    const s = 112 / Math.max(img.width, img.height);
+    enter(img, 0.6, { alpha: 0, scale: s * 1.8, angle: 20 }, { alpha: 1, scale: s, angle: 10 }, 320);
+  }
   const subT = pin(text(scene, 360, top + 228, sub, 32, win ? COLOR.gold : 0xff8a80, true, true).setOrigin(0.5), 2);
   enter(subT, 0.75, { alpha: 0, y: top + 248 }, { alpha: 1, y: top + 228 }, 300, 'Cubic.easeOut');
   // ---- 메달(승리만): 1.8초에 박힘
@@ -196,13 +215,15 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     const name = pin(text(scene, x, baseY + 92, DRAGONS[d.id]?.name ?? d.id, 18, COLOR.text, true, true).setOrigin(0.5), 5);
     enter(name, at + 0.1, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
     if (si === mvp && mvpOn) {
-      const ty = baseY - size + 10;
+      // 가운데(큰) 드래곤은 트로피가 제목 아래 줄("…방어선이 무너졌어요")과 겹쳐서(관리자팀 12/22) 그림 오른쪽 위로
+      const ty = main ? baseY - size + 60 : baseY - size + 10;
+      const tx = main ? x + 96 : x;
       if (has('ic-trophy')) {
-        const tro = pin(scene.add.image(x, ty, 'ic-trophy'), 6);
+        const tro = pin(scene.add.image(tx, ty, 'ic-trophy'), 6);
         const s2 = 58 / Math.max(tro.width, tro.height);
         enter(tro, 1.7, { alpha: 0, scale: s2 * 2 }, { alpha: 1, scale: s2 }, 300);
       }
-      const tag = pin(text(scene, x, ty + 40, 'MVP', 22, COLOR.gold, true, true).setOrigin(0.5), 6);
+      const tag = pin(text(scene, tx, ty + 40, 'MVP', 22, COLOR.gold, true, true).setOrigin(0.5), 6);
       enter(tag, 1.75, { alpha: 0, scale: 1.6 }, { alpha: 1, scale: 1 }, 260);
     }
   });
@@ -210,7 +231,11 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   let y = baseY + 140;
   // 챕터 2 보상(기획팀 문서 7-1, 1팀이 결과에 넣음): 골드·출전 3마리 카드·단계 상자·선물함 몫 — 한 줄 4칸, 많으면 두 줄(패배는 한 줄)
   const rewards = (o.rewards ?? []).filter((x) => x.amount > 0).slice(0, win ? 8 : 4);
-  const tight = rewards.length > 4 || (!win && rewards.length > 0); // 보상 두 줄(또는 패배 + 보상)이면 칸·그래프를 줄여 버튼이 화면 안에 들어오게
+  const chestLine = !!o.newChests && o.newChests > 0;
+  // 12/22: 승리 + 보상 한 줄 + 상자 줄이어도 아래 버튼이 450×800에서 잘려서 같이 줄임
+  const tight = rewards.length > 4 || (!win && rewards.length > 0) || (rewards.length > 0 && chestLine); // 보상 두 줄(또는 패배 + 보상)이면 칸·그래프를 줄여 버튼이 화면 안에 들어오게
+  // 상자 한 줄까지 있으면(12/22) 통계 칸·그래프 줄을 조금 더 줄여 그 한 줄 높이만큼 되찾음(아래 버튼이 화면 밖으로 안 나가게)
+  const squeeze = tight && chestLine;
   if (rewards.length) {
     const n = rewards.length;
     const per = Math.min(4, n);
@@ -243,6 +268,18 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     });
     y += rows * step + 10;
   }
+  // 단계 상자(12/22 관리자팀): 상자 보상은 로비에서 눌러 받음 → 이번 판에 새로 도달한 칸이 있을 때만 한 줄
+  if (o.newChests && o.newChests > 0) {
+    const cy = y + 14;
+    const line = pin(text(scene, 360 + 18, cy, '상자가 열렸어요 — 로비에서 받기', 22, COLOR.gold, true, true).setOrigin(0.5), 6);
+    if (has('ic-gift')) {
+      const ic = pin(scene.add.image(line.x - line.width / 2 - 24, cy, 'ic-gift'), 6);
+      ic.setScale(34 / Math.max(ic.width, ic.height));
+      enter(ic, 2.4, { alpha: 0, scale: 0 }, { alpha: 1, scale: ic.scale }, 260);
+    }
+    enter(line, 2.4, { alpha: 0 }, { alpha: 1 }, 260, 'Linear');
+    y += squeeze ? 28 : 36;
+  }
   // ---- 통계 4칸: 아이콘 + 큰 숫자 + 작은 이름
   const total = o.stage ? ch2Stage(o.stage).waves.length : 15;
   const mm = Math.floor(r.sec / 60);
@@ -256,7 +293,7 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   const sAt = win ? 2.8 : 1.8;
   stats.forEach((st, i) => {
     const x = 108 + i * 168;
-    const c = pin(matPlate(scene, x, y + 56, 156, 112, 'stone'), 5);
+    const c = pin(matPlate(scene, x, y + 56, 156, squeeze ? 100 : 112, 'stone'), 5);
     enter(c, sAt + i * 0.06, { alpha: 0, y: y + 86 }, { alpha: 1, y: y + 56 }, 260, 'Cubic.easeOut');
     const icon = st.icon && has(st.icon) ? pin(scene.add.image(x - 46, y + 38, st.icon), 6) : pin(text(scene, x - 46, y + 38, st.glyph, 26, COLOR.text, true, true).setOrigin(0.5), 6);
     if (icon instanceof Phaser.GameObjects.Image) icon.setScale(40 / Math.max(icon.width, icon.height));
@@ -267,7 +304,7 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     enter(val, sAt + i * 0.06, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
     if (st.rollTo !== undefined) roll(val, st.rollTo, sAt + 0.1, (v) => v.toLocaleString());
   });
-  y += 128;
+  y += squeeze ? 112 : 128;
   // ---- 패배: 어디서 무너졌나(아이콘 + 한 줄)
   if (!win) {
     const msg = collapseReason(r.wall, r.wallPattern ?? 0);
@@ -280,7 +317,7 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     y += 76;
   }
   // ---- 피해 그래프: 초상 + 속성 색 막대 + %
-  const rowH = tight ? 38 : 50;
+  const rowH = squeeze ? 34 : tight ? 38 : 50;
   const gH = 64 + r.share.length * rowH;
   const gp = pin(matPlate(scene, 360, y + gH / 2, 660, gH, 'stone'), 5);
   enter(gp, sAt + 0.2, { alpha: 0 }, { alpha: 1 }, 250, 'Linear');

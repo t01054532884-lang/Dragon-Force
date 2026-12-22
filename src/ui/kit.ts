@@ -71,7 +71,8 @@ export function button(
   const face = scene.add.graphics();
   const content = scene.add.container(0, 0);
   const size = opts.size ?? TYPE.heading;
-  const lbl = text(scene, 0, opts.sub ? -size * 0.35 : 0, label, size, COLOR.text, true, true).setOrigin(0.5);
+  // 아래 줄(sub)이 있으면 위아래로 더 벌림(관리자팀 12/22: '출전 편대'와 '챕터 2 어려움 2-1'이 맞닿아 보임) — 0.35·0.55 → 0.42·0.68
+  const lbl = text(scene, 0, opts.sub ? -size * 0.42 : 0, label, size, COLOR.text, true, true).setOrigin(0.5);
   content.add(lbl);
   // 글자가 버튼보다 길면 버튼 폭에 맞게 줄인다(가격·재료 수가 커져도 넘치지 않게)
   const fit = (t: Phaser.GameObjects.Text, max: number) => {
@@ -79,7 +80,7 @@ export function button(
   };
   let st: Phaser.GameObjects.Text | null = null;
   if (opts.sub) {
-    st = text(scene, 0, size * 0.55, opts.sub, TYPE.caption, COLOR.text, true, true).setOrigin(0.5);
+    st = text(scene, 0, size * 0.68, opts.sub, TYPE.caption, COLOR.text, true, true).setOrigin(0.5);
     fit(st, w - 20);
     content.add(st);
   }

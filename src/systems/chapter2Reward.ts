@@ -46,10 +46,20 @@ export interface Ch2RunInput {
   eliteKills: number;
   bossKilled: boolean;
   chest: { elite: boolean; mid: boolean; clear: boolean };
+  /** 일시정지에서 포기(관리자팀 12/22: 챕터 1 규칙 — 30초 전 골드 없음, 그 뒤 50%). 없으면 성벽 무너짐(50%, 30초 규칙 없음) */
+  quit?: boolean;
+  /** 정확한 경과(ms). 30초 경계를 반올림 초(sec)로 재면 29.6초 포기가 30초로 잡혀서 */
+  ms?: number;
 }
 
 /** 결과 화면 보상 칸 한 줄(icon = 텍스처 키) */
 export interface Ch2RewardLine { kind: 'gold' | 'rubies' | 'cards' | 'fragments' | 'gift'; icon: string; amount: number; label: string; dragonId?: DragonId }
+
+/** 지금 포기하면 받을 골드(일시정지 확인 창 표시용, 저장 안 함) — settleCh2와 같은 계산 */
+export function ch2QuitGold(p: PlayerProgress, r: Omit<Ch2RunInput, 'clear' | 'quit' | 'runId'>): number {
+  const res = settleCh2({ ...p, rewardedRunIds: [] }, { ...r, runId: 'quit-preview', clear: false, quit: true });
+  return res.rewards.find((l) => l.kind === 'gold')?.amount ?? 0;
+}
 
 export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): { progress: PlayerProgress; paid: boolean; rewards: Ch2RewardLine[] } {
   if (p.rewardedRunIds.includes(r.runId)) return { progress: p, paid: false, rewards: [] };
@@ -58,7 +68,7 @@ export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): 
   const dr = CH2_DIFF[diff];
   const first = r.clear && !ch2Save(p, diff).cleared.includes(r.stage);
   const g = computeRunGold({
-    stageId: 20 + r.stage, durationMs: 0, outcome: r.clear ? 'clear' : 'dead', elapsedMs: r.sec * 1000,
+    stageId: 20 + r.stage, durationMs: 0, outcome: r.clear ? 'clear' : r.quit ? 'quit' : 'dead', elapsedMs: r.ms ?? r.sec * 1000,
     normalKills: r.normalKills, eliteKills: r.eliteKills, bossKilled: r.bossKilled, treasureGold: 0,
     coinGold: Math.floor(r.normalKills / 100) * 5, // 챕터 1 '일반 적 100마리당 5G(최대 80)'
   });
