@@ -12,6 +12,13 @@ import { ART_FILES } from './art';
 export const CH2_BG_RULES = {
   /** 지평선을 둘 화면 높이 비율(위에서) */
   horizonAt: 0.15,
+  /**
+   * 두 겹 시안(12/22 관리자팀: 키우면서 등대·난파선이 잘림): 위 겹 = 그림 전체를 화면 폭에 맞춰(덜 키움) 하늘·풍경,
+   * 아래 겹 = 지금처럼 키운 바닥을 지평선부터 잘라 덮음. 이음매는 지평선(바다·성벽 끝 ↔ 바닥)이라 그림 내용이 바뀌는 줄
+   */
+  twoLayer: true,
+  /** 두 겹일 때 지평선 위치 */
+  horizonAtTwo: 0.18,
   /** 그림 속 지평선(바닥이 시작하는 줄) — 그림 높이 비율. 원본 그림 번호(STAGE_ART_ALIAS 적용 뒤) 기준, 눈으로 잰 값 */
   horizon: { 21: 0.5, 22: 0.5, 23: 0.5, 24: 0.5, 25: 0.47, 26: 0.47, 27: 0.45, 28: 0.47, 29: 0.46, 30: 0.46, 31: 0.44, 36: 0.47 } as Record<number, number>,
   defaultHorizon: 0.47,
@@ -46,10 +53,18 @@ export function drawCh2BattleBg(s: Phaser.Scene, stage: number | undefined, H: n
   const n = artNo(lobbyKey(stage)!);
   const hz = CH2_BG_RULES.horizon[n] ?? CH2_BG_RULES.defaultHorizon;
   const src = s.textures.get(key).getSourceImage() as { width: number; height: number };
-  // 바닥(그림의 1-hz)이 화면의 (1-horizonAt)를 채우는 높이 — 가로가 720보다 좁아지지 않게
-  const dispH = Math.max((H * (1 - CH2_BG_RULES.horizonAt)) / (1 - hz), (720 * src.height) / src.width);
+  const tint = CH2_BG_RULES.tint[n] ?? CH2_BG_RULES.defaultTint;
+  const at = CH2_BG_RULES.twoLayer ? CH2_BG_RULES.horizonAtTwo : CH2_BG_RULES.horizonAt;
+  // 바닥(그림의 1-hz)이 화면의 (1-at)를 채우는 높이 — 가로가 720보다 좁아지지 않게
+  const dispH = Math.max((H * (1 - at)) / (1 - hz), (720 * src.height) / src.width);
   const dispW = (dispH * src.width) / src.height;
-  const top = H * CH2_BG_RULES.horizonAt - hz * dispH;
-  return s.add.image(360, top, key).setOrigin(0.5, 0).setDisplaySize(dispW, dispH).setScrollFactor(0).setDepth(0.5)
-    .setTint(CH2_BG_RULES.tint[n] ?? CH2_BG_RULES.defaultTint);
+  const top = H * at - hz * dispH;
+  const ground = s.add.image(360, top, key).setOrigin(0.5, 0).setDisplaySize(dispW, dispH).setScrollFactor(0).setDepth(0.5).setTint(tint);
+  if (!CH2_BG_RULES.twoLayer) return ground;
+  // 위 겹: 화면 폭 720에 맞춘 그림 전체, 지평선을 같은 줄에. 아래 겹은 그림의 지평선 줄부터만 보이게 잘라 그 위를 덮음
+  const skyH = (720 * src.height) / src.width;
+  s.add.image(360, H * at - hz * skyH, key).setOrigin(0.5, 0).setDisplaySize(720, skyH).setScrollFactor(0).setDepth(0.49).setTint(tint);
+  const cutY = Math.floor(hz * src.height);
+  ground.setCrop(0, cutY, src.width, src.height - cutY);
+  return ground;
 }
