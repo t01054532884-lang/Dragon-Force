@@ -59,7 +59,7 @@ import { GOLD } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
-import { circleWarn } from './defenseWarnFx';
+import { bandFlash, circleWarn } from './defenseWarnFx';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -1386,6 +1386,8 @@ export class Defense implements DefenseMode, CardOwner {
     const pat = (act as { pat?: string }).pat;
     const lm = pat && LINGER.has(pat) ? DEF_TUNE.lingerWallMult : 1;
     if (hit) this.hurtWall(dmg * this.wallMult * lm, e.def.rank === 'normal' ? 'ranged' : 'pattern', Phaser.Math.Clamp(x, this.view.x, this.view.right), e, pat ?? act.kind);
+    // 2팀 12/22: 원·고리 예고 띠가 맞는 순간 한 번 번쩍임(화면만)
+    if (!this.opts.bot && (act.kind === 'circleHit' || act.kind === 'ringHit')) bandFlash(this.s, act.x, ly, act.kind === 'ringHit' ? act.outer : act.r, ((this.s as Any).atk?.warn as number | undefined) ?? 0xff4f8b);
   }
 
   /** 14-15: 한 보스의 이전 남는 패턴 묶음을 지움(끌어당김 장판 + 아직 안 터진 예고) */

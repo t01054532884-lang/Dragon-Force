@@ -2324,6 +2324,20 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'ringHit': {
+        // 2팀 12/22: 챕터 2는 고리도 성벽 윗선 빛 띠(바깥 반지름) — 판정은 항상 성벽(1팀 확인). 챕터 1은 아래 기존 고리
+        const ownRing = this.defense?.circleWarn?.({ x: act.x, r: act.outer, ms: act.ms });
+        if (ownRing) {
+          const dmg = act.damage * e.damageMult;
+          this.hazards.push({
+            left: act.ms,
+            objs: ownRing,
+            run: () => {
+              ownRing.forEach((o) => o.destroy());
+              this.defense!.patternHit!(act, e, dmg);
+            },
+          });
+          break;
+        }
         // 바깥으로 퍼지는 충격파: 안쪽 원은 안전(보스 가까이로 피함)
         const g = this.add.graphics({ x: act.x, y: act.y }).setDepth(4);
         if (act.band) {
