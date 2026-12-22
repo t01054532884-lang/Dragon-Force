@@ -39,7 +39,7 @@ describe('챕터 2 상시 감소 · 가시는 최대 체력 비율로', () => {
   it('가시도 그 드래곤 몫만큼', () => {
     expect(wallShare([m(100, 1, 0.3), m(100), m(100)], (x) => x.thorns)).toBeCloseTo(0.1, 5);
   });
-  it('모두 곱해도 50%까지, 필살기 · 스톤만은 40%까지', () => {
+  it('모두 곱해도 40%까지(12/22 50% → 40%), 필살기 · 스톤만도 40%까지', () => {
     expect(wallDamageMult([0.4], true, 1)).toBeCloseTo(0.6, 5);
     expect(wallDamageMult([0.4], true, 0.6)).toBeCloseTo(1 - CH2_WALL.cutAllMax, 5);
     expect(wallDamageMult([], false, 0.8)).toBeCloseTo(0.8, 5);
@@ -78,5 +78,14 @@ describe('챕터 2 보조 특성', () => {
     expect(subTraitBonus(chrono, 1, NO_TRAITS, e, 'basic', 'basic')).toBeCloseTo(chrono.trait.value, 5);
     expect(subTraitBonus(chrono, 1, NO_TRAITS, e, 'dot', 'poison')).toBe(0);
     expect(subTraitBonus(chrono, 1, NO_TRAITS, { ...e, rank: 'normal' }, 'basic', 'basic')).toBe(0);
+  });
+});
+
+describe('챕터 2 장비 회복 성벽 비율', () => {
+  it('흡혈 · 룬은 같은 양이어도 성벽에 0.4배', () => {
+    expect(CH2_WALL.gearHealK).toBe(0.4);
+    expect(CH2_WALL.cutAllMax).toBe(0.4);
+    const plain = wallHealAmount(1000, 500, 0.01, 0);
+    expect(wallHealAmount(1000, 500, 0.01, 0, 0, true)).toBeCloseTo(plain * 0.4, 5);
   });
 });
