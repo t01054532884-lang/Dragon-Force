@@ -37,6 +37,7 @@ import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
 import { shownPower } from '../data/shown';
 import { subTraitBonus, subTraits } from '../systems/ch2SubTraits';
+import { GuardMarks } from './defenseGuardMark';
 import { guardStopsPierce } from '../systems/ch2Wall';
 import { CH2_WALL, wallAlwaysMult, wallDamageMult, wallHealAmount, wallShare, type WallMember } from '../systems/ch2Wall';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
@@ -694,6 +695,9 @@ export class Defense implements DefenseMode, CardOwner {
       chaseKinds: () => this.plan.kinds.chase,
     });
     scene.events.once('shutdown', () => this.mobs?.destroy());
+    // 2팀 12/22: 방패병 머리 위 방패 표시 · 깨짐 연출 · 첫 만남 안내(화면만)
+    this.guardMarks = new GuardMarks(s, this.opts.stage ?? 0, !!this.opts.bot);
+    scene.events.once('shutdown', () => this.guardMarks?.destroy());
     // 옆자리 시너지(기획 세마리조작 1절)
     this.syn = new DefenseSynergy(s, this.opts.ids.map((id, i) => ({
       id,
@@ -1300,6 +1304,7 @@ export class Defense implements DefenseMode, CardOwner {
       }
     }
     this.updateZones(delta);
+    this.guardMarks?.update();
     this.mobs?.update(delta);
     this.evo?.update();
     this.boss?.update(this.bosses.filter((x) => x.e.active && x.b.rank === 'boss').map((x) => ({ e: x.e, mid: !!x.b.phase1Only })));
@@ -1542,6 +1547,7 @@ export class Defense implements DefenseMode, CardOwner {
     const base = (q.rush ? SWARM.rush.speed : 1) * mm.speed;
     this.baseSpeed.set(e, base);
     this.mobs?.onSpawn(e, q as MobQ);
+    this.guardMarks?.track(e);
     e.speedMult = base * (this.slowLeft > 0 ? DEF_TUNE.hourglassSlow : 1) * (this.depth ? this.depth.k(y) : 1);
     if (b) {
       this.elite = e;
@@ -2054,6 +2060,7 @@ export class Defense implements DefenseMode, CardOwner {
     return true;
   }
   private pierceBlocked = 0;
+  private guardMarks?: GuardMarks;
 
   /** 방패(정면 피해 감소)를 무시하는 공격: 3타·폭발·연쇄 폭발·화상(기획 세마리조작 4절 제안) */
   ignoreGuard(tag: string): boolean {
