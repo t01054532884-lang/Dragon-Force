@@ -3381,7 +3381,7 @@ export class GameScene extends Phaser.Scene {
     add(ribbon(this, 360, 150, 360, '일시정지', COLOR.violet, 74));
     const sec = Math.floor(this.elapsed / 1000);
     const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-    add(ktext(this, 360, 222, `${this.stage.id}단계 · ${clock} · Lv.${this.level} · 처치 ${this.kills}`, TYPE.caption, COLOR.textSub, true, true).setOrigin(0.5));
+    add(ktext(this, 360, 222, this.defense?.pauseLine?.() ?? `${this.stage.id}단계 · ${clock} · Lv.${this.level} · 처치 ${this.kills}`, TYPE.caption, COLOR.textSub, true, true).setOrigin(0.5)); // 챕터 2: 디펜스가 "어려움 2-1 · 웨이브 …"
     add(kitButton(this, 210, 302, 290, 88, '계속하기', () => this.closePause(), { kind: 'cta', size: TYPE.heading }).root);
     add(kitButton(this, 510, 302, 290, 88, '포기하기', () => this.drawPause(true), { kind: 'danger', size: TYPE.heading }).root);
 
@@ -3418,6 +3418,24 @@ export class GameScene extends Phaser.Scene {
   private drawOwnedSkills(add: <T extends Phaser.GameObjects.GameObject & { setScrollFactor: (n: number) => T; setDepth: (n: number) => T }>(o: T) => T, y0: number): void {
     // 얻은 스킬: 기본 공격·액티브 먼저, 그다음 패시브. 두 줄 배치, 그림 + 이름 + 레벨
     add(ktext(this, 360, y0, '이번 판에 얻은 스킬', TYPE.body, COLOR.gold, true, true).setOrigin(0.5));
+    // 챕터 2(2팀 12/22): 챕터 1 스킬(추적 화염탄 Lv.1 등) 대신 디펜스 강화 카드 목록
+    const dl = this.defense?.pauseSkills?.();
+    if (dl) {
+      if (dl.length === 0) add(ktext(this, 360, y0 + 78, '아직 얻은 스킬이 없어요', TYPE.caption, COLOR.textSub, true).setOrigin(0.5));
+      dl.slice(0, 12).forEach((it, i) => {
+        const cx = i % 2 === 0 ? 205 : 515;
+        const cy = y0 + 72 + Math.floor(i / 2) * 80;
+        const g = add(this.add.graphics());
+        g.fillStyle(0x221d36, 1).fillRoundedRect(cx - 148, cy - 36, 296, 72, 16);
+        g.lineStyle(3, it.color, 0.9).strokeRoundedRect(cx - 148, cy - 36, 296, 72, 16);
+        if (it.icon && this.textures.exists(it.icon)) { const im = add(this.add.image(cx - 110, cy, it.icon)); im.setScale(58 / Math.max(im.width, im.height)); }
+        else add(this.add.text(cx - 110, cy, it.glyph, { fontFamily: 'sans-serif', fontSize: '40px' }).setOrigin(0.5));
+        const nm = add(ktext(this, cx - 70, cy - 13, it.name, 21, COLOR.text, true, true).setOrigin(0, 0.5));
+        if (nm.width > 210) nm.setScale(210 / nm.width);
+        add(ktext(this, cx - 70, cy + 17, it.sub, 16, COLOR.textSub, true).setOrigin(0, 0.5));
+      });
+      return;
+    }
     const owned = UPGRADES.filter((u) => u.kind !== 'filler' && (this.upgradeLevels.get(u.id) ?? 0) > 0)
       .sort((a, b) => (a.kind === 'passive' ? 1 : 0) - (b.kind === 'passive' ? 1 : 0));
     if (owned.length === 0) add(ktext(this, 360, y0 + 78, '아직 얻은 스킬이 없어요', TYPE.caption, COLOR.textSub, true).setOrigin(0.5));

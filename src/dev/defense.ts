@@ -39,7 +39,8 @@ import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOw
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { ch2BattleBgFiles } from '../ui/ch2StageBg';
 import { CH2_MOB_ART_RULES, ch2MobArtKeys } from '../ui/ch2MobArt';
-import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
+import { UPGRADES } from '../data/upgrades';
+import { DEFENSE_PASSIVES, LEVEL_RULES, LevelUps, UPS, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
 import { CH2_COUNT_CURVE, CH2_DIFF, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
@@ -455,7 +456,8 @@ export class Defense implements DefenseMode, CardOwner {
       const st = ch2Stage(opts.stage, opts.diff);
       const used = new Set<string>([...Object.values(st.kinds).flat(), ...st.waves.flatMap((w) => w.bosses.map((b) => b.kind))]);
       const stageIds = Object.entries(STAGE_ART_READY.enemy).filter(([, list]) => list.some((k) => used.has(k))).map(([id]) => Number(id));
-      this.plan = { waves: st.waves, kinds: st.kinds, sceneStage: st.stageId, label: st.label, stageIds };
+      // 어려움이면 위 단계 이름 · 일시정지 · 기록에 "어려움 2-n"(2팀 12/22)
+      this.plan = { waves: st.waves, kinds: st.kinds, sceneStage: st.stageId, label: opts.diff === 'hard' ? `어려움 ${st.label}` : st.label, stageIds };
     } else {
       // 시험 맵(요청서 변경 4): 5웨이브, 웨이브 5 엘리트(24단계 엘리트 2)를 잡으면 끝
       const elite = STAGES.find((x) => x.id === SCENE_STAGE)!.eliteSpawns[1].eliteId as EnemyKind;
@@ -738,7 +740,7 @@ export class Defense implements DefenseMode, CardOwner {
       s.banners = [];
       // 12/21 알림 줄 세우기 뒤로 챕터 1 이름 배너가 줄에 남아 늦게 떴음 → 줄도 비움. 문구는 "2-1  난파선 해안" 하나(관리자팀)
       if (Array.isArray(s.bannerQ)) s.bannerQ.length = 0;
-      s.banner(`${ch2Stage(this.opts.stage, this.opts.diff).label}  ${s.stage.name}`, '#ffffff');
+      s.banner(`${this.plan.label}  ${s.stage.name}`, '#ffffff');
     }
     this.startWave(0);
     // 모래시계 얼음빛: 적이 자기 갱신(맞은 빛 등)에서 색을 되돌리므로 그 뒤(postupdate)에 칠함 + 2.5D 원근·그림자·정렬·탄 높이
@@ -2085,6 +2087,30 @@ export class Defense implements DefenseMode, CardOwner {
       build: this.lv.summary(),
       tune: { count: DEF_TUNE.defenseCountMult, wallDmg: DEF_TUNE.defenseWallDmgMult, wallCurve: this.wallMult / DEF_TUNE.defenseWallDmgMult, hp: DEF_TUNE.defenseHpMult, line: DEF_TUNE.lineHpMult, shotCap: LEVEL_RULES.shotCap, ultButton: DEF_TUNE.ultButton },
     };
+  }
+
+  /** 일시정지 머리 줄(2팀 12/22) */
+  pauseLine(): string {
+    const total = this.plan.waves.length;
+    const k = this.killRank.normal + this.killRank.elite + this.killRank.boss;
+    return `${this.plan.label || '시험 맵'} · 웨이브 ${Math.min(this.wave + 1, total)}/${total} · Lv.${this.s.level} · 처치 ${k}`;
+  }
+
+  /** 일시정지 "이번 판에 얻은 스킬": 드래곤별 기본 공격 강화 + 디펜스 패시브(2팀 12/22, 챕터 1 추적 화염탄 목록 대신) */
+  pauseSkills(): { icon?: string; glyph: string; name: string; sub: string; color: number }[] {
+    const out: { icon?: string; glyph: string; name: string; sub: string; color: number }[] = [];
+    for (const d of this.lv?.ds ?? []) {
+      for (const up of UPS) {
+        const n = d.n[up.id] ?? 0;
+        if (n > 0) out.push({ icon: `top-${d.id}`, glyph: '⚔', name: `${DRAGONS[d.id].short} ${up.name}`, sub: `${'기본 공격'} · Lv.${n}${n >= up.max ? ' (최대)' : `/${up.max}`}`, color: 0xffb74d });
+      }
+    }
+    for (const u of UPGRADES) {
+      const n = this.s.upgradeLevels.get(u.id) ?? 0;
+      if (u.kind !== 'passive' || n <= 0) continue;
+      out.push({ glyph: u.icon, name: DEFENSE_PASSIVES[u.id]?.name ?? u.name, sub: `${'패시브'} · Lv.${n}${n >= u.maxLevel ? ' (최대)' : `/${u.maxLevel}`}`, color: 0x7ee2a8 });
+    }
+    return out;
   }
 
   end(clear: boolean, reason?: string): void {
