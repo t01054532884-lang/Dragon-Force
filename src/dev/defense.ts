@@ -2251,8 +2251,29 @@ function botCards(d: Defense): void {
   }
 }
 
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec' }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][] } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
+  // 봇 측정(12/22 관리자팀): 신화 목걸이 · 반지 끼우기. 주면 장비를 이 목록으로 바꿔 저장(빈 목록 = 모두 뺌), 판 시작 때 그대로 읽힘
+  // 봇 측정(12/22 관리자팀): 실제 육성 상태로 재기. 연구소 · 드래곤 레벨과 별 · 장비(부위 순서 무기 · 갑옷 · 목걸이 · 반지)를 저장에 넣음. cp를 안 주면 이 능력치 그대로 싸움
+  if (o.prog) {
+    const p = Progress.load();
+    const dragons = { ...p.dragons };
+    for (const [id, v] of Object.entries(o.prog.dragons ?? {})) dragons[id as DragonId] = { ...dragons[id as DragonId], unlocked: true, level: v!.level, stars: v!.stars };
+    const slots = ['weapon', 'armor', 'necklace', 'ring'] as const;
+    const items = (o.prog.equip ?? []).map(([itemId, rarity, level], i) => ({ uid: `e${800000 + i}`, itemId, rarity, level, locked: false }));
+    const equipped = { weapon: null, armor: null, necklace: null, ring: null } as Record<string, string | null>;
+    items.forEach((it, i) => (equipped[slots[i]] = it.uid));
+    Progress.save({ ...p, upgrades: { ...p.upgrades, ...o.prog.upgrades }, dragons, equipment: { ...p.equipment, items, equipped: equipped as typeof p.equipment.equipped } });
+  }
+  if (o.gear) {
+    const p = Progress.load();
+    const pick = { necklace: 'fang', ring: 'ember' } as const;
+    const pre = o.gearRarity === 'legendary' ? 'e' : 'm'; // 신화 = uid 앞 m + rarity legendary(equipment.ts isMythic)
+    const items = o.gear.map((slot, i) => ({ uid: `${pre}${900000 + i}`, itemId: pick[slot], rarity: 'legendary' as const, level: 1, locked: false }));
+    const equipped = { weapon: null, armor: null, necklace: null, ring: null } as Record<string, string | null>;
+    o.gear.forEach((slot, i) => (equipped[slot] = items[i].uid));
+    Progress.save({ ...p, equipment: { ...p.equipment, items: [...p.equipment.items.filter((x) => !/^[me]9\d{5}$/.test(x.uid)), ...items], equipped: equipped as typeof p.equipment.equipped } });
+  }
   if (o.tune) Object.assign(DEF_TUNE, o.tune);
   if (o.mob) Object.assign(MOB_RULES, o.mob);
   return new Promise((resolve) => {
