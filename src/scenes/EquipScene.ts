@@ -452,7 +452,7 @@ export class EquipScene extends Phaser.Scene {
       title: '장비 강화',
       bg: { key: 'dg-forge-bg', top: 0 },
       pedestal: { key: 'dg-anvil', y: 520, w: 330, h: 290 },
-      hero: { key: itemIcon(it.itemId, this.slot, equipRarity(it)), y: 290, size: 220, aura: it.rarity === 'common' ? null : `aura-equip-${equipRarity(it)}` }, // 신화 오라 그림(aura-equip-mythic)은 아직 없음 → 신화는 오라 없이(전설 금빛을 쓰지 않음)
+      hero: { key: itemIcon(it.itemId, this.slot, equipRarity(it)), y: 290, size: 220, aura: it.rarity === 'common' ? null : `aura-equip-${equipRarity(it)}` }, // 신화는 aura-equip-mythic(관리자팀 12/22)
       name: equipDef(it.itemId)!.name,
       nameColor: RC(equipRarity(it)),
       nameY: 560,

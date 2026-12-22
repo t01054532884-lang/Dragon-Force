@@ -247,8 +247,8 @@ export const ART_FILES: Record<string, string> = {
   // 화면 배경 7장(2026-11-25 Higgsfield, scripts/process_art_scrbg.py): 그 화면에 들어갈 때만 읽음(LAZY_ART, src/ui/screen.ts)
   ...Object.fromEntries(['missions', 'gifts', 'pass', 'attendance', 'achievements', 'shop', 'lab', 'dragons', 'equip', 'event'].map((k) => [`scrbg-${k}`, `bg/scrbg-${k}.webp`])),
   // 23차분(2026-11-24, scripts/process_art_batch23.py, 요청서 8): 장비 등급 오라 3(512) · 장비 궤도 받침 4(192) — EquipScene.drawAura·drawOrbit
-  ...Object.fromEntries(['rare', 'epic', 'legendary'].map((r) => [`aura-equip-${r}`, `equip/aura-equip-${r}.webp`])),
-  ...Object.fromEntries(['common', 'rare', 'epic', 'legendary'].map((r) => [`equip-orb-${r}`, `equip/equip-orb-${r}.webp`])),
+  ...Object.fromEntries(['rare', 'epic', 'legendary', 'mythic'].map((r) => [`aura-equip-${r}`, `equip/aura-equip-${r}.webp`])),
+  ...Object.fromEntries(['common', 'rare', 'epic', 'legendary', 'mythic'].map((r) => [`equip-orb-${r}`, `equip/equip-orb-${r}.webp`])),
   // 22차분(2026-11-24, scripts/process_art_batch22.py): 스킨 망토 3·발자국 6·아이콘 9 — 키가 있으면 skinArt.ts 도형 그림 대신 씀
   ...Object.fromEntries(['cape-ember-king', 'cape-frost-crown', 'cape-starlight', 'cape-holy-night'].flatMap((id) => [[`skin-cape-${id}`, `skin/skin-cape-${id}.webp`], [`skin-icon-${id}`, `skin/skin-icon-${id}.webp`]])),
   ...Object.fromEntries(['flame', 'frost', 'star', 'petal', 'spark', 'shadow', 'aurora', 'bell'].flatMap((t) => [[`skin-trail-${t}`, `skin/skin-trail-${t}.webp`], [`skin-icon-trail-${t}`, `skin/skin-icon-trail-${t}.webp`]])),
