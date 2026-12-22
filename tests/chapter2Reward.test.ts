@@ -20,15 +20,16 @@ describe('챕터 2 클리어 보상', () => {
     expect(ch2ChestReward(5, 3).fragments).toBe(5);
     expect(ch2ChestReward(4, 3).fragments).toBe(0);
   });
-  it('최초 클리어: 카드 2장씩 · 루비 75 · 행동력 선물 · 기록, 같은 runId는 한 번만', () => {
+  it('최초 클리어: 카드 2장씩 · 상자는 도달만(루비 0) · 행동력 선물 · 기록, 같은 runId는 한 번만', () => {
     const p = base();
     const a = settleCh2(p, run(), 1);
     expect(a.paid).toBe(true);
-    expect(a.progress.rubies - p.rubies).toBe(75);
+    expect(a.progress.rubies - p.rubies).toBe(0);
+    expect(a.progress.ch2.reach).toEqual([11, 12, 13]);
     expect(a.progress.dragons.red.cards - p.dragons.red.cards).toBe(2);
     expect(a.progress.ch2.cleared).toContain(1);
     expect(a.progress.mailbox.granted).toContain('clear:ch2:easy:1');
-    expect(a.progress.gold).toBeGreaterThan(p.gold + 1000);
+    expect(a.progress.gold).toBeGreaterThan(p.gold);
     expect(settleCh2(a.progress, run(), 2).paid).toBe(false);
   });
   it('반복 클리어: 카드 1장, 상자·선물 다시 안 줌', () => {
@@ -38,10 +39,11 @@ describe('챕터 2 클리어 보상', () => {
     expect(b.progress.rubies).toBe(a.rubies);
     expect(b.rewards.some((x) => x.kind === 'gift')).toBe(false);
   });
-  it('실패: 카드 0, 도달한 상자 칸만, 골드 50%', () => {
+  it('실패: 카드 0, 도달한 상자 칸만 기록', () => {
     const f = settleCh2(base(), run({ clear: false, bossKilled: false, chest: { elite: true, mid: false, clear: false } }), 1);
     expect(f.progress.dragons.red.cards).toBe(base().dragons.red.cards);
-    expect(f.progress.rubies - base().rubies).toBe(10);
+    expect(f.progress.rubies - base().rubies).toBe(0);
+    expect(f.progress.ch2.reach).toEqual([11]);
     expect(f.progress.ch2.cleared).toEqual([]);
   });
   it('2-20 최초: 룬 10회권 + 영웅 정수 선물(챕터 1 선물 id와 따로)', () => {

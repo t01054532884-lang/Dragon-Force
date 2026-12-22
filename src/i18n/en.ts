@@ -3067,6 +3067,8 @@ export const EN: Record<string, string> = {
   "권장 편대 전투력 {0}": "Recommended Squad Power {0}",
   "2-{0}을 깨면 열려요": "Clear 2-{0} to unlock",
   "챕터 2  2-{0}": "Chapter 2  2-{0}",
+  "챕터 2 {0}  2-{1}": "Chapter 2 {0}  2-{1}",
+  "첫 클리어 루비": "First clear Rubies",
   "챕터 2 열림!": "Chapter 2 Unlocked!",
   "새 전장이 열렸어요!": "A new battlefield is open!",
   "세 드래곤으로 성벽을 지켜요\n선물함에 무료 드래곤 개봉권 {0}장을 넣어드렸어요!": "Defend the wall with three dragons\nWe sent {0} Free Dragon Chest Tickets to your Mailbox!",

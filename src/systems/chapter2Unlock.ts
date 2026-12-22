@@ -5,9 +5,9 @@
  * 진행 기록은 Progress.ch2.cleared(깬 단계). n단계는 1이거나 n-1을 깼으면 열림.
  */
 import { DRAGON_ORDER } from '../data/dragons';
-import { CH2_STAGE_COUNT } from '../data/chapter2';
+import { CH2_STAGE_COUNT, type Ch2Diff } from '../data/chapter2';
 import { addGift } from './Mailbox';
-import { Progress, type PlayerProgress } from './Progress';
+import { Progress, type Ch2DiffSave, type PlayerProgress } from './Progress';
 
 export const CH2_UNLOCK = { dragons: 3, easyStage: 20, tickets: 10, giftId: 'ch2-unlock' };
 /** 제작자 12/22 C안: 쉬움 20을 깼는데 드래곤이 1마리뿐이면 영웅 정수 1개 더(개봉권과 따로 판정, 계정당 한 번) */
@@ -28,15 +28,39 @@ export function ch2LockText(p: PlayerProgress): string {
   return `드래곤 ${CH2_UNLOCK.dragons}마리를 모으면 챕터 2가 열려요`;
 }
 
-/** 열 수 있는 가장 높은 단계(깬 단계 + 1, 최대 20) */
-export function ch2MaxOpen(p: PlayerProgress): number {
-  const c = p.ch2?.cleared ?? [];
+/** 어려움 여는 시점(제작자 12/22: 쉬움 2-10을 깨면 어려움 2-1부터 차례로). 값은 [임시], 이름 · 위치는 확정(2팀 화면이 씀) */
+export const CH2_HARD_UNLOCK_AT = 10;
+/** 어려움 열림 배너를 이미 띄움(granted, 기기 사이 동기화) */
+export const CH2_HARD_OPEN_SEEN = 'ch2-hard-open-seen';
+
+/** 난이도 한 개의 기록(쉬움은 예전 칸 그대로, 어려움은 ch2.hard) */
+export function ch2Save(p: PlayerProgress, diff: Ch2Diff): Ch2DiffSave {
+  if (diff === 'hard') return { cleared: p.ch2?.hard?.cleared ?? [], chests: p.ch2?.hard?.chests ?? [], reach: p.ch2?.hard?.reach ?? [] };
+  return { cleared: p.ch2?.cleared ?? [], chests: p.ch2?.chests ?? [], reach: p.ch2?.reach ?? [] };
+}
+/** 난이도 한 개의 기록을 바꿔 넣기 */
+export function withCh2Save(p: PlayerProgress, diff: Ch2Diff, v: Ch2DiffSave): PlayerProgress {
+  if (diff === 'hard') return { ...p, ch2: { ...p.ch2, hard: v } };
+  return { ...p, ch2: { ...p.ch2, cleared: v.cleared, chests: v.chests, reach: v.reach } };
+}
+
+/** 어려움 열림: 챕터 2가 열려 있고 쉬움 2-CH2_HARD_UNLOCK_AT을 깸 */
+export const ch2HardUnlocked = (p: PlayerProgress): boolean => ch2Unlocked(p) && (p.ch2?.cleared ?? []).includes(CH2_HARD_UNLOCK_AT);
+/** 어려움이 열렸는데 아직 배너를 안 봄 → 로비에서 한 번 */
+export const ch2HardOpenBanner = (p: PlayerProgress): boolean => ch2HardUnlocked(p) && !p.mailbox.granted.includes(CH2_HARD_OPEN_SEEN);
+export const markCh2HardOpenSeen = (p: PlayerProgress): PlayerProgress =>
+  p.mailbox.granted.includes(CH2_HARD_OPEN_SEEN) ? p : { ...p, mailbox: { ...p.mailbox, granted: [...p.mailbox.granted, CH2_HARD_OPEN_SEEN] } };
+
+/** 열 수 있는 가장 높은 단계(깬 단계 + 1, 최대 20). 어려움이 잠겨 있으면 0 */
+export function ch2MaxOpen(p: PlayerProgress, diff: Ch2Diff = 'easy'): number {
+  if (diff === 'hard' && !ch2HardUnlocked(p)) return 0;
+  const c = ch2Save(p, diff).cleared;
   let n = 1;
   while (n < CH2_STAGE_COUNT && c.includes(n)) n++;
   return n;
 }
 
-export const ch2StageOpen = (p: PlayerProgress, n: number): boolean => n >= 1 && n <= ch2MaxOpen(p);
+export const ch2StageOpen = (p: PlayerProgress, n: number, diff: Ch2Diff = 'easy'): boolean => n >= 1 && n <= ch2MaxOpen(p, diff);
 
 /**
  * 쉬움 20단계를 깨면 드래곤 수와 상관없이 개봉권 10장을 선물함에(한 번만, 관리자팀 12/22: 2마리 이하는 3마리를 모을 길이 없었음).
@@ -94,8 +118,9 @@ export const markCh2OpenSeen = (p: PlayerProgress): PlayerProgress =>
   p.mailbox.granted.includes(CH2_OPEN_SEEN) ? p : { ...p, mailbox: { ...p.mailbox, granted: [...p.mailbox.granted, CH2_OPEN_SEEN] } };
 
 /** 챕터 2 n단계 클리어 기록(저장) */
-export function recordCh2Clear(n: number): void {
+export function recordCh2Clear(n: number, diff: Ch2Diff = 'easy'): void {
   const p = Progress.load();
-  if (p.ch2.cleared.includes(n)) return;
-  Progress.save({ ...p, ch2: { ...p.ch2, cleared: [...p.ch2.cleared, n].sort((a, b) => a - b) } });
+  const v = ch2Save(p, diff);
+  if (v.cleared.includes(n)) return;
+  Progress.save(withCh2Save(p, diff, { ...v, cleared: [...v.cleared, n].sort((a, b) => a - b) }));
 }

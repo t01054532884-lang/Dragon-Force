@@ -37,9 +37,30 @@ export const CH2_RULES = {
   stamina: 5,
   /** 단계 상자 루비 배율(제작자 12/20 확정): 절반 → 칸별 10·15·50, 20단계 합 1,500. 골드·카드·재료·레드 조각은 쉬움 (20+n)과 같음 */
   chestRubyMult: 0.5,
-  /** 첫 출시는 쉬움만(제작자 12/20 확정). 어려움 자리·준비 중 표시 없음 */
-  difficulty: 'easy' as const,
 };
+
+/** 챕터 2 난이도(제작자 12/22 확정: 쉬움 · 어려움 20단계씩 40단계, 첫 출시에 모두. 매우 어려움 없음) */
+export type Ch2Diff = 'easy' | 'hard';
+export const CH2_DIFFS: Ch2Diff[] = ['easy', 'hard'];
+/**
+ * 난이도별 값(기획 검토서 v0.3 · GPT 검토 반영안 12/22). [임시] = 어려움 측정 뒤 바뀔 값. 쉬움은 지금 게임 값 그대로.
+ * - recMult: 권장 편대 전투력 = 쉬움 × 1.5
+ * - enemyHp · enemyDmg: 적 체력 · 공격 배율(검토서 6절: 권장이 오른 만큼 기본 맞춤 약 1.45 × 어려움 몫 1.10) [임시]
+ * - chestRubies · chestGold: 단계 상자 25 · 50 · 100% 칸, fragments: 5단계마다 100% 칸 레드 조각
+ * - firstRubies: 처음 깰 때 루비(어려움만, 합 1,950), goldMult: 판 끝 골드 배율(챕터 1 어려움과 같은 1.8), giftMult: 2-5 · 10 · 15 · 20 선물 배수
+ */
+export const CH2_DIFF: Record<Ch2Diff, {
+  recMult: number; enemyHp: number; enemyDmg: number;
+  chestRubies: [number, number, number]; chestGold: [number, number, number]; fragments: number;
+  firstRubies: (n: number) => number; goldMult: number; giftMult: number; cards: { first: number; repeat: number };
+}> = {
+  easy: { recMult: 1, enemyHp: 1, enemyDmg: 1, chestRubies: [10, 15, 50], chestGold: [200, 300, 500], fragments: 5, firstRubies: () => 0, goldMult: 1, giftMult: 1, cards: { first: 2, repeat: 1 } },
+  hard: {
+    recMult: 1.5, enemyHp: 1.45 * 1.1, enemyDmg: 1.45 * 1.1, chestRubies: [15, 25, 75], chestGold: [360, 540, 900], fragments: 10,
+    firstRubies: (n) => 50 + (n === 5 || n === 15 ? 150 : n === 10 ? 400 : n === 20 ? 250 : 0), goldMult: 1.8, giftMult: 2, cards: { first: 3, repeat: 2 },
+  },
+};
+export const CH2_DIFF_LABEL: Record<Ch2Diff, string> = { easy: '쉬움', hard: '어려움' };
 
 /** 적 한 종의 디펜스 역할(행동 종류 그대로) */
 export function roleOf(kind: EnemyKind): Ch2Role {
@@ -206,6 +227,7 @@ const TEMPLATE: { groups: Ch2Group[]; warn?: Ch2Wave['warn'] }[] = [
 
 export interface Ch2Stage {
   n: number;
+  diff: Ch2Diff;
   /** 적 묶음을 가져오는 챕터 1 단계(20+n) */
   stageId: number;
   label: string;
@@ -215,7 +237,7 @@ export interface Ch2Stage {
   recCp: number;
   /** 단계 상자 칸: 25% = 웨이브 5 엘리트, 50% = 중간 보스, 100% = 클리어 */
   chestWaves: [number, number, number];
-  /** 저장 키: 난이도 자리를 미리 둠(기획 12/20: ch2:easy:<n>) */
+  /** 저장 키 ch2:<난이도>:<n>(쉬움 ch2:easy:<n>, 어려움 ch2:hard:<n>) */
   saveKey: string;
   clearGiftKey: string;
 }
@@ -290,7 +312,7 @@ function swapKinds(k: Record<Ch2Role, EnemyKind[]>, swap?: Partial<Record<EnemyK
   return out;
 }
 
-export function ch2Stage(n: number): Ch2Stage {
+export function ch2Stage(n: number, diff: Ch2Diff = 'easy'): Ch2Stage {
   if (!Number.isInteger(n) || n < 1 || n > CH2_STAGE_COUNT) throw new Error(`챕터 2 단계 ${n} 없음`);
   const stageId = 20 + n;
   const st = stageRow(stageId);
@@ -322,14 +344,15 @@ export function ch2Stage(n: number): Ch2Stage {
   });
   return {
     n,
+    diff,
     stageId,
     label: `2-${n}`,
     kinds: swapKinds(roleKinds(stageId), DEFENSE_STAGE_TUNE[n]?.swap),
     waves,
-    recCp: recommendedCp(19 + n, 'easy') * CH2_RULES.formationMult,
+    recCp: Math.round(recommendedCp(19 + n, 'easy') * CH2_RULES.formationMult * CH2_DIFF[diff].recMult),
     chestWaves: [CH2_RULES.eliteWave[0], CH2_RULES.midBossWave, CH2_RULES.bossWave],
-    saveKey: `ch2:${CH2_RULES.difficulty}:${n}`,
-    clearGiftKey: `clear:ch2:${CH2_RULES.difficulty}:${n}`,
+    saveKey: `ch2:${diff}:${n}`,
+    clearGiftKey: `clear:ch2:${diff}:${n}`,
   };
 }
 

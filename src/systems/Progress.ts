@@ -195,8 +195,10 @@ export interface PlayerProgress {
   dungeon: DungeonState;
   /** 챕터 2 디펜스(12/21 제작자: 드래곤 3마리 + 쉬움 20 클리어로 열림): 깬 단계(1~20) */
   /** 챕터 2: 깬 단계 · 받은 단계 상자 칸(단계×10+칸, chapter2Reward) */
-  ch2: { cleared: number[]; chests?: number[]; fort?: FortLevels };
+  ch2: { cleared: number[]; chests?: number[]; reach?: number[]; fort?: FortLevels; hard?: Ch2DiffSave };
 }
+/** 챕터 2 난이도 한 개의 기록(어려움 12/22): 깬 단계 · 받은 상자 칸 · 도달한 상자 칸(단계×10+칸). 쉬움은 ch2.cleared · chests · reach에 그대로 */
+export interface Ch2DiffSave { cleared: number[]; chests: number[]; reach: number[] }
 
 export interface SkinState {
   owned: string[];
@@ -257,7 +259,7 @@ export function defaultProgress(now = Date.now()): PlayerProgress {
     ndPass: { id: '', baseXp: 0, bonusXp: 0, claimed: [], pass: false, bahamut: false, pick: null },
     skins: { owned: [], cape: null, trail: null, keys: 0, board: { week: '', picked: [], spins: 0 } },
     dungeon: emptyDungeon(),
-    ch2: { cleared: [], chests: [], fort: {} },
+    ch2: { cleared: [], chests: [], reach: [], fort: {}, hard: { cleared: [], chests: [], reach: [] } },
     saveVersion: SAVE_VERSION,
     gold: 0,
     rubies: 0,
@@ -287,6 +289,13 @@ const int = (v: unknown, min: number, max: number, fallback: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 const ints = (v: unknown, min: number, max: number) => (Array.isArray(v) ? [...new Set(v.map((x) => int(x, min, max, min)))].sort((a, b) => a - b) : []);
+/** 챕터 2 상자 칸 키(단계×10+칸 1~3) */
+const ch2Keys = (v: unknown) => ints(v, 11, 203).filter((n) => n >= 11 && n % 10 >= 1 && n % 10 <= 3);
+const sanitizeCh2Diff = (v: unknown): Ch2DiffSave => {
+  const o = (v && typeof v === 'object' ? v : {}) as { cleared?: unknown; chests?: unknown; reach?: unknown };
+  return { cleared: ints(o.cleared, 1, 20).filter((n) => n >= 1), chests: ch2Keys(o.chests), reach: ch2Keys(o.reach) };
+};
+const unionSorted = (a: number[] = [], b: number[] = []) => [...new Set([...a, ...b])].sort((x, y) => x - y);
 const strs = (v: unknown, keep = Infinity) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))].slice(-keep) : []);
 
 /** 손상·음수·범위 밖 값을 안전한 값으로 보정(모든 재화는 0 이상의 정수) */
@@ -404,7 +413,9 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
     dungeon: sanitizeDungeon(raw.dungeon),
     ch2: {
       cleared: ints((raw.ch2 as { cleared?: unknown } | undefined)?.cleared, 1, 20).filter((n) => n >= 1),
-      chests: ints((raw.ch2 as { chests?: unknown } | undefined)?.chests, 11, 203).filter((n) => n >= 11 && n % 10 >= 1 && n % 10 <= 3),
+      chests: ch2Keys((raw.ch2 as { chests?: unknown } | undefined)?.chests),
+      reach: ch2Keys((raw.ch2 as { reach?: unknown } | undefined)?.reach),
+      hard: sanitizeCh2Diff((raw.ch2 as { hard?: unknown } | undefined)?.hard),
       // 요새 강화(12/22): 예전 저장은 없음 → {}. 모르는 항목은 버리고 단계는 0~최대로
       fort: sanitizeFort((raw.ch2 as { fort?: unknown } | undefined)?.fort),
     },
@@ -1536,7 +1547,10 @@ export function grantXmasCatchup(p: PlayerProgress, now: number, capKst: string 
  * 다른 쪽 보정 선물이 아직 안 받은 상태면 표시를 옮기지 않는다 → 이 저장에서 합친 출석 기록으로 다음 접속 때 다시 계산(토스에서 받은 날 중복 없음).
  */
 export function mergeSides(chosen: PlayerProgress, other: PlayerProgress): PlayerProgress {
-  let r: PlayerProgress = { ...chosen, dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: { ...chosen.ch2, cleared: [...new Set([...(chosen.ch2?.cleared ?? []), ...(other.ch2?.cleared ?? [])])].sort((a, b) => a - b), chests: [...new Set([...(chosen.ch2?.chests ?? []), ...(other.ch2?.chests ?? [])])].sort((a, b) => a - b) } };
+  let r: PlayerProgress = { ...chosen, dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: {
+    ...chosen.ch2, cleared: unionSorted(chosen.ch2?.cleared, other.ch2?.cleared), chests: unionSorted(chosen.ch2?.chests, other.ch2?.chests), reach: unionSorted(chosen.ch2?.reach, other.ch2?.reach),
+    hard: { cleared: unionSorted(chosen.ch2?.hard?.cleared, other.ch2?.hard?.cleared), chests: unionSorted(chosen.ch2?.hard?.chests, other.ch2?.hard?.chests), reach: unionSorted(chosen.ch2?.hard?.reach, other.ch2?.hard?.reach) },
+  } };
   const oe = other.events[EV.id];
   if (oe?.attendance.length) {
     const ce = r.events[EV.id] ?? { ...oe, battles: 0, spinsUsed: 0, milestones: [], attendance: [] };
