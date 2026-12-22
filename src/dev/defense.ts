@@ -157,8 +157,9 @@ export const DEF_TUNE = {
   packRowMs: 320,
   /** 돌격 떼 수 배율(한쪽으로 몰려 옴) */
   rushCountMult: 1.5,
-  /** 방어선 HP 막대(화면 좌표): 성벽 앞면 위, 폭 */
-  wallBarY: 1052,
+  /** 방어선 HP 막대(화면 좌표): 성벽 앞면 아래 띠(12/22 새 성벽 — 용 머리 장식·깃발 아래, 카드 칸 위 끝 1104 위), 폭·채움 높이(틀은 +10) */
+  wallBarY: 1090,
+  wallBarH: 14,
   /** 보스전 위쪽 고정 체력 막대(외부 피드백 12/21 P1-6): 웨이브 글자(y 104)·배속·일시정지 버튼(y 140) 아래, 가운데 440px */
   bossBarY: 200,
   bossBarW: 440,
@@ -823,12 +824,12 @@ export class Defense implements DefenseMode, CardOwner {
     const bx = 360 - DEF_TUNE.wallBarW / 2;
     this.ui.barX = bx;
     if (s.textures.exists('ui-bar-frame') && s.textures.exists('ui-bar-fill')) {
-      this.ui.hpFill = s.add.image(bx, by, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(DEF_TUNE.wallBarW, 22).setScrollFactor(0).setDepth(D).setTint(0x4caf50);
-      this.ui.hpFrame = s.add.image(360, by, 'ui-bar-frame').setDisplaySize(DEF_TUNE.wallBarW + 20, 34).setScrollFactor(0).setDepth(D + 1);
+      this.ui.hpFill = s.add.image(bx, by, 'ui-bar-fill').setOrigin(0, 0.5).setDisplaySize(DEF_TUNE.wallBarW, DEF_TUNE.wallBarH).setScrollFactor(0).setDepth(D).setTint(0x4caf50);
+      this.ui.hpFrame = s.add.image(360, by, 'ui-bar-frame').setDisplaySize(DEF_TUNE.wallBarW + 20, DEF_TUNE.wallBarH + 10).setScrollFactor(0).setDepth(D + 1);
     } else {
       this.ui.hpG = s.add.graphics().setScrollFactor(0).setDepth(D);
     }
-    this.ui.hpText = ktext(s, 360, by, '', 18, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
+    this.ui.hpText = ktext(s, 360, by, '', 15, COLOR.text, true, true).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
     this.ui.hpLabel = ktext(s, bx - 14, by, '방어선', TYPE.tiny, COLOR.gold, true, true).setOrigin(1, 0.5).setScrollFactor(0).setDepth(D + 2);
     s.hudNoHp = true;
     s.hpText?.setVisible(false);
@@ -874,11 +875,12 @@ export class Defense implements DefenseMode, CardOwner {
   private drawUi(): void {
     const r = Math.max(0, this.lineHp / this.lineMax);
     const W = DEF_TUNE.wallBarW;
-    if (this.ui.hpFill) this.ui.hpFill.setDisplaySize(Math.max(1, W * r), 22).setTint(r > 0.5 ? 0x4caf50 : r > 0.25 ? 0xffd54f : 0xe53935); // 12/21: 50% 이하 노랑, 25% 이하 빨강
+    if (this.ui.hpFill) this.ui.hpFill.setDisplaySize(Math.max(1, W * r), DEF_TUNE.wallBarH).setTint(r > 0.5 ? 0x4caf50 : r > 0.25 ? 0xffd54f : 0xe53935); // 12/21: 50% 이하 노랑, 25% 이하 빨강
     else {
       const g = this.ui.hpG as Phaser.GameObjects.Graphics;
-      const y0 = DEF_TUNE.wallBarY - 11;
-      g.clear().fillStyle(0x000000, 0.6).fillRoundedRect(this.ui.barX, y0, W, 22, 8).fillStyle(0xff7043, 1).fillRoundedRect(this.ui.barX, y0, Math.max(1, W * r), 22, 8);
+      const H = DEF_TUNE.wallBarH;
+      const y0 = DEF_TUNE.wallBarY - H / 2;
+      g.clear().fillStyle(0x000000, 0.6).fillRoundedRect(this.ui.barX, y0, W, H, 6).fillStyle(0xff7043, 1).fillRoundedRect(this.ui.barX, y0, Math.max(1, W * r), H, 6);
     }
     this.ui.hpText.setText(`${shownValue(Math.max(0, this.lineHp)).toLocaleString()} / ${shownValue(this.lineMax).toLocaleString()}`);
     const left = Math.max(0, Math.ceil((this.waveMs - this.waveT) / 1000));
