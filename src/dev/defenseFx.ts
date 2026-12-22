@@ -158,6 +158,18 @@ export class DefenseFx {
     this.stat.veils++;
   }
 
+  /** 보스 막대(y 176~215, 오른쪽 끝 "1페이즈")가 떠 있는 동안 연속 배지를 아래로(관리자팀 12/22: 배지가 페이즈 글자를 가림). 크게 튀어도(150px) 막대에 안 닿게 76px */
+  setComboLow(low: boolean): void {
+    const u = this.comboUi;
+    if (!u || this.comboLow === low) return;
+    this.comboLow = low;
+    const cy = 214 + (low ? 76 : 0);
+    u.badge.setY(cy);
+    u.label.setY(cy - 14);
+    u.num.setY(cy + 6);
+  }
+  private comboLow = false;
+
   // ───────── 연속 처치 ─────────
   onKill(): void {
     this.combo++;

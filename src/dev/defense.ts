@@ -37,6 +37,7 @@ import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
 import { shownPower } from '../data/shown';
 import { subTraitBonus, subTraits } from '../systems/ch2SubTraits';
+import { GuardMarks } from './defenseGuardMark';
 import { guardStopsPierce } from '../systems/ch2Wall';
 import { CH2_WALL, wallAlwaysMult, wallDamageMult, wallHealAmount, wallShare, type WallMember } from '../systems/ch2Wall';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
@@ -696,6 +697,9 @@ export class Defense implements DefenseMode, CardOwner {
       chaseKinds: () => this.plan.kinds.chase,
     });
     scene.events.once('shutdown', () => this.mobs?.destroy());
+    // 2팀 12/22: 방패병 머리 위 방패 표시 · 깨짐 연출 · 첫 만남 안내(화면만)
+    this.guardMarks = new GuardMarks(s, this.opts.stage ?? 0, !!this.opts.bot);
+    scene.events.once('shutdown', () => this.guardMarks?.destroy());
     // 옆자리 시너지(기획 세마리조작 1절)
     this.syn = new DefenseSynergy(s, this.opts.ids.map((id, i) => ({
       id,
@@ -1310,6 +1314,7 @@ export class Defense implements DefenseMode, CardOwner {
       }
     }
     this.updateZones(delta);
+    this.guardMarks?.update();
     this.mobs?.update(delta);
     this.evo?.update();
     this.boss?.update(this.bosses.filter((x) => x.e.active && x.b.rank === 'boss').map((x) => ({ e: x.e, mid: !!x.b.phase1Only })));
@@ -1471,6 +1476,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (!x) {
       if (ui.key) for (const o of ui.all) o.setVisible(false);
       ui.key = '';
+      this.fx2?.setComboLow(false);
       return;
     }
     const e = x.e;
@@ -1485,6 +1491,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (ui.key !== key) {
       ui.key = key;
       for (const o of ui.all) o.setVisible(true);
+      this.fx2?.setComboLow(true); // 2팀: 연속 배지가 페이즈 글자를 가리지 않게
       ui.name.setText(e.def.name);
       ui.phase.setText(ph);
       ui.fill.setTint(mid ? 0xff9100 : e.phase >= 2 ? 0xd500f9 : 0xff1744);
@@ -1552,6 +1559,7 @@ export class Defense implements DefenseMode, CardOwner {
     const base = (q.rush ? SWARM.rush.speed : 1) * mm.speed;
     this.baseSpeed.set(e, base);
     this.mobs?.onSpawn(e, q as MobQ);
+    this.guardMarks?.track(e);
     e.speedMult = base * (this.slowLeft > 0 ? DEF_TUNE.hourglassSlow : 1) * (this.depth ? this.depth.k(y) : 1);
     if (b) {
       this.elite = e;
@@ -2071,6 +2079,7 @@ export class Defense implements DefenseMode, CardOwner {
     return true;
   }
   private pierceBlocked = 0;
+  private guardMarks?: GuardMarks;
   /** 상한 때문에 생성이 밀린 시간 합(ms, 측정용) */
   private capWaitMs = 0;
   /** 성벽 HP 글자: 값이 바뀔 때만 다시 만듦(2팀 12/22: 매 프레임 toLocaleString) */
