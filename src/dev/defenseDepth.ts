@@ -86,7 +86,7 @@ export class Depth {
   setup(viewX: number, stage?: number): void {
     const s = this.s;
     const H = s.scale.height;
-    // 2팀 12/22 시안: 2-n 단계 그림(lobby-bg-(20+n))을 바닥으로 — 없으면 기존 ch2-bg
+    // 2팀 12/22(제작자 확정): 2-n 단계 그림(lobby-bg-(20+n))을 바닥으로 — 없으면 기존 ch2-bg
     if (!drawCh2BattleBg(s, stage, H) && s.textures.exists('ch2-bg')) s.add.image(360, H / 2, 'ch2-bg').setScrollFactor(0).setDisplaySize(720, H).setDepth(0.5);
     if (s.textures.exists('ch2-wall')) {
       // 성벽 그림: 드래곤 받침 중심이 그림 위에서 약 72px → 드래곤 줄(laneY)에 맞춤

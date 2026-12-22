@@ -467,7 +467,7 @@ export class Defense implements DefenseMode, CardOwner {
 
   preload(scene: Phaser.Scene): void {
     const keys = new Set<string>();
-    // 2팀 12/22 시안: 이 판에 실제로 나오는 몬스터 그림만(빌려 오는 단계 전체 → 역할·엘리트·보스·소환물)
+    // 2팀 12/22: 이 판에 실제로 나오는 몬스터 그림만(빌려 오는 단계 전체 → 역할·엘리트·보스·소환물)
     if (CH2_MOB_ART_RULES.onlyUsed && this.opts.stage) for (const k of ch2MobArtKeys(this.plan)) keys.add(k);
     else for (const id of this.plan.stageIds) for (const e of STAGE_ART_READY.enemy[id] ?? []) keys.add(`art-e-${e}`);
     for (const id of this.opts.ids) keys.add(`top-${id}`);
@@ -490,7 +490,7 @@ export class Defense implements DefenseMode, CardOwner {
     ch2['ch2-ribbon-recommend'] = 'art/ch2/ui/ch2-ribbon-recommend.webp';
     Object.assign(ch2, EVO_ART, BOSS_ART);
     preloadSfx(scene, SCALE_FX_SFX);
-    if (this.depthOn) Object.assign(ch2, DEPTH_ART, ch2BattleBgFiles(this.opts.stage)); // 2팀 12/22 시안: 단계 배경
+    if (this.depthOn) Object.assign(ch2, DEPTH_ART, ch2BattleBgFiles(this.opts.stage)); // 2팀 12/22: 단계 배경(제작자 확정)
     if (this.art3dOn) Object.assign(ch2, ART3D);
     for (const [k, file] of Object.entries(ch2)) {
       if (scene.textures.exists(k)) continue;

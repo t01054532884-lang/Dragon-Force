@@ -21,7 +21,7 @@ export const ART3D_RULES = {
   dragonFill: 0.85,
   /** 공성 거인: 기본 3/4, 'side'면 옆모습 */
   siegeView: 'q34' as 'q34' | 'side',
-  /** 2팀 12/22 시안: 적은 단계 전용 그림(art-e-*)이 읽혔으면 그대로, Tripo는 전용 그림이 없을 때만(바하무트 뒷모습은 그대로) */
+  /** 2팀 12/22 오류 수정(모든 단계가 같은 Tripo 기사로 보이던 것): 적은 단계 전용 그림(art-e-*)이 읽혔으면 그대로, Tripo는 전용 그림이 없을 때만(바하무트 뒷모습은 그대로) */
   ownArtFirst: true,
 };
 
