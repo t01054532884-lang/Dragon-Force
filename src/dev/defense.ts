@@ -6,7 +6,7 @@
  * 스태미나·보상·저장 없음(정산 showResult를 부르지 않음).
  */
 import Phaser from 'phaser';
-import { DRAGONS, DRAGON_ORDER, DRAGON_RELEASED, type DragonId } from '../data/dragons';
+import { DRAGONS, DRAGON_ORDER, DRAGON_RELEASED, type BasicTraits, type DragonId } from '../data/dragons';
 import { ENEMIES, PATTERN, type EnemyKind } from '../data/enemies';
 import { STAGES, pace, rankHpMult } from '../data/stages';
 import { SWARM } from '../data/swarms';
@@ -36,6 +36,8 @@ import { SCALE_FX_ART, SCALE_FX_SFX, ScaleFx } from './defenseScaleFx';
 import { DamageNumbers } from '../fx/DamageNumbers';
 import { combatPower, recommendedCp } from '../data/power';
 import { shownPower } from '../data/shown';
+import { subTraitBonus, subTraits } from '../systems/ch2SubTraits';
+import { guardStopsPierce } from '../systems/ch2Wall';
 import { CH2_WALL, wallAlwaysMult, wallDamageMult, wallHealAmount, wallShare, type WallMember } from '../systems/ch2Wall';
 import { ALL_CARD_ART, CARD_RULES, CardBar, DEF_CARDS, type CardDef, type CardOwner } from './defenseCards';
 import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
@@ -79,6 +81,10 @@ export const DEF_TUNE = {
   defenseWallDmgMult: 0.13,
   /** [변경 4] 필살기 버튼(대표님 12/18 확정: 없음 → 전술 카드로만, 보조 자동 필살기도 없음) */
   ultButton: false,
+  /** 봇 측정 전용(12/22 나눠 보기): 성벽 회복 끔 · 상시 감소(장비 · 룬 · 특성) 끔 · 보조 특성 끔 */
+  noWallHeal: false,
+  noWallCut: false,
+  noSubTraits: false,
   /** 옆 칸 피해 = 공격력 × 0.6 */
   subDmg: 0.6, // 12/21 0.4 → 0.6(옆칸역할 검토안 C안, 제작자 12/18 범위 0.4~0.6 안)
   /** 옆 칸 엄호 사격(기획 옆칸역할 검토안 C안, 9차 측정): 옆 칸 기본 공격은 원거리 적·엘리트를 먼저 노림 */
@@ -222,6 +228,7 @@ interface Sub {
   /** 성벽 몫(12/22): 장비 가시 · 샌드 약화 감소 */
   gear?: Any;
   traitMult?: number;
+  traits?: BasicTraits;
   basic: BasicAttack;
   sig: Signature;
   facing: Phaser.Math.Vector2;
@@ -312,7 +319,7 @@ export interface DefenseResult {
   /** 남은 방어선 % */
   linePct: number;
   /** 방어선 피해 출처(원거리 비중 %) */
-  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number; healPct?: number };
+  wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number; healPct?: number; healGearPct?: number; pierceBlocked?: number };
   ult: number;
   levelUps: LevelUps['log'];
   rerolls?: LevelUps['rerollLog'];
@@ -379,7 +386,8 @@ export class Defense implements DefenseMode, CardOwner {
   readonly waveWall: number[] = [];
   /** 1초 합 상한용: 최근 1초 피해 기록 */
   private recent: { t: number; dmg: number }[] = [];
-  private healRecent: { t: number; hp: number }[] = [];
+  private healRecent: { t: number; hp: number; gear?: boolean }[] = [];
+  private wallHealedGear = 0;
   private wallHealed = 0;
   private bornAt = new WeakMap<Enemy, number>();
   /** 방어선 피해를 낸 적(봇 분석) */
@@ -787,7 +795,8 @@ export class Defense implements DefenseMode, CardOwner {
       const tag = `sub${i}:`;
       const sub = { id, img, stats, facing, gear: built.gear, traitMult: built.traitMult } as Sub;
       const hit = (e: Enemy, spec: HitSpec): boolean => {
-        const amt = spec.flat != null ? spec.flat : resolveDamage(stats, { ...spec, bonus: 1 }).amount * this.slotK(i + 1);
+        const bonus = spec.flat != null || !sub.traits ? 1 : 1 + subTraitBonus(DRAGONS[id], built.traitMult, sub.traits, e, spec.source, spec.tag ?? spec.source);
+        const amt = spec.flat != null ? spec.flat : resolveDamage(stats, { ...spec, bonus }).amount * this.slotK(i + 1);
         return s.hitEnemy(e, { ...spec, flat: amt, tag: tag + (spec.tag ?? spec.source), colors: PALETTE[id] });
       };
       const host: CombatHost = {
@@ -824,8 +833,11 @@ export class Defense implements DefenseMode, CardOwner {
         element: DRAGONS[id].element,
         eraseShot: () => false,
         heal: (pct: number) => this.healWall(pct),
+        pierceStop: (e: Enemy) => this.pierceStop(e, img.x, img.y),
       } as CombatHost;
-      sub.basic = new BasicAttack(host, DRAGONS[id].basic, NO_TRAITS, built.perm);
+      // 관리자팀 12/22: 보조 특성 켬(처음 시험 맵부터 NO_TRAITS였음). 피해가 아닌 효과는 옆 칸 배율만큼
+      sub.traits = DEF_TUNE.noSubTraits ? undefined : subTraits(built.traits, DEF_TUNE.subDmg);
+      sub.basic = new BasicAttack(host, DRAGONS[id].basic, sub.traits ?? NO_TRAITS, built.perm);
       sub.basic.prefer = (e) => this.coverTarget(i + 1, e);
       sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * this.slotK(i + 1), (pct) => this.healWall(pct), sigTier(built.own?.level ?? 1));
       // 시작하자마자 쓰지 않게: 쿨타임 절반부터
@@ -1672,13 +1684,15 @@ export class Defense implements DefenseMode, CardOwner {
   }
 
   /** B안(12/22): 드래곤 회복(최대 HP 비율) → 성벽 회복. 최근 10초 상한 안에서, 찬 만큼만 */
-  healWall(pct: number): number {
-    if (!(pct > 0) || this.ended || this.lineHp <= 0) return 0;
+  healWall(pct: number, gear = false): number {
+    if (!(pct > 0) || this.ended || this.lineHp <= 0 || DEF_TUNE.noWallHeal) return 0;
     this.healRecent = this.healRecent.filter((x) => this.t - x.t < CH2_WALL.healWinMs);
     const used = this.healRecent.reduce((a, x) => a + x.hp, 0);
-    const hp = wallHealAmount(this.lineMax, this.lineHp, pct, used);
+    const gearUsed = this.healRecent.reduce((a, x) => a + (x.gear ? x.hp : 0), 0);
+    const hp = wallHealAmount(this.lineMax, this.lineHp, pct, used, gearUsed, gear);
     if (hp <= 0) return 0;
-    this.healRecent.push({ t: this.t, hp });
+    this.healRecent.push({ t: this.t, hp, gear });
+    if (gear) this.wallHealedGear += hp;
     this.lineHp += hp;
     this.wallHealed += hp;
     if (!this.opts.bot) this.showWallHeal(hp);
@@ -1720,7 +1734,7 @@ export class Defense implements DefenseMode, CardOwner {
     // + 상시 감소(갑옷 · 장비 옵션 · 룬 · 스톤 특성 받는 피해 감소, 샌드 약화 감소)를 최대 체력 비율로 평균, 모두 합쳐 50%까지
     const guards = [((s as Any).signature?.reduce as number) ?? 0, ...this.subs.map((b) => ((b.sig as Any)?.reduce as number) ?? 0)];
     const wk = this.wallK();
-    dmg *= wallDamageMult(guards, kind === 'contact' && src?.def.rank === 'normal' && this.opts.ids.includes('stone'), src?.weakened ? wk.alwaysWeak : wk.always);
+    dmg *= wallDamageMult(guards, kind === 'contact' && src?.def.rank === 'normal' && this.opts.ids.includes('stone'), DEF_TUNE.noWallCut ? 1 : src?.weakened ? wk.alwaysWeak : wk.always);
     // 비늘 장벽 카드·최후의 비늘 보호막: 피해 0
     if (this.barrierLeft > 0 || this.lastScaleLeft > 0) {
       if (this.barrierLeft > 0) this.scaleFx?.block(x, this.lineY - 20, this.t);
@@ -2024,6 +2038,23 @@ export class Defense implements DefenseMode, CardOwner {
     return 0;
   }
 
+  /** 방패병이 관통을 막음(관리자팀 12/22). 막힌 순간 방패가 빛남(있는 연출: 하늘색 조각, 적마다 0.3초에 한 번) */
+  private guardFlashAt = new WeakMap<Enemy, number>();
+  pierceStop(e: Enemy, fromX: number, fromY: number): boolean {
+    const g = e.def.guard ?? 0;
+    if (g <= 0) return false;
+    const toP = Math.atan2(fromY - e.y, fromX - e.x);
+    const front = Math.abs(Phaser.Math.Angle.Wrap(toP - e.rotation)) < Math.PI / 3;
+    if (!guardStopsPierce(g, front, e.hp, e.maxHp)) return false;
+    this.pierceBlocked++;
+    if (!this.opts.bot && this.t - (this.guardFlashAt.get(e) ?? -1e9) > 300) {
+      this.guardFlashAt.set(e, this.t);
+      (this.s as Any).fx?.burst?.(e.x, e.y, [0x9be7ff, 0xe1f5fe, 0xffffff], 6, 28, 12);
+    }
+    return true;
+  }
+  private pierceBlocked = 0;
+
   /** 방패(정면 피해 감소)를 무시하는 공격: 3타·폭발·연쇄 폭발·화상(기획 세마리조작 4절 제안) */
   ignoreGuard(tag: string): boolean {
     return /strike|explosion|blast|chainBoom|burn/.test(tag);
@@ -2164,7 +2195,7 @@ export class Defense implements DefenseMode, CardOwner {
       lastScale: this.lastScaleUsed,
       defPassive: { ...this.defPassive },
       linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
-      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10 },
+      wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10, healGearPct: Math.round((this.wallHealedGear / Math.max(1, this.lineMax)) * 1000) / 10, pierceBlocked: this.pierceBlocked },
       ult: this.ultUsed,
       levelUps: this.lv.log,
       rerolls: this.lv.rerollLog,

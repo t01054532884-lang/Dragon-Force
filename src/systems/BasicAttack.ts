@@ -360,6 +360,8 @@ export class BasicAttack {
       if (hit) {
         b.hitSet.add(hit.uid);
         this.onHit(b, hit, enemies);
+        // 챕터 2 방패병(12/22): 정면 방패에 닿으면 관통 · 튕김 없이 멈춤
+        if (b.pierceLeft > 0 && this.h.pierceStop?.(hit)) { b.pierceLeft = 0; b.bounceLeft = 0; }
         if (b.pierceLeft-- > 0) return true; // 관통: 계속 날아간다
         if (b.bounceLeft > 0) {
           // 튕김(영구 성장): 맞힌 자리에서 3.5m 안의 맞히지 않은 적에게 방향을 바꾼다. 관통 다음, 연쇄(적중 처리 안)보다 뒤.
