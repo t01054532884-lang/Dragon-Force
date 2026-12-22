@@ -49,9 +49,10 @@ export class FortressScene extends Phaser.Scene {
     super(FORTRESS_KEY);
   }
 
-  init(data: { from?: string; stage?: number }): void {
+  init(data: { from?: string; stage?: number; diff?: string }): void {
     this.fromStage = data?.stage ?? 0;
-    this.back = data?.from ? { key: data.from, data: data.stage ? { stage: data.stage } : undefined } : { key: 'lobby' };
+    // 편대로 돌아갈 때 난이도도 그대로(12/22 어려움)
+    this.back = data?.from ? { key: data.from, data: data.stage ? { stage: data.stage, diff: data.diff } : undefined } : { key: 'lobby' };
   }
 
   preload(): void {

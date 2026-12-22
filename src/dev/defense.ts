@@ -40,7 +40,7 @@ import { DEPTH_ART, DEPTH_RULES, Depth, depthFromUrl } from './defenseDepth';
 import { LEVEL_RULES, LevelUps, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
-import { CH2_COUNT_CURVE, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_COUNT_CURVE, CH2_DIFF, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
@@ -236,6 +236,8 @@ export interface DefenseOpts {
   art3d?: boolean;
   /** 챕터 2 단계(1~20, src/data/chapter2.ts). 없으면 시험 맵(5웨이브, 21~26단계 적) */
   stage?: number;
+  /** 챕터 2 난이도(없으면 쉬움, 12/22 어려움 추가) */
+  diff?: Ch2Diff;
   /** 봇 실행(배속 저장값을 안 읽음, 늘 1배속) */
   bot?: boolean;
 }
@@ -443,7 +445,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.depthOn = opts.depth ?? depthFromUrl();
     this.art3dOn = opts.art3d ?? art3dFromUrl();
     if (opts.stage) {
-      const st = ch2Stage(opts.stage);
+      const st = ch2Stage(opts.stage, opts.diff);
       const used = new Set<string>([...Object.values(st.kinds).flat(), ...st.waves.flatMap((w) => w.bosses.map((b) => b.kind))]);
       const stageIds = Object.entries(STAGE_ART_READY.enemy).filter(([, list]) => list.some((k) => used.has(k))).map(([id]) => Number(id));
       this.plan = { waves: st.waves, kinds: st.kinds, sceneStage: st.stageId, label: st.label, stageIds };
@@ -509,12 +511,14 @@ export class Defense implements DefenseMode, CardOwner {
     s.player.body?.reset(a.x, this.laneY);
     // 이 판 적(역할별 목록 합)
     this.kinds = [...new Set(Object.values(this.plan.kinds).flat())];
-    this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult * (this.opts.stage ? CH2_HP_CURVE[this.opts.stage - 1] ?? 1 : 1);
+    // 어려움(12/22): 적 체력 · 공격 기본 배율 CH2_DIFF.hard [임시]. 쉬움은 1 그대로
+    const dv = this.opts.stage ? CH2_DIFF[this.opts.diff ?? 'easy'] : CH2_DIFF.easy;
+    this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult * (this.opts.stage ? CH2_HP_CURVE[this.opts.stage - 1] ?? 1 : 1) * dv.enemyHp;
     // 14-9: 디펜스 적 피해 = 단계 기본 피해(difficulty) × 방어선 피해 배율. 챕터 1 MID_EASE 피해 보정(30단계 ×2.0 등)은 안 씀
-    this.dmgMult = s.director.damageMult;
+    this.dmgMult = s.director.damageMult * dv.enemyDmg;
     let k = this.opts.powerK ?? 1;
     if (this.opts.cp) {
-      const cp = this.opts.cp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage).recCp / CH2_RULES.formationMult : recommendedCp(SCENE_STAGE, 'easy')) : this.opts.cp;
+      const cp = this.opts.cp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage, this.opts.diff).recCp / CH2_RULES.formationMult : recommendedCp(SCENE_STAGE, 'easy')) : this.opts.cp;
       k = Math.pow(cp / combatPower(s.stats.attack, s.stats.maxHp, s.stats.speed, 0), 1 / 1.1);
     }
     if (this.opts.mainCp) {
@@ -725,7 +729,7 @@ export class Defense implements DefenseMode, CardOwner {
       s.banners = [];
       // 12/21 알림 줄 세우기 뒤로 챕터 1 이름 배너가 줄에 남아 늦게 떴음 → 줄도 비움. 문구는 "2-1  난파선 해안" 하나(관리자팀)
       if (Array.isArray(s.bannerQ)) s.bannerQ.length = 0;
-      s.banner(`${ch2Stage(this.opts.stage).label}  ${s.stage.name}`, '#ffffff');
+      s.banner(`${ch2Stage(this.opts.stage, this.opts.diff).label}  ${s.stage.name}`, '#ffffff');
     }
     this.startWave(0);
     // 모래시계 얼음빛: 적이 자기 갱신(맞은 빛 등)에서 색을 되돌리므로 그 뒤(postupdate)에 칠함 + 2.5D 원근·그림자·정렬·탄 높이
@@ -2075,7 +2079,7 @@ export class Defense implements DefenseMode, CardOwner {
     // 챕터 2 정산(봇·측정 판은 지급·저장 안 함): 골드·출전 3마리 카드·단계 상자 칸·최초 클리어 선물, 깬 단계 → 다음 단계 열림
     if (this.opts.stage && !this.opts.bot && ((this.opts.cp === undefined && this.opts.mainCp === undefined && this.opts.powerK === undefined) || this.opts.payTest)) {
       const res = settleCh2(Progress.load(), {
-        runId: this.runId, stage: this.opts.stage, clear, ids: this.opts.ids, sec: r.sec,
+        runId: this.runId, stage: this.opts.stage, diff: this.opts.diff, clear, ids: this.opts.ids, sec: r.sec,
         normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: clear, chest: r.chest,
       });
       if (res.paid) Progress.save(res.progress);
@@ -2119,12 +2123,14 @@ export class Defense implements DefenseMode, CardOwner {
     const s = this.s;
     const st = this.opts.stage;
     const dev = !!s.scene.manager.keys['defense-pick'] && !st;
+    const diff = this.opts.diff ?? 'easy';
     showDefenseResult(s, r, {
       stage: st,
+      diff,
       rewards: resultRewards(r.rewards),
-      onRetry: () => startDefense(s.game, this.opts.ids, st ? { stage: st } : {}),
-      onNext: r.clear && st && st < CH2_STAGE_COUNT ? () => s.scene.start('formation', { stage: st + 1 }) : undefined,
-      onFormation: st ? () => s.scene.start('formation', { stage: st }) : undefined,
+      onRetry: () => startDefense(s.game, this.opts.ids, st ? { stage: st, diff } : {}),
+      onNext: r.clear && st && st < CH2_STAGE_COUNT ? () => s.scene.start('formation', { stage: st + 1, diff }) : undefined,
+      onFormation: st ? () => s.scene.start('formation', { stage: st, diff }) : undefined,
       onExit: () => s.scene.start('lobby'),
       onPick: dev ? () => s.scene.start('defense-pick') : undefined, // 시험 맵만 드래곤 고르기
     });
@@ -2357,7 +2363,7 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
 
 /** 출시 빌드에도(main.ts): 출전 편대 화면 → 챕터 2 전투 연결. 2팀 편대 화면(d129f5e): ids = [주력, 왼쪽, 오른쪽] → startDefense ids[0] 메인 · 보조 SUB_X 0.2·0.8 순서 */
 export function registerChapter2(_game: Phaser.Game): void {
-  setFormationLaunch((g, ids, stage) => startDefense(g, ids, { stage }));
+  setFormationLaunch((g, ids, stage, diff) => startDefense(g, ids, { stage, diff }));
 }
 
 export function installDefense(game: Phaser.Game): void {

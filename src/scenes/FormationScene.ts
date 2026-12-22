@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, ELEMENT_LABEL, GROWTH, RARITY_COLOR, type DragonId } from '../data/dragons';
 import { econRarity, ESSENCE } from '../data/economy';
-import { ch2Stage, CH2_TAGS, dragonTags, type Ch2Tag } from '../data/chapter2';
+import { ch2Stage, CH2_TAGS, dragonTags, type Ch2Diff, type Ch2Tag } from '../data/chapter2';
 import { FAMILY, pairSyn, SYN_ART, SYN_NAME, type SynId } from '../dev/defenseSynergy';
 import { shownPower } from '../data/shown';
 import { Progress } from '../systems/Progress';
@@ -29,7 +29,7 @@ import { preloadFortIcons } from '../ui/fortIcons';
 export type Formation = [DragonId | null, DragonId | null, DragonId | null];
 export const FORMATION_KEY = 'dragon-force:ch2-formation';
 /** 출전: ids = [주력(가운데), 왼쪽, 오른쪽] — startDefense의 ids 순서(ids[0] = 메인, 보조 SUB_X 0.2 · 0.8)와 같음 */
-export type FormationLaunch = (game: Phaser.Game, ids: [DragonId, DragonId, DragonId], stage: number) => void;
+export type FormationLaunch = (game: Phaser.Game, ids: [DragonId, DragonId, DragonId], stage: number, diff: Ch2Diff) => void;
 let launch: FormationLaunch | null = null;
 /** 1팀: installDefense 등에서 한 번 — setFormationLaunch((g, ids, stage) => startDefense(g, ids, { stage })) */
 export const setFormationLaunch = (fn: FormationLaunch): void => void (launch = fn);
@@ -82,6 +82,7 @@ const TOP = 250;
 
 export class FormationScene extends Phaser.Scene {
   private stage = 1;
+  private diff: Ch2Diff = 'easy';
   private slots: Formation = [null, null, null];
   private sel: number | null = null;
   private filter = new Set<Ch2Tag>();
@@ -94,8 +95,9 @@ export class FormationScene extends Phaser.Scene {
     super('formation');
   }
 
-  init(data: { stage?: number }): void {
+  init(data: { stage?: number; diff?: Ch2Diff }): void {
     this.stage = Math.max(1, Math.min(20, Math.floor(data?.stage ?? 1)));
+    this.diff = data?.diff === 'hard' ? 'hard' : 'easy';
   }
 
   preload(): void {
@@ -149,13 +151,13 @@ export class FormationScene extends Phaser.Scene {
     this.layer = [];
     this.goBtn = null;
     const p = Progress.load();
-    const st = ch2Stage(this.stage);
+    const st = ch2Stage(this.stage, this.diff);
 
     // 머리: ← 단계 이름
     const back = this.A(text(this, 40, TOP, `← ${st.label}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5));
     back.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.back());
     // 요새 강화(2026-12-22): 디펜스 시작 전에 방어선을 올리는 곳 — 오른쪽 위(토스 닫기 줄 아래)
-    this.A(button(this, 600, TOP, 200, 60, '요새 강화', () => this.scene.start(FORTRESS_KEY, { from: 'formation', stage: this.stage }), { kind: 'secondary', size: TYPE.caption, icon: 'fort-wall' }).root);
+    this.A(button(this, 600, TOP, 200, 60, '요새 강화', () => this.scene.start(FORTRESS_KEY, { from: 'formation', stage: this.stage, diff: this.diff }), { kind: 'secondary', size: TYPE.caption, icon: 'fort-wall' }).root);
 
     // 자리 3칸
     const slotY = TOP + 150;
@@ -397,9 +399,9 @@ export class FormationScene extends Phaser.Scene {
     }
     saveFormation(this.slots);
     const ids = launchOrder(this.slots as [DragonId, DragonId, DragonId]);
-    const dev = (window as unknown as { defenseStart?: (ids: [DragonId, DragonId, DragonId], extra: { stage: number }) => void }).defenseStart;
-    if (launch) launch(this.game, ids, this.stage);
-    else if (dev) dev(ids, { stage: this.stage });
+    const dev = (window as unknown as { defenseStart?: (ids: [DragonId, DragonId, DragonId], extra: { stage: number; diff: Ch2Diff }) => void }).defenseStart;
+    if (launch) launch(this.game, ids, this.stage, this.diff);
+    else if (dev) dev(ids, { stage: this.stage, diff: this.diff });
     else return toast(this, '전투 연결 준비 중이에요', COLOR.textSub);
     this.leaving = true;
   }

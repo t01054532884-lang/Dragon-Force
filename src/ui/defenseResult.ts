@@ -9,7 +9,7 @@
  */
 import Phaser from 'phaser';
 import { DRAGONS, type DragonId } from '../data/dragons';
-import { ch2Stage } from '../data/chapter2';
+import { ch2Stage, type Ch2Diff } from '../data/chapter2';
 import { shownValue } from '../data/shown';
 import { ELEMENT_CHIP } from '../scenes/DragonsScene';
 import { ART_FILES } from './art';
@@ -47,6 +47,8 @@ export interface ResultReward {
 export interface DefenseResultOpts {
   /** 챕터 2 단계 번호(없으면 시험 판) */
   stage?: number;
+  /** 챕터 2 난이도(1팀 12/22, 없으면 쉬움). 화면 표시는 2팀 */
+  diff?: Ch2Diff;
   rewards?: ResultReward[];
   onRetry: () => void;
   /** 승리 + 다음 단계가 있을 때만 */
