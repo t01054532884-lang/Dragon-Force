@@ -20,10 +20,10 @@ export const CH2_BG_RULES = {
   /** 두 겹일 때 지평선 위치 */
   horizonAtTwo: 0.18,
   /** 그림 속 지평선(바닥이 시작하는 줄) — 그림 높이 비율. 원본 그림 번호(STAGE_ART_ALIAS 적용 뒤) 기준, 눈으로 잰 값 */
-  horizon: { 21: 0.5, 22: 0.5, 23: 0.5, 24: 0.5, 25: 0.47, 26: 0.47, 27: 0.45, 28: 0.47, 29: 0.46, 30: 0.46, 31: 0.44, 36: 0.47 } as Record<number, number>,
+  horizon: { 21: 0.5, 22: 0.5, 23: 0.5, 24: 0.5, 25: 0.47, 26: 0.47, 27: 0.45, 28: 0.47, 29: 0.46, 30: 0.46, 31: 0.44, 32: 0.455, 36: 0.47 } as Record<number, number>,
   defaultHorizon: 0.47,
   /** 바닥 어둡게(곱하는 색). 밝은 사막·붉은 바닥은 더 어둡게, 원래 어두운 바닥은 그대로 */
-  tint: { 25: 0x8e8e8e, 26: 0x969696, 27: 0x8e8e8e, 28: 0x9a9a9a, 31: 0xe6e6e6, 36: 0xffffff } as Record<number, number>,
+  tint: { 25: 0x8e8e8e, 26: 0x969696, 27: 0x8e8e8e, 28: 0x9a9a9a, 31: 0xe6e6e6, 32: 0xffffff, 36: 0xffffff } as Record<number, number>,
   defaultTint: 0xb8b8b8,
   /**
    * 바닥 베일(12/22 관리자팀: 2-6 바닥이 여우와 같은 주황·붉은색 → 조금 어둡고 채도 낮게, 2-5·2-7·2-8 같이).

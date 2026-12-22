@@ -49,6 +49,9 @@ export const SKILL_ICONS = [
 /** 31~35(1.0.9): 제작자 GPT 그림은 챕터 로비·바닥 1장씩(lobby-bg-31·floor-s31) → 32~35는 31 것을 씀 */
 export const STAGE_ART_ALIAS: Record<number, number> = { 32: 31, 33: 31, 34: 31, 35: 31, 37: 36, 38: 36, 39: 36, 40: 36 }; // 36~40(1.1.3): 챕터 로비·바닥 1장씩(lobby-bg-36·floor-s36) → 37~40은 36 것을 씀
 const artStage = (n: number) => STAGE_ART_ALIAS[n] ?? n;
+/** 로비·챕터 2 전투 배경은 단계 전용 그림이 생기면 그것을 씀(제작자 GPT 그림 12/23~, 바닥 floor-s*는 그대로 31·36) */
+export const LOBBY_OWN: readonly number[] = [32];
+const lobbyStage = (n: number) => (LOBBY_OWN.includes(n) ? n : artStage(n));
 export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 40 }, (_, i) => i + 1), floor: Array.from({ length: 40 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 코드로 새로 그린 512 무늬(1~20과 겹치지 않게, 제작자 12/3). 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
   // 2~20단계 몬스터 전부(2026-11-25, Higgsfield GPT Image 2.6 · 기준 그림 art-graymane, 원본 art-src/enemies/hf/):
   // 보스 19(512px) · 엘리트 38(384px) · 일반·소환물 63(256px). 각 단계: [보스, 엘리트 2, 일반 3, 소환물] — 게임 데이터(생성표·소환)에서 뽑은 목록
@@ -113,7 +116,7 @@ export const ART_FILES: Record<string, string> = {
   'lobby-bg': 'lobby-bg.jpg',
   // 1.1.0 로비 화로(2026-12-10 Higgsfield, scripts/process_art_110c.py) — 없으면 kit2.torch 도형
   'lobby-brazier': 'ui/lobby-brazier.webp',
-  ...Object.fromEntries(STAGE_ART_READY.lobby.map((n) => [`lobby-bg-${n}`, `stage/lobby-bg-${artStage(n)}.jpg`])),
+  ...Object.fromEntries(STAGE_ART_READY.lobby.map((n) => [`lobby-bg-${n}`, `stage/lobby-bg-${lobbyStage(n)}.jpg`])),
   ...Object.fromEntries(STAGE_ART_READY.floor.map((n) => [`floor-s${n}`, `stage/floor-s${artStage(n)}.webp`])),
   ...Object.fromEntries(Object.values(STAGE_ART_READY.enemy).flat().map((id) => [`art-e-${id}`, `enemy/art-e-${id}.webp`])),
   ...Object.fromEntries(Object.values(BOSS_P2_ART).map((t) => [`art-${t}-p2`, `enemy/art-${t}-p2.webp`])),
