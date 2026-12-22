@@ -8,6 +8,7 @@ import type Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
 import { guardStopsPierce } from '../systems/ch2Wall';
 import { markTip, tipSeen } from '../systems/Settings';
+import { tr } from '../i18n';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -21,6 +22,9 @@ export const GUARD_TIP = '방패병은 관통 공격을 막아요\n방패를 먼
 
 export class GuardMarks {
   private readonly marks = new Map<Enemy, Phaser.GameObjects.Image>();
+  /** 안내 글자 뒤 어두운 띠(관리자팀 12/22: 글자가 몬스터·피해 숫자 위에 겹침). 도형 대신 Phaser 기본 흰 그림에 색만 입힘 */
+  private tipWait = false;
+  private tipBand?: { band: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text };
 
   constructor(private readonly s: Phaser.Scene, private readonly stage: number, private readonly quiet: boolean) {}
 
@@ -33,11 +37,13 @@ export class GuardMarks {
     if (this.stage && !tipSeen('ch2-guard')) {
       markTip('ch2-guard');
       (this.s as Any).banner?.(GUARD_TIP, '#9be7ff');
+      this.tipWait = true; // 알림은 줄을 서서 늦게 뜰 수 있어 update에서 찾음
     }
   }
 
   /** 매 프레임: 머리 위로 따라가고, 깨지거나 죽으면 정리 */
   update(): void {
+    if (this.tipWait || this.tipBand) this.updateTipBand();
     for (const [e, img] of this.marks) {
       if (!e.active || e.hp <= 0) {
         img.destroy();
@@ -52,6 +58,24 @@ export class GuardMarks {
     }
   }
 
+  private updateTipBand(): void {
+    if (this.tipWait) {
+      const want = tr(GUARD_TIP);
+      const text = ((this.s as Any).banners as Phaser.GameObjects.Text[] | undefined)?.find((b) => b.active && b.text === want);
+      if (!text) return;
+      this.tipWait = false;
+      const band = this.s.add.image(360, text.y, '__WHITE').setScrollFactor(0).setDepth(text.depth - 0.1).setTint(0x10131f);
+      this.tipBand = { band, text };
+    }
+    const tb = this.tipBand!;
+    if (!tb.text.active) {
+      tb.band.destroy();
+      this.tipBand = undefined;
+      return;
+    }
+    tb.band.setDisplaySize(720, tb.text.displayHeight + 28).setY(tb.text.y).setAlpha(tb.text.alpha * 0.6);
+  }
+
   private breakOff(e: Enemy, img: Phaser.GameObjects.Image): void {
     this.marks.delete(e);
     (this.s as Any).fx?.burst?.(img.x, img.y, SHARDS, 8, 34, 12);
@@ -61,5 +85,8 @@ export class GuardMarks {
   destroy(): void {
     for (const img of this.marks.values()) img.destroy();
     this.marks.clear();
+    this.tipBand?.band.destroy();
+    this.tipBand = undefined;
+    this.tipWait = false;
   }
 }
