@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, ELEMENT_LABEL, GROWTH, RARITY_COLOR, type DragonId } from '../data/dragons';
 import { econRarity, ESSENCE } from '../data/economy';
+import { CH2_WALL_NOTES, ch2WallNoteLines } from '../ui/ch2WallNotes';
 import { ch2Stage, CH2_TAGS, dragonTags, type Ch2Diff, type Ch2Tag } from '../data/chapter2';
 import { FAMILY, pairSyn, SYN_ART, SYN_NAME, type SynId } from '../dev/defenseSynergy';
 import { shownPower } from '../data/shown';
@@ -182,17 +183,33 @@ export class FormationScene extends Phaser.Scene {
     // 편대 전투력 / 권장
     const team = this.slots.reduce((sum, id) => sum + (id ? loadout(p, id).cp : 0), 0);
     const low = team < st.recCp;
-    this.A(text(this, 360, synY + 44, `편대 전투력 ${shownPower(team)} / 권장 ${shownPower(st.recCp)}`, TYPE.caption, low ? COLOR.ember : COLOR.text, true, true).setOrigin(0.5));
+    const notes = ch2WallNoteLines(this.slots, (id) => DRAGONS[id].short);
+    this.A(text(this, 360, synY + (notes.length ? 34 : 44), `편대 전투력 ${shownPower(team)} / 권장 ${shownPower(st.recCp)}`, TYPE.caption, low ? COLOR.ember : COLOR.text, true, true).setOrigin(0.5));
+    // 성벽 효과(1팀 12/22 B안): 출전 칸에 스톤 · 화이트 · 크림슨이 있으면 한 줄씩(아래 거르기 · 카드를 그만큼 내림)
+    // 16:9(1280)에서 '출전!' 버튼이 이미 아래 메뉴에 닿아 있어 아래를 밀 수 없음 → 전투력 줄을 조금 올리고, 거르기 칸을 낮추고,
+    // 두 줄이면 카드 사이를 좁혀 버튼 자리는 그대로
+    notes.forEach((line, k) => {
+      const y = synY + 66 + k * 26;
+      const ic = this.textures.exists('fort-wall') ? this.A(this.add.image(0, y, 'fort-wall').setDisplaySize(28, 28)) : null;
+      const t = this.A(text(this, 0, y, line, TYPE.tiny, COLOR.ok, true, true).setOrigin(0, 0.5));
+      if (t.width > 620) t.setScale(620 / t.width);
+      const x0 = 360 - (34 + t.displayWidth) / 2;
+      ic?.setX(x0 + 14);
+      t.setX(x0 + 34);
+    });
+    const chipH = notes.length ? 44 : 54;
+    const two = notes.length >= 2;
+    const rowStep = CARD_H + (two ? 6 : 14);
 
     // 역할 거르기(여러 개 켜면 합집합)
-    const fy = synY + 100;
+    const fy = notes.length ? synY + 101 + 26 * (notes.length - 1) : synY + 100;
     (Object.keys(CH2_TAGS) as Ch2Tag[]).forEach((tag, i) => {
       const on = this.filter.has(tag);
       const x = 108 + i * 168;
-      const pl = this.A(plate(this, x, fy, 156, 54, { r: 16, gold: on, fill: on ? 0x3a2a14 : 0x1a1626 }));
+      const pl = this.A(plate(this, x, fy, 156, chipH, { r: 16, gold: on, fill: on ? 0x3a2a14 : 0x1a1626 }));
       if (this.textures.exists(ROLE_ICON[tag])) pl.add(this.add.image(-50, 0, ROLE_ICON[tag]).setDisplaySize(40, 40));
       pl.add(text(this, 14, 0, tag, TYPE.tiny, on ? COLOR.gold : COLOR.text, true, true).setOrigin(0.5));
-      pl.setSize(156, 54).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+      pl.setSize(156, chipH).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         if (on) this.filter.delete(tag);
         else this.filter.add(tag);
         this.page = 0;
@@ -206,14 +223,14 @@ export class FormationScene extends Phaser.Scene {
       .sort((a, b) => Number(this.owned(b)) - Number(this.owned(a)));
     const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
     this.page = Math.min(this.page, pages - 1);
-    const cardTop = fy + 56 + CARD_H / 2;
+    const cardTop = fy + (two ? 50 : 56) + CARD_H / 2;
     shown.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach((id, i) => {
-      this.drawCard(id, 92 + (i % 5) * 134, cardTop + Math.floor(i / 5) * (CARD_H + 14));
+      this.drawCard(id, 92 + (i % 5) * 134, cardTop + Math.floor(i / 5) * rowStep);
     });
     if (!shown.length) this.A(text(this, 360, cardTop + 60, '해당 역할 드래곤이 없어요', TYPE.caption, COLOR.textDim, true, true).setOrigin(0.5));
 
     // 아래: 쪽 넘기기 + 출전
-    const by = cardTop + 2 * (CARD_H + 14) - CARD_H / 2 + 34;
+    const by = cardTop + 2 * rowStep - CARD_H / 2 + (two ? 29 : 34);
     if (pages > 1) {
       const nav = (x: number, label: string, to: number) => {
         const ok = to >= 0 && to < pages;
@@ -286,6 +303,8 @@ export class FormationScene extends Phaser.Scene {
     dragonTags(id).forEach((t, k) => {
       if (this.textures.exists(ROLE_ICON[t])) c.add(this.add.image(-CARD_W / 2 + 18, -CARD_H / 2 + 20 + k * 28, ROLE_ICON[t]).setDisplaySize(30, 30));
     });
+    // 성벽 효과가 있는 드래곤: 오른쪽 아래 작은 성벽 표시(편대에 넣으면 위에 한 줄 안내)
+    if (CH2_WALL_NOTES[id] && this.textures.exists('fort-wall')) c.add(this.add.image(CARD_W / 2 - 18, 14, 'fort-wall').setDisplaySize(26, 26));
     // 속성 색 칩(오른쪽 위)
     const col = ELEMENT_CHIP[d.element] ?? 0xffb74d;
     const lab = text(this, 0, 0, ELEMENT_LABEL[d.element], 12, col, true, true).setOrigin(0.5);
