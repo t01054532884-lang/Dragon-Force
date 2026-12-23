@@ -211,6 +211,17 @@ function wpick(w: number[], rnd: () => number): number {
 
 const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
 
+/**
+ * 카드 설명이 3줄 이상이면(고유 강화 + '기본 공격 피해도 10%' 줄 등) 가운데 맞춤이 제목 줄을 덮음(녹화팀 12/24 화면 확인: 크로노 시계 폭탄 · 하울 기절 고리 · 그린 독구름 · 미러 다중 반사).
+ * 그때만 글자를 줄이고 제목 바로 아래(y 0)부터 내려 씀. 2줄 이하는 그대로
+ */
+function fitDesc(t: Phaser.GameObjects.Text): Phaser.GameObjects.Text {
+  if (t.height <= 64) return t;
+  t.setFontSize(17).setOrigin(0, 0).setY(0);
+  if (t.height > 72) t.setFontSize(15);
+  return t;
+}
+
 export class LevelUps {
   readonly ds: DragonUp[];
   offers = 0;
@@ -722,7 +733,7 @@ export class LevelUps {
         card.add(ktext(s, -20, -58, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, -16, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
         const u1 = next === 1 && UNIQUE_ONE[o.d.id] === o.up.id ? '\n기본 공격 피해도 10% 올라요' : '';
-        card.add(ktext(s, -140, 32, epic ? `${describe(o.up, o.d.shape, next)}${u1}\n에픽: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next) + u1, 20, epic ? COLOR.gold : COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
+        card.add(fitDesc(ktext(s, -140, 32, epic ? `${describe(o.up, o.d.shape, next)}${u1}\n에픽: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next) + u1, 20, epic ? COLOR.gold : COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5)));
         if (epic) card.add(badge(s, 60, -58, '에픽', 0xd4a017));
         // 세 갈래 아이콘(오른쪽 위, 자물쇠 왼쪽)
         const br = BRANCH[o.up.id];
@@ -737,7 +748,7 @@ export class LevelUps {
         card.add(ktext(s, -20, -58, `${next}/${o.u.maxLevel}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         const dp = DEFENSE_PASSIVES[o.u.id];
         card.add(ktext(s, -140, -16, `${i + 1}. ${dp ? dp.name : o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-        card.add(ktext(s, -140, 32, dp ? dp.text : o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
+        card.add(fitDesc(ktext(s, -140, 32, dp ? dp.text : o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5)));
       }
       // 자물쇠(새로고침해도 남는 카드): 오른쪽 위 36px, 새로고침 직후 반짝임
       if (o.lock && s.textures.exists('ch2-card-lock')) {
