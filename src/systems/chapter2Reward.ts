@@ -12,7 +12,7 @@ import { DRAGONS, GROWTH, type DragonId } from '../data/dragons';
 import { CLEAR_CARDS, DIFFICULTY_REWARD, STAGE_BOX_FRAGMENT_EVERY } from '../data/economy';
 import { computeRunGold } from '../data/progression';
 import { addGift, type GiftKind } from './Mailbox';
-import { addFragments, addMissionProgress, type PlayerProgress } from './Progress';
+import { addEventBattle, addFragments, addMissionProgress, type PlayerProgress } from './Progress';
 import { ch2Save, withCh2Save } from './chapter2Unlock';
 
 /** 최초 클리어 선물[임시 — 제작자 확인 뒤 바뀔 수 있음]. 루비 추가안은 넣지 않음(기획팀 12/21) */
@@ -137,6 +137,8 @@ export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): 
   }
   // 일일·주간 미션(챕터 1 settleRun과 같은 4가지, 기획팀 12/21): 실패해도 처치·출전은 셈, 클리어만 0
   next = addMissionProgress(next, { clears: r.clear ? 1 : 0, normalKills: r.normalKills, eliteKills: r.eliteKills, sorties: r.sec >= 30 ? 1 : 0 }, now);
+  // 기간 이벤트 판 수(겨울 축제 룰렛, 2팀 12/23 관리자팀 확인 요청): 챕터 1 settleRun과 같이 — 정상 종료 · 60초 이상, 포기는 제외
+  next = addEventBattle(next, { stageId: 20 + r.stage, cleared: r.clear, elapsedMs: r.ms ?? r.sec * 1000, normalKills: r.normalKills, eliteKills: r.eliteKills, outcome: r.clear ? 'clear' : r.quit ? 'quit' : 'dead' }, now);
   return { progress: next, paid: true, rewards: lines };
 }
 

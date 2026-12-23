@@ -4,7 +4,7 @@ import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, ELEMENT_LABEL, GROWTH, RARITY_C
 import { econRarity, ESSENCE } from '../data/economy';
 import { CH2_WALL_EFFECT, ch2WallNote } from '../ui/ch2WallNotes';
 import { CH2_STYLE_HINT } from '../ui/ch2StageHint';
-import { ch2Stage, CH2_STYLE_LABEL, type Ch2Style, CH2_TAGS, dragonTags, type Ch2Diff, type Ch2Tag } from '../data/chapter2';
+import { CH2_RULES, ch2Stage, CH2_STYLE_LABEL, type Ch2Style, CH2_TAGS, dragonTags, type Ch2Diff, type Ch2Tag } from '../data/chapter2';
 import { FAMILY, pairSyn, SYN_ART, SYN_NAME, type SynId } from '../dev/defenseSynergy';
 import { shownPower } from '../data/shown';
 import { Progress } from '../systems/Progress';
@@ -14,6 +14,7 @@ import { preloadArt } from '../ui/art';
 import { artBar, button, text, type KitButton } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { screenFrame, toast } from '../ui/screen';
+import { enterCh2 } from '../ui/entry';
 import { COLOR, tint, TYPE } from '../ui/theme';
 import { ELEMENT_CHIP } from './DragonsScene';
 import { FORTRESS_KEY } from './FortressScene';
@@ -246,7 +247,8 @@ export class FormationScene extends Phaser.Scene {
       nav(180, '▶', this.page + 1);
     }
     const full = this.slots.every((s) => !!s);
-    this.goBtn = button(this, 470, by, 300, 74, full ? '출전!' : '드래곤 필요', () => this.go(), { kind: 'cta' });
+    // 출전 = 행동력 CH2_RULES.stamina(관리자팀 12/23): 버튼 아래 줄에 행동력 아이콘 + 값
+    this.goBtn = button(this, 470, by, 300, 74, full ? '출전!' : '드래곤 필요', () => this.go(), { kind: 'cta', ...(full ? { sub: `행동력 ${CH2_RULES.stamina}`, icon: 'ui-energy' } : {}) });
     this.A(this.goBtn.root);
     this.goBtn.setEnabled(full);
   }
@@ -460,8 +462,11 @@ export class FormationScene extends Phaser.Scene {
     saveFormation(this.slots);
     const ids = launchOrder(this.slots as [DragonId, DragonId, DragonId]);
     const dev = (window as unknown as { defenseStart?: (ids: [DragonId, DragonId, DragonId], extra: { stage: number; diff: Ch2Diff }) => void }).defenseStart;
-    if (launch) launch(this.game, ids, this.stage, this.diff);
-    else if (dev) dev(ids, { stage: this.stage, diff: this.diff });
+    // 행동력은 전투가 실제로 시작될 때 한 번(부족하면 안내만, 편대 화면만 열었다 나가면 안 빠짐). leaving으로 두 번 눌러도 한 번
+    if (launch) {
+      const go = launch;
+      if (!enterCh2(this, () => go(this.game, ids, this.stage, this.diff))) return;
+    } else if (dev) dev(ids, { stage: this.stage, diff: this.diff });
     else return toast(this, '전투 연결 준비 중이에요', COLOR.textSub);
     this.leaving = true;
   }

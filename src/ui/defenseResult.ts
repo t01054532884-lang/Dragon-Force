@@ -7,6 +7,8 @@
  * 연출 0.5초 대기 → 제목 → 드래곤 → 보상·메달 → 통계·버튼. 화면을 누르면 바로 끝 상태.
  * 디자인 규칙: 판은 돌 판, 금테는 제목 한 곳, 글자 크기는 32·22·18 세 단계, 초록 = 이득·빨강 = 모자람·금 = 강조, 줄 앞에 아이콘.
  */
+import { createEntryGate } from '../systems/battleEntry';
+import { enterCh2 } from './entry';
 import Phaser from 'phaser';
 import { DRAGONS, type DragonId } from '../data/dragons';
 import { ch2Stage, type Ch2Diff } from '../data/chapter2';
@@ -75,7 +77,10 @@ const EXTRA_FILES: Record<string, string> = {
 };
 
 /** 결과 화면을 연다. 그림이 덜 읽혔으면 읽은 뒤 그린다(전투에서는 결과 그림을 미리 읽지 않음) */
-export function showDefenseResult(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts): void {
+export function showDefenseResult(scene: Phaser.Scene, r: DefenseResultView, o0: DefenseResultOpts): void {
+  // 챕터 2 단계 판의 [다시]는 입장 한 번 = 행동력(관리자팀 12/23, 챕터 1 재도전과 같음). 결과 화면 하나에서 한 번만(빠르게 두 번 눌러도)
+  const gate = createEntryGate();
+  const o: DefenseResultOpts = o0.stage ? { ...o0, onRetry: () => void gate.tryEnter(() => enterCh2(scene, o0.onRetry)) } : o0;
   const want = [...IMG_KEYS, ...r.share.map((d) => `portrait-${d.id}`)];
   let queued = 0;
   for (const k of want) {
