@@ -115,6 +115,16 @@ export const LAZY_ART = /^([a-z-]+-nd2[a-e]$|rl-|sk-(board-frame|cell|cell-main|
 /** 'zone'은 장애물이 깔아 두는 장판 그림(거미줄·눈더미) `arena/zone-s<단계>.webp` */
 const obstacleArtKey = (k: 'pillar' | 'rock' | 'zone', s: number | string) => (k === 'zone' ? `zone-s${s}` : `obstacle-${k}-s${s}`);
 
+/** 신규 시제품 그림: 파일이 있으면 그것, 없으면 빌린 그림(B ← 스톤, C ← 실바). 출시 전 빌린 쪽을 지움 */
+const ND_ART_HAVE = new Set<string>(typeof __ND_ART__ !== 'undefined' ? __ND_ART__ : []);
+export const ND_BORROW: Record<string, string> = { nd2b: 'stone', nd2c: 'silva' };
+export const ndArtFile = (file: string): string => {
+  if (ND_ART_HAVE.has(file)) return file;
+  const id = /nd2[a-e]/.exec(file)?.[0];
+  return id && ND_BORROW[id] ? file.replace(id, ND_BORROW[id]) : file;
+};
+export const ndArtReady = (file: string): boolean => ND_ART_HAVE.has(file);
+
 export const ART_FILES: Record<string, string> = {
   'lobby-bg': 'lobby-bg.jpg',
   // 1.1.0 로비 화로(2026-12-10 Higgsfield, scripts/process_art_110c.py) — 없으면 kit2.torch 도형
@@ -149,8 +159,8 @@ export const ART_FILES: Record<string, string> = {
   ...Object.fromEntries(['sand', 'steel', 'bloom', 'howl', 'crimson', 'mirror', 'chrono', 'void', 'aurora'].map((id) => [`sig-${id}`, `sig/sig-${id}.webp`])), // 전용 스킬 배지(확정)
   // 신규 4묶음(2026-11-27, 1.0.4): 제작자 ChatGPT 확정 초상·필살기 아이콘(scripts/process_art_newdragons.py). 스틸 아이콘도 둥근 사각형 금테로 교체
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`portrait-${id}`, `portrait-${id}.webp`])),
-  // 챕터 2 신규 시제품 그림(관리자팀 12/24 — 저장소에는 아직 안 올림). 파일이 없으면 ART_FALLBACK의 빌린 그림, 메뉴에서는 미리 안 읽음(LAZY_ART)
-  ...Object.fromEntries((['nd2b', 'nd2c'] as const).flatMap((id) => [[`portrait-${id}`, `portrait-${id}.webp`], [`top-${id}`, `top/top-${id}.webp`], [`sig-${id}`, `sig/sig-${id}.webp`], [`basic-${id}`, `skill/basic-${id}.webp`], [`sigart-${id}`, `sigfx/sigart-${id}.webp`], [`sigil-${id}`, `sigil/sigil-${id}.webp`]])),
+  // 챕터 2 신규 시제품 그림(관리자팀 12/24 — 저장소에는 아직 안 올림). 파일이 없으면 ndArtFile()이 빌린 그림 경로로, 메뉴에서는 미리 안 읽음(LAZY_ART)
+  ...Object.fromEntries((['nd2b', 'nd2c'] as const).flatMap((id) => ([[`portrait-${id}`, `portrait-${id}.webp`], [`top-${id}`, `top/top-${id}.webp`], [`sig-${id}`, `sig/sig-${id}.webp`], [`basic-${id}`, `skill/basic-${id}.webp`], [`sigart-${id}`, `sigfx/sigart-${id}.webp`], [`sigil-${id}`, `sigil/sigil-${id}.webp`]] as const).map(([k, f]) => [k, ndArtFile(f)]))),
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`sig-${id}`, `sig/sig-${id}.webp`])),
   // 게임용 세트(2026-11-28 Higgsfield, scripts/process_art_newdragons_hf.py): 전투 탑다운·기본 공격 아이콘·전용 스킬 효과·해금 마법진(속성 이름)
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`top-${id}`, `top/top-${id}.webp`])),
@@ -288,28 +298,10 @@ export const ART_FILES: Record<string, string> = {
 };
 
 /** 필요한 그림만 읽는다(키가 ART_FILES에 없거나 이미 읽었으면 건너뜀). 화면별 preload()에서 쓴다 */
-/** 그림 파일이 아직 없을 수 있는 키 → 대신 읽을 그림(챕터 2 신규 시제품: B ← 스톤, C ← 실바). 출시 전 지움 */
-export const ART_FALLBACK: Record<string, string> = Object.fromEntries(
-  ([['nd2b', 'stone'], ['nd2c', 'silva']] as const).flatMap(([id, from]) => [
-    [`portrait-${id}`, `portrait-${from}.webp`], [`top-${id}`, `top/top-${from}.webp`], [`sig-${id}`, `sig/sig-${from}.webp`],
-    [`basic-${id}`, `skill/basic-${from}.webp`], [`sigart-${id}`, `sigfx/sigart-${from}.webp`], [`sigil-${id}`, `sigil/sigil-${from}.webp`],
-  ]),
-);
-const fallbackHooked = new WeakSet<Phaser.Loader.LoaderPlugin>();
-
 export function preloadKeys(scene: Phaser.Scene, keys: readonly string[]): void {
   for (const key of keys) {
     const file = ART_FILES[key];
-    if (!file || scene.textures.exists(key)) continue;
-    scene.load.image(key, `art/${file}`);
-    if (ART_FALLBACK[key] && !fallbackHooked.has(scene.load)) {
-      fallbackHooked.add(scene.load);
-      // 파일이 없으면(신규 시제품 그림이 저장소에 없을 때) 같은 키로 빌린 그림을 한 번 더
-      scene.load.on('loaderror', (f: Phaser.Loader.File) => {
-        const fb = ART_FALLBACK[f.key];
-        if (fb && f.src !== `art/${fb}` && !f.url?.toString().endsWith(fb)) scene.load.image(f.key, `art/${fb}`);
-      });
-    }
+    if (file && !scene.textures.exists(key)) scene.load.image(key, `art/${file}`);
   }
 }
 

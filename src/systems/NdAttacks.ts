@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ndArtReady } from '../ui/art';
 import { M } from '../data/stats';
 import type { BasicLevel } from '../data/dragons';
 import type { Enemy } from '../objects/Enemy';
@@ -79,7 +80,7 @@ export class NdAttack {
     const sc = this.n.h.scene;
     let queued = 0;
     for (const [k, f] of Object.entries(ND_FX_FILES[id])) {
-      if (sc.textures.exists(k)) continue;
+      if (sc.textures.exists(k) || !ndArtReady(f)) continue; // 파일이 없으면 선 · 원으로
       sc.load.image(k, `art/${f}`);
       this.loaded.push(k);
       queued++;
