@@ -31,6 +31,9 @@ const BOLT_HIRES: Record<string, { key: string; fit: boolean }> = {
   ...Object.fromEntries(SHAPE_ART.filter(([k]) => k.startsWith('bolt-')).map(([k]) => [k, { key: `b110-${k}`, fit: true }])),
 };
 
+/** 챕터 2 크림슨 베기 보이기(관리자팀 12/24): 범위 대비 그림 크기 · 시간 · 휘두르는 각 · 끝까지 진하게 있는 비율 · ADD 겹침 밝기 · 모아 둘 장수 */
+export const SLASH = { size: 0.85, min: 150, pad: 70, ms: 240, sweep: 0.3, hold: 0.4, glow: 0.55, depth: 8.15, pool: 8 };
+
 export const ATK_RULES = {
   /** 발사체 그림 크기 배율(판정 반지름은 그대로) */
   bulletScale: 1.8,
@@ -153,7 +156,7 @@ export class DefenseAttackFx implements AttackStyle {
   private trails = 0;
   private charge = new Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image>();
   /** 측정용: 발사체 꾸밈·적중 연출 수 */
-  readonly stat = { bullets: 0, impacts: 0, breath: 0 };
+  readonly stat: { bullets: number; impacts: number; breath: number; slashBig?: number } = { bullets: 0, impacts: 0, breath: 0 };
   readonly trim = { ringAlpha: ATK_RULES.ringAlpha, ringFlash: ATK_RULES.ringFlash, bloomMs: ATK_RULES.bloomMs, bloomWarn: ATK_RULES.bloomWarn };
 
   constructor(private s: Phaser.Scene) {
@@ -297,6 +300,69 @@ export class DefenseAttackFx implements AttackStyle {
     if (breath) this.darkOrb(h, x + Math.cos(angle) * range * 0.7, y + Math.sin(angle) * range * 0.7, range, spin);
     if (breath && !spin) h.fx?.pop('fx-breath-nova', x + Math.cos(angle) * range * 0.6, y + Math.sin(angle) * range * 0.6, range * 0.3, range * ATK_RULES.tier.basicNova, ATK_RULES.tier.basicNovaMs, { depth: 8.1, tint: col[0], alpha: 0.6, rot: angle });
   }
+
+  /**
+   * 크림슨 베기(관리자팀 12/24 캡처: 4명을 한 번에 베어도 베기 그림이 거의 안 보임) — 챕터 2만.
+   * 지금 있는 베기 그림을 맞은 적들 한가운데에 그 적들을 덮는 크기로 놓고 0.2초 동안 휘둘러 지나가게. 같은 그림을 ADD로 한 장 더 겹쳐 또렷하게.
+   * 그림은 모아 두고 다시 씀(베기마다 새로 만들지 않음). 판정 · 범위는 BasicAttack 그대로(보기만)
+   */
+  slash(key: string, x: number, y: number, angle: number, range: number, hRatio: number, hits: readonly { x: number; y: number }[]): boolean {
+    const s = this.s;
+    if (!s.textures.exists(key)) return false;
+    let cx = 0;
+    let cy = 0;
+    for (const p of hits) {
+      cx += p.x;
+      cy += p.y;
+    }
+    cx /= hits.length;
+    cy /= hits.length;
+    // 크기: 맞은 적들이 퍼진 폭을 덮을 만큼(최소 SLASH.min px, 최대 범위 × SLASH.size) — 화면을 덮어 몹 · 예고를 가리지 않게
+    let spread = 0;
+    for (const p of hits) spread = Math.max(spread, Math.hypot(p.x - cx, p.y - cy));
+    const w = Math.min(range * SLASH.size, Math.max(SLASH.min, spread * 2 * 1.3 + SLASH.pad));
+    const take = (add: boolean): Phaser.GameObjects.Image => {
+      const pool = add ? this.slashGlow : this.slashPool;
+      let im = pool.pop();
+      while (im && !im.active) im = pool.pop();
+      if (!im) im = s.add.image(0, 0, key).setDepth(add ? SLASH.depth + 0.01 : SLASH.depth);
+      else s.children.bringToTop(im);
+      if (im.texture.key !== key) im.setTexture(key);
+      im.setBlendMode(add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL).setVisible(true).setPosition(cx, cy).setDisplaySize(w, w * hRatio);
+      return im;
+    };
+    const main = take(false);
+    const glow = take(true);
+    const sx = main.scaleX;
+    const sy = main.scaleY;
+    const st = { t: 0 };
+    const draw = (): void => {
+        const t = st.t;
+        const sw = 1 - (1 - t) * (1 - t) * (1 - t); // Cubic.Out 휘두름
+        const r = angle + SLASH.sweep * (sw - 0.5) * 2;
+        const k = 0.9 + 0.2 * sw;
+        const a = t < SLASH.hold ? 1 : 1 - (t - SLASH.hold) / (1 - SLASH.hold);
+        main.setRotation(r).setScale(sx * k, sy * k).setAlpha(a);
+        glow.setRotation(r).setScale(sx * k * 1.06, sy * k * 1.06).setAlpha(a * SLASH.glow);
+    };
+    draw(); // 첫 프레임부터 제자리 · 제 각도(다시 쓴 그림의 예전 각도가 한 프레임 보이지 않게)
+    s.tweens.add({
+      targets: st, t: 1, duration: SLASH.ms, ease: 'Linear',
+      onUpdate: draw,
+      onComplete: () => {
+        for (const [im, pool] of [[main, this.slashPool], [glow, this.slashGlow]] as const) {
+          if (!im.active) continue;
+          im.setVisible(false);
+          if (pool.length < SLASH.pool) pool.push(im);
+          else im.destroy();
+        }
+      },
+    });
+    this.stat.slashBig = (this.stat.slashBig ?? 0) + 1;
+    return true;
+  }
+  private slashPool: Phaser.GameObjects.Image[] = [];
+  private slashGlow: Phaser.GameObjects.Image[] = [];
 
   pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void {
     const col = this.colors(tex);
