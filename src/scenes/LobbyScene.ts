@@ -42,6 +42,8 @@ import { cloud, cloudLine } from '../systems/Cloud';
 import { summaryLine } from '../systems/cloudSync';
 import { attendanceState, claimableActivity } from '../systems/Activity';
 import { DEMO, PLATFORM, platform } from '../platform';
+import { markNoticeSeen, noticeDate, noticeDue } from '../data/notice';
+import { checkBuild, isStale, onStale } from '../data/buildCheck';
 import { goTab, navTabsWithAlerts } from '../ui/screen';
 import { accountLevel } from '../systems/AccountLevel';
 import { claimablePass, syncPass } from '../systems/Pass';
@@ -476,6 +478,7 @@ export class LobbyScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-ENTER', go);
     if (dev) this.devTools();
+    if (PLATFORM === 'web' && !DEMO) this.watchNewBuild();
     // 클라우드 저장: 이 기기와 서버 기록이 둘 다 바뀌었으면 고르기(자동 덮어쓰기 금지)
     if (cloud.conflict) this.openCloudChoice();
     else if (this.lobbyTut) this.drawLobbyTutorial(startBtn); // 튜토리얼 중엔 로비 팝업 없음
@@ -483,6 +486,7 @@ export class LobbyScene extends Phaser.Scene {
       // 1.1.0: 로비 한 번에 팝업 하나, 출석·패스 권유는 하루 하나(src/data/lobbyPopups.ts)
       const day = kstDay(gameNow());
       runLobbyPopups([
+        ['notice', (t) => this.maybeNotice(t)], // ch2-notice: 운영 공지(기본 꺼짐, version.json inAppNotice)
         ['unlock', (t) => this.maybeUnlockPopup(t)],
         ['ch2', (t) => this.maybeCh2Popup(t)],
         ['ch2hard', (t) => this.maybeCh2HardPopup(t)],
@@ -526,6 +530,41 @@ export class LobbyScene extends Phaser.Scene {
    * 난이도 해금 연출(2026-11-24): 쉬움 10단계를 처음 깨고 로비에 오면 한 번. "도전하기"는 그 난이도 1단계를 고른 로비로.
    * 연출을 닫은 뒤에 출석 팝업이 이어서 뜬다.
    */
+  /**
+   * 게임 안 공지(ch2-notice): 개인정보처리방침 개정 30일 공지. 꺼져 있으면(기본) 바로 then — 화면 · 저장 변화 없음.
+   * 글은 분석팀 문구(기획팀 검토판), 날짜는 version.json. 웹 · iOS · 안드로이드는 처리방침 단추, 토스는 외부 링크 금지라 단추 없음.
+   */
+  private maybeNotice(then: () => void): void {
+    const n = DEMO ? null : noticeDue();
+    if (!n) return then();
+    markNoticeSeen(n.id);
+    const m = modal(this, 640, 760, `개인정보처리방침이 바뀌어요(${noticeDate(n.date)} 시행)`, { material: 'parch', ribbonArt: 'wood', depth: 900 });
+    m.body(text(this, 0, -290, '게임을 더 좋게 고치려고 이용 기록(어느 단계에서 멈추는지 등)을 모아요. 이름·이메일·위치는 담지 않고 90일 뒤 자동으로 지워요. 설정에서 "사용 통계 보내기"를 끄면 보내지 않아요. 안드로이드에는 원할 때 쓰는 Google 로그인이 생겨요. 자세한 내용은 개인정보처리방침에서 볼 수 있어요.', TYPE.caption, 0x3b2a1a, true).setOrigin(0.5, 0).setAlign('left').setWordWrapWidth(540).setLineSpacing(8));
+    if (PLATFORM !== 'toss') {
+      const url = `${LEGAL_BASE}privacy${loadSettings().lang === 'ko' ? '' : '-en'}.html`; // 일본어 · 번체는 영어판(방침 9절)
+      m.body(button(this, 0, 200, 320, 64, '개인정보처리방침', () => window.open(url, '_system'), { kind: 'secondary', size: TYPE.caption }).root);
+    }
+    m.body(button(this, 0, 290, 240, 72, '확인', () => m.close(), { kind: 'metal', size: TYPE.caption }).root);
+    m.box.once('destroy', () => then());
+  }
+
+  /** 웹 새 버전 안내(ch2-notice ①②, src/data/buildCheck.ts): 로비에 들어올 때 10분에 한 번 build.json 비교 → 새 묶음이면 아래쪽 띠 */
+  private watchNewBuild(): void {
+    let bar: Phaser.GameObjects.Container | null = null;
+    const show = () => {
+      if (bar || !this.scene.isActive()) return;
+      const y = 1100 + offY(this);
+      bar = this.add.container(360, y).setDepth(950);
+      bar.add(this.add.rectangle(0, 0, 680, 72, 0x10131f, 0.92).setStrokeStyle(3, COLOR.gold));
+      bar.add(text(this, -320, 0, '새 버전이 나왔어요', TYPE.caption, COLOR.text, true).setOrigin(0, 0.5));
+      bar.add(button(this, 220, 0, 220, 56, '다시 열기', () => window.location.reload(), { kind: 'cta', size: TYPE.tiny }).root);
+    };
+    if (isStale()) return show();
+    const off = onStale(show);
+    this.events.once('shutdown', off);
+    void checkBuild(__BUILD_ID__);
+  }
+
   /** 1.1.3 "숫자가 커졌어요"(기획팀 ② 확정본): 기존 이용자에게 1번. 양피지 판, 나무 간판 제목, 금속 버튼 하나 */
   private maybeBigNumNotice(then: () => void): void {
     if (DEMO || loadSettings().bigNum !== 'pending') return then();

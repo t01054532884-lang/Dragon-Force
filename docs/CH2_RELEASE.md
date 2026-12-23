@@ -46,3 +46,22 @@
 - 필수 업데이트 `minExcept`(version.json, ISO 두 글자): 그 스토어 나라는 '새 버전 있음'으로 낮춤. minExcept가 있는데 나라를 못 읽으면 막지 않음. 스토어 나라 = RevenueCat `getStorefront`(App Store 'TWN' → 'TW'). 1.1.3 이하 앱은 이 칸을 모르니 판매를 내린 동안 min은 올리지 않음.
 - 막는 창: 문의 메일 줄 + "나중에"(하루 1번, 그 실행만). version.json `"hard": true`면 "나중에" 없음.
 - 대만: 확률 문장만 번체 화면에 보임. 미성년자 안내 · 타이틀 이용 시간 안내는 빈 값(원문 확인 전, 홍콩 · 마카오도 번체).
+
+## 5. iOS 앱 이름(ja · 번체)
+- `ios/App/App/ja.lproj/InfoPlist.strings`(ドラゴン遊撃隊) · `zh-Hant.lproj/InfoPlist.strings`(巨龍特攻隊), en과 같은 방식: 프로젝트 파일의 InfoPlist.strings 변형 묶음 · knownRegions, Info.plist `CFBundleLocalizations`.
+- Info.plist에 권한 안내 글(…UsageDescription)은 없음 → 번역할 것 없음. 프로젝트 파일은 괄호 짝 · 새 id 2개(각 2번 등장)를 확인했지만 Xcode로 열어 보지는 못함(Windows) → Codemagic 빌드가 첫 확인.
+
+## 6. 게임 안 공지 창(ch2-notice, 기본 꺼짐)
+- 규칙 `src/data/notice.ts`, 화면 `LobbyScene.maybeNotice`(로비 팝업 줄 맨 앞, 전투 중 없음).
+- 켜기(관리자팀, 공지 시작일 D): version.json에 `"inAppNotice": { "id": "privacy-2027-01", "kind": "privacy", "date": "YYYY-MM-DD" }` — date = 시행일(D + 30일). 제목 "개인정보처리방침이 바뀌어요(2027.01.25 시행)".
+- 글은 앱 안 4개 언어(분석팀 문구 · 기획팀 검토판 그대로). 원격으로는 켜기 · 끄기 · 날짜만 → 잘못된 값이면 꺼짐.
+- 기기마다 id당 1번(`dragon-force:notice-seen`, 띄운 뒤에만 저장). 꺼져 있으면 화면 · 저장 변화 없음(테스트).
+- 처리방침 단추: 한국어는 privacy.html, 나머지는 privacy-en.html. **토스는 외부 링크 금지라 단추 없음.**
+- 토스 주의: 토스 묶음이 version.json을 못 받을 수 있음(RemoteConfig 주석 — 토스 CSP). 그러면 원격으로 켜지지 않음 → 토스는 `BUILTIN_NOTICE`(코드 상수)를 채운 빌드가 필요할 수 있음. 출시 뒤 토스판에서 version.json이 읽히는지 먼저 확인.
+
+## 7. 웹 새 버전 안내(웹만)
+- 빌드마다 `dist/build.json`(`{ id }`)과 묶음 안 `__BUILD_ID__`(버전-커밋-빌드 시각)가 같은 값.
+- 웹 로비에 들어올 때 10분에 한 번 같은 곳 build.json을 받아 다르면 아래쪽 띠 "새 버전이 나왔어요 [다시 열기]"(새로 고치기). 못 받으면 아무것도 안 함.
+- 옛 묶음이 지워진 조각 파일을 못 받으면(`vite:preloadError`) 오류 대신 같은 띠.
+- iOS · 안드로이드 · 토스는 부르지 않음. 저장 없음.
+- 토스 다시 열기: 앱인토스 문서(배포 안내)에는 "출시한 버전은 사용자에게 즉시 반영"까지만 있고, 기기에 묶음을 남겨 두는지 · 닫았다 열면 새 묶음인지는 적혀 있지 않음 → 실제 기기에서 출시 뒤 확인하거나 앱인토스 채널톡 문의.

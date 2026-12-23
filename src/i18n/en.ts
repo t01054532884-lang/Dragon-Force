@@ -3494,4 +3494,8 @@ export const EN: Record<string, string> = {
  "쉬움 5단계 클리어": "Clear Easy Stage 5",
  // 필수 업데이트 창 문의 줄(2팀 ch2-release 12/24)
  "스토어에서 받을 수 없나요? {0}": "Can't get it from the store? {0}",
+ // 게임 안 공지 · 웹 새 버전 안내(2팀 ch2-notice 12/24, 분석팀 문구 · 기획팀 검토판)
+ "개인정보처리방침이 바뀌어요({0} 시행)": "Our Privacy Policy is changing (effective {0})",
+ "게임을 더 좋게 고치려고 이용 기록(어느 단계에서 멈추는지 등)을 모아요. 이름·이메일·위치는 담지 않고 90일 뒤 자동으로 지워요. 설정에서 \"사용 통계 보내기\"를 끄면 보내지 않아요. 안드로이드에는 원할 때 쓰는 Google 로그인이 생겨요. 자세한 내용은 개인정보처리방침에서 볼 수 있어요.": "To make the game better, we'll collect usage records (such as which stage players stop at). They don't include your name, email or location, and are deleted automatically after 90 days. If you turn off \"Send usage statistics\" in Settings, they won't be sent. On Android, optional Google sign-in is being added. See the Privacy Policy for details.",
+ "다시 열기": "Reload",
 };
