@@ -427,8 +427,14 @@ export const CH2_EASY_DMG: readonly number[] = ch2Lerp({ 1: 1.6, 20: 1.6 });
 /** 쉬움 단계별 적 수 배율 · 엘리트 · 보스 공격 간격 배율(1보다 크면 더 자주) [임시, 12/23] */
 export const CH2_EASY_CNT: readonly number[] = ch2Lerp({ 1: 1.3, 20: 1.3 });
 export const CH2_EASY_HASTE: readonly number[] = ch2Lerp({ 1: 1.4, 20: 1.4 });
-/** 쉬움 단계별 엘리트 · 보스 체력 배율 [임시, 12/23] */
-export const CH2_EASY_BHP: readonly number[] = ch2Lerp({ 1: 3.4, 10: 1.48, 20: 1.45 });
+/** 쉬움 단계별 체력 배율 [임시, 12/23] — 역할별로 나눔(관리자팀 12/23): 마지막 보스 · 중간 보스 · 엘리트.
+ *  2-1 · 2-10 · 2-20은 셋 다 같은 값(기준 결과 그대로). 사이 단계는 방어선 예산(엘리트 25 · 중간 15 · 마지막 30 · 잡몹 15%)에 맞춰 조절
+ *  2-2~2-9: 실제 육성 계정 4판 → 조절 → 4판(최대 2번) → 6판 확인(12/23, 41/48). 바닥선(마지막 28,000 · 중간 7,000 · 가장 튼튼한 엘리트 3,500)보다
+ *  낮은 곳은 체력을 바닥선까지 올리고 그 적의 방어선 피해를 같은 비율로 낮춤(DEFENSE_STAGE_TUNE_EASY, 최소 0.5). 2-11~2-19는 아직 직선(다음 측정)
+ *  기준: ch2Lerp({ 1: 3.4, 10: 1.48, 20: 1.45 }) */
+export const CH2_EASY_BHP: number[] = [3.4, 1.996, 1.932, 1.783, 1.352, 1.983, 1.802, 1.907, 1.693, 1.48, 1.477, 1.474, 1.471, 1.468, 1.465, 1.462, 1.459, 1.456, 1.453, 1.45];
+export const CH2_EASY_MIDHP: number[] = [3.4, 3.187, 1.309, 1.238, 2.547, 1.265, 2.12, 1.162, 1.558, 1.48, 1.477, 1.474, 1.471, 1.468, 1.465, 1.462, 1.459, 1.456, 1.453, 1.45];
+export const CH2_EASY_ELHP: number[] = [3.4, 2.066, 1.952, 2.168, 1.096, 2.333, 2.12, 1.907, 1.693, 1.48, 1.477, 1.474, 1.471, 1.468, 1.465, 1.462, 1.459, 1.456, 1.453, 1.45];
 export const CH2_HP_CURVE: readonly number[] = Array.from({ length: 20 }, (_, i) => Math.round((0.85 + 0.0065 * i) * 1000) / 1000);
 
 /**
@@ -441,6 +447,15 @@ export const CH2_WAVE_SEC: readonly number[] = [
   27, 27, 27.5, 28, 28, 28.5, 28, 28, 28.5, 28, // 7차: 2-20 클리어 최대 484초 → 29초. 12/22 B: 2-20 최대 491초(마지막 보스 70~85초) → 2-17~20 1초씩 줄임(14웨이브 × 1초)
 ];
 
+/** 쉬움에만 더하는 단계 보정(12/23 관리자팀: DEFENSE_STAGE_TUNE은 쉬움 · 어려움이 같이 써서 쉬움만 따로). hp · dmg는 몹별로 곱해짐 */
+export const DEFENSE_STAGE_TUNE_EASY: Partial<Record<number, Pick<Ch2StageTune, 'hp' | 'dmg'>>> = {
+  2: { dmg: { nelrak: 0.76, current_knight: 0.501, vortex_priestess: 0.501 } }, // 바닥선: 마지막 보스 ×1.316, 엘리트 ×1.994
+  3: { hp: { spine_puffer: 0.7 }, dmg: { nelrak: 0.889, coral_turtle: 0.552, pearl_siren: 0.552, spine_puffer: 0.7, marencia: 0.85 } }, // 바닥선: 중간 ×1.125, 엘리트 ×1.812 · 가시 복어가 방어선 19~49% · 마렌시아는 바닥선이라 피해로
+  4: { dmg: { lumenhart: 0.583, marencia: 0.709 } }, // 바닥선: 마지막 ×1.715, 중간 ×1.41
+  5: { dmg: { glass_golem: 0.5, sand_assassin: 0.5 } }, // 바닥선: 엘리트 ×2(피해 0.5에 걸려 3,142까지만)
+  8: { dmg: { solaken: 0.533 } }, // 바닥선: 중간 ×1.875
+  9: { hp: { dream_moth: 0.7, sky_ray: 0.7, rift_watcher: 0.7 }, dmg: { dream_moth: 0.7, sky_ray: 0.7, rift_watcher: 0.7 } }, // 잡몹이 방어선 97% → 15%
+};
 export const DEFENSE_STAGE_TUNE: Partial<Record<number, Ch2StageTune>> = {
   // 2-10: rift_spawn이 일반 생성·균열 사도 소환 3·솜니르 소환 4로 세 군데서 나와 0/10 → 소환 2, 중간 보스 우르반 체력 ×0.45
   // 14-9(12/20): 2-10 특례 모두 되돌림 — 원인은 챕터 1 MID_EASE 피해 보정(30단계 ×2.0)이었고 디펜스는 그 보정을 안 씀.
@@ -476,6 +491,9 @@ export const CH2_HARD = {
   haste: ch2Lerp({ 1: 1.4, 10: 1.4, 20: 1 }),
   /** 단계별 엘리트 · 보스 체력 배율(12/23) */
   bossHp: ch2Lerp({ 1: 3.8, 10: 1.45, 20: 1.07 }),
+  /** 중간 보스 · 엘리트 체력 배율(12/23 역할별로 나눔, 기준 단계는 bossHp와 같음) */
+  midHp: ch2Lerp({ 1: 3.8, 10: 1.45, 20: 1.07 }),
+  eliteHp: ch2Lerp({ 1: 3.8, 10: 1.45, 20: 1.07 }),
   /** 어려움 단계 하나만(관리자팀 12/23): 2-1 12판 9/9 → 피해 +10%, 2-20 진 판 8개 중 6개가 웨이브 15(아비소르 성벽 피해 1위) → 체력 30% 아래 +15% 뺌 */
   stage: { 1: { dmg: 1.1 }, 20: { noLowHaste: true } } as Partial<Record<number, { dmg?: number; noLowHaste?: boolean }>>,
   /** 엘리트 체력 30% 아래 공격 간격 −20%(patternSpeed 1 / 0.8) */

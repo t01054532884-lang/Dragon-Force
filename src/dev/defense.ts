@@ -49,7 +49,7 @@ import { UPGRADES } from '../data/upgrades';
 import { DEFENSE_PASSIVES, LEVEL_RULES, LevelUps, UPS, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
-import { CH2_COUNT_CURVE, CH2_DIFF, CH2_EASY_CNT, CH2_EASY_BHP, CH2_EASY_DMG, CH2_EASY_HASTE, CH2_HARD, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_COUNT_CURVE, CH2_DIFF, CH2_EASY_CNT, CH2_EASY_BHP, CH2_EASY_MIDHP, CH2_EASY_ELHP, CH2_EASY_DMG, CH2_EASY_HASTE, CH2_HARD, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, DEFENSE_STAGE_TUNE_EASY, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
@@ -467,7 +467,17 @@ export class Defense implements DefenseMode, CardOwner {
 
   /** 단계별 보정(chapter2 DEFENSE_STAGE_TUNE) */
   private get stageTune() {
-    return this.opts.stage ? DEFENSE_STAGE_TUNE[this.opts.stage] : undefined;
+    if (!this.opts.stage) return undefined;
+    const t = DEFENSE_STAGE_TUNE[this.opts.stage];
+    const e = this.opts.diff === 'hard' ? undefined : DEFENSE_STAGE_TUNE_EASY[this.opts.stage];
+    if (!e) return t;
+    // 쉬움 전용 몹별 배율을 같이 쓰는 표 위에 곱함
+    const mul = (a?: Partial<Record<EnemyKind, number>>, b?: Partial<Record<EnemyKind, number>>) => {
+      const o: Partial<Record<EnemyKind, number>> = { ...a };
+      for (const [k, v] of Object.entries(b ?? {})) o[k as EnemyKind] = (o[k as EnemyKind] ?? 1) * v!;
+      return o;
+    };
+    return { ...t, hp: mul(t?.hp, e.hp), dmg: mul(t?.dmg, e.dmg) };
   }
   /** 방어선 피해 배율(기준값 × 단계 곡선). 시험 판(단계 없음)은 기준값 그대로 */
   private get wallMult(): number {
@@ -1697,7 +1707,7 @@ export class Defense implements DefenseMode, CardOwner {
       const keepElite = b.rank !== 'boss' && !!ENEMIES[b.kind]?.keep;
       hp = this.hpMult * rankHpMult(st, b.rank) * (b.rank === 'boss' ? pace(st.id).bossHp * (b.phase1Only ? DEF_TUNE.defenseMidHpMult : DEF_TUNE.defenseBossHpMult) : pace(st.id).eliteHp) * (b.hpMult ?? 1)
         * (b.rank !== 'boss' ? DEF_TUNE.defenseEliteHpMult : 1) * (keepElite ? DEF_TUNE.keepEliteHp : 1) * (this.stageTune?.hp?.[b.kind] ?? 1)
-        * (this.opts.stage ? (this.opts.diff === 'hard' ? CH2_HARD.bossHp : CH2_EASY_BHP)[this.opts.stage - 1] ?? 1 : 1); // 단계별 엘리트 · 보스 체력(12/23)
+        * (this.opts.stage ? ch2RoleHp(this.opts.diff === 'hard', b.rank !== 'boss' ? 'elite' : b.phase1Only ? 'mid' : 'final')[this.opts.stage - 1] ?? 1 : 1); // 단계별 역할별 체력(12/23)
       s.banner(b.rank === 'boss' ? (b.phase1Only ? '중간 보스 등장!' : '보스 등장!') : '엘리트 등장!', '#ff5252');
       playSfx(s, b.rank === 'boss' ? 'sfx-boss-appear' : 'sfx-warn');
     }
@@ -2701,9 +2711,14 @@ const HARD_CNT0 = [...CH2_HARD.cnt];
 const EASY_CNT0 = [...CH2_EASY_CNT];
 const HARD_HASTE0 = [...CH2_HARD.haste];
 const EASY_HASTE0 = [...CH2_EASY_HASTE];
-const HARD_BHP0 = [...CH2_HARD.bossHp];
-const EASY_BHP0 = [...CH2_EASY_BHP];
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; labMax?: number; sdmg?: number; scnt?: number; shaste?: number; sbhp?: number; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
+/** 단계별 체력 배율 표(역할별, 12/23) */
+function ch2RoleHp(hard: boolean, role: 'final' | 'mid' | 'elite'): number[] {
+  if (hard) return role === 'final' ? CH2_HARD.bossHp : role === 'mid' ? CH2_HARD.midHp : CH2_HARD.eliteHp;
+  return role === 'final' ? CH2_EASY_BHP : role === 'mid' ? CH2_EASY_MIDHP : CH2_EASY_ELHP;
+}
+const ETUNE0: Record<number, (typeof DEFENSE_STAGE_TUNE_EASY)[number]> = {};
+const ROLE_HP0 = { e: { final: [...CH2_EASY_BHP], mid: [...CH2_EASY_MIDHP], elite: [...CH2_EASY_ELHP] }, h: { final: [...CH2_HARD.bossHp], mid: [...CH2_HARD.midHp], elite: [...CH2_HARD.eliteHp] } };
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; labMax?: number; sdmg?: number; scnt?: number; shaste?: number; sbhp?: number; smid?: number; sel?: number; etune?: { hp?: Partial<Record<EnemyKind, number>>; dmg?: Partial<Record<EnemyKind, number>> }; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   // 봇 측정(12/22 관리자팀): 신화 목걸이 · 반지 끼우기. 주면 장비를 이 목록으로 바꿔 저장(빈 목록 = 모두 뺌), 판 시작 때 그대로 읽힘
   // 봇 측정(12/22 관리자팀): 실제 육성 상태로 재기. 연구소 · 드래곤 레벨과 별 · 장비(부위 순서 무기 · 갑옷 · 목걸이 · 반지)를 저장에 넣음. cp를 안 주면 이 능력치 그대로 싸움
@@ -2717,7 +2732,12 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
     const h = o.diff === 'hard';
     (h ? CH2_HARD.cnt : (CH2_EASY_CNT as number[]))[o.stage - 1] = o.scnt ?? (h ? HARD_CNT0 : EASY_CNT0)[o.stage - 1];
     (h ? CH2_HARD.haste : (CH2_EASY_HASTE as number[]))[o.stage - 1] = o.shaste ?? (h ? HARD_HASTE0 : EASY_HASTE0)[o.stage - 1];
-    (h ? CH2_HARD.bossHp : (CH2_EASY_BHP as number[]))[o.stage - 1] = o.sbhp ?? (h ? HARD_BHP0 : EASY_BHP0)[o.stage - 1];
+    const r0 = h ? ROLE_HP0.h : ROLE_HP0.e;
+    ch2RoleHp(h, 'final')[o.stage - 1] = o.sbhp ?? r0.final[o.stage - 1];
+    ch2RoleHp(h, 'mid')[o.stage - 1] = o.smid ?? r0.mid[o.stage - 1];
+    ch2RoleHp(h, 'elite')[o.stage - 1] = o.sel ?? r0.elite[o.stage - 1];
+    // 측정 전용: 쉬움 전용 몹 보정을 이 판에서만(안 주면 코드 값)
+    if (!h) { if (!(o.stage in ETUNE0)) ETUNE0[o.stage] = DEFENSE_STAGE_TUNE_EASY[o.stage]; const v = o.etune ?? ETUNE0[o.stage]; if (v) DEFENSE_STAGE_TUNE_EASY[o.stage] = v; else delete DEFENSE_STAGE_TUNE_EASY[o.stage]; }
   }
   if (o.prog) {
     const p = Progress.load();
