@@ -17,6 +17,8 @@ import { REROLL_RULES, RerollCounter, rerollFree, rerollRequest, rerollSupported
 import { plate } from '../ui/kit2';
 import { cardEffectIcon, ch2UpEffect, effectLabel, evoDots, kindBorder } from '../ui/cardEffect';
 import { COLOR, TYPE } from '../ui/theme';
+import { CARD_LAYOUT, CARD_TEXT, cardLayout, fitCardText } from '../ui/cardWrap';
+import { tr } from '../i18n';
 import { GEARS_FIELD } from './defenseGears';
 import { applyLegendStart } from './defenseLegend';
 import { CH2_BASIC_MULT, CH2_CRIMSON_ARC, CH2_GEARS_TURRET_COEF, CH2_UNIQUE1_DMG } from '../data/chapter2';
@@ -105,7 +107,7 @@ export const UPS: UpDef[] = [
 ];
 
 /** 카드에 보일 설명(이번에 고르면 몇 번째인지) */
-function describe(u: UpDef, shape: Shape, next: number): string {
+export function describe(u: UpDef, shape: Shape, next: number): string {
   if (u.id === 'shots' && (shape === 'bullet' || shape === 'returning')) return '한 번에 1발 더 쏴요';
   if (u.per?.[shape]) return u.per[shape]!;
   const uq = UNIQUE_BY_ID[u.id];
@@ -211,14 +213,23 @@ function wpick(w: number[], rnd: () => number): number {
 
 const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
 
+/** 고유 강화 첫 장에 붙는 둘째 단락 */
+export const UNIQUE1_LINE = '기본 공격 피해도 10% 올라요';
+
 /**
- * 카드 설명이 3줄 이상이면(고유 강화 + '기본 공격 피해도 10%' 줄 등) 가운데 맞춤이 제목 줄을 덮음(녹화팀 12/24 화면 확인: 크로노 시계 폭탄 · 하울 기절 고리 · 그린 독구름 · 미러 다중 반사).
- * 그때만 글자를 줄이고 제목 바로 아래(y 0)부터 내려 씀. 2줄 이하는 그대로
+ * 카드 설명(관리자팀 12/24 다듬기): 번역한 뒤 직접 줄을 나눠(src/ui/cardWrap.ts — 낱말 중간 · 숫자 바로 앞에서 안 끊음) 왼쪽 맞춤으로.
+ * 글자는 2줄 카드와 같은 20(4줄을 넘을 때만 18). 예전 fitDesc(3줄이면 17 · 15로 줄이고 제목에 붙임)는 없앰
  */
-function fitDesc(t: Phaser.GameObjects.Text): Phaser.GameObjects.Text {
-  if (t.height <= 64) return t;
-  t.setFontSize(17).setOrigin(0, 0).setY(0);
-  if (t.height > 72) t.setFontSize(15);
+function descText(s: Phaser.Scene, src: string, color: number): Phaser.GameObjects.Text {
+  const t = ktext(s, -140, 0, '', CARD_TEXT.size, color, true, false, { align: 'left', lineSpacing: CARD_TEXT.lineGap }).setOrigin(0, 0);
+  const shown = tr(src);
+  const ctx = t.context;
+  const fit = fitCardText(shown, (size) => {
+    t.setFontSize(size);
+    t.style.syncFont(t.canvas, ctx);
+    return (x: string) => ctx.measureText(x).width;
+  });
+  t.setFontSize(fit.size).setText(fit.lines.join('\n'));
   return t;
 }
 
@@ -680,38 +691,60 @@ export class LevelUps {
     const H = s.scale.height;
     add(s.add.rectangle(360, H / 2, 720, H, 0x10131f, 0.7).setDepth(D));
     add(ribbon(s, 360, 300, 420, `레벨 업! Lv.${reached}`, COLOR.ember, 78).setDepth(D + 1));
+    const four = offer.length > 3;
+    // 설명을 먼저 만들어 재고(가장 긴 설명에 맞춰 카드 3장 높이를 같게), 새로고침 단추는 카드 아래로
+    const descs = offer.map((o) => {
+      if (o.kind === 'basic') {
+        const next = (o.d.n[o.up.id] ?? 0) + 1;
+        const epic = !!EPIC_TEXT[o.up.id] && next === 3;
+        const u1 = next === 1 && UNIQUE_ONE[o.d.id] === o.up.id ? `\n${UNIQUE1_LINE}` : '';
+        const ep = this.evolved.has(o.d.id) ? undefined : EVO_PAIRS.find((e) => e.up === o.up.id && this.evoFits(o.d, e));
+        const src = epic ? `${describe(o.up, o.d.shape, next)}${u1}\n에픽: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next) + u1;
+        return { t: descText(s, src, epic ? COLOR.gold : COLOR.textSub), dots: !!ep };
+      }
+      const dp = DEFENSE_PASSIVES[o.u.id];
+      const next = (s.upgradeLevels.get(o.u.id) ?? 0) + 1;
+      return { t: descText(s, dp ? dp.text : o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), COLOR.textSub), dots: false };
+    });
+    const lay = four ? null : cardLayout(descs.map((d) => d.t.height), descs.map((d) => d.dots));
+    const rY = lay ? lay.rerollY : 1140;
     // 광고 보고 새로고침(화면마다 1번, 광고 자리가 있는 빌드만): 2팀 버튼 그림 + "새로고침 1/1", 쓰면 0/1 · 흐리게
     if (this.freeLeft > 0) {
       // 요새 무료 새로고침이 남았으면 그 버튼을 먼저(다 쓰면 다시 그릴 때 광고 버튼이 나옴) — 2팀이 그림 버튼으로 바꿀 자리
-      add(kitButton(s, 360, 1140, 420, 76, '무료 새로고침', () => this.freeReroll(), { kind: 'secondary', size: TYPE.body }).root.setDepth(D + 2));
-      add(ktext(s, 360, 1216, `요새 무료 새로고침 ${this.freeLeft}번 남음`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(D + 2));
+      add(kitButton(s, 360, rY, 420, 76, '무료 새로고침', () => this.freeReroll(), { kind: 'secondary', size: TYPE.body }).root.setDepth(D + 2));
+      add(ktext(s, 360, rY + 76, `요새 무료 새로고침 ${this.freeLeft}번 남음`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(D + 2));
     } else if (rerollSupported()) {
       const free = rerollFree();
       const can = this.reroll.canShow();
-      const msg = add(ktext(s, 360, 1250, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
+      const msg = add(ktext(s, 360, rY + 110, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
       const go = () => this.doReroll((t) => msg.setText(t));
       const key = free ? 'ch2-reroll-skip' : 'ch2-reroll-ad';
       if (s.textures.exists(key)) {
-        const img = add(s.add.image(360, 1140, key).setDisplaySize(118, 118).setDepth(D + 2).setAlpha(can ? 1 : 0.4));
+        const img = add(s.add.image(360, rY, key).setDisplaySize(118, 118).setDepth(D + 2).setAlpha(can ? 1 : 0.4));
         if (can) img.setInteractive({ useHandCursor: true }).on('pointerdown', go);
       } else {
-        const btn = add(kitButton(s, 360, 1140, 420, 76, free ? '새로고침' : '▶ 광고 보고 새로고침', go, { kind: 'secondary', size: TYPE.body }).root.setDepth(D + 2));
+        const btn = add(kitButton(s, 360, rY, 420, 76, free ? '새로고침' : '▶ 광고 보고 새로고침', go, { kind: 'secondary', size: TYPE.body }).root.setDepth(D + 2));
         btn.setAlpha(can ? 1 : 0.4);
         if (!can) btn.disableInteractive?.();
       }
-      add(ktext(s, 360, 1216, `새로고침 ${this.reroll.left()}/${REROLL_RULES.perScreen}`, TYPE.caption, can ? COLOR.text : COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
+      add(ktext(s, 360, rY + 76, `새로고침 ${this.reroll.left()}/${REROLL_RULES.perScreen}`, TYPE.caption, can ? COLOR.text : COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
       if (can) rerollTrack('reroll_shown', { where: 'ch2-levelup' });
     }
     const rec = this.recommend(offer);
     const spark = this.justRerolled;
     this.justRerolled = false;
-    const four = offer.length > 3;
     offer.forEach((o, i) => {
-      const y = four ? 440 + i * 160 : 500 + i * 214;
-      const card = add(plate(s, 360, y, 640, four ? 156 : 192, { r: 24, fill: o.kind === 'basic' ? 0x2b2442 : 0x1d3a42 }).setDepth(D + 1));
+      // 카드 높이 h(3장 같음), 안쪽 자리는 카드 위 끝(top)에서 잼 — 2줄 카드(h 192)는 예전 자리 그대로(배지 −58 · 제목 −16)
+      const h = lay ? lay.h : 192;
+      const top = -h / 2;
+      const L = CARD_LAYOUT;
+      const y = lay ? lay.ys[i] : 440 + i * 160;
+      const card = add(plate(s, 360, y, 640, h, { r: 24, fill: o.kind === 'basic' ? 0x2b2442 : 0x1d3a42 }).setDepth(D + 1));
       if (four) card.setScale(1, 156 / 192);
+      const desc = descs[i].t.setY(top + L.desc);
+      const descBottom = top + L.desc + desc.height;
       const epic = o.kind === 'basic' && EPIC_TEXT[o.up.id] && (o.d.n[o.up.id] ?? 0) + 1 === 3;
-      if (epic && s.textures.exists('ch2-card-frame-epic')) card.add(s.add.image(0, 0, 'ch2-card-frame-epic').setDisplaySize(684, 236));
+      if (epic && s.textures.exists('ch2-card-frame-epic')) card.add(s.add.image(0, 0, 'ch2-card-frame-epic').setDisplaySize(684, h + 44));
       if (o.kind === 'basic') {
         const key = `top-${o.d.id}`;
         // 어느 드래곤 것인지: 초상 + 이름
@@ -725,45 +758,44 @@ export class LevelUps {
         if (!ok && s.textures.exists(key)) card.add(s.add.image(-240, -6, key).setDisplaySize(124, 124));
         card.add(ktext(s, -240, 70, o.d.name, 18, COLOR.gold, true, true).setOrigin(0.5));
         const next = (o.d.n[o.up.id] ?? 0) + 1;
-        kindBorder(s, card, 640, 192, o.up.only ? 0xb8860b : 0xff8a3d);
+        kindBorder(s, card, 640, h, o.up.only ? 0xb8860b : 0xff8a3d);
         // 진화까지 남은 강화(점) + 짝 패시브: 이 강화가 진화 재료이고 아직 진화 전일 때만, 설명 아래
         const ep = this.evolved.has(o.d.id) ? undefined : EVO_PAIRS.find((e) => e.up === o.up.id && this.evoFits(o.d, e));
         if (ep) {
           const need = this.upNeed(ep);
           const pl = Math.min(this.passiveLv(ep.passive), this.pairNeed());
           // 이 카드로 강화 조건을 채우고 짝 패시브도 됐으면 "진화!"(점 모두 채움, 기획팀 12/21)
-          evoDots(s, card, -140, 74, next, need, `짝 ${pl}/${this.pairNeed()}`, next >= need && pl >= this.pairNeed());
+          evoDots(s, card, -140, descBottom + L.dots, next, need, `짝 ${pl}/${this.pairNeed()}`, next >= need && pl >= this.pairNeed());
         }
-        card.add(badge(s, -100, -58, o.up.only ? '고유 강화' : '기본 공격', o.up.only ? 0xb8860b : 0xff8a3d));
-        card.add(ktext(s, -20, -58, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
-        card.add(ktext(s, -140, -16, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-        const u1 = next === 1 && UNIQUE_ONE[o.d.id] === o.up.id ? '\n기본 공격 피해도 10% 올라요' : '';
-        card.add(fitDesc(ktext(s, -140, 32, epic ? `${describe(o.up, o.d.shape, next)}${u1}\n에픽: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next) + u1, 20, epic ? COLOR.gold : COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5)));
-        if (epic) card.add(badge(s, 60, -58, '에픽', 0xd4a017));
+        card.add(badge(s, -100, top + L.badge, o.up.only ? '고유 강화' : '기본 공격', o.up.only ? 0xb8860b : 0xff8a3d));
+        card.add(ktext(s, -20, top + L.badge, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
+        card.add(ktext(s, -140, top + L.title, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
+        card.add(desc);
+        if (epic) card.add(badge(s, 60, top + L.badge, '에픽', 0xd4a017));
         // 세 갈래 아이콘(오른쪽 위, 자물쇠 왼쪽)
         const br = BRANCH[o.up.id];
         const bk = br ? BRANCH_ART[br] : null;
-        if (bk && s.textures.exists(bk)) card.add(s.add.image(o.lock ? 220 : 270, -58, bk).setDisplaySize(40, 40));
+        if (bk && s.textures.exists(bk)) card.add(s.add.image(o.lock ? 220 : 270, top + L.badge, bk).setDisplaySize(40, 40));
       } else {
         const key = `passive-${o.u.id}`;
         if (s.textures.exists(key)) card.add(s.add.image(-240, 0, key).setDisplaySize(124, 124));
         const next = (s.upgradeLevels.get(o.u.id) ?? 0) + 1;
-        kindBorder(s, card, 640, 192, 0x22b8a8);
-        card.add(badge(s, -100, -58, '패시브', 0x22b8a8));
-        card.add(ktext(s, -20, -58, `${next}/${o.u.maxLevel}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
+        kindBorder(s, card, 640, h, 0x22b8a8);
+        card.add(badge(s, -100, top + L.badge, '패시브', 0x22b8a8));
+        card.add(ktext(s, -20, top + L.badge, `${next}/${o.u.maxLevel}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         const dp = DEFENSE_PASSIVES[o.u.id];
-        card.add(ktext(s, -140, -16, `${i + 1}. ${dp ? dp.name : o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-        card.add(fitDesc(ktext(s, -140, 32, dp ? dp.text : o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), 20, COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5)));
+        card.add(ktext(s, -140, top + L.title, `${i + 1}. ${dp ? dp.name : o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
+        card.add(desc);
       }
       // 자물쇠(새로고침해도 남는 카드): 오른쪽 위 36px, 새로고침 직후 반짝임
       if (o.lock && s.textures.exists('ch2-card-lock')) {
-        const lk = s.add.image(320 - 26, -96 + 26, 'ch2-card-lock').setDisplaySize(36, 36);
+        const lk = s.add.image(320 - 26, top + 26, 'ch2-card-lock').setDisplaySize(36, 36);
         card.add(lk);
         if (spark) {
           const sx = lk.scaleX;
           s.tweens.add({ targets: lk, scaleX: sx * 1.15, scaleY: sx * 1.15, duration: 150, yoyo: true });
           if (s.textures.exists('ch2-evo-spark-1')) {
-            const sp = s.add.image(320 - 10, -96 + 10, 'ch2-evo-spark-1').setBlendMode(Phaser.BlendModes.ADD).setScale(0.4);
+            const sp = s.add.image(320 - 10, top + 10, 'ch2-evo-spark-1').setBlendMode(Phaser.BlendModes.ADD).setScale(0.4);
             card.add(sp);
             s.tweens.add({ targets: sp, scale: 1.1, angle: 45, duration: 150, onComplete: () => s.tweens.add({ targets: sp, scale: 0, alpha: 0, duration: 150, onComplete: () => sp.destroy() }) });
           }
@@ -772,11 +804,11 @@ export class LevelUps {
       // 추천 리본(왼쪽 위, 초록 + 흰 "추천")
       if (i === rec) {
         if (s.textures.exists('ch2-ribbon-recommend')) {
-          const rb = s.add.image(-320 + 50, -96 + 12, 'ch2-ribbon-recommend');
+          const rb = s.add.image(-320 + 50, top + 12, 'ch2-ribbon-recommend');
           rb.setScale(88 / rb.width);
           card.add(rb);
         }
-        card.add(ktext(s, -320 + 50, -96 + 10, '추천', 18, 0xffffff, true, true, { stroke: '#143c14', strokeThickness: 5 }).setOrigin(0.5));
+        card.add(ktext(s, -320 + 50, top + 10, '추천', 18, 0xffffff, true, true, { stroke: '#143c14', strokeThickness: 5 }).setOrigin(0.5));
       }
       card.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.pick(i));
     });
