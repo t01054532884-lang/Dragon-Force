@@ -4,6 +4,7 @@ import Phaser from 'phaser';
  * 챕터 1 전투에 남은 도형 → 이미 있는 그림(관리자팀 12/23, 제작자 "출시 전 전반 검토").
  * 판정(위치 · 크기 · 시간)은 그대로, 보이는 것만 바뀐다. 항목마다 끌 수 있다(false면 예전 도형).
  * - meteor: 드래곤 메테오 착탄 섬광(연노랑 원) → 터짐 그림(fx-death-burst, 주황빛을 입힘 — 챕터 1 전투에 이미 읽혀 있음)
+ *   + 떨어지는 운석의 꼬리 불똥(주황 원)·둘레 빛(원) → 작은 불덩이 그림(fx-fireball, 떨어지는 방향). 유성 파편은 이미 운석 조각 그림(1.0.8)
  * - slowZone: 적 '둔화 장판'(하늘색 원) → 그 단계 바닥 효과 그림(atk-s<단계>) + 범위 테두리 얇게
  * - pull: 적 '끌어당김' 선 + 고리 → 사슬 그림(fx-shadow-chain)을 적 → 드래곤으로 늘림
  * - lineWarn: 적 탄 길 예고(굵은 반투명 선, 38단계 보라 막대도 이것) → 판정과 같은 너비 · 길이의 예고 줄(양 끝 테두리 + 밝은 심)
@@ -11,6 +12,18 @@ import Phaser from 'phaser';
  * - rush: 21~40단계 '돌진 무리' 경고 띠(붉은 사각형 + 선) → 같은 예고 줄 그림(너비 90 그대로)
  */
 export const CH1_SHAPE_ART = { meteor: true, slowZone: true, pull: true, lineWarn: true, swarmRing: true, rush: true };
+
+/** 운석 꼬리 불똥: 예전 원(지름 20 × 운석 배율)과 같은 크기 · 같은 260ms 동안 작아지며 사라짐. angle = 떨어지는 방향 */
+export function meteorEmber(s: Phaser.Scene, x: number, y: number, scale: number, angle: number): boolean {
+  if (!CH1_SHAPE_ART.meteor || !s.textures.exists('fx-fireball')) return false;
+  const size = 26 * scale;
+  const img = s.add.image(x, y, 'fx-fireball').setDepth(8.8).setRotation(angle).setDisplaySize(size, size).setAlpha(0.8).setBlendMode(Phaser.BlendModes.ADD);
+  s.tweens.add({ targets: img, scale: img.scale * 0.2, alpha: 0, duration: 260, onComplete: () => img.destroy() });
+  return true;
+}
+
+/** 운석 둘레 빛 원을 그릴지(그림 판에서는 운석 그림 자체의 불꽃으로 충분 → 원 없음) */
+export const meteorGlowShape = (s: Phaser.Scene): boolean => !(CH1_SHAPE_ART.meteor && s.textures.exists('fx-meteor-rock'));
 
 /** 메테오 착탄 섬광: 지름 = 예전 원이 가장 커졌을 때(반지름 × 0.6 × 2배)와 같게 */
 export function meteorFlash(s: Phaser.Scene, x: number, y: number, radius: number): boolean {
