@@ -1,19 +1,27 @@
 import type { DragonId, DragonRarity } from './dragons';
+import { MYTHIC_DRAGON } from './dragons';
 
 // 개발 6단계 v1.2 — 경제 설정(카드·정수·조각·루비 상자·진행도·주기 보상).
 // 원문(기획 수정안 v1.2)에 있는 값은 "원문", 제작자가 11/18에 정한 임시 값은 "제작자 임시",
 // 둘 다 없어 AI가 채운 값은 "AI 1차안"으로 표시한다. **모두 임시 밸런스 수치**이며 숫자만 바꾸면 된다.
 
-export type Rarity = Exclude<DragonRarity, 'starter'>;
+/** 상자 · 조각 · 장비가 쓰는 등급(신화 드래곤은 빠짐 — 상자에서 안 나오고 조각 표는 MYTHIC_DRAGON에서) */
+export type Rarity = Exclude<DragonRarity, 'starter' | 'mythic'>;
 export const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
 /** 레드(기본 지급)는 조각·범용 교환에서 일반 등급으로 취급(AI 1차안) */
-export const econRarity = (r: DragonRarity): Rarity => (r === 'starter' ? 'common' : r);
+export const econRarity = (r: DragonRarity): Rarity => (r === 'starter' ? 'common' : r === 'mythic' ? 'legendary' : r);
+export { MYTHIC_DRAGON } from './dragons';
 
 // ───────── 정수·조각 (원문 5장) ─────────
 export const ESSENCE = {
   fragmentsToEssence: { common: 40, rare: 60, epic: 100, legendary: 160 } as Record<Rarity, number>, // 미보유 드래곤 해금
   essenceToFragments: { common: 20, rare: 30, epic: 50, legendary: 80 } as Record<Rarity, number>, // 중복 정수
 };
+
+/** 미보유 해금에 필요한 조각 수(신화는 MYTHIC_DRAGON.unlockFragments) */
+export const unlockFragments = (r: DragonRarity): number => (r === 'mythic' ? MYTHIC_DRAGON.unlockFragments : ESSENCE.fragmentsToEssence[econRarity(r)]);
+/** 이미 가진 드래곤의 정수 1개 = 조각 수(신화는 MYTHIC_DRAGON.essenceToFragments) */
+export const dupFragments = (r: DragonRarity): number => (r === 'mythic' ? MYTHIC_DRAGON.essenceToFragments : ESSENCE.essenceToFragments[econRarity(r)]);
 
 // ───────── 5성 이후 범용 조각 (원문 7장) ─────────
 export const UNIVERSAL = {

@@ -15,12 +15,12 @@ export type DragonId = 'red' | 'blue' | 'yellow' | 'green' | 'white' | 'black' |
   | 'chrono' | 'void' | 'aurora'
   // 신규 4묶음(2026-11-27, 제작자 기획 — docs/NEW_DRAGONS_24.md)
   | 'gears' | 'silva' | 'forge' | 'crystal' | 'bahamut';
-export type DragonRarity = 'starter' | 'common' | 'rare' | 'epic' | 'legendary';
+export type DragonRarity = 'starter' | 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export type DragonElement = 'fire' | 'ice' | 'lightning' | 'poison' | 'light' | 'dark' | 'earth' | 'wind' | 'water' | 'arcane' | 'sand' | 'steel' | 'bloom' | 'sound' | 'blood' | 'mirror' | 'time' | 'gravity' | 'aurora'
   | 'machine' | 'forest' | 'forge' | 'crystal' | 'dragonking';
 
-export const RARITY_LABEL: Record<DragonRarity, string> = { starter: '기본', common: '일반', rare: '희귀', epic: '영웅', legendary: '전설' };
-export const RARITY_COLOR: Record<DragonRarity, number> = { starter: 0xb0bec5, common: 0x9ccc65, rare: 0x4fc3f7, epic: 0xba68c8, legendary: 0xffb300 };
+export const RARITY_LABEL: Record<DragonRarity, string> = { starter: '기본', common: '일반', rare: '희귀', epic: '영웅', legendary: '전설', mythic: '신화' };
+export const RARITY_COLOR: Record<DragonRarity, number> = { starter: 0xb0bec5, common: 0x9ccc65, rare: 0x4fc3f7, epic: 0xba68c8, legendary: 0xffb300, mythic: 0x7fe3ff }; // 신화 = 신화 장비와 같은 하늘색(MYTHIC_COLOR.to)
 export const ELEMENT_LABEL: Record<DragonElement, string> = {
   fire: '화염', ice: '얼음', lightning: '번개', poison: '독', light: '빛', dark: '암흑', earth: '대지', wind: '바람', water: '물', arcane: '신비',
   sand: '모래', steel: '강철', bloom: '꽃', sound: '음파', blood: '혈기', mirror: '거울', time: '시간', gravity: '중력', aurora: '극광',
@@ -565,11 +565,20 @@ export const DRAGON_RELEASED: Record<DragonId, boolean> = {
   // 신규 5종(2026-11-27 기획, 11/28 그림·영상·이펙트가 모두 와서 1.0.4에 공개)
   gears: true, silva: true, forge: true, crystal: true, bahamut: true,
 };
+/**
+ * 신화 드래곤 등급(챕터 2 신규 5종 기획 v1.0 · 관리자팀 확정안 12/24) [임시]
+ * - show: 화면 스위치. 끄면 신화 드래곤은 도감 · 로비 · 편성 · 상점 · 디펜스 어디에도 안 보여요(출시 전 기본 끔, ?newdragons=1 시험 주소에서는 보임)
+ * - unlockFragments: 미보유 해금 조각 수(전설 160보다 많게, 임시 240) · essenceToFragments: 중복 정수 1개 = 조각 수(임시 120)
+ * - 상자 · 무작위 조각 · 카드 보상 후보에서는 늘 빠져요(economy Rarity에 신화가 없음). 얻는 길은 패스 · 이벤트에서 따로 정해요.
+ */
+export const MYTHIC_DRAGON = { show: false, unlockFragments: 240, essenceToFragments: 120 };
+/** 화면에 보여도 되는 드래곤인지(출시 스위치 + 신화 스위치) */
+export const dragonShown = (id: DragonId): boolean => DRAGON_RELEASED[id] && (DRAGONS[id].rarity !== 'mythic' || MYTHIC_DRAGON.show);
 const PREVIEW_NEW = typeof location !== 'undefined' && new URLSearchParams(location.search).has('newdragons');
 /** 화면·뽑기에 쓰는 드래곤 목록(출시된 것 + 시험 주소면 전부) */
-export const releasedDragons = (): DragonId[] => DRAGON_ORDER.filter((id) => DRAGON_RELEASED[id] || PREVIEW_NEW);
+export const releasedDragons = (): DragonId[] => DRAGON_ORDER.filter((id) => dragonShown(id) || PREVIEW_NEW);
 
-const RARITY_RANK: Record<DragonRarity, number> = { starter: 0, common: 1, rare: 2, epic: 3, legendary: 4 };
+const RARITY_RANK: Record<DragonRarity, number> = { starter: 0, common: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
 /**
  * 화면에 보이는 드래곤 순서(1.0.5, 제작자 2026-11-29): 레드 → 일반 → 희귀 → 영웅 → 전설, 같은 등급 안에서는 DRAGON_ORDER 순서.
  * 뽑기 후보(releasedDragons·poolOf)는 순서를 바꾸지 않는다(같은 시드 → 같은 결과 유지).

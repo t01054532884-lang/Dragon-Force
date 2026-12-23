@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DRAGONS, ELEMENT_LABEL, RARITY_COLOR, type DragonId } from '../data/dragons';
+import { DRAGONS, ELEMENT_LABEL, RARITY_COLOR, RARITY_LABEL, type DragonId } from '../data/dragons';
 import { SIGNATURES, ULT_NAMES, ultEffectText, ultSummary } from '../data/signature';
 import { playSfx } from '../systems/Sfx';
 import { button, glyph, text } from './kit';
@@ -13,8 +13,8 @@ import { ART_FILES } from './art';
 // 보상 획득 팝업 · 드래곤 해금 축하(2026-11-21 종합 개선 기획서 12·13장).
 // 그림이 오면(그림·소리 요청서 5) frame-<등급>·sigil-<속성>·fx-unlock-rays를 쓰고, 없으면 도형으로 그린다.
 
-export type Grade = 'common' | 'rare' | 'epic' | 'legendary';
-export const GRADE_COLOR: Record<Grade, number> = { common: 0x9aa4b8, rare: RARITY_COLOR.rare, epic: RARITY_COLOR.epic, legendary: RARITY_COLOR.legendary };
+export type Grade = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
+export const GRADE_COLOR: Record<Grade, number> = { common: 0x9aa4b8, rare: RARITY_COLOR.rare, epic: RARITY_COLOR.epic, legendary: RARITY_COLOR.legendary, mythic: RARITY_COLOR.mythic };
 
 export interface RewardItem {
   /** 그림 키(ui-gold 등). 없으면 emoji */
@@ -187,7 +187,7 @@ export function dragonUnlock(scene: Phaser.Scene, ids: DragonId[], onDone?: () =
   tw({ targets: por, alpha: 1, scale: s0, duration: 450, delay: 700, ease: 'Back.Out' });
   const newTag = add(text(scene, 360, 250, '새 드래곤!', TYPE.title, COLOR.gold, true, true).setOrigin(0.5).setAlpha(0));
   const name = add(text(scene, 360, 760, d.name, TYPE.title, COLOR.text, true, true).setOrigin(0.5).setAlpha(0));
-  const rarityLabel = { starter: '기본', common: '일반', rare: '희귀', epic: '영웅', legendary: '전설' }[d.rarity];
+  const rarityLabel = RARITY_LABEL[d.rarity];
   const meta = add(text(scene, 360, 815, `${rarityLabel} · ${ELEMENT_LABEL[d.element]} · ${d.role}`, TYPE.caption, RARITY_COLOR[d.rarity], true, true).setOrigin(0.5).setAlpha(0));
   const box = add(plate(scene, 360, 935, 600, 150, { r: 22 }).setAlpha(0));
   const sigKey = `sig-${id}`;

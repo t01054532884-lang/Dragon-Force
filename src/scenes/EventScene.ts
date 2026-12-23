@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makeTextures } from '../textures';
 import { DRAGONS, type DragonId } from '../data/dragons';
 import { WINTER_2026 as EV, WINTER_DRAGON, type RouletteReward } from '../data/events';
-import { ESSENCE, econRarity } from '../data/economy';
+import { dupFragments, ESSENCE, econRarity } from '../data/economy';
 import { attendanceActive, attendanceDate, attendanceDay, attendanceDays, attendanceReward, attendedDaysCount, attendedToday, eventActive, eventState, Progress, spinsAvailable, type SpinResult } from '../systems/Progress';
 import { FONT, gameNow } from '../ui/widgets';
 import { preloadArt, preloadKeys } from '../ui/art';
@@ -441,7 +441,7 @@ export class EventScene extends Phaser.Scene {
       m.body(this.add.text(-194, y, name, { fontFamily: FONT, fontSize: '20px', fontStyle: 'bold', color: '#3a2410' }).setOrigin(0, 0.5));
       m.body(this.add.text(236, y, pct(weight), { fontFamily: FONT, fontSize: '21px', fontStyle: 'bold', color: '#9a3412' }).setOrigin(1, 0.5));
     });
-    const dupFrag = ESSENCE.essenceToFragments[econRarity(DRAGONS[WINTER_DRAGON].rarity)];
+    const dupFrag = dupFragments(DRAGONS[WINTER_DRAGON].rarity);
     // 문구 규칙(괄호·가운데 점 없이, 짧게) — 내용은 예전 그대로
     const notes = [
       `정수: 드래곤이 없으면 해금, 있으면 조각 ${dupFrag}개`,

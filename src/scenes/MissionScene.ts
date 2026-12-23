@@ -498,7 +498,7 @@ const ONLY_TITLE: Record<Only, string> = { mission: '미션', progress: '진행�
 /** 진행도 보상 → 보상 카드 */
 
 /** 보상 팝업 테두리 등급(드래곤 희귀도 → 일반·희귀·영웅·전설) */
-function gradeOf(id: DragonId): 'common' | 'rare' | 'epic' | 'legendary' {
+function gradeOf(id: DragonId): 'common' | 'rare' | 'epic' | 'legendary' | 'mythic' {
   const r = DRAGONS[id].rarity;
   return r === 'starter' ? 'common' : r;
 }

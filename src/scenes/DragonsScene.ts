@@ -6,7 +6,7 @@ import {
 import { PERM_TIER_LEVELS, PERM_TIERS } from '../data/permGrowth';
 import { SIG_TIER_LEVELS, sigGrowthLines, sigTier, SIGNATURES, ULT_NAMES, ultCooldown, ultEffectText, ultSummary } from '../data/signature';
 import { dragonUnlock } from '../ui/celebrate';
-import { econRarity, ESSENCE, UNIVERSAL } from '../data/economy';
+import { dupFragments, econRarity, ESSENCE, unlockFragments, UNIVERSAL } from '../data/economy';
 import { Progress, universalLimit } from '../systems/Progress';
 import { loadout } from '../systems/Loadout';
 import { preloadArt } from '../ui/art';
@@ -216,7 +216,7 @@ export class DragonsScene extends Phaser.Scene {
     }
     // 아래: 이름 Lv · 조각 막대(보유 = 다음 승급까지, 미보유 = 해금까지)
     tile.add(text(this, 0, 40, own ? `${d.short} Lv.${o.level}` : d.short, 14, own ? COLOR.text : COLOR.textSub, true, true).setOrigin(0.5));
-    const need = !own ? ESSENCE.fragmentsToEssence[econRarity(d.rarity)] : o.stars < GROWTH.maxStars ? GROWTH.starCost[o.stars - 1] : 0;
+    const need = !own ? unlockFragments(d.rarity) : o.stars < GROWTH.maxStars ? GROWTH.starCost[o.stars - 1] : 0;
     if (need > 0) {
       const full = o.fragments >= need;
       const bar = artBar(this, 0, 60, 90, 11, o.fragments / need);
@@ -563,9 +563,9 @@ export class DragonsScene extends Phaser.Scene {
       selBtn.setEnabled(!sel);
     } else {
       // 미보유: 버튼 자리에 "정수로 해금"(제작자 2026-11-25: 중복 정수는 얻는 순간 조각으로)
-      const dupFrag = ESSENCE.essenceToFragments[econRarity(d.rarity)];
+      const dupFrag = dupFragments(d.rarity);
       T(360, top + 640, `${d.short} 정수를 얻으면 해금, 그다음은 조각 ${dupFrag}개가 돼요`, 15, COLOR.textSub, 0.5, false);
-      const cost = ESSENCE.fragmentsToEssence[econRarity(d.rarity)];
+      const cost = unlockFragments(d.rarity);
       box(360, top + 700, 300, 46);
       if (this.textures.exists('ui-fragment')) this.P(this.add.image(260, top + 700, 'ui-fragment').setDisplaySize(32, 32));
       T(284, top + 700, `조각 ${o.fragments}/${cost}`, 17, o.fragments >= cost ? COLOR.ok : COLOR.text, 0);

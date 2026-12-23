@@ -6,7 +6,7 @@
  * 스태미나·보상·저장 없음(정산 showResult를 부르지 않음).
  */
 import Phaser from 'phaser';
-import { DRAGONS, DRAGON_ORDER, DRAGON_RELEASED, type BasicTraits, type DragonId } from '../data/dragons';
+import { DRAGONS, DRAGON_ORDER, DRAGON_RELEASED, dragonShown, type BasicTraits, type DragonId } from '../data/dragons';
 import { ENEMIES, PATTERN, type EnemyKind } from '../data/enemies';
 import { STAGES, pace, rankHpMult } from '../data/stages';
 import { SWARM } from '../data/swarms';
@@ -2668,7 +2668,7 @@ class DefensePickScene extends Phaser.Scene {
     ktext(this, 360, 70, '디펜스 시험 맵', 40, COLOR.gold, true, true).setOrigin(0.5);
     const info = ktext(this, 360, 120, '드래곤 셋을 골라요 (처음 고른 드래곤이 메인)', TYPE.caption, COLOR.text, true, true).setOrigin(0.5);
     const prog = Progress.load();
-    const ids = DRAGON_ORDER.filter((id) => DRAGON_RELEASED[id]); // 출시된 드래곤만(개발 서버의 신규 미리 보기 제외)
+    const ids = DRAGON_ORDER.filter((id) => dragonShown(id)); // 출시된 드래곤만(개발 서버의 신규 미리 보기 제외)
     const marks = new Map<DragonId, Phaser.GameObjects.Text>();
     ids.forEach((id, i) => {
       const col = i % 4, row = Math.floor(i / 4);

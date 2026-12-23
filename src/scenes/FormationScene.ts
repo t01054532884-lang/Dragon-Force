@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { makeTextures } from '../textures';
-import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, ELEMENT_LABEL, GROWTH, RARITY_COLOR, type DragonId } from '../data/dragons';
-import { econRarity, ESSENCE } from '../data/economy';
+import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, dragonShown, ELEMENT_LABEL, GROWTH, RARITY_COLOR, type DragonId } from '../data/dragons';
+import { econRarity, ESSENCE, unlockFragments } from '../data/economy';
 import { CH2_WALL_EFFECT, ch2WallNote } from '../ui/ch2WallNotes';
-import { CH2_STYLE_HINT } from '../ui/ch2StageHint';
+import { CH2_STYLE_HINT } from '../ui/ch2StageHint';
 import { CH2_RULES, ch2Stage, CH2_STYLE_LABEL, type Ch2Style, CH2_TAGS, dragonTags, type Ch2Diff, type Ch2Tag } from '../data/chapter2';
 import { FAMILY, pairSyn, SYN_ART, SYN_NAME, type SynId } from '../dev/defenseSynergy';
 import { shownPower } from '../data/shown';
@@ -141,7 +141,7 @@ export class FormationScene extends Phaser.Scene {
   }
 
   private list(): DragonId[] {
-    return DRAGON_ORDER.filter((id) => DRAGON_RELEASED[id]);
+    return DRAGON_ORDER.filter((id) => dragonShown(id));
   }
 
   private A<T extends Phaser.GameObjects.GameObject>(o: T): T {
@@ -357,7 +357,7 @@ export class FormationScene extends Phaser.Scene {
     // 이름 · Lv
     c.add(text(this, 0, 42, own ? `${d.short} Lv.${o.level}` : d.short, 15, own ? COLOR.text : COLOR.textDim, true, true).setOrigin(0.5));
     // 조각 막대: 보유 = 다음 승급, 미보유 = 해금(정수)
-    const need = !own ? ESSENCE.fragmentsToEssence[econRarity(d.rarity)] : o.stars < GROWTH.maxStars ? GROWTH.starCost[o.stars - 1] : 0;
+    const need = !own ? unlockFragments(d.rarity) : o.stars < GROWTH.maxStars ? GROWTH.starCost[o.stars - 1] : 0;
     if (need > 0) {
       const frag = o?.fragments ?? 0;
       const bar = artBar(this, 0, 64, 96, 12, frag / need);
