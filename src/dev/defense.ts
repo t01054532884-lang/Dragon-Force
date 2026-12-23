@@ -60,6 +60,10 @@ import { GOLD, PERMANENT_UPGRADES, computeRunGold } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
+import { playCh2Fire } from '../systems/ch2Sfx';
+/** 양옆 드래곤 발사음 = 가운데의 60%, 포탑 사격음은 그 위에 × 0.7(포탑 여러 대가 쏴도 시끄럽지 않게) — 2팀 12/23 */
+const SIDE_FIRE_VOL = 0.6;
+const TURRET_FIRE_VOL = 0.7;
 import { aimWarn, bandFlash, circleWarn, lingerMark, reachWall, sweepWarn } from './defenseWarnFx';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -738,11 +742,14 @@ export class Defense implements DefenseMode, CardOwner {
     const mainFire = s.onFire.bind(s);
     s.onFire = (angle: number) => {
       mainFire(angle);
+      playCh2Fire(s, this.opts.ids[0], 1, true); // 챕터 1 발사음이 없던 8종만(있는 드래곤은 GameScene이 이미 냄) — 2팀 12/23
       this.atk?.fired(mainD, angle, false);
       this.evo?.onFire(0);
       if (this.strike) this.strike.onFire(0, angle);
       else this.fx2?.onFire(0, s.player.x, s.player.y, angle);
     };
+    // 실바 식물 사격 = 기본 공격 1회(반동 · 소리 · 3타 세기), 기어스 포탑 사격 = 3타 세기 · 작은 소리(2팀 12/23 관리자팀 타격감 점검)
+    s.basic.chapterFire = (a: number, kind: 'plant' | 'turret') => (kind === 'plant' ? s.onFire(a) : this.turretShot(0, a));
     const ultCard = DEF_CARDS.find((c) => c.id === 'ult');
     if (ultCard) ultCard.icon = `sig-${this.opts.ids[0]}`;
     // [변경 4] 레벨업 카드 = 세 마리 기본 공격 강화
@@ -811,6 +818,15 @@ export class Defense implements DefenseMode, CardOwner {
     });
   }
 
+  /** 기어스 포탑 한 발(챕터 2): 3타 세기 · 진화 효과 세기 + 작은 발사음. 드래곤 몸 반동은 없음(쏘는 것은 포탑) */
+  private turretShot(idx: number, angle: number): void {
+    const id = this.opts.ids[idx];
+    if (!id) return;
+    playCh2Fire(this.s, id, (idx === 0 ? 1 : SIDE_FIRE_VOL) * TURRET_FIRE_VOL);
+    this.evo?.onFire(idx);
+    if (this.strike) this.strike.onFire(idx, angle);
+  }
+
   // ───────── 보조 드래곤 ─────────
   private makeSubs(k: number): void {
     const s = this.s;
@@ -849,6 +865,7 @@ export class Defense implements DefenseMode, CardOwner {
         onFire: (angle: number) => {
           img.setRotation(angle + Math.PI / 2);
           s.fx.muzzle(img.x, img.y, angle, 30, PALETTE[id]);
+          playCh2Fire(s, id, SIDE_FIRE_VOL); // 양옆 발사음: 가운데의 60%(2팀 12/23)
           facing.set(Math.cos(angle), Math.sin(angle));
           const d = this.atkDragons[i + 1];
           if (d) this.atk?.fired(d, angle);
@@ -870,6 +887,7 @@ export class Defense implements DefenseMode, CardOwner {
       sub.traits = DEF_TUNE.noSubTraits ? undefined : subTraits(built.traits, DEF_TUNE.subDmg);
       sub.basic = new BasicAttack(host, DRAGONS[id].basic, sub.traits ?? NO_TRAITS, built.perm);
       sub.basic.prefer = (e) => this.coverTarget(i + 1, e);
+      sub.basic.chapterFire = (a, kind) => (kind === 'plant' ? host.onFire!(a) : this.turretShot(i + 1, a));
       sub.sig = new Signature(host, id, built.signatureCdMult * DEF_TUNE.subUltCd, () => sub.basic.singleTargetDps() * this.slotK(i + 1), (pct) => this.healWall(pct), sigTier(built.own?.level ?? 1));
       // 시작하자마자 쓰지 않게: 쿨타임 절반부터
       (sub.sig as Any).cd = (sub.sig as Any).cooldownMs * 0.5;

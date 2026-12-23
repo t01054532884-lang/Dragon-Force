@@ -129,6 +129,11 @@ export class BasicAttack {
   private turrets: Turret[] = [];
   private plants: Plant[] = [];
   private plantSpin = 0;
+  /**
+   * 챕터 2만(관리자팀 12/23 타격감): 실바 식물 · 기어스 포탑이 쏠 때 = 공격 1회(3타 세기 · 발사음 · 반동은 디펜스가 정함).
+   * 챕터 1은 비워 둬서 지금과 같다(식물은 onFire 없음, 포탑은 설치 때만 onFire).
+   */
+  chapterFire?: (angle: number, kind: 'plant' | 'turret') => void;
   /** 같은 적 연속 적중(실바·바하무트): 적 uid → 마지막으로 맞힌 공격 주기·연속 횟수 */
   private focusMap = new Map<number, { volley: number; stacks: number }>();
   private drainUsed = 0; // 크림슨 흡수: 이번 1초 동안 회복한 양(최대 HP 비율)
@@ -1063,6 +1068,7 @@ export class BasicAttack {
       const ang = Phaser.Math.Angle.Between(tu.x, tu.y, target.x, target.y);
       tu.img.setFlipX(Math.cos(ang) < 0); // 포탑 그림은 옆모습(포신이 오른쪽) — 돌리지 않고 좌우만 뒤집는다
       this.h.fx?.muzzle(tu.x, tu.y, ang, 18 * tu.img.scale); // 포구 섬광
+      this.chapterFire?.(ang, 'turret');
       return true;
     });
   }
@@ -1106,6 +1112,7 @@ export class BasicAttack {
       const volley: Volley = { hitUids: new Set(), index: this.volleyCount };
       const shots = Array.from({ length: L.shots }, () => target);
       shots.forEach((s, k) => this.spawnBullet(s, volley, false, k, shots, false, pl));
+      this.chapterFire?.(Phaser.Math.Angle.Between(this.h.player.x, this.h.player.y, target.x, target.y), 'plant');
     });
   }
 

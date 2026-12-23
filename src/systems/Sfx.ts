@@ -188,14 +188,22 @@ export function preloadSfx(scene: Phaser.Scene, keys: readonly string[] = SFX_FI
  * 효과음 재생. 파일이 읽혀 있으면 파일, 아니면 합성음. RECIPES에 없는 키는 파일이 있을 때만 난다.
  * freq: 합성음일 때 음높이를 바꿔 같은 소리가 단조롭지 않게(선택)
  */
-export function playSfx(scene: Phaser.Scene, key: string, opts: { pitch?: number; channel?: Channel; vol?: number; maxMs?: number } = {}): void {
+export function playSfx(
+  scene: Phaser.Scene,
+  key: string,
+  opts: { pitch?: number; channel?: Channel; vol?: number; maxMs?: number; rate?: number; as?: string } = {},
+): void {
   if (!soundOn()) return; // 설정에서 소리 끔
   const r = RECIPES[key];
   const now = performance.now();
-  if (now - (lastAt.get(key) ?? -1e9) < Math.max(r?.gap ?? 0, HIT_FEEL.sfxMinGap)) return; // 타격감 P0: 같은 소리 간격 50ms 이상
+  // as: 같은 파일을 음높이만 바꿔 다른 소리로 쓸 때(챕터 2 드래곤별 소리) 간격·동시 상한을 따로 센다. 없으면 파일 이름
+  const id = opts.as ?? key;
+  if (now - (lastAt.get(id) ?? -1e9) < Math.max(r?.gap ?? 0, HIT_FEEL.sfxMinGap)) return; // 타격감 P0: 같은 소리 간격 50ms 이상
   if (playing >= MAX_CONCURRENT) return;
-  if ((playingKey.get(key) ?? 0) >= HIT_FEEL.sfxSameMax) return; // 타격감 P0: 같은 소리 동시 최대 4개
-  lastAt.set(key, now);
+  if ((playingKey.get(id) ?? 0) >= HIT_FEEL.sfxSameMax) return; // 타격감 P0: 같은 소리 동시 최대 4개
+  lastAt.set(id, now);
+  // rate: 파일 재생 빠르기(음높이와 길이가 같이 바뀜, 1 = 그대로). 챕터 1은 넘기지 않아 그대로
+  const rate = opts.rate ?? 1;
   const vol = CHANNEL_VOL[opts.channel ?? r?.ch ?? 'ui'];
   try {
     if (scene.sound.locked) return; // 첫 터치 전(브라우저가 소리를 막음)
@@ -204,7 +212,7 @@ export function playSfx(scene: Phaser.Scene, key: string, opts: { pitch?: number
       const maxMs = opts.maxMs ?? r?.fileMaxMs;
       if (maxMs) {
         // 긴 파일을 앞부분만: 재생 → (최대 길이 − 80ms)부터 줄여서 끄기
-        const snd = scene.sound.add(key, { volume: v });
+        const snd = scene.sound.add(key, { volume: v, rate });
         let gone = false;
         // 줄여 끄기 트윈과 소리 끝 중 먼저 오는 쪽에서 한 번만 정리(트윈을 먼저 멈춰야 지워진 소리를 건드리지 않음 —
         // 2026-11-20 시험 중 발견: 소리가 먼저 끝나 지워진 뒤 트윈이 음량을 읽다가 게임이 멈춤)
@@ -226,10 +234,10 @@ export function playSfx(scene: Phaser.Scene, key: string, opts: { pitch?: number
         snd.play();
         fadeTw = scene.tweens.add({ targets: snd, volume: 0, delay: maxMs - 80, duration: 80, onComplete: done });
         scene.events.once('shutdown', done); // 화면이 바뀌면 같이 정리
-        hold(maxMs, key);
+        hold(maxMs, id);
       } else {
-        scene.sound.play(key, { volume: v });
-        hold(r?.ms ?? 300, key);
+        scene.sound.play(key, { volume: v, rate });
+        hold((r?.ms ?? 300) / rate, id);
       }
       return;
     }
