@@ -16,6 +16,7 @@ import { popPurchase, redrawOnPay, screenFrame, toast, type ScreenFrame } from '
 import { COLOR, TYPE } from '../ui/theme';
 import { FONT, gameNow, devMode } from '../ui/widgets';
 import { getLang, tr } from '../i18n';
+import { chanceNotice } from '../data/regionNotice';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
 import { playSfx, preloadSfx } from '../systems/Sfx';
 
@@ -447,6 +448,8 @@ export class SkinScene extends Phaser.Scene {
     const k = R.keyTiers.map((t) => priceText(t.productId));
     const n = R.keyTiers.map((t) => priceKrw(t.productId).toLocaleString());
     const notes = [
+      // 대만(번체): 확률형 상품 정해진 문구를 맨 위에(12/24 ch2-global, 원문 그대로 — 다른 언어는 빈 값이라 빠짐)
+      ...[chanceNotice(getLang())].filter(Boolean),
       '열쇠 1개로 1번 돌려요',
       '뽑힌 칸은 다시 나오지 않고, 남은 칸끼리 확률을 다시 나눠요',
       localPrice ? `열쇠 가격은 이번 주 첫 번째 ${k[0]}, 두 번째 ${k[1]}, 세 번째부터 ${k[2]}` : `열쇠 가격은 이번 주 첫 번째 ${n[0]}원, 두 번째 ${n[1]}원, 세 번째부터 ${n[2]}원`,

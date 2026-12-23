@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { getLang } from '../i18n';
+import { titleLegalLines } from '../data/regionNotice';
 import { LANG_LABEL, nextLang } from '../i18n/langs';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { text } from '../ui/kit';
@@ -95,6 +96,9 @@ export class TitleScene extends Phaser.Scene {
     // 아래 게임 이름: 번체·일본어는 현지 이름(용어집), 그 밖에는 Dragon Force
     const gameName = ({ 'zh-TW': '巨龍特攻隊', ja: 'ドラゴン遊撃隊' } as Partial<Record<string, string>>)[lang] ?? 'Dragon Force';
     text(this, 360, 1236, `${gameName} · v${APP_VERSION}`, TYPE.tiny, COLOR.textDim, true).setOrigin(0.5);
+    // 12/24 ch2-global: 대만(번체) 이용 시간 · 유료 안내(등급은 정해지면 맨 위 줄) — 시작 글자 위, 아래 맞춤
+    const legal = titleLegalLines(getLang());
+    if (legal.length) text(this, 360, 1114, legal.join('\n'), 14, COLOR.textSub, true, true, { wordWrap: { width: 640, useAdvancedWrap: true } }).setOrigin(0.5, 1).setLineSpacing(3);
     if (DEMO) text(this, 360, 1060, 'DEMO · 시험용 저장(실제 진행과 따로)', TYPE.caption, 0xffb74d, true, true).setOrigin(0.5);
 
     let going = false;

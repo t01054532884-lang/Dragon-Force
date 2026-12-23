@@ -12,6 +12,7 @@ import { popPurchase, screenFrame, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { fullH } from '../ui/layout';
 import { getLang, tr } from '../i18n';
+import { chanceNotice } from '../data/regionNotice';
 import { playSfx } from '../systems/Sfx';
 import { rouletteResultFx, type RouletteFxResult } from '../ui/rouletteFx';
 import { dragonUnlock } from '../ui/celebrate';
@@ -444,6 +445,7 @@ export class EventScene extends Phaser.Scene {
     const dupFrag = ESSENCE.essenceToFragments[econRarity(DRAGONS[WINTER_DRAGON].rarity)];
     // 문구 규칙(괄호·가운데 점 없이, 짧게) — 내용은 예전 그대로
     const notes = [
+      ...[chanceNotice(getLang())].filter(Boolean), // 대만(번체) 확률형 문구(무료 룰렛도 參與活動이라 같이, 12/24 ch2-global)
       `정수: 드래곤이 없으면 해금, 있으면 조각 ${dupFrag}개`,
       `${EV.minBattleMs / 1000}초 넘게 싸운 전투 ${EV.battlesPerSpin}판마다 1번`,
       '포기한 판은 세지 않아요',

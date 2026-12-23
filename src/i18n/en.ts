@@ -3490,4 +3490,6 @@ export const EN: Record<string, string> = {
  "신화 패스가 열렸어요": "Mythic Pass unlocked",
  "영웅 드래곤 1종 선택": "Choose 1 Epic dragon",
  "영웅 패스 보상 모두 포함 + 신화 드래곤": "All Epic Pass rewards + Mythic dragon",
+ // 업적 collector-3 새 조건(2팀 ch2-global 12/24, 일본 컴플리트 가챠 규정)
+ "쉬움 5단계 클리어": "Clear Easy Stage 5",
 };

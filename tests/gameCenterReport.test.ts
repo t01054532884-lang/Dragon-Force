@@ -13,7 +13,8 @@ describe('게임센터 보고 값', () => {
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_.]{1,100}$/);
     expect(new Set(ids).size).toBe(ids.length);
     expect(GC_LEADERBOARDS.best).toBe(GC_LEADERBOARD_ID);
-    for (const a of ACHIEVEMENTS) expect(GC_ACHIEVEMENTS.some((g) => g.game === a.id)).toBe(true);
+    // collector-3만 예외(12/24): 게임 안 조건은 쉬움 5단계, 스토어 df_collector_3은 예전 조건(3종 보유)을 따로 셈
+    for (const a of ACHIEVEMENTS) expect(GC_ACHIEVEMENTS.some((g) => g.game === a.id) || (a.id === 'collector-3' && GC_ACHIEVEMENTS.some((g) => g.id === 'df_collector_3' && !!g.progress))).toBe(true);
   });
   it('새 계정: 업적 0%, 계정 레벨 1, 깬 단계 0', () => {
     const r = gcReport(defaultProgress());
