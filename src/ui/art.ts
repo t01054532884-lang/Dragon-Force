@@ -46,11 +46,11 @@ export const SKILL_ICONS = [
  * - enemy: 단계 → 그 단계에서 처음 나오는 적 id 목록. 그림 `public/art/enemy/art-e-<id>.webp`(옆모습, 머리 오른쪽).
  * 셋 다 크기가 커서 처음에 한꺼번에 읽지 않고 그 화면·그 단계에서만 읽는다(아이폰 메모리).
  */
-/** 31~35(1.0.9): 제작자 GPT 그림은 챕터 로비·바닥 1장씩(lobby-bg-31·floor-s31) → 32~35는 31 것을 씀 */
-export const STAGE_ART_ALIAS: Record<number, number> = { 32: 31, 33: 31, 34: 31, 35: 31, 37: 36, 38: 36, 39: 36, 40: 36 }; // 36~40(1.1.3): 챕터 로비·바닥 1장씩(lobby-bg-36·floor-s36) → 37~40은 36 것을 씀
+/** 그림 번호 빌려 쓰기(단계 → 그림 단계). 31~35(1.0.9)·36~40(1.1.3)은 챕터당 1장이라 빌려 썼고, 12/24 새 그림으로 모두 단계 전용 */
+export const STAGE_ART_ALIAS: Record<number, number> = {}; // 36~40(1.1.3)은 37~40이 36 것을 썼음 → 챕터 2 새 그림 48장(12/24)으로 21~40 바닥·로비가 모두 단계 전용이 되어 비움
 const artStage = (n: number) => STAGE_ART_ALIAS[n] ?? n;
-/** 로비·챕터 2 전투 배경은 단계 전용 그림이 생기면 그것을 씀(제작자 GPT 그림 12/23~, 바닥 floor-s*는 그대로 31·36) */
-export const LOBBY_OWN: readonly number[] = [32];
+/** 로비·챕터 2 전투 배경은 단계 전용 그림이 생기면 그것을 씀(제작자 GPT 그림 12/23~, 12/24 새 그림으로 21~40 바닥 floor-s*도 단계 전용) */
+export const LOBBY_OWN: readonly number[] = [32, 33, 34, 35, 37, 38, 39, 40]; // 33~35·37~40: 챕터 2 새 그림 48장(12/24, scripts/process_art_ch2_48.py)
 const lobbyStage = (n: number) => (LOBBY_OWN.includes(n) ? n : artStage(n));
 export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<number, string[]> } = { lobby: Array.from({ length: 40 }, (_, i) => i + 1), floor: Array.from({ length: 40 }, (_, i) => i + 1) /* 21~30(1.0.7): 로비 = 기획팀 그림(art-src/lobby-21-30-1129), 바닥 = 코드로 새로 그린 512 무늬(1~20과 겹치지 않게, 제작자 12/3). 1~20: 2026-11-25 Higgsfield, 로비 배경을 참고 그림으로·이음새 없게 후처리·밝기 60~115로 맞춤 */, enemy: {
   // 2~20단계 몬스터 전부(2026-11-25, Higgsfield GPT Image 2.6 · 기준 그림 art-graymane, 원본 art-src/enemies/hf/):
@@ -105,6 +105,9 @@ export const STAGE_ART_READY: { lobby: number[]; floor: number[]; enemy: Record<
 export const OBSTACLE_ART_READY: Record<number, ('pillar' | 'rock' | 'zone')[]> = {
   // 2026-11-25 Higgsfield(로비 배경을 참고 그림으로), 원본 art-src/arena/hf/. 7단계는 벽만
   1: ['pillar'], 2: ['pillar', 'rock'], 3: ['pillar'], 4: ['pillar', 'rock'], 5: ['pillar'], 6: ['pillar'], 7: ['rock'], 8: ['pillar'], 9: ['pillar', 'rock'], 10: ['pillar'], 11: ['pillar', 'zone'], 12: ['pillar', 'rock'], 13: ['pillar'], 14: ['pillar', 'zone'], 15: ['pillar'], 16: ['pillar', 'rock'], 17: ['pillar', 'rock'], 18: ['pillar'], 19: ['pillar'], 20: ['pillar'],
+  // 21~40 챕터 2 새 그림 48장(12/24 제작자 GPT, scripts/process_art_ch2_48.py): 둥근 = pillar-1~5, 긴 = wall-1·2. 배치는 1~20과 같아(arenaLayout) 27은 긴 것만
+  21: ['pillar'], 22: ['pillar', 'rock'], 23: ['pillar'], 24: ['pillar', 'rock'], 25: ['pillar'], 26: ['pillar'], 27: ['rock'], 28: ['pillar'], 29: ['pillar', 'rock'], 30: ['pillar'],
+  31: ['pillar'], 32: ['pillar', 'rock'], 33: ['pillar'], 34: ['pillar'], 35: ['pillar'], 36: ['pillar', 'rock'], 37: ['pillar', 'rock'], 38: ['pillar'], 39: ['pillar'], 40: ['pillar'],
 };
 // 보스 2페이즈 그림 목록은 src/data/bossPhase2.ts BOSS_P2_ART(테스트가 Phaser 없이 읽게)
 /** 단계별 그림처럼 그때그때 읽는 키(preloadArt가 건너뜀) */
