@@ -173,8 +173,23 @@ def wall3() -> None:
         piece.resize((768, round(768 / r)), Image.LANCZOS).save(ARENA / f'obstacle-rock-s{s}.webp', 'WEBP', quality=88, method=6)
 
 
+# 챕터 2 전용 이름으로 따로 둠(관리자팀 12/24): 챕터 1이 쓰는 fx-debris-1~4·fx-sound-ring 파일은 덮어쓰지 않음
+# fx-enemy-shot 2×2(왼위 불 소용돌이, 오위 회색 바람, 왼아래 보라 어둠 구슬, 오아래 붉은 화살) → 오른쪽을 향한 탄, 너비 192(기존 shot-*과 같음)
+SHOTS = ['ch2-shot-fire', 'ch2-shot-wind', 'ch2-shot-dark', 'ch2-shot-arrow']
+
+
+def ch2fx() -> None:
+    out = Path('public/art/fx')
+    for i, q in enumerate(quads(Image.open(SRC / 'fx-debris.png').convert('RGBA'))):
+        fit_square(q, 96, pad=0.02).save(out / f'ch2-debris-{i + 1}.webp', 'WEBP', quality=88, method=6)
+    fit_square(Image.open(SRC / 'fx-sound-ring.png').convert('RGBA'), 256, pad=0.025).save(out / 'ch2-sound-ring.webp', 'WEBP', quality=88, method=6)
+    for name, q in zip(SHOTS, quads(Image.open(SRC / 'fx-enemy-shot.png').convert('RGBA'))):
+        q = trim_alpha(q)
+        q.resize((192, round(q.height * 192 / q.width)), Image.LANCZOS).save(out / f'{name}.webp', 'WEBP', quality=88, method=6)
+
+
 if __name__ == '__main__':
-    parts = sys.argv[2:] or ['floors', 'obstacles', 'wall3', 'lobby', 'cards', 'fx']  # 일부만: ... lobby cards
+    parts = sys.argv[2:] or ['floors', 'obstacles', 'wall3', 'lobby', 'cards', 'fx', 'ch2fx']  # 일부만: ... lobby cards
     for name in parts:
         globals()[name]()
     print('done')
