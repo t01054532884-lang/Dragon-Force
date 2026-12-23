@@ -69,3 +69,27 @@ export function releaseLobbyArt(scene: Phaser.Scene, dragonId: string): number {
   }
   return n;
 }
+
+/** 필살기 영상 · 소리 · 그림 키가 어느 드래곤 것인가(아니면 null) */
+export function ultOwner(key: string): string | null {
+  if (key.startsWith('ult-bloom-')) return 'bloom';
+  const x = /^ultx-([a-z0-9]+)-/.exec(key) ?? /^ult-fx-([a-z0-9]+)$/.exec(key) ?? /^ult-([a-z0-9]+)(?:-(?:sfx|ko|en))?$/.exec(key);
+  return x && x[1] !== 'bg' && x[1] !== 'fx' ? x[1] : null;
+}
+
+/**
+ * 챕터 2 메모리(2팀 ch2-perf 12/24): "다음 단계" · "편성" · "다시 하기"는 로비를 거치지 않아(releaseBattleArt 안 탐)
+ * 출격 드래곤을 바꿀 때마다 앞 드래곤의 필살기 영상 · 영상 소리(디코딩된 소리 약 2~4MB) · 목소리 · 효과 그림이 쌓였다.
+ * 전투 preload에서 이번 출격 드래곤 것이 아닌 필살기 캐시만 내린다(지난 판 오브젝트는 이미 없음). 내린 개수를 돌려준다.
+ */
+export function releaseOtherUlt(scene: Phaser.Scene, keepId: string): number {
+  let n = 0;
+  const other = (k: string) => {
+    const o = ultOwner(k);
+    return o !== null && o !== keepId;
+  };
+  for (const key of scene.cache.video.getKeys()) if (other(key)) (scene.cache.video.remove(key), n++);
+  for (const key of scene.cache.audio.getKeys()) if (other(key)) (scene.cache.audio.remove(key), n++);
+  for (const key of scene.textures.getTextureKeys()) if (other(key)) (scene.textures.remove(key), n++);
+  return n;
+}

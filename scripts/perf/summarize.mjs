@@ -37,6 +37,19 @@ const out = {
   long50: long,
   long50Combat: combatLong,
   long100: f.filter((x) => x > 100).length,
+  // 2팀 ch2-perf 12/24 출시 전 기준(관리자팀): 평균 57fps 이상 · 33ms 넘는 프레임 1% 이하 · 100ms 넘는 멈춤 0 — 판 시작 6초(그림 읽기)는 뺌
+  fps: +(1000 / avg).toFixed(1),
+  over33Pct: +((f.filter((x) => x > 33).length / (f.length || 1)) * 100).toFixed(2),
+  combat: (() => {
+    const c = f.filter((x, i) => !starts.some((u) => r.frameAt[i] >= u && r.frameAt[i] <= u + 6000));
+    const a = c.reduce((s, x) => s + x, 0) / (c.length || 1);
+    const fps = 1000 / a;
+    const o33 = (c.filter((x) => x > 33).length / (c.length || 1)) * 100;
+    const l100 = c.filter((x) => x > 100).length;
+    return { fps: +fps.toFixed(1), over33Pct: +o33.toFixed(2), long100: l100, pass: fps >= 57 && o33 <= 1 && l100 === 0 };
+  })(),
+  // 판마다 결과 화면 · 로비에서 잰 텍스처 수 · GPU 그림 MB(추정) · 소리 캐시 — 30분 동안 계속 늘면 내려가지 않는 것
+  mem: (r.lobbyMem ?? []).map((m) => `${m.ev ?? 'lobby'} tex${m.textures} ${m.texMB}MB snd${m.audioCache}${m.video !== undefined ? ` vid${m.video}` : ''}`),
   heapStartMB: MB(hp[0] ?? 0),
   heapEndMB: MB(hp.at(-1) ?? 0),
   heapMaxMB: MB(Math.max(...hp)),
