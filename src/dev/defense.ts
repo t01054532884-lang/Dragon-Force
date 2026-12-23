@@ -368,6 +368,9 @@ function resultRewards(list?: Ch2RewardLine[]): { icon: string; amount: number; 
   return [...list].sort((a, b) => order(a) - order(b)).slice(0, 8).map((x) => ({ icon: x.icon, amount: x.amount, label: x.label, ...(x.kind === 'gift' ? { mail: true } : {}) }));
 }
 
+/** 결과 화면 방어선 %(소수 첫째 자리, 0 아래는 0). 무너져서 진 판(lineHp ≤ 0)은 늘 0 — tests/ch2WallPct.test.ts */
+export const wallPct = (hp: number, max: number): number => Math.max(0, Math.round((hp / max) * 1000) / 10);
+
 export class Defense implements DefenseMode, CardOwner {
   s!: Any;
   private subs: Sub[] = [];
@@ -2435,7 +2438,7 @@ export class Defense implements DefenseMode, CardOwner {
       cards: this.cards.log,
       lastScale: this.lastScaleUsed,
       defPassive: { ...this.defPassive },
-      linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
+      linePct: wallPct(this.lineHp, this.lineMax),
       wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10, healGearPct: Math.round((this.wallHealedGear / Math.max(1, this.lineMax)) * 1000) / 10, pierceBlocked: this.pierceBlocked, capWaitSec: Math.round(this.capWaitMs / 100) / 10, tags: this.tagShare(log) },
       ult: this.ultUsed,
       levelUps: this.lv.log,

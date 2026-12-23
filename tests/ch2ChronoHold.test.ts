@@ -13,7 +13,7 @@ vi.mock('phaser', () => {
 });
 vi.mock('../src/ui/kit', () => ({ ribbon: () => null, text: () => null, badge: () => null, button: () => null }));
 vi.mock('../src/ui/kit2', () => ({ plate: () => null }));
-import { BasicAttack } from '../src/systems/BasicAttack';
+import { BasicAttack, HOLD_GAP } from '../src/systems/BasicAttack';
 import { DRAGONS, NO_TRAITS, type BasicLevel, type BasicSpec, type DragonId } from '../src/data/dragons';
 import { applyLegendStart, LEGEND_START } from '../src/dev/defenseLegend';
 import { LevelUps } from '../src/dev/defenseLevelUp';
@@ -101,6 +101,10 @@ describe('크로노 멈춘 초침(챕터 2 시작 모양)', () => {
       expect(b.coef).toBeCloseTo(0.55);
       expect(b.pierceLeft).toBe(2);
     }
+    // 세 발이 따로 보이게: 이웃 화살 사이 HOLD_GAP(52px) — 12/24 관리자팀 "2발처럼 보임"
+    const xs = held.map((b) => b.img.x).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeCloseTo(HOLD_GAP, 0);
+    expect(Math.abs(held[0].img.x)).toBeLessThan(1); // 첫 화살은 가운데(시계 폭탄 담당)
     // 멈춘 자리 바로 앞에 적이 와도 멈춘 동안은 안 맞음
     far.push(foe(9, 0, -2 * M - 4));
     const hold0 = t.hits.filter((h) => h.tag === 'basic-hold').length;

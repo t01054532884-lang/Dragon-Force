@@ -597,12 +597,17 @@ export class DefenseAttackFx implements AttackStyle {
    */
   hold(_h: CombatHost, imgs: Phaser.GameObjects.Image[]): () => void {
     const s = this.s;
-    const mid = imgs[Math.floor(imgs.length / 2)];
+    // 시계 표식은 가운데 화살에(12/24: 첫 화살이 가운데 칸으로 옮겨 감 → 순서가 아니라 자리로 고름)
+    const cx = imgs.reduce((a, im) => a + im.x, 0) / imgs.length;
+    const cy = imgs.reduce((a, im) => a + im.y, 0) / imgs.length;
+    const mid = imgs.reduce((b, im) => (Math.hypot(im.x - cx, im.y - cy) < Math.hypot(b.x - cx, b.y - cy) ? im : b), imgs[0]);
     const clock = pickArt(s, 'fx-clock-mark', 'ch2-clock-mark');
     // 드래곤(깊이 10) 앞에 보이게: 멈춘 동안 화살 10.3 · 표식 10.2, 풀리면 원래 깊이로
     const mk = s.textures.exists(clock) ? s.add.image(mid.x, mid.y + 6, clock).setDepth(10.2).setDisplaySize(34, 34).setAlpha(0.95) : null;
     const base = imgs.map((im) => ({ im, sx: im.scaleX, sy: im.scaleY, d: im.depth }));
-    for (const { im } of base) im.setDepth(10.3);
+    // 여러 발 그림 벌림(원점 이동, bullet()의 lane)을 되돌림: 멈춘 화살은 실제 자리를 이미 옆으로 벌려 둠(BasicAttack HOLD_GAP).
+    // 그대로 두면 원점이 0.075 · 0.925로 밀려 그림이 실제 자리에서 ±35px 어긋나 두 발이 겹쳐 보였음(12/24 관리자팀). 풀린 뒤에도 가운데 원점 유지
+    for (const { im } of base) im.setDepth(10.3).setOrigin(0.5, 0.5);
     let t = 0;
     const tick = (_: number, dt: number) => {
       t += dt;

@@ -3695,8 +3695,9 @@ export class GameScene extends Phaser.Scene {
     let rb: Phaser.GameObjects.Container;
     if (this.textures.exists(resKey)) {
       const im = this.add.image(0, 0, resKey);
-      im.setScale(470 / im.width);
-      rb = this.add.container(360, 124, [im, ktext(this, 0, clear ? 28 : 11, titleTxt, 32, clear ? 0x4a2a00 : 0xffe0d0, true, true).setOrigin(0.5)]);
+      // 12/24 관리자팀: 배너 아래 장식이 단계 이름 줄을 덮음(승리 최대 22px · 패배 15px) → 470 → 430으로 줄이고 위로 8px, 이름 줄은 그 아래로
+      im.setScale(430 / im.width);
+      rb = this.add.container(360, 116, [im, ktext(this, 0, clear ? 26 : 10, titleTxt, 30, clear ? 0x4a2a00 : 0xffe0d0, true, true).setOrigin(0.5)]);
     } else rb = ribbon(this, 360, 160, 440, titleTxt, clear ? 0xe0a032 : COLOR.danger, 84);
     add(rb);
     rb.setScale(0.6).setAlpha(0);
@@ -3715,8 +3716,21 @@ export class GameScene extends Phaser.Scene {
     const X0 = 74;
     const X1 = 646;
     const fit = (t: Phaser.GameObjects.Text, w: number) => (t.width > w ? t.setScale(w / t.width) : t);
+    // 가운뎃점 대신 조각마다 글자를 따로 놓고 사이를 GAP만큼 띄움(12/24 관리자팀: 두 칸 띄우기는 붙어 보여 "·"가 빠진 것처럼 읽힘).
+    // x = 가운데(ox 0.5) 또는 왼쪽 끝(ox 0). 다 합쳐 w보다 길면 같은 비율로 줄임
+    const GAP = 26;
+    const row = (x: number, y: number, parts: [string, number][], size: number, w: number, ox = 0.5) => {
+      const ts = parts.map(([s, c]) => T(0, y, s, size, c, 0));
+      const total = ts.reduce((a, t) => a + t.width, 0) + GAP * (ts.length - 1);
+      const k = total > w ? w / total : 1;
+      let cx = x - total * k * ox;
+      for (const t of ts) {
+        t.setScale(k).setX(cx);
+        cx += (t.width + GAP) * k;
+      }
+    };
     // 1) 정보: 단계 이름 한 줄 + 통계 3칸(아이콘 + 큰 숫자 + 작은 이름)
-    fit(T(360, 226, `${stageLabel}  ${this.dragon.name}`, 22), 640);
+    row(360, 235, [[stageLabel, COLOR.text], [this.dragon.name, COLOR.gold]], 22, 640);
     const cells: { key: string; glyph: string; label: string; value: string; color: number }[] = [
       { key: '', glyph: '⏱', label: clear ? '클리어' : reason === 'timeout' ? '시간' : '생존', value: mmss(this.elapsed), color: COLOR.text },
       { key: '', glyph: '★', label: '레벨', value: `Lv.${this.level}`, color: COLOR.text },
@@ -3724,10 +3738,10 @@ export class GameScene extends Phaser.Scene {
     ];
     cells.forEach((c, i) => {
       const x = 140 + i * 220;
-      stone(x, 308, 208, 128);
-      icon(x - 56, 284, c.key, c.glyph, 34);
-      fit(T(x + 18, 284, c.label, 18, COLOR.textSub), 104);
-      fit(T(x, 330, c.value, 32, c.color), 150);
+      stone(x, 314, 208, 128);
+      icon(x - 56, 290, c.key, c.glyph, 34);
+      fit(T(x + 18, 290, c.label, 18, COLOR.textSub), 104);
+      fit(T(x, 336, c.value, 32, c.color), 150);
     });
 
     // 어려움 최초 클리어 루비: 오른쪽 위에 어려움 전용 테두리 카드(frame-hard, 요청서 6 ⑤ — 그림이 있을 때만)
@@ -3748,19 +3762,19 @@ export class GameScene extends Phaser.Scene {
       const rec = recommendedCp(this.stage.id, this.difficulty);
       const short = lo.cp < rec;
       fit(T(360, 420, short ? '전투력 부족 → 강화 필요' : '도전 가능', 22, short ? COLOR.danger : COLOR.ok), X1 - X0);
-      fit(T(360, 452, `권장 ${shownPower(rec)}  현재 ${shownPower(lo.cp)}`, 18, COLOR.textSub), X1 - X0);
+      row(360, 452, [[`권장 ${shownPower(rec)}`, COLOR.textSub], [`현재 ${shownPower(lo.cp)}`, short ? COLOR.danger : COLOR.ok]], 18, X1 - X0);
     } else {
       const el = d.eliteSlots.map((st, i) => (st === 'killed' ? secTxt(d.record.eliteKillMs[i]) : st === 'absorbed' ? '흡수' : '—')).join('  ');
       const done = this.stage.id === 20 && !this.hard ? '시즌 1 완료!' : this.stage.id === 30 && !this.hard ? '천공 균열 지대 완료!' : this.stage.id === 35 && !this.hard ? '태엽 성채 완료!' : this.stage.id === 40 && !this.hard ? '1부 완결!' : '';
       fit(T(360, 420, done || '전투 기록', 22, COLOR.gold), X1 - X0);
-      fit(T(360, 452, `엘리트 ${el}  보스 ${secTxt(d.record.bossKillMs)}`, 18, COLOR.textSub), X1 - X0);
+      row(360, 452, [[`엘리트 ${el}`, COLOR.textSub], [`보스 ${secTxt(d.record.bossKillMs)}`, COLOR.textSub]], 18, X1 - X0);
     }
 
     // 3) 피해 비중 상위 3(이름 + 막대 + 비율)
     const total = Object.values(this.dmgLog).reduce((a, b) => a + b, 0) || 1;
     const top = Object.entries(this.dmgLog).sort((a, b) => b[1] - a[1]).slice(0, 3);
     stone(360, 590, 660, 180);
-    fit(T(X0, 500 + PAD + 10, '피해 비중 상위 3', 18, COLOR.textSub, 0), X1 - X0);
+    row(X0, 500 + PAD + 10, [['피해 비중', COLOR.textSub], ['상위 3', COLOR.gold]], 18, X1 - X0, 0);
     const gbar = add(this.add.graphics());
     top.forEach(([k, v], i) => {
       const y = 570 + i * 34;
