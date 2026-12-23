@@ -33,7 +33,7 @@ describe('신화 필살기 재사용 · 배율', () => {
 
   it('4개 언어: "1분 30초"가 그대로 번역된다', () => {
     const s = withRarity('red', 'mythic', () => ultSummary('red'));
-    for (const [l, want] of [['en', '1 min 30 s'], ['ja', '1分30秒'], ['zh-TW', '1分30秒']] as const) {
+    for (const [l, want] of [['en', '1m 30s'], ['ja', '1分30秒'], ['zh-TW', '1分30秒']] as const) {
       setLang(l);
       const t = tr(s);
       expect(t, l).toContain(want);
