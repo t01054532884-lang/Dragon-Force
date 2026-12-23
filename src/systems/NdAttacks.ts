@@ -50,6 +50,7 @@ export const ND_FX_FILES: Record<'nd2b' | 'nd2c', Record<string, string>> = {
   nd2b: { 'proj-nd2b': 'proj/proj-nd2b.webp', 'fx-nd2b-chain': 'fx/fx-nd2b-chain.webp', 'fx-nd2b-spark': 'fx/fx-nd2b-spark.webp', 'fx-nd2b-impact': 'fx/fx-nd2b-impact.webp' },
   nd2c: { 'proj-nd2c': 'proj/proj-nd2c.webp', 'fx-nd2c-bite': 'fx/fx-nd2c-bite.webp', 'fx-nd2c-burst': 'fx/fx-nd2c-burst.webp' },
 };
+const ND_WING_PX = 40; // 날개 한 마리 그림 크기(px, 폰 화면에서 알아보게)
 const CHAIN_H = 20; // 사슬 굵기(px). 그림 1024×128을 늘이지 않고 같은 배율로 반복
 const B_TIME = { latch: 300, pull: 200 } as const; // 0.3초에 걸림, 0.2초 당김 → 0.5초에 충돌
 const C_TIME = { launch: 250, slam: 150, rest: 400, retarget: 300 } as const;
@@ -402,7 +403,7 @@ export class NdAttack {
     const tex = real ? 'proj-nd2c' : s.textures.exists(this.n.texture) ? this.n.texture : 'fx-dot';
     if (real && sw.imgs[0] && sw.imgs[0].texture.key !== 'proj-nd2c') { sw.imgs.forEach((i) => i.destroy()); sw.imgs = []; } // 그림이 늦게 읽히면 바꿔 낌
     while (sw.imgs.length < want) {
-      const im = s.add.image(sw.x, sw.y, tex).setDepth(8.3).setDisplaySize(real ? 30 : 18, real ? 30 : 18);
+      const im = s.add.image(sw.x, sw.y, tex).setDepth(8.3).setDisplaySize(real ? ND_WING_PX : 18, real ? ND_WING_PX : 18);
       if (!real) im.setTint(this.n.color);
       sw.imgs.push(im);
     }
@@ -410,7 +411,7 @@ export class NdAttack {
     const t = s.time.now / 160;
     sw.imgs.forEach((im, i) => {
       const a = t + (i / Math.max(1, want)) * Math.PI * 2;
-      const rr = sw.phase === 'bite' || sw.phase === 'slam' ? 14 : 22;
+      const rr = sw.phase === 'bite' || sw.phase === 'slam' ? 18 : 28;
       // 맴도는 방향(접선)을 보게. 날아갈 때는 무리 전체가 사냥감 쪽
       const face = sw.phase === 'fly' && sw.prey ? Phaser.Math.Angle.Between(sw.x, sw.y, sw.prey.x, sw.prey.y) : a + Math.PI / 2;
       im.setPosition(sw.x + Math.cos(a) * rr, sw.y + Math.sin(a) * rr * 0.7).setRotation(face);
