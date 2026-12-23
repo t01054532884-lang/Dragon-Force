@@ -37,7 +37,8 @@ import { patchFrameLimit } from './systems/frameLimit';
 import { Progress } from './systems/Progress';
 import { SAVE_KEY, STORAGE_KEYS } from './systems/Progress';
 import { applySound, initBigNumNotice, loadSettings, SETTINGS_KEY } from './systems/Settings';
-import { installTextFit, installTextTranslation, loadLang, setLang } from './i18n';
+import { getLang, installTextFit, installTextTranslation, loadLang, setLang } from './i18n';
+import { checkVersion, recheckOnResume } from './systems/Version';
 import { installDeepLinks } from './systems/DeepLink';
 import { initAds } from './systems/Ads';
 import { audioHeld, setAudioControl } from './systems/audioHold';
@@ -117,6 +118,8 @@ async function boot(): Promise<void> {
     game.scene.getScenes(true)[0] as (Phaser.Scene & PlatformAware) | undefined;
   platform.onBack(() => active()?.onPlatformBack?.() ?? false);
   platform.onPause(() => active()?.onPlatformPause?.());
+  // ch2-global(12/24): 켜 둔 채 며칠 지나 돌아와도 업데이트 확인(iOS · 안드로이드만, 10분에 한 번까지). 필수면 로비에서만 막는 창(LobbyScene)
+  platform.onResume(() => void recheckOnResume(Date.now(), () => checkVersion(3000, PLATFORM, getLang())));
   // 1.0.6(앱인토스 점검): 토스 앱이 뒤로 가면 소리를 멈추고 돌아오면 다시 — 웹뷰는 창 blur 없이 visibilitychange만 올 수 있어
   // Phaser 기본(창 blur 때 멈춤)만으로는 배경음이 이어질 수 있음. 소리 장치(AudioContext)를 통째로 멈춰 필살기 영상 소리까지 함께
   if (import.meta.env.VITE_PLATFORM === 'toss') {

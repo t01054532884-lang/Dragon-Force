@@ -1,0 +1,723 @@
+{
+ "note": "1.1.3(a4ea5e6) 코드의 sanitize로 만든 많이 진행한 계정 — tests/_gen 생성기(2팀 ch2-global 12/24)",
+ "progress": {
+  "createdAt": 1795000000000,
+  "stamina": {
+   "value": 17,
+   "regenFrom": 1797000000000
+  },
+  "mailbox": {
+   "gifts": [
+    {
+     "id": "clear:hard:12",
+     "kind": "stamina",
+     "amount": 20,
+     "title": "최초 클리어 보상",
+     "source": "",
+     "sender": "system",
+     "createdAt": 1797000000000,
+     "expiresAt": 1799592000000
+    }
+   ],
+   "granted": [
+    "clear:hard:12",
+    "launch-ruby-1000-v1"
+   ],
+   "history": [],
+   "backfilled": true
+  },
+  "shopLog": [
+   "free@2026-12-20",
+   "pkg_starter@once#tx1"
+  ],
+  "dungeon": {
+   "day": "2026-12-20",
+   "week": "w2026-12-15",
+   "runs": {
+    "level": 2,
+    "equip": 1,
+    "rune": 0
+   },
+   "equipOpenedAt": 1796500000000,
+   "best": {
+    "level": "S",
+    "equip": {
+     "1": "A",
+     "2": "S"
+    },
+    "rune": 4
+   },
+   "practiced": {
+    "level": true,
+    "equip": true,
+    "rune": false
+   },
+   "seenUnlock": [
+    "level",
+    "equip"
+   ]
+  },
+  "skins": {
+   "owned": [
+    "cape-ember-king",
+    "cape-starlight"
+   ],
+   "cape": "cape-ember-king",
+   "trail": null,
+   "keys": 2,
+   "board": {
+    "week": "w2026-12-15",
+    "picked": [
+     "cape-starlight"
+    ],
+    "spins": 4
+   },
+   "buys": {
+    "week": "w2026-12-15",
+    "n": 1
+   }
+  },
+  "pass": {
+   "season": 3,
+   "baseXp": 12000,
+   "claimed": [
+    "free-1",
+    "free-2",
+    "paid-1"
+   ],
+   "premium": true,
+   "royal": false
+  },
+  "rubyPass": {
+   "owned": true,
+   "claimed": [
+    "free-3",
+    "paid-12"
+   ]
+  },
+  "ndPass": {
+   "id": "nd1",
+   "baseXp": 30000,
+   "bonusXp": 4200,
+   "claimed": [
+    "free-1",
+    "pass-1",
+    "pass-2"
+   ],
+   "pass": true,
+   "bahamut": true,
+   "pick": "blue"
+  },
+  "saveVersion": 5,
+  "gold": 987654,
+  "rubies": 13579,
+  "universalFragments": 77,
+  "upgrades": {
+   "attack": 33,
+   "hp": 28,
+   "speed": 10,
+   "pickup": 10
+  },
+  "unlockedStages": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40
+  ],
+  "selectedDragonId": "white",
+  "selectedDifficulty": "hard",
+  "rewardedRunIds": [
+   "run-1",
+   "run-2"
+  ],
+  "txIds": [
+   "tx-abc",
+   "tx-def"
+  ],
+  "dragons": {
+   "red": {
+    "dragonId": "red",
+    "unlocked": true,
+    "level": 1,
+    "stars": 1,
+    "cards": 0,
+    "fragments": 0
+   },
+   "blue": {
+    "dragonId": "blue",
+    "unlocked": true,
+    "level": 8,
+    "stars": 2,
+    "cards": 3,
+    "fragments": 11
+   },
+   "yellow": {
+    "dragonId": "yellow",
+    "unlocked": false,
+    "level": 15,
+    "stars": 3,
+    "cards": 6,
+    "fragments": 22
+   },
+   "green": {
+    "dragonId": "green",
+    "unlocked": true,
+    "level": 22,
+    "stars": 4,
+    "cards": 9,
+    "fragments": 33
+   },
+   "white": {
+    "dragonId": "white",
+    "unlocked": true,
+    "level": 29,
+    "stars": 5,
+    "cards": 12,
+    "fragments": 44
+   },
+   "black": {
+    "dragonId": "black",
+    "unlocked": false,
+    "level": 36,
+    "stars": 1,
+    "cards": 15,
+    "fragments": 55
+   },
+   "stone": {
+    "dragonId": "stone",
+    "unlocked": true,
+    "level": 3,
+    "stars": 2,
+    "cards": 18,
+    "fragments": 66
+   },
+   "wind": {
+    "dragonId": "wind",
+    "unlocked": true,
+    "level": 10,
+    "stars": 3,
+    "cards": 21,
+    "fragments": 77
+   },
+   "water": {
+    "dragonId": "water",
+    "unlocked": false,
+    "level": 17,
+    "stars": 4,
+    "cards": 24,
+    "fragments": 88
+   },
+   "arcane": {
+    "dragonId": "arcane",
+    "unlocked": true,
+    "level": 24,
+    "stars": 5,
+    "cards": 27,
+    "fragments": 99
+   },
+   "sand": {
+    "dragonId": "sand",
+    "unlocked": true,
+    "level": 31,
+    "stars": 1,
+    "cards": 30,
+    "fragments": 110
+   },
+   "steel": {
+    "dragonId": "steel",
+    "unlocked": false,
+    "level": 38,
+    "stars": 2,
+    "cards": 33,
+    "fragments": 121
+   },
+   "bloom": {
+    "dragonId": "bloom",
+    "unlocked": true,
+    "level": 5,
+    "stars": 3,
+    "cards": 36,
+    "fragments": 132
+   },
+   "howl": {
+    "dragonId": "howl",
+    "unlocked": true,
+    "level": 12,
+    "stars": 4,
+    "cards": 39,
+    "fragments": 143
+   },
+   "crimson": {
+    "dragonId": "crimson",
+    "unlocked": false,
+    "level": 19,
+    "stars": 5,
+    "cards": 42,
+    "fragments": 154
+   },
+   "mirror": {
+    "dragonId": "mirror",
+    "unlocked": true,
+    "level": 26,
+    "stars": 1,
+    "cards": 45,
+    "fragments": 165
+   },
+   "chrono": {
+    "dragonId": "chrono",
+    "unlocked": true,
+    "level": 33,
+    "stars": 2,
+    "cards": 48,
+    "fragments": 176
+   },
+   "void": {
+    "dragonId": "void",
+    "unlocked": false,
+    "level": 40,
+    "stars": 3,
+    "cards": 51,
+    "fragments": 187
+   },
+   "aurora": {
+    "dragonId": "aurora",
+    "unlocked": true,
+    "level": 7,
+    "stars": 4,
+    "cards": 54,
+    "fragments": 198
+   },
+   "gears": {
+    "dragonId": "gears",
+    "unlocked": true,
+    "level": 14,
+    "stars": 5,
+    "cards": 57,
+    "fragments": 209
+   },
+   "silva": {
+    "dragonId": "silva",
+    "unlocked": false,
+    "level": 21,
+    "stars": 1,
+    "cards": 60,
+    "fragments": 220
+   },
+   "forge": {
+    "dragonId": "forge",
+    "unlocked": true,
+    "level": 28,
+    "stars": 2,
+    "cards": 63,
+    "fragments": 231
+   },
+   "crystal": {
+    "dragonId": "crystal",
+    "unlocked": true,
+    "level": 35,
+    "stars": 3,
+    "cards": 66,
+    "fragments": 242
+   },
+   "bahamut": {
+    "dragonId": "bahamut",
+    "unlocked": false,
+    "level": 2,
+    "stars": 4,
+    "cards": 69,
+    "fragments": 253
+   }
+  },
+  "summon": {
+   "tenPity": 4,
+   "legendaryPity": 61,
+   "legacyTickets": 3,
+   "totalOpens": 412,
+   "runePity": 6,
+   "equipTickets": 5,
+   "runeTickets": 2
+  },
+  "difficulty": {
+   "easy": {
+    "unlocked": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40
+    ],
+    "cleared": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39
+    ],
+    "claimed": [],
+    "chests": [
+     11,
+     12,
+     13,
+     21,
+     22,
+     23,
+     391,
+     392
+    ],
+    "reach": {
+     "40": 2
+    },
+    "best": {
+     "1": 61234,
+     "20": 300100
+    }
+   },
+   "hard": {
+    "unlocked": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "cleared": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "claimed": [],
+    "chests": [
+     11,
+     12,
+     13
+    ],
+    "reach": {
+     "12": 1
+    },
+    "best": {
+     "3": 200000
+    }
+   },
+   "extreme": {
+    "unlocked": [
+     1
+    ],
+    "cleared": [],
+    "claimed": [],
+    "chests": [],
+    "reach": {},
+    "best": {}
+   }
+  },
+  "equipment": {
+   "items": [
+    {
+     "uid": "e1",
+     "itemId": "sword",
+     "rarity": "common",
+     "level": 1,
+     "locked": true
+    },
+    {
+     "uid": "e2",
+     "itemId": "spear",
+     "rarity": "rare",
+     "level": 2,
+     "locked": false
+    },
+    {
+     "uid": "e3",
+     "itemId": "scale",
+     "rarity": "epic",
+     "level": 3,
+     "locked": true
+    },
+    {
+     "uid": "e4",
+     "itemId": "plate",
+     "rarity": "legendary",
+     "level": 4,
+     "locked": false
+    },
+    {
+     "uid": "e5",
+     "itemId": "fang",
+     "rarity": "common",
+     "level": 5,
+     "locked": true
+    },
+    {
+     "uid": "e6",
+     "itemId": "rune",
+     "rarity": "rare",
+     "level": 6,
+     "locked": false
+    }
+   ],
+   "equipped": {
+    "weapon": "e1",
+    "armor": "e3",
+    "necklace": "e5",
+    "ring": null
+   },
+   "nextUid": 7
+  },
+  "specials": {
+   "rage": {
+    "fragments": 0,
+    "unlocked": true,
+    "level": 1
+   },
+   "aegis": {
+    "fragments": 4,
+    "unlocked": false,
+    "level": 0
+   },
+   "burst": {
+    "fragments": 8,
+    "unlocked": true,
+    "level": 3
+   },
+   "flameSeal": {
+    "fragments": 12,
+    "unlocked": false,
+    "level": 0
+   },
+   "iceHeart": {
+    "fragments": 16,
+    "unlocked": true,
+    "level": 5
+   },
+   "thunderCrest": {
+    "fragments": 20,
+    "unlocked": false,
+    "level": 0
+   },
+   "venomMark": {
+    "fragments": 24,
+    "unlocked": true,
+    "level": 2
+   },
+   "darkPact": {
+    "fragments": 28,
+    "unlocked": false,
+    "level": 0
+   },
+   "stormBless": {
+    "fragments": 32,
+    "unlocked": true,
+    "level": 4
+   },
+   "earthWill": {
+    "fragments": 36,
+    "unlocked": false,
+    "level": 0
+   },
+   "holyLight": {
+    "fragments": 40,
+    "unlocked": true,
+    "level": 1
+   },
+   "ancientEye": {
+    "fragments": 44,
+    "unlocked": false,
+    "level": 0
+   },
+   "starMana": {
+    "fragments": 48,
+    "unlocked": true,
+    "level": 3
+   },
+   "treasure": {
+    "fragments": 52,
+    "unlocked": false,
+    "level": 0
+   },
+   "resonance": {
+    "fragments": 56,
+    "unlocked": true,
+    "level": 5
+   }
+  },
+  "equippedSpecial": null,
+  "missions": {
+   "progress": {
+    "d-clear@2026-12-20": 2,
+    "w-kill@w2026-12-15": 340
+   },
+   "claimed": [
+    "d-login@2026-12-20"
+   ],
+   "dailyDone": [
+    "2026-12-19"
+   ]
+  },
+  "events": {
+   "winter-2026": {
+    "seed": 123456789,
+    "battles": 17,
+    "spinsUsed": 3,
+    "milestones": [
+     5
+    ],
+    "attendance": [
+     "2026-12-01",
+     "2026-12-02",
+     "2026-12-05"
+    ]
+   }
+  },
+  "attendance": {
+   "count": 23,
+   "last": "2026-12-20"
+  },
+  "claimed": [
+   "tutorial",
+   "first-clear-1",
+   "ach-kill-1000"
+  ],
+  "lifetime": {
+   "runs": 812,
+   "normalKills": 401234,
+   "eliteKills": 1567,
+   "clears": 455
+  }
+ },
+ "settings": {
+  "sound": false,
+  "music": true,
+  "tips": [
+   "tip-move",
+   "tip-levelup"
+  ],
+  "lang": "en",
+  "ndPopHideUntil": 1797100000000,
+  "dailyPopDay": "2026-12-20",
+  "bigNum": "done"
+ },
+ "account": {
+  "uid": "guest-0011223344556677",
+  "provider": "guest",
+  "createdAt": 1795000000000
+ }
+}
