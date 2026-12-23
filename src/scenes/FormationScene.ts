@@ -200,7 +200,8 @@ export class FormationScene extends Phaser.Scene {
       t.setX(x0 + (ic ? 32 : 0));
     }
     const chipH = 44;
-    const rowStep = CARD_H + 10;
+    // 카드 줄 사이 10 → 2, 거르기 ↔ 카드 28 → 12(관리자팀 12/23: [출전!]이 하단 메뉴 선택 칸에 붙어 보임 → 16:9에서 메뉴와 16px 띄움)
+    const rowStep = CARD_H + 2;
 
     // 역할 거르기(여러 개 켜면 합집합)
     const fy = synY + 114;
@@ -228,14 +229,15 @@ export class FormationScene extends Phaser.Scene {
       .sort((a, b) => Number(this.owned(b)) - Number(this.owned(a)));
     const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
     this.page = Math.min(this.page, pages - 1);
-    const cardTop = fy + 50 + CARD_H / 2;
+    const cardTop = fy + 34 + CARD_H / 2;
     shown.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach((id, i) => {
       this.drawCard(id, 92 + (i % 5) * 134, cardTop + Math.floor(i / 5) * rowStep);
     });
     if (!shown.length) this.A(text(this, 360, cardTop + 60, '해당 역할 드래곤이 없어요', TYPE.caption, COLOR.textDim, true, true).setOrigin(0.5));
 
     // 아래: 쪽 넘기기 + 출전
-    const by = cardTop + 2 * rowStep - CARD_H / 2 + 34;
+    const GO_H = 64;
+    const by = cardTop + rowStep + CARD_H / 2 + 4 + GO_H / 2; // 카드 아래 4px, 버튼 그림자 아래 = 1118(메뉴 선택 칸 1130과 12px · 메뉴 1148과 30px)
     if (pages > 1) {
       const nav = (x: number, label: string, to: number) => {
         const ok = to >= 0 && to < pages;
@@ -248,7 +250,7 @@ export class FormationScene extends Phaser.Scene {
     }
     const full = this.slots.every((s) => !!s);
     // 출전 = 행동력 CH2_RULES.stamina(관리자팀 12/23): 버튼 아래 줄에 행동력 아이콘 + 값
-    this.goBtn = button(this, 470, by, 300, 74, full ? '출전!' : '드래곤 필요', () => this.go(), { kind: 'cta', ...(full ? { sub: `행동력 ${CH2_RULES.stamina}`, icon: 'ui-energy' } : {}) });
+    this.goBtn = button(this, 470, by, 300, GO_H, full ? '출전!' : '드래곤 필요', () => this.go(), { kind: 'cta', ...(full ? { sub: `행동력 ${CH2_RULES.stamina}`, icon: 'ui-energy' } : {}) });
     this.A(this.goBtn.root);
     this.goBtn.setEnabled(full);
   }

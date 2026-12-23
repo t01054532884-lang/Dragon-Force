@@ -59,6 +59,7 @@ describe('챕터 2 입장 행동력', () => {
     expect(f).toMatch(/enterCh2\(this, \(\) => go\(/);
     expect(f).toMatch(/행동력 \$\{CH2_RULES\.stamina\}/);
     expect(SRC('ui/defenseResult.ts')).toMatch(/gate\.tryEnter\(\(\) => enterCh2\(scene, o0\.onRetry\)\)/);
+    expect(SRC('ui/defenseResult.ts')).toMatch(/l === '다시' \? \{ sub: `행동력 \$\{CH2_RULES\.stamina\}`, icon: 'ui-energy' \}/);
     // 봇 · 측정(defenseRun)은 편대 · 결과 화면을 거치지 않아 행동력을 안 씀
     expect(SRC('dev/defense.ts')).not.toMatch(/enterCh2|spendEntry/);
   });

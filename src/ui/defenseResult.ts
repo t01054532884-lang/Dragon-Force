@@ -9,6 +9,7 @@
  */
 import { createEntryGate } from '../systems/battleEntry';
 import { enterCh2 } from './entry';
+import { CH2_RULES } from '../data/chapter2';
 import Phaser from 'phaser';
 import { DRAGONS, type DragonId } from '../data/dragons';
 import { ch2Stage, type Ch2Diff } from '../data/chapter2';
@@ -355,12 +356,14 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   const by = Math.max(y + (tight ? 52 : 60), Math.min(H - 190, y + 120));
   const mainLabel = win ? (o.onNext ? '다음 단계' : '나가기') : o.onFormation ? '편대 바꾸기' : '다시';
   const mainAct = win ? (o.onNext ?? o.onExit) : (o.onFormation ?? o.onRetry);
-  const big = button(scene, 360, by, 420, 100, mainLabel, mainAct, { kind: 'cta', size: 32 });
+  // [다시]는 누르면 바로 행동력이 빠지니 누르기 전에 보이게(관리자팀 12/23): 단계 판이면 행동력 아이콘 + "행동력 5"
+  const cost = (l: string) => (o.stage && l === '다시' ? { sub: `행동력 ${CH2_RULES.stamina}`, icon: 'ui-energy' } : {});
+  const big = button(scene, 360, by, 420, 100, mainLabel, mainAct, { kind: 'cta', size: 32, ...cost(mainLabel) });
   const smalls: [string, () => void][] = [];
   if (!(!win && !o.onFormation)) smalls.push(['다시', o.onRetry]);
   if (!(win && !o.onNext)) smalls.push([o.exitLabel ?? '나가기', o.onExit]);
   if (o.onPick) smalls.push(['드래곤 고르기', o.onPick]);
-  const sb = smalls.map(([l, f], i) => button(scene, 360 + (i - (smalls.length - 1) / 2) * 232, by + 98, 210, 68, l, f, { kind: 'secondary', size: 22 }));
+  const sb = smalls.map(([l, f], i) => button(scene, 360 + (i - (smalls.length - 1) / 2) * 232, by + 98, 210, 68, l, f, { kind: 'secondary', size: 22, ...cost(l) }));
   for (const b of [big, ...sb]) {
     pin(b.root, 10);
     enter(b.root, sAt + 0.6, { alpha: 0, y: b.root.y + 30 }, { alpha: 1, y: b.root.y }, 280, 'Cubic.easeOut');
