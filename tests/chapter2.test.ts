@@ -46,10 +46,12 @@ describe('챕터 2 단계표(2-1~2-20)', () => {
     }
   });
 
-  it('권장 편대 전투력: 2-1 60,000 → +1,920/단계 → 2-20 96,480(화면 표기)', () => {
-    expect(shownValue(ch2Stage(1).recCp)).toBe(60_000);
-    expect(shownValue(ch2Stage(5).recCp)).toBe(67_680);
-    expect(shownValue(ch2Stage(20).recCp)).toBe(96_480);
+  it('권장 편대 전투력(12/23 실제 육성 계정 G1~G6): 쉬움 9,830 → 12,120 → 14,760, 어려움 15,550 → 18,580 → 20,670, 단계마다 올라감', () => {
+    expect([1, 10, 20].map((n) => ch2Stage(n).recCp)).toEqual([9830, 12120, 14760]);
+    expect([1, 10, 20].map((n) => ch2Stage(n, 'hard').recCp)).toEqual([15550, 18580, 20670]);
+    expect(shownValue(ch2Stage(1).recCp)).toBe(98_300);
+    const all = [...Array.from({ length: 20 }, (_, i) => ch2Stage(i + 1).recCp), ...Array.from({ length: 20 }, (_, i) => ch2Stage(i + 1, 'hard').recCp)];
+    for (let i = 1; i < all.length; i++) expect(all[i]).toBeGreaterThan(all[i - 1]);
   });
 
   it('저장·선물 키는 챕터 1과 따로', () => {

@@ -400,6 +400,15 @@ export const CH2_WAVE_SHIFT = { from: 11, early: 0.85, late: 1.1 };
  * 일반·엘리트·보스 모두에 곱함.
  */
 // 13차(12/22): 구간마다 계단(0.85 → 0.93 → 0.97)이던 것을 완만하게 — 2-1 0.85에서 단계마다 +0.0065(2-20 0.97)
+/**
+ * 권장 편대 전투력(12/23 관리자팀 승인): 기준 계정 G1~G6의 실제 편대 합(레드 · 옐로 · 바하무트 loadout cp)을 기준 단계 1 · 10 · 20에 두고 단계마다 곧게 이음, 10단위.
+ * G1 9,831 · G2 12,122 · G3 14,756 / G4 15,546 · G5 18,584 · G6 20,665. 화면 표시(편대 화면 권장)와 봇 teamCp:'rec'에만 쓰임(적 능력치는 안 읽음)
+ */
+export const CH2_REC: Record<Ch2Diff, readonly number[]> = {
+  easy: ch2Lerp({ 1: 9831, 10: 12122, 20: 14756 }).map((v) => Math.round(v / 10) * 10),
+  hard: ch2Lerp({ 1: 15546, 10: 18584, 20: 20665 }).map((v) => Math.round(v / 10) * 10),
+};
+
 /** 기준 단계(1 · 10 · 20) 값 사이를 단계마다 곧게 이음(12/23: 구간 계단 대신 매끄럽게) */
 export function ch2Lerp(a: Record<number, number>): number[] {
   const ks = Object.keys(a).map(Number).sort((x, y) => x - y);
@@ -591,7 +600,7 @@ export function ch2Stage(n: number, diff: Ch2Diff = 'easy'): Ch2Stage {
     label: `2-${n}`,
     kinds,
     waves,
-    recCp: Math.round(recommendedCp(19 + n, 'easy') * CH2_RULES.formationMult * CH2_DIFF[diff].recMult),
+    recCp: CH2_REC[diff][n - 1],
     chestWaves: [CH2_RULES.eliteWave[0], CH2_RULES.midBossWave, CH2_RULES.bossWave],
     saveKey: `ch2:${diff}:${n}`,
     clearGiftKey: `clear:ch2:${diff}:${n}`,

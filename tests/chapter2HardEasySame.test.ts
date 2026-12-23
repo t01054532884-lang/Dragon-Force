@@ -4,11 +4,12 @@ import { CH2_DIFF, CH2_HARD, ch2HardMods, ch2Stage } from '../src/data/chapter2'
 import { BOSS_RULES } from '../src/dev/defenseBoss';
 
 // 어려움 전투(12/22)를 넣어도 쉬움 값은 그대로인지: 쉬움 20단계 데이터 전체의 지문을 어려움 작업 전 값과 비교
-const easyPrint = () => createHash('sha256').update(JSON.stringify(Array.from({ length: 20 }, (_, i) => ch2Stage(i + 1, 'easy')))).digest('hex').slice(0, 16);
+// 12/23: 권장 편대 전투력(recCp)은 화면 표시 값이라 지문에서 뺌(적 능력치는 recCp를 읽지 않음). 권장 값은 chapter2.test.ts에서 따로 확인
+const easyPrint = () => createHash('sha256').update(JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ ...ch2Stage(i + 1, 'easy'), recCp: 0 })))).digest('hex').slice(0, 16);
 
 describe('챕터 2 어려움을 넣어도 쉬움은 그대로', () => {
   it('쉬움 20단계 웨이브 · 보스 · 상황 · 비율 지문', () => {
-    expect(easyPrint()).toBe('1b8845ce589d0ab0');
+    expect(easyPrint()).toBe('1ac5700a50c82b6b');
   });
   it('쉬움 배율 · 보스 규칙', () => {
     expect(CH2_DIFF.easy).toMatchObject({ recMult: 1, enemyHp: 1, enemyDmg: 1 });
