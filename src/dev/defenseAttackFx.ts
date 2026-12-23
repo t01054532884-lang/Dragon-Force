@@ -599,8 +599,10 @@ export class DefenseAttackFx implements AttackStyle {
     const s = this.s;
     const mid = imgs[Math.floor(imgs.length / 2)];
     const clock = pickArt(s, 'fx-clock-mark', 'ch2-clock-mark');
-    const mk = s.textures.exists(clock) ? s.add.image(mid.x, mid.y + 6, clock).setDepth(8.9).setDisplaySize(30, 30).setAlpha(0.9) : null;
-    const base = imgs.map((im) => ({ im, sx: im.scaleX, sy: im.scaleY }));
+    // 드래곤(깊이 10) 앞에 보이게: 멈춘 동안 화살 10.3 · 표식 10.2, 풀리면 원래 깊이로
+    const mk = s.textures.exists(clock) ? s.add.image(mid.x, mid.y + 6, clock).setDepth(10.2).setDisplaySize(34, 34).setAlpha(0.95) : null;
+    const base = imgs.map((im) => ({ im, sx: im.scaleX, sy: im.scaleY, d: im.depth }));
+    for (const { im } of base) im.setDepth(10.3);
     let t = 0;
     const tick = (_: number, dt: number) => {
       t += dt;
@@ -618,7 +620,7 @@ export class DefenseAttackFx implements AttackStyle {
     return () => {
       s.events.off('postupdate', tick);
       mk?.destroy();
-      for (const { im, sx, sy } of base) if (im.active) im.clearTint().setScale(sx, sy);
+      for (const { im, sx, sy, d } of base) if (im.active) im.clearTint().setScale(sx, sy).setDepth(d);
     };
   }
 

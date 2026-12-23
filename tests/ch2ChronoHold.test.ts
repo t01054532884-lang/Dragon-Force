@@ -69,8 +69,8 @@ describe('크로노 멈춘 초침(챕터 2 시작 모양)', () => {
     BasicAttack.style = style;
   });
 
-  it('값은 LEGEND_START 한 곳: 4번째 · 3발 · 55% · 관통 2 · 0.6초 · 앞 1m, 예전 시계 표식(엘리트 +4%)은 빠짐', () => {
-    expect(LEGEND_START.chrono.hold).toEqual({ every: 4, shots: 3, coef: 0.55, pierce: 2, ms: 600, dist: 1 * M });
+  it('값은 LEGEND_START 한 곳: 4번째 · 3발 · 55% · 관통 2 · 0.6초 · 앞 2m, 예전 시계 표식(엘리트 +4%)은 빠짐', () => {
+    expect(LEGEND_START.chrono.hold).toEqual({ every: 4, shots: 3, coef: 0.55, pierce: 2, ms: 600, dist: 2 * M });
     const traits: Record<string, unknown> = {};
     const L = JSON.parse(JSON.stringify((DRAGONS.chrono.basic as { levels: BasicLevel[] }).levels[0])) as BasicLevel;
     expect(applyLegendStart('chrono', L, traits)).toBe(true);
@@ -79,7 +79,7 @@ describe('크로노 멈춘 초침(챕터 2 시작 모양)', () => {
     expect((DRAGONS.chrono.basic as { levels: BasicLevel[] }).levels[0].hold).toBeUndefined(); // 챕터 1 크로노 그대로
   });
 
-  it('1~3번째는 그대로 2발, 4번째는 3발이 드래곤 앞 1m에 0.6초 멈춤(그동안 앞에 있는 적도 안 맞음) → 한꺼번에 날아가 꿰뚫음', () => {
+  it('1~3번째는 그대로 2발, 4번째는 3발이 드래곤 앞 2m에 0.6초 멈춤(그동안 앞에 있는 적도 안 맞음) → 한꺼번에 날아가 꿰뚫음', () => {
     const L = chronoL();
     const far = [foe(1, 0, -560), foe(2, 0, -600), foe(3, 0, -640)]; // 사거리 안 한 줄
     const t = setup(L, far);
@@ -95,14 +95,14 @@ describe('크로노 멈춘 초침(챕터 2 시작 모양)', () => {
     expect(t.bullets().length - before).toBeLessThanOrEqual(3);
     expect(t.fires.length).toBe(3); // 발사 소리 · 반동은 날아갈 때
     for (const b of held) {
-      expect(Math.hypot(b.img.x, b.img.y)).toBeGreaterThan(0.9 * M);
-      expect(Math.hypot(b.img.x, b.img.y)).toBeLessThan(1.3 * M);
+      expect(Math.hypot(b.img.x, b.img.y)).toBeGreaterThan(1.9 * M);
+      expect(Math.hypot(b.img.x, b.img.y)).toBeLessThan(2.3 * M);
       expect(b.tag).toBe('basic-hold');
       expect(b.coef).toBeCloseTo(0.55);
       expect(b.pierceLeft).toBe(2);
     }
     // 멈춘 자리 바로 앞에 적이 와도 멈춘 동안은 안 맞음
-    far.push(foe(9, 0, -1 * M - 4));
+    far.push(foe(9, 0, -2 * M - 4));
     const hold0 = t.hits.filter((h) => h.tag === 'basic-hold').length;
     t.ba.update(300);
     expect(t.hits.filter((h) => h.tag === 'basic-hold').length).toBe(hold0);
