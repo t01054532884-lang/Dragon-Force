@@ -62,6 +62,7 @@ import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
 import { playCh2Fire } from '../systems/ch2Sfx';
 import { gearsField } from './defenseGears';
+import { AuroraBands } from './defenseLegend';
 /** 양옆 드래곤 발사음 = 가운데의 60%, 포탑 사격음은 그 위에 × 0.7(포탑 여러 대가 쏴도 시끄럽지 않게) — 2팀 12/23 */
 const SIDE_FIRE_VOL = 0.6;
 const TURRET_FIRE_VOL = 0.7;
@@ -448,6 +449,8 @@ export class Defense implements DefenseMode, CardOwner {
   private atkDragons: AtkDragon[] = [];
   /** P0-2 강화 기본기: 3번째 기본 공격마다 드래곤별 고유 공격(예전 각성 공통 베기 대신) */
   strike?: DefenseStrike;
+  /** 오로라 극광 띠(전설 시작 모양, 기획 개성 2-1절 ②) */
+  bands?: AuroraBands;
   /** 세 마리 조작·자리 바꾸기·집중 공격 */
   ctl?: DefenseControl;
   syn?: DefenseSynergy;
@@ -760,6 +763,9 @@ export class Defense implements DefenseMode, CardOwner {
     // [변경 4] 레벨업 카드 = 세 마리 기본 공격 강화
     this.lv = new LevelUps(s, [{ id: this.opts.ids[0], ba: s.basic }, ...this.subs.map((b) => ({ id: b.id, ba: b.basic }))]);
     this.lv.freeLeft = this.fort.freeRerolls;
+    const lv = this.lv;
+    this.bands = new AuroraBands(s, () => lv.ds, () => this.view);
+    s.events.once('shutdown', () => this.bands?.destroy());
     this.evo = new DefenseEvo({
       s,
       lv: this.lv,
@@ -1373,6 +1379,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.fx2?.update(delta);
     this.atk?.update(this.atkDragons);
     this.strike?.update();
+    this.bands?.update(delta);
     this.syn?.update();
     if (this.ended) return;
     this.updateBosses();

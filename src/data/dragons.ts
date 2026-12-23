@@ -55,6 +55,7 @@ export interface BasicLevel {
   healChance?: number; // 처치 회복 확률(화이트 Lv.5 강화)
   spin?: { count: number; radius: number; coef: number; speed: number }; // 회전 칼날
   wave?: { every: number; radius: number; coef: number }; // 주기적 파도
+  band?: { every: number; coef: number; height: number }; // 챕터 2 오로라 극광 띠(가로 띠, ms · 계수 · px) — defenseLegend.AuroraBands
   // ── 신규 1묶음(샌드·스틸·블룸) ──
   spread?: number; // 부채꼴 산탄: 가장 가까운 적 방향으로 shots발을 이 각도(라디안) 안에 고르게(샌드)
   weaken?: { ratio: number; ms: number }; // 약화: 맞은 적의 공격 피해 −ratio(엘리트·보스는 효과 60% 감소)
@@ -109,6 +110,8 @@ export interface BasicTraits {
   focusBonus?: number; // 실바·바하무트: 같은 적을 연속으로 맞힐 때마다 기본 공격 피해 +x(최대 FOCUS_MAX_STACKS중첩)
   splashBonus?: number; // 포지: 망치 충격파 피해 +x
   pierceRamp?: number; // 크리스탈: 관통할 때마다(두 번째 적부터) 피해 +x
+  focusMax?: number; // 연속 적중 최대 중첩(없으면 FOCUS_MAX_STACKS) — 챕터 2 크로노 시계 표식 3
+  focusRanked?: boolean; // 연속 적중을 엘리트 · 보스에게만(챕터 2 크로노)
 }
 
 /** 실바·바하무트 연속 적중 보너스 최대 중첩 */

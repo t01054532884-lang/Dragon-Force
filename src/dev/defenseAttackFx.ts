@@ -16,6 +16,7 @@ import type { CombatHost } from '../systems/CombatHost';
 import type { Enemy } from '../objects/Enemy';
 import { playSfx } from '../systems/Sfx';
 import { text as ktext } from '../ui/kit';
+import { BAND_ART } from './defenseLegend';
 
 export const ATK_RULES = {
   /** 발사체 그림 크기 배율(판정 반지름은 그대로) */
@@ -68,7 +69,12 @@ export const ATK_RULES = {
   trim: {
     sand: { glow: 0.4, trail: 0.55, dot: 0.6, impact: 0.55, impactMs: 0.7, alpha: 0.5 },
     steel: { glow: 0.5, trail: 0.5, dot: 1, impact: 1, impactMs: 1, alpha: 0.5 },
-  } as Partial<Record<DragonId, { glow: number; trail: number; dot: number; impact: number; impactMs: number; alpha: number }>>,
+    // 전설 시작 모양(2-1절 ②) 면적 목표: 오로라 빛살 꼬리 · 크로노 화살 꼬리(길게), 보이드 구슬 둘레 일그러짐 고리
+    aurora: { trail: 2.2, dot: 0.85 },
+    arcane: { trail: 1.8, glow: 1.25 },
+    chrono: { trail: 2, dot: 0.75 },
+    void: { glowArt: 'fx-void-burst', glow: 0.42, glowAlpha: 0.4 },
+  } as Partial<Record<DragonId, { glow?: number; trail?: number; dot?: number; impact?: number; impactMs?: number; alpha?: number; glowArt?: string; glowAlpha?: number }>>,
   /** 하울: 고리 불투명도 30%, 바닥 큰 파도 그림 대신 고리 가장자리 음파 입자 · 블룸: 꽃 폭발 · 꽃잎 시간 60% */
   ringAlpha: 0.3,
   ringDots: 16,
@@ -93,11 +99,19 @@ const IMPACT: Partial<Record<DragonId, string>> = {
 /** 탄 그림을 더 또렷한 그림으로 바꾸는 드래곤(윈드: 관통 바람 칼날) */
 const BULLET_ART: Partial<Record<DragonId, string>> = { wind: 'fx-wind-blade' };
 
-export const ATK_ART: Record<string, string> = Object.fromEntries(
-  [...new Set([...Object.values(IMPACT), ...Object.values(BULLET_ART), 'fx-debris-1', 'fx-debris-2', 'fx-debris-3'])].map((k) => [k, `art/fx/${k}.webp`]),
-);
+export const ATK_ART: Record<string, string> = {
+  ...Object.fromEntries(
+    [...new Set([...Object.values(IMPACT), ...Object.values(BULLET_ART), 'fx-debris-1', 'fx-debris-2', 'fx-debris-3', 'fx-void-burst'])].map((k) => [k, `art/fx/${k}.webp`]),
+  ),
+  // 전설 시작 모양(기획 개성 2-1절 ②): 극광 띠 · 아케인 분열 마법진 · 크로노 시계 표식(있는 그림 재사용)
+  [BAND_ART]: 'art/sigfx/sigart-aurora.webp',
+  'ch2-arcane-sigil': 'art/sigil/sigil-arcane.webp',
+  'ch2-clock-mark': 'art/sigil/sigil-chrono.webp',
+};
+/** 크로노 시계 표식 크기(px): 기본 + 중첩마다 */
+const MARK = { px: 30, per: 7, ms: 1600 };
 
-interface Glow { img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image }
+interface Glow { img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; spin?: boolean }
 export interface AtkDragon { img: Phaser.GameObjects.Image; basic: { readyIn: number }; id: DragonId; angle: () => number; recoil?: { x: number; y: number } }
 
 export class DefenseAttackFx implements AttackStyle {
@@ -133,7 +147,12 @@ export class DefenseAttackFx implements AttackStyle {
     const tr = id ? ATK_RULES.trim[id] : undefined;
     this.stat.bullets++;
     let glow: Phaser.GameObjects.Image | null = null;
-    if (this.glows.length < ATK_RULES.maxGlows && s.textures.exists('fx-dot')) {
+    if (tr?.glowArt && s.textures.exists(tr.glowArt) && this.glows.length < ATK_RULES.maxGlows) {
+      // 보이드: 구슬 둘레를 도는 일그러짐 고리(그림)
+      const sz = Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize * (tr.glow ?? 1);
+      glow = s.add.image(img.x, img.y, tr.glowArt).setAlpha(tr.glowAlpha ?? ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
+      this.glows.push({ img, glow, spin: true });
+    } else if (this.glows.length < ATK_RULES.maxGlows && s.textures.exists('fx-dot')) {
       const sz = Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize * (tr?.glow ?? 1);
       glow = s.add.image(img.x, img.y, 'fx-dot').setTint(col[1] ?? col[0]).setBlendMode(Phaser.BlendModes.ADD).setAlpha(ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
       this.glows.push({ img, glow });
@@ -220,6 +239,18 @@ export class DefenseAttackFx implements AttackStyle {
     for (const g of this.glows) {
       if (!g.img.active) continue;
       g.glow.setPosition(g.img.x, g.img.y);
+      if (g.spin) g.glow.rotation -= 0.12;
+    }
+    // 크로노 시계 표식: 적을 따라다니고, 한동안 안 맞히면 사라짐
+    const now = s.time.now;
+    for (const [e, m] of this.marks) {
+      if (!e.active || now - m.at > MARK.ms) {
+        m.img.destroy();
+        this.marks.delete(e);
+        continue;
+      }
+      m.img.setPosition(e.x, e.y - e.def.radius - 18);
+      m.img.rotation += 0.02;
     }
     for (const d of dragons) {
       if (!d.img.active) continue;
@@ -436,7 +467,33 @@ export class DefenseAttackFx implements AttackStyle {
     }
   }
 
+  // ───────── 전설 시작 모양(기획 개성 2-1절 ②) ─────────
+  private marks = new Map<Enemy, { img: Phaser.GameObjects.Image; at: number }>();
+
+  /** 아케인 분열: 갈라지는 자리 바닥에 작은 마법진(적보다 아래 층) */
+  splitFx(x: number, y: number, tex: string): void {
+    if (tex !== 'bolt-arcane' || !this.s.textures.exists('ch2-arcane-sigil')) return;
+    const im = this.s.add.image(x, y, 'ch2-arcane-sigil').setDepth(3.95).setDisplaySize(40, 40).setAlpha(1);
+    this.s.tweens.add({ targets: im, displayWidth: 84, displayHeight: 84, angle: 60, alpha: 0, duration: 340, ease: 'Quad.Out', onComplete: () => im.destroy() });
+  }
+
+  /** 크로노 시계 표식: 엘리트 · 보스 머리 위, 중첩마다 커짐(최대 max) */
+  mark(e: Enemy, stacks: number, max: number): void {
+    const s = this.s;
+    if (!s.textures.exists('ch2-clock-mark')) return;
+    let m = this.marks.get(e);
+    if (!m) {
+      m = { img: s.add.image(e.x, e.y - e.def.radius - 18, 'ch2-clock-mark').setDepth(6.15).setAlpha(0.95), at: 0 };
+      this.marks.set(e, m);
+    }
+    m.at = s.time.now;
+    const px = MARK.px + MARK.per * Math.min(stacks, max);
+    m.img.setDisplaySize(px, px).setTint(stacks >= max ? 0xffe082 : 0xffffff);
+  }
+
   destroy(): void {
+    for (const m of this.marks.values()) m.img.destroy();
+    this.marks.clear();
     for (const g of this.glows) g.glow.destroy();
     this.glows = [];
     for (const c of this.charge.values()) c.destroy();

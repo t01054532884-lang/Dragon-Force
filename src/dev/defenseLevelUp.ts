@@ -18,6 +18,7 @@ import { plate } from '../ui/kit2';
 import { cardEffectIcon, ch2UpEffect, effectLabel, evoDots, kindBorder } from '../ui/cardEffect';
 import { COLOR, TYPE } from '../ui/theme';
 import { GEARS_FIELD } from './defenseGears';
+import { applyLegendStart } from './defenseLegend';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -228,8 +229,14 @@ export class LevelUps {
         base.turret = { ...base.turret, range: GEARS_FIELD.range };
         b.override = base;
       }
+      // 전설 시작 모양(기획 개성 2-1절 ②, 챕터 2만): 아케인 분열 · 오로라 극광 띠 · 보이드 중력 폭발 · 크로노 시계 표식
+      const traits0 = { ...b.traits };
+      if (applyLegendStart(id, base, traits0)) {
+        b.override = base;
+        b.traits = traits0;
+      }
       b.spec = { ...baseSpec };
-      return { id, name: DRAGONS[id].short, ba, base, baseSpec, baseTraits: { ...b.traits }, shape: shapeOf(base), n: {} };
+      return { id, name: DRAGONS[id].short, ba, base, baseSpec, baseTraits: { ...traits0 }, shape: shapeOf(base), n: {} };
     });
   }
 

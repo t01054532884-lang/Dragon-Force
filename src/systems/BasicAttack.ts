@@ -123,6 +123,9 @@ export interface AttackStyle {
   pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void;
   /** 챕터 2 이펙트 줄이기(기획 개성 4-1절): 하울 고리 불투명도 배율, 블룸 꽃 폭발 · 꽃잎 남는 시간 배율 */
   trim?: { ringAlpha: number; bloomMs: number; bloomWarn: number };
+  /** 챕터 2 전설 시작 모양(기획 개성 2-1절): 분열 순간(아케인 작은 마법진) · 연속 적중 표식(크로노 시계) */
+  splitFx?(x: number, y: number, tex: string): void;
+  mark?(e: Enemy, stacks: number, max: number): void;
 }
 
 export class BasicAttack {
@@ -616,6 +619,7 @@ export class BasicAttack {
   private split(b: Bullet, x: number, y: number, main: Enemy, L: BasicLevel, enemies: Enemy[]): void {
     const s = L.split!;
     if (this.spec.texture === 'bolt-aurora') this.flashArt('fx-aurora-split', x, y, 72);
+    BasicAttack.style?.splitFx?.(x, y, this.spec.texture);
     for (let i = 0; i < s.count; i++) {
       const angle = b.angle + (i - (s.count - 1) / 2) * 1.0;
       const others = enemies.filter((e) => e.active && e !== main);
@@ -1041,12 +1045,15 @@ export class BasicAttack {
   private focusHit(e: Enemy, volley: number, L: BasicLevel, enemies: Enemy[] | null): number {
     const bonus = this.traits.focusBonus ?? 0;
     if (!bonus && !L.focus) return 1;
+    if (this.traits.focusRanked && e.rank === 'normal') return 1; // 챕터 2 크로노: 엘리트 · 보스만
     const cur = this.focusMap.get(e.uid);
     const stacks = cur && volley - cur.volley <= 1 ? (cur.volley === volley ? cur.stacks : cur.stacks + 1) : 1;
     this.focusMap.set(e.uid, { volley, stacks });
     if (this.focusMap.size > 400) this.focusMap.clear(); // 오래된 기록이 쌓이지 않게
     if (L.focus && cur?.volley !== volley && stacks % L.focus.every === 0 && enemies) this.branch(e, L, enemies);
-    return 1 + bonus * Math.min(FOCUS_MAX_STACKS, stacks - 1);
+    const max = this.traits.focusMax ?? FOCUS_MAX_STACKS;
+    if (this.traits.focusRanked && bonus) BasicAttack.style?.mark?.(e, Math.min(max, stacks - 1), max);
+    return 1 + bonus * Math.min(max, stacks - 1);
   }
 
   /** 실바 굵은 가지: 그 적에게 추가 피해(Lv.7은 주변까지) + 가지가 뻗는 연출 */
