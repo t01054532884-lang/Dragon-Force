@@ -68,7 +68,7 @@ const ultSfxKey = (id: DragonId) => `ult-${id}-sfx`;
  * motion(2026-11-25 제작자 결정 — 비슷한 4쌍을 움직임부터 다르게): 없으면 위→아래 쓸기(sweep).
  * vortex 가운데 소용돌이(워터) · rift 가운데서 바깥으로 갈라짐(샌드) · circle 마법진 + 빛기둥(아케인) · enclose 양옆에서 조여 옴(블랙)
  */
-type FxMotion = 'tether' | 'flock' | 'sweep' | 'vortex' | 'rift' | 'circle' | 'enclose' | 'flame' | 'erupt' | 'barrage' | 'grow' | 'quake' | 'beam' | Motion14;
+type FxMotion = 'river' | 'tether' | 'flock' | 'sweep' | 'vortex' | 'rift' | 'circle' | 'enclose' | 'flame' | 'erupt' | 'barrage' | 'grow' | 'quake' | 'beam' | Motion14;
 const ULT_FX: Partial<Record<DragonId, { add: boolean; motion?: FxMotion }>> = {
   // 1.0.5(2026-11-28 제작자 승인, docs/ULT_FX_PLAN.md): 예전엔 14종이 모두 위→아래 띠(sweep) — 드래곤마다 다른 움직임으로(src/ui/ultFx14.ts)
   red: { add: true, motion: 'flame' }, blue: { add: true, motion: 'freeze' }, yellow: { add: true, motion: 'net' }, green: { add: false, motion: 'rain' }, sand: { add: true, motion: 'rift' }, steel: { add: false, motion: 'swords' },
@@ -77,6 +77,7 @@ const ULT_FX: Partial<Record<DragonId, { add: boolean; motion?: FxMotion }>> = {
   // 신규 5종: 포격·충격파·다이아몬드는 빛(더하기), 나무뿌리·흑요석은 어두운 색이 중요(보통 섞기)
   // 2026-11-28 제작자: "신규도 기존과 달리 개성 있게, 모두 광역" — 크리스탈은 노틸러스 E처럼 드래곤에서 바깥으로 수정이 줄지어 솟음
   // 챕터 2 신규 시제품(기획 v1.0 7절): B tether 네 구석 사슬 → 한 점 충돌 · C flock 떼가 8자로 화면을 휩쓸고 곳곳에서 터짐. 그림이 있을 때만(없으면 기본 띠)
+  ...(ndArtReady('ult/ult-fx-nd2a.webp') ? { nd2a: { add: false, motion: 'river' as const } } : {}), // A 용암 강(기획 v1.0 7절): S자 강이 번지고 강을 따라 차례로 분화
   ...(ndArtReady('ult/ult-fx-nd2b.webp') ? { nd2b: { add: false, motion: 'tether' as const } } : {}),
   ...(ndArtReady('ult/ult-fx-nd2c.webp') ? { nd2c: { add: false, motion: 'flock' as const } } : {}),
   gears: { add: true, motion: 'barrage' }, silva: { add: false, motion: 'grow' }, forge: { add: true, motion: 'quake' }, crystal: { add: true, motion: 'erupt' }, bahamut: { add: false, motion: 'beam' },
@@ -101,7 +102,8 @@ export function playUltSweep(scene: Phaser.Scene, id: DragonId, color: number, d
   const key = ultFxKey(id);
   if (motion !== 'sweep' && scene.textures.exists(key)) {
     const add = !!ULT_FX[id]?.add;
-    if (motion === 'tether') fxTether(scene, key, W, H, fix);
+    if (motion === 'river') fxRiver(scene, key, W, H, fix);
+    else if (motion === 'tether') fxTether(scene, key, W, H, fix);
     else if (motion === 'flock') fxFlock(scene, key, W, H, fix, center);
     else if (motion === 'vortex') fxVortex(scene, key, color, add, W, H, fix);
     else if (motion === 'rift') fxRift(scene, key, color, add, W, H, fix);
@@ -300,6 +302,37 @@ function fxEnclose(scene: Phaser.Scene, key: string, color: number, add: boolean
 
 // ───────── 챕터 2 신규 시제품 전장 연출(12/24, 기획 v1.0 7절) — 준비된 그림만(도형 · 부채꼴 없음) ─────────
 const ndImg = (scene: Phaser.Scene, fix: Fix, x: number, y: number, key: string) => fix(scene.add.image(x, y, key));
+
+/**
+ * A river(1.8초): 0~0.5 S자 용암 강(ult-fx-nd2a)이 왼쪽에서 오른쪽으로 번짐 → 0.45~1.0 강을 따라 9곳이 차례로 분화(fx-nd2a-erupt)
+ * → 1.3 강이 식으며 사라지고 분화 자리에 굳은 자국(fx-nd2a-scorch). B tether(직선 4줄) · C flock(8자 떼)와 다르게 S자 한 줄기.
+ */
+function fxRiver(scene: Phaser.Scene, key: string, W: number, H: number, fix: Fix): void {
+  const cy = H * 0.42;
+  const river = ndImg(scene, fix, 0, cy, key).setOrigin(0, 0.5);
+  const sc = (W * 1.12) / river.width;
+  river.setX(-W * 0.06).setScale(0.001, sc).setAlpha(0.95);
+  scene.tweens.add({ targets: river, scaleX: sc, duration: 500, ease: 'Sine.Out' });
+  const hh = river.height * sc;
+  const N = 9;
+  for (let i = 0; i < N; i++) {
+    const t = (i + 0.5) / N;
+    const x = W * (0.04 + 0.92 * t);
+    const y = cy - Math.sin(t * Math.PI * 2) * hh * 0.26; // 그림의 S자 굽이를 따라
+    scene.time.delayedCall(450 + i * 60, () => {
+      if (scene.textures.exists('fx-nd2a-erupt')) {
+        const e = ndImg(scene, fix, x, y - W * 0.08, 'fx-nd2a-erupt').setDisplaySize(W * 0.22, W * 0.22).setAlpha(0);
+        scene.tweens.add({ targets: e, alpha: 1, y: y - W * 0.12, scaleX: e.scaleX * 1.25, scaleY: e.scaleY * 1.25, duration: 160, ease: 'Quad.Out', yoyo: true, hold: 140, onComplete: () => e.destroy() });
+      }
+      if (scene.textures.exists('fx-nd2a-scorch')) {
+        const m = ndImg(scene, fix, x, y, 'fx-nd2a-scorch').setDisplaySize(W * 0.16, W * 0.12).setAlpha(0);
+        scene.tweens.add({ targets: m, alpha: 0.8, duration: 200, delay: 700, yoyo: true, hold: 300, onComplete: () => m.destroy() });
+      }
+      if (i % 3 === 1) scene.cameras.main.shake(90, 0.004);
+    });
+  }
+  scene.tweens.add({ targets: river, alpha: 0, delay: 1300, duration: 500, onComplete: () => river.destroy() });
+}
 
 /**
  * B tether(2.0초): 0~0.4 네 구석에서 사슬 4줄(갈고리 끝)이 가운데로 뻗음 → 0.4~1.2 가운데로 끌어모으며 조여 듦 → 1.2 한 점에서 큰 충돌 폭발 → 2.0 흙먼지.
@@ -940,7 +973,11 @@ function drawFallback(scene: Phaser.Scene, c: Phaser.GameObjects.Container, o: U
   // 색 효과: 드래곤 입에서 아래로 넓어지며 쏟아지는 줄기(화면 아래 전장 쪽으로)
   for (let i = 0; i < 26; i++) {
     const x = W / 2 + (Math.random() - 0.5) * 60;
-    const streak = scene.add.rectangle(x, H * 0.3, 18 + Math.random() * 26, 80 + Math.random() * 120, o.color, 0.85);
+    // 그 드래곤의 투사체 그림이 있으면 그림을 쏟아붓고(신규 시제품 — 도형 줄기 금지, 제작자 규칙), 없으면 예전 색 줄기
+    const art = `proj-${o.dragonId}`;
+    const streak = scene.textures.exists(art)
+      ? scene.add.image(x, H * 0.3, art).setDisplaySize(44 + Math.random() * 30, 44 + Math.random() * 30)
+      : scene.add.rectangle(x, H * 0.3, 18 + Math.random() * 26, 80 + Math.random() * 120, o.color, 0.85);
     streak.setAlpha(0);
     c.add(streak);
     const tx = W / 2 + (Math.random() - 0.5) * W * 1.2;
@@ -950,7 +987,7 @@ function drawFallback(scene: Phaser.Scene, c: Phaser.GameObjects.Container, o: U
       y: H * (0.85 + Math.random() * 0.25),
       angle: Phaser.Math.RadToDeg(Math.atan2(H * 0.6, tx - x)) - 90,
       alpha: { from: 0.95, to: 0.2 },
-      scaleY: 2.2,
+      scaleY: streak instanceof Phaser.GameObjects.Image ? streak.scaleY * 1.3 : 2.2, // 그림은 원래 크기 기준
       delay: 450 + i * 45,
       duration: 520,
       ease: 'Quad.In',
