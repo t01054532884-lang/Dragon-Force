@@ -533,6 +533,8 @@ export function prewarmUltVideo(scene: Phaser.Scene, id: DragonId): void {
 }
 
 export interface UltCutsceneOpts {
+  /** 챕터 2 디펜스 판(설정을 안 골랐을 때 기본이 '처음만') */
+  chapter2?: boolean;
   dragonId: DragonId;
   name: string;
   color: number;
@@ -565,7 +567,7 @@ function seenIn(scene: Phaser.Scene): Set<string> {
  * "끄기"면 늘 전체 컷신 대신 0.6초 얼굴 띠(초상 · 필살기 이름)만 → 섬광 순간(onHit)은 그대로라 전장 연출(playUltSweep)은 똑같이 나온다.
  */
 export function playUltCutscene(scene: Phaser.Scene, o: UltCutsceneOpts): void {
-  const mode = ultCutMode();
+  const mode = ultCutMode(!!o.chapter2);
   const seen = seenIn(scene);
   if (mode === 'off' || (mode === 'first' && seen.has(o.dragonId))) return playUltBand(scene, o);
   seen.add(o.dragonId);

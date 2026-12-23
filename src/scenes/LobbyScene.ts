@@ -18,7 +18,7 @@ import { enterBattle } from '../ui/entry';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { releaseBattleArt } from '../ui/artMemory';
 import { button, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
-import { applySound, loadSettings, markTip, saveSettings, tipSeen, ULT_CUT_LABEL, ULT_CUT_MODES } from '../systems/Settings';
+import { applySound, loadSettings, markTip, nextUltCut, saveSettings, tipSeen, ULT_CUT_DESC, ULT_CUT_LABEL } from '../systems/Settings';
 import { LANG_LABEL, nextLang } from '../i18n/langs';
 import { kstDay, runLobbyPopups } from '../data/lobbyPopups';
 import { PACKAGES } from '../data/economy';
@@ -905,15 +905,18 @@ export class LobbyScene extends Phaser.Scene {
         }, { kind: 'secondary', size: TYPE.caption }).root,
       );
     }
-    // 필살기 컷신(기획팀 12/21 외부 피드백 5절): 처음만(기본) → 매번 → 끄기 순서로 바뀜
+    // 필살기 컷신(기획팀 12/21 외부 피드백 5절, 관리자팀 12/23): 기본(챕터 1 매번 · 챕터 2 처음만) → 처음만 → 매번 → 끄기 → 기본
     const cutY = PLATFORM !== 'toss' ? -100 : -190;
     const dy = PLATFORM !== 'toss' ? 80 : 0;
-    const cut = st.ultCut ?? 'first';
+    const cut = st.ultCut;
     m.body(text(this, -240, cutY, '필살기 컷신', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-    m.body(text(this, -240, cutY + 38, '처음만: 판마다 드래곤별 첫 번째만 길게', TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+    const desc = m.body(text(this, -240, cutY + 38, ULT_CUT_DESC[cut ?? 'default'], TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+    if (desc.width > 320) desc.setScale(320 / desc.width); // 오른쪽 버튼(170 ± 85)과 안 겹치게
     m.body(
-      button(this, 170, cutY + 12, 170, 70, ULT_CUT_LABEL[cut], () => {
-        saveSettings({ ...st, ultCut: ULT_CUT_MODES[(ULT_CUT_MODES.indexOf(cut) + 1) % ULT_CUT_MODES.length] });
+      button(this, 170, cutY + 12, 170, 70, cut ? ULT_CUT_LABEL[cut] : '기본값', () => {
+        const nx = nextUltCut(cut);
+        const { ultCut: _old, ...rest } = st;
+        saveSettings(nx ? { ...rest, ultCut: nx } : rest);
         this.openSettings();
       }, { kind: 'secondary', size: TYPE.caption }).root,
     );
