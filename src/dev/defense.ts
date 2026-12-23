@@ -56,7 +56,7 @@ import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
 import { ch2ChestState, ch2QuitGold, settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
 import { reportCh2Clear } from '../systems/ch2Leaderboard';
-import { GOLD } from '../data/progression';
+import { GOLD, PERMANENT_UPGRADES } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
@@ -2664,10 +2664,12 @@ function botCards(d: Defense): void {
   }
 }
 
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; labMax?: number; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   // 봇 측정(12/22 관리자팀): 신화 목걸이 · 반지 끼우기. 주면 장비를 이 목록으로 바꿔 저장(빈 목록 = 모두 뺌), 판 시작 때 그대로 읽힘
   // 봇 측정(12/22 관리자팀): 실제 육성 상태로 재기. 연구소 · 드래곤 레벨과 별 · 장비(부위 순서 무기 · 갑옷 · 목걸이 · 반지)를 저장에 넣음. cp를 안 주면 이 능력치 그대로 싸움
+  // 측정 전용(12/23 관리자팀): 연구소 최대를 이 판에서만 늘림(레벨당 증가는 지금 그대로 이어서). 게임 최대 레벨 · 비용은 그대로
+  if (o.labMax) for (const t of ['attack', 'hp', 'speed'] as const) PERMANENT_UPGRADES[t].maxLevel = Math.max(PERMANENT_UPGRADES[t].maxLevel, o.labMax);
   if (o.prog) {
     const p = Progress.load();
     const dragons = { ...p.dragons };
