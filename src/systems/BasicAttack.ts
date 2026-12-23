@@ -90,6 +90,10 @@ export interface TurretField {
   /** 포탑 · 포탄 그리는 깊이(적보다 아래) */
   depth: number;
   bulletDepth: number;
+  /** 화면에서 포탑 크기(px, 긴 변). 가운데 기어스 80 · 옆 칸 70(관리자팀 12/23) */
+  size?: number;
+  /** 포탑 그림 키(쌍포 = 진화 2발이면 evo). 없으면 turret-gear / turret-gear-2 */
+  art?: (evo: boolean) => string;
 }
 
 /** 실바 식물: 드래곤 둘레(ang)를 따라다니며 cd마다 잎 */
@@ -122,7 +126,7 @@ export interface AttackStyle {
   melee(h: CombatHost, x: number, y: number, angle: number, range: number, arc: number, tex: string, spin: boolean): void;
   pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void;
   /** 챕터 2 이펙트 줄이기(기획 개성 4-1절): 하울 고리 불투명도 배율, 블룸 꽃 폭발 · 꽃잎 남는 시간 배율 */
-  trim?: { ringAlpha: number; bloomMs: number; bloomWarn: number };
+  trim?: { ringAlpha: number; ringFlash?: number; bloomMs: number; bloomWarn: number };
   /** 챕터 2 전설 시작 모양(기획 개성 2-1절): 분열 순간(아케인 작은 마법진) · 연속 적중 표식(크로노 시계) */
   splitFx?(x: number, y: number, tex: string): void;
   mark?(e: Enemy, stacks: number, max: number): void;
@@ -439,7 +443,7 @@ export class BasicAttack {
     const focus = b.child ? 1 : this.focusHit(e, b.volley.index, L, enemies);
     this.h.hit(e, { source: 'basic', coef: b.coef * ramp * focus, levelMod: L.levelMod, sameVolley: same, tag: b.tag });
     if (!b.child) BasicAttack.style?.impact(this.h, ex, ey, this.spec.texture, b.angle, b.explode || b.blast, e);
-    if (L.turret) this.h.fx?.burst(ex, ey, [0xffcc80, 0xffffff, 0x80cbc4], L.shots > 1 ? 6 : 4, 26, 11); // 기어스 포탄 착탄 불꽃
+    if (L.turret && !this.field) this.h.fx?.burst(ex, ey, [0xffcc80, 0xffffff, 0x80cbc4], L.shots > 1 ? 6 : 4, 26, 11); // 기어스 포탄 착탄 불꽃(챕터 2 전장 포탑은 아래 층 착탄만)
     else if (L.plant) this.h.fx?.burst(ex, ey, [0xc5e1a5, 0x9ccc65, 0xffffff], 3, 18, 9); // 실바 잎 적중
     if (b.explode && L.explosion) this.explode(ex, ey, L.explosion.radius, L.explosion.coef, L.explosion.color, enemies);
     if (b.fieldBoom && this.field) {
@@ -500,9 +504,10 @@ export class BasicAttack {
     if (quiet) return; // 챕터 2 포탑 작은 폭발: 소리 · 큰 그림 없이 착탄 불꽃 + 고리만(자주 터져서)
     playSfx(this.h.scene, 'sfx-explode');
     // 21차분 그림: 보이드 중력 폭발·샌드 모래 기둥(없으면 색 원만)
-    const art = this.spec.texture === 'bolt-void' ? 'fx-void-burst' : this.spec.texture === 'bolt-sand' ? 'fx-sand-pillar' : null;
+    const art = this.spec.texture === 'bolt-void' ? 'fx-void-burst' : this.spec.texture === 'bolt-sand' ? 'fx-sand-pillar' : this.spec.texture === 'bolt-hammer' ? 'fx-anvil' : null; // fx-anvil: 챕터 2 포지 모루(새 그림이 있을 때만)
     // 1.0.8: 진한 색 원(0.55) 대신 속성 그림(없는 속성은 빛 + 입자)
-    if (art && this.h.scene.textures.exists(art)) this.flashArt(art, x, y, r * 2.3, 380, false);
+    // 챕터 2: 폭발 그림은 적 · 드래곤보다 아래 층(4.95, 그림자 위)에 판정 반경의 2배까지만 — 방어선 가까이 터져도 드래곤 · 성벽을 덮지 않게(관리자팀 12/23)
+    if (art && this.h.scene.textures.exists(art)) this.flashArt(art, x, y, r * (BasicAttack.style ? 2.0 : 2.3), 380, false, BasicAttack.style ? 4.95 : 8.5);
     else this.h.fx?.elementBurst(this.spec.texture, x, y, r, color);
   }
 
@@ -790,7 +795,9 @@ export class BasicAttack {
         ? this.h.scene.add.image(x, y, 'fx-sound-ring').setDepth(8).setBlendMode(Phaser.BlendModes.ADD)
         : this.h.scene.add.circle(x, y, 10).setStrokeStyle(6, 0x8fa8ff, 0.85).setDepth(8);
       rg.r = Math.min(rg.max, rg.r + rg.max * speed * (delta / 1000));
-      rg.g.setPosition(x, y).setAlpha((1 - (rg.r / rg.max) * 0.6) * (BasicAttack.style?.trim?.ringAlpha ?? 1));
+      const tr = BasicAttack.style?.trim;
+      const flash = tr?.ringFlash !== undefined && rg.r / rg.max < tr.ringFlash; // 챕터 2: 퍼지기 시작한 순간 앞 테두리만 밝게
+      rg.g.setPosition(x, y).setAlpha((1 - (rg.r / rg.max) * 0.6) * (flash ? 1 : (tr?.ringAlpha ?? 1)));
       if (rg.g instanceof Phaser.GameObjects.Image) rg.g.setDisplaySize(Math.max(8, rg.r) / 0.43, Math.max(8, rg.r) / 0.43);
       else rg.g.setRadius(rg.r);
       for (const e of this.h.enemies()) {
@@ -997,10 +1004,10 @@ export class BasicAttack {
   }
 
   /** 적중·폭발 순간 그림(21차분 fx-*): 잠깐 커지며 사라짐. 그림이 없으면 아무것도 안 함 */
-  private flashArt(key: string, x: number, y: number, size: number, ms = 260, add = true): void {
+  private flashArt(key: string, x: number, y: number, size: number, ms = 260, add = true, depth = 8.5): void {
     const sc = this.h.scene;
     if (!sc.textures.exists(key)) return;
-    const im = sc.add.image(x, y, key).setDepth(8.5).setDisplaySize(size * 0.7, size * 0.7);
+    const im = sc.add.image(x, y, key).setDepth(depth).setDisplaySize(size * 0.7, size * 0.7);
     if (add) im.setBlendMode(Phaser.BlendModes.ADD);
     sc.tweens.add({ targets: im, displayWidth: size, displayHeight: size, alpha: 0, duration: ms, ease: 'Quad.Out', onComplete: () => im.destroy() });
   }
@@ -1094,24 +1101,35 @@ export class BasicAttack {
     while (this.turrets.length > spots.length) this.turrets.pop()!.img.destroy();
     const sc = this.h.scene;
     const evo = L.shots > 1;
-    const key = evo && sc.textures.exists('turret-gear-2') ? 'turret-gear-2' : sc.textures.exists('turret-gear') ? 'turret-gear' : this.spec.texture;
+    const fk = f.art?.(evo);
+    const key = fk && sc.textures.exists(fk) ? fk : evo && sc.textures.exists('turret-gear-2') ? 'turret-gear-2' : sc.textures.exists('turret-gear') ? 'turret-gear' : this.spec.texture;
+    const fr = sc.textures.getFrame(key);
+    const full = f.size && fr ? f.size / Math.max(fr.width, fr.height) : TURRET_FIELD_SCALE;
     spots.forEach((p, i) => {
       let tu = this.turrets[i];
       if (!tu) {
-        const img = sc.add.image(p.x, p.y, key).setDepth(f.depth).setScale(0.2);
-        sc.tweens.add({ targets: img, scale: TURRET_FIELD_SCALE, duration: 200, ease: 'Back.Out' });
+        const img = sc.add.image(p.x, p.y, key).setDepth(f.depth).setScale(full * 0.2);
+        sc.tweens.add({ targets: img, scale: full, duration: 200, ease: 'Back.Out' });
         this.h.fx?.burst(p.x, p.y + 10, [0xcfd8dc, 0x80cbc4, 0xffffff], 8, 34, 11); // 설치 먼지
         playSfx(sc, 'sfx-steel-disc', { rate: 0.6, maxMs: 260, vol: 0.8, as: 'turret-install' });
         tu = { x: p.x, y: p.y, left: Infinity, cd: 300 + i * 150, img };
         this.turrets[i] = tu;
       }
-      tu.x = p.x;
-      tu.y = p.y;
       tu.x0 = p.x0;
       tu.x1 = p.x1;
-      tu.img.setPosition(p.x, p.y);
-      if (tu.img.texture.key !== key) tu.img.setTexture(key);
-      if (evo && key !== 'turret-gear-2') tu.img.setTint(0xfff3c4);
+      if (tu.x !== p.x || tu.y !== p.y) {
+        // 자리가 바뀔 때만 옮김(매 프레임 옮기면 쏠 때 뒤로 밀리는 반동이 지워짐)
+        tu.x = p.x;
+        tu.y = p.y;
+        sc.tweens.killTweensOf(tu.img);
+        tu.img.setPosition(p.x, p.y).setScale(full);
+      }
+      if (tu.img.texture.key !== key) {
+        // 쌍포를 고르면 쌍포 그림으로 바뀜 + 크기 맞춤 + 바뀌는 순간 반짝
+        tu.img.setTexture(key).setScale(full);
+        this.h.fx?.burst(p.x, p.y, [0xfff3c4, 0x80cbc4, 0xffffff], 10, 40, 12);
+      }
+      if (evo && key !== 'turret-gear-2' && !fk) tu.img.setTint(0xfff3c4);
     });
   }
 
@@ -1187,7 +1205,13 @@ export class BasicAttack {
     }
     const ang = Phaser.Math.Angle.Between(tu.x, tu.y, target.x, target.y);
     tu.img.setFlipX(Math.cos(ang) < 0);
-    this.h.fx?.muzzle(tu.x, tu.y, ang, 18 * tu.img.scale);
+    // 반동: 쏜 반대쪽으로 살짝 밀렸다 돌아옴 + 포구 섬광(관리자팀 12/23)
+    const sc = this.h.scene;
+    sc.tweens.killTweensOf(tu.img);
+    tu.img.setPosition(tu.x, tu.y);
+    sc.tweens.add({ targets: tu.img, x: tu.x - Math.cos(ang) * 6, y: tu.y - Math.sin(ang) * 6, duration: 60, yoyo: true, ease: 'Quad.Out' });
+    const mz = tu.img.displayWidth * 0.45;
+    this.h.fx?.muzzle(tu.x + Math.cos(ang) * mz, tu.y + Math.sin(ang) * mz, ang, 22);
     this.chapterFire?.(ang, 'turret');
     return true;
   }

@@ -60,8 +60,9 @@ import { GOLD, PERMANENT_UPGRADES, computeRunGold } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
-import { playCh2Fire } from '../systems/ch2Sfx';
-import { gearsField } from './defenseGears';
+import { fireMainCh2, playCh2Fire } from '../systems/ch2Sfx';
+import { GEARS_SIZE, gearsField, registerGearsArt } from './defenseGears';
+import { preloadNewArt } from './ch2NewArt';
 import { AuroraBands } from './defenseLegend';
 /** 양옆 드래곤 발사음 = 가운데의 60%, 포탑 사격음은 그 위에 × 0.7(포탑 여러 대가 쏴도 시끄럽지 않게) — 2팀 12/23 */
 const SIDE_FIRE_VOL = 0.6;
@@ -525,6 +526,7 @@ export class Defense implements DefenseMode, CardOwner {
     preloadKeys(scene, [...keys]);
     DefenseFx.preload(scene, this.extraArt); // 타격감 2단계 그림(2팀 a53396c)
     DefenseAttackFx.preload(scene, this.extraArt);
+    preloadNewArt(scene, this.extraArt); // 드래곤 개성 새 그림(넣은 것만, ch2NewArt.ts)
     DefenseStrike.preload(scene, this.extraArt);
     DefenseSynergy.preload(scene, this.extraArt);
     if (!scene.textures.exists('fx-fault-crack')) {
@@ -745,8 +747,7 @@ export class Defense implements DefenseMode, CardOwner {
     scene.events.once('shutdown', () => this.syn?.destroy());
     const mainFire = s.onFire.bind(s);
     s.onFire = (angle: number) => {
-      mainFire(angle);
-      playCh2Fire(s, this.opts.ids[0], 1, true); // 챕터 1 발사음이 없던 8종만(있는 드래곤은 GameScene이 이미 냄) — 2팀 12/23
+      fireMainCh2(s, this.opts.ids[0], () => mainFire(angle)); // 챕터 1 발사음이 없던 8종은 더하고, 아케인은 낮춘 음으로 바꿈 — 2팀 12/23
       this.atk?.fired(mainD, angle, false);
       this.evo?.onFire(0);
       if (this.strike) this.strike.onFire(0, angle);
@@ -755,9 +756,10 @@ export class Defense implements DefenseMode, CardOwner {
     // 실바 식물 사격 = 기본 공격 1회(반동 · 소리 · 3타 세기), 기어스 포탑 사격 = 3타 세기 · 작은 소리(2팀 12/23 관리자팀 타격감 점검)
     s.basic.chapterFire = (a: number, kind: 'plant' | 'turret') => (kind === 'plant' ? s.onFire(a) : this.turretShot(0, a));
     // 기어스 전장 포탑(기획 개성 3절): 방어선 앞 줄에 판 끝까지(가운데 · 옆 칸 모두 같은 줄)
-    const field = gearsField(() => this.view, () => this.lineY);
-    s.basic.field = field;
-    for (const b of this.subs) b.basic.field = field;
+    registerGearsArt(s);
+    s.basic.field = gearsField(() => this.view, () => this.lineY, GEARS_SIZE.main);
+    const side = gearsField(() => this.view, () => this.lineY, GEARS_SIZE.side);
+    for (const b of this.subs) b.basic.field = side;
     const ultCard = DEF_CARDS.find((c) => c.id === 'ult');
     if (ultCard) ultCard.icon = `sig-${this.opts.ids[0]}`;
     // [변경 4] 레벨업 카드 = 세 마리 기본 공격 강화

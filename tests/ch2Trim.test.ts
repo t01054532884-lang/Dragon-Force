@@ -23,10 +23,9 @@ describe('챕터 2 이펙트 줄이기', () => {
     expect(STRIKES.sand.look?.size).toBeLessThan(1);
     expect(STRIKES.sand.wide).toBe(true);
   });
-  it('레드 · 옐로 · 바하무트는 그대로', () => {
-    for (const id of ['red', 'yellow', 'bahamut'] as const) {
-      expect(ATK_RULES.trim[id]).toBeUndefined();
-      expect(STRIKES[id].look).toBeUndefined();
-    }
+  it('레드 · 바하무트는 그대로, 옐로는 탄 둘레 보이는 빛만 줄임(관리자팀 12/23 — 화력 · 판정 그대로)', () => {
+    for (const id of ['red', 'bahamut'] as const) expect(ATK_RULES.trim[id]).toBeUndefined();
+    expect(ATK_RULES.trim.yellow).toEqual({ glow: 0.6, glowAlpha: 0.275 });
+    for (const id of ['red', 'yellow', 'bahamut'] as const) expect(STRIKES[id].look).toBeUndefined();
   });
 });

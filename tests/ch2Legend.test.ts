@@ -12,14 +12,14 @@ describe('전설 시작 모양', () => {
     const a = lv1('arcane'), au = lv1('aurora'), v = lv1('void'), c = lv1('chrono');
     const t: Record<string, unknown> = {};
     expect(applyLegendStart('arcane', a, {})).toBe(true);
-    expect(a.split).toMatchObject({ count: 2, coef: 0.25 });
+    expect(a.split).toMatchObject({ count: 2, coef: 0.3 });
     applyLegendStart('aurora', au, {});
-    expect(au.band).toMatchObject({ every: 6000, coef: 0.4 });
+    expect(au.band).toMatchObject({ every: 6000, coef: 0.5 });
     applyLegendStart('void', v, {});
     expect(v.explodeEvery).toBe(4);
-    expect(v.explosion?.coef).toBe(0.8);
+    expect(v.explosion?.coef).toBe(1.0);
     applyLegendStart('chrono', c, t);
-    expect(t).toMatchObject({ focusBonus: 0.03, focusMax: 3, focusRanked: true });
+    expect(t).toMatchObject({ focusBonus: 0.04, focusMax: 3, focusRanked: true });
   });
   it('바하무트 · 영웅 이하는 시작 모양 없음, 챕터 1 데이터는 그대로', () => {
     for (const id of ['bahamut', 'red', 'yellow', 'forge', 'crystal', 'gears'] as DragonId[]) {

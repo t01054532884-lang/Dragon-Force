@@ -75,13 +75,13 @@ describe('고유 강화 첫 묶음', () => {
     expect(gL.shots).toBe(2);
     expect(gL.turret!.boom).toBeCloseTo(1.3);
     au.n['aurora-sweep'] = 1; lv.apply(au);
-    expect((au.ba as unknown as { override: BasicLevel }).override.band).toMatchObject({ every: 4000, coef: 0.8 });
+    expect((au.ba as unknown as { override: BasicLevel }).override.band).toMatchObject({ every: 4000, coef: 1.0 });
     ar.n['arcane-split'] = 1; ar.n['arcane-flood'] = 1; lv.apply(ar);
     const aL = (ar.ba as unknown as { override: BasicLevel }).override;
-    expect(aL.split!.count).toBe(3);
+    expect(aL.split).toMatchObject({ count: 3, coef: 0.4 });
     expect(aL.splitBoostEvery).toBe(5);
     const c = mkLv(['chrono', 'red', 'yellow']).ds[0];
-    expect((c.ba as unknown as { traits: { focusBonus: number } }).traits.focusBonus).toBe(0.03); // 시작 모양
+    expect((c.ba as unknown as { traits: { focusBonus: number } }).traits.focusBonus).toBe(0.04); // 시작 모양
   });
 });
 

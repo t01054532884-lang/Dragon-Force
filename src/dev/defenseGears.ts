@@ -6,6 +6,7 @@
  * - 공용 "발사 개수"는 기어스에게 안 나옴(대수는 고유 카드로만), "공격 속도" = 포탑 발사 주기, "폭발 탄환" = 작은 폭발 반경 +30%
  * - 옆 칸이어도 같은 줄(옆 칸 60% 피해 규칙은 그대로). 가운데 드래곤을 좌우로 옮겨도 포탑은 제자리
  */
+import type Phaser from 'phaser';
 import { M } from '../data/stats';
 import type { TurretField } from '../systems/BasicAttack';
 
@@ -34,8 +35,30 @@ export function gearsSpots(n: number, view: { x: number; width: number }, lineY:
   });
 }
 
-export function gearsField(view: () => { x: number; width: number }, lineY: () => number): TurretField {
+/** 포탑 화면 크기(px): 가운데 기어스 · 옆 칸(관리자팀 12/23) */
+export const GEARS_SIZE = { main: 80, side: 70 };
+/** 챕터 2용 포탑 텍스처: 원본(256px)을 선명하게 160px로(챕터 1 turret-gear는 50px라 키우면 흐림) */
+export const GEARS_ART = { one: 'ch2-turret-gear', two: 'ch2-turret-gear-2', px: 160 };
+
+/** 포탑 그림을 챕터 2 크기로 한 번 등록(원본 proj-turret · proj-turret2가 없으면 아무것도 안 함 → turret-gear 사용) */
+export function registerGearsArt(scene: Phaser.Scene): void {
+  for (const [key, src] of [[GEARS_ART.one, 'proj-turret'], [GEARS_ART.two, 'proj-turret2']] as const) {
+    if (scene.textures.exists(key) || !scene.textures.exists(src)) continue;
+    const img = scene.textures.get(src).getSourceImage() as CanvasImageSource & { width: number; height: number };
+    const k = GEARS_ART.px / Math.max(img.width, img.height);
+    const tex = scene.textures.createCanvas(key, Math.round(img.width * k), Math.round(img.height * k));
+    if (!tex) continue;
+    const ctx = tex.getContext();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, tex.width, tex.height);
+    tex.refresh();
+  }
+}
+
+export function gearsField(view: () => { x: number; width: number }, lineY: () => number, size = GEARS_SIZE.main): TurretField {
   return {
+    size,
+    art: (evo) => (evo ? GEARS_ART.two : GEARS_ART.one),
     spots: (n) => gearsSpots(Math.min(n, GEARS_FIELD.maxTurrets), view(), lineY()),
     explosion: { radius: GEARS_FIELD.boomRadius, coef: GEARS_FIELD.boomCoef, color: GEARS_FIELD.color },
     depth: GEARS_FIELD.depth,

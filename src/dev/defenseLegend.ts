@@ -1,10 +1,11 @@
 /**
- * 챕터 2 전설 시작 모양(기획 docs/plan/챕터2_드래곤개성_고유강화.md v0.2 2-1절 ②) [수치 임시].
+ * 챕터 2 전설 시작 모양(기획 docs/plan/챕터2_드래곤개성_고유강화.md 2-1절 ②, 계수는 v0.3 7-3절) [수치 임시].
  * 챕터 2에서만, 챕터 1 데이터(DRAGONS)는 그대로. LevelUps가 판 시작 값(base · baseTraits)에 덧붙인다.
- * - 아케인: 맞히면 2갈래 분열(각 25%) + 갈라질 때 작은 마법진
- * - 오로라: 빛살에 짧은 꼬리 + 6초마다 좁은 극광 띠(40%) — 띠는 아래 AuroraBands(새 코드)
- * - 보이드: 4번째 공격마다 1.4m 작은 중력 폭발(80%) + 구슬 둘레 일그러짐 고리
- * - 크로노: 엘리트 · 보스에 시계 표식, 계속 맞히면 +3%씩(최대 3번)
+ * - 아케인: 맞히면 2갈래 분열(각 30%) + 갈라질 때 작은 마법진
+ * - 오로라: 빛살에 짧은 꼬리 + 6초마다 좁은 극광 띠(50%) — 띠는 아래 AuroraBands(새 코드)
+ * - 보이드: 4번째 공격마다 1.6m 작은 중력 폭발(100%) + 구슬 둘레 일그러짐 고리
+ * - 크로노: 엘리트 · 보스에 시계 표식, 계속 맞히면 +4%씩(최대 3번)
+ * "첫 조절 값"(7-3절): 보이드 = 시작 폭발 계수, 아케인 = 시작 분열 계수 — 다시 잰 뒤 이 값부터 움직임
  * - 바하무트: 그대로
  * 시작 모양을 더한 만큼 화력이 올라서 계수를 낮게 잡음. 총 화력이 전설 범위를 넘으면 이 계수를 먼저 낮춘다.
  */
@@ -12,15 +13,16 @@ import Phaser from 'phaser';
 import type { BasicLevel, DragonId } from '../data/dragons';
 import { M } from '../data/stats';
 import type { BasicAttack } from '../systems/BasicAttack';
+import { pickArt } from './ch2NewArt';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 
 export const LEGEND_START = {
-  arcane: { split: { count: 2, coef: 0.25, homing: Math.PI * 1.5 } },
-  aurora: { band: { every: 6000, coef: 0.4, height: 1.0 * M } },
-  void: { explodeEvery: 4, explosion: { radius: 1.4 * M, coef: 0.8, color: 0x7c4dff } },
-  chrono: { focusBonus: 0.03, focusMax: 3 },
+  arcane: { split: { count: 2, coef: 0.3, homing: Math.PI * 1.5 } },
+  aurora: { band: { every: 6000, coef: 0.5, height: 1.0 * M } },
+  void: { explodeEvery: 4, explosion: { radius: 1.6 * M, coef: 1.0, color: 0x7c4dff } },
+  chrono: { focusBonus: 0.04, focusMax: 3 },
 };
 
 /** 판 시작 값에 전설 시작 모양을 덧붙임(그 밖의 드래곤은 그대로) */
@@ -96,8 +98,9 @@ export class AuroraBands {
     const s = this.s;
     const v = this.view();
     const cx = v.x + v.width / 2;
-    if (s.textures.exists(BAND_ART)) {
-      const im = s.add.image(cx - 40, y, BAND_ART).setDepth(3.95).setDisplaySize(v.width * 1.15, height * 3).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
+    const art = pickArt(s, 'fx-aurora-band', BAND_ART);
+    if (s.textures.exists(art)) {
+      const im = s.add.image(cx - 40, y, art).setDepth(3.95).setDisplaySize(v.width * 1.15, height * 3).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
       s.tweens.add({ targets: im, alpha: 1, x: cx, duration: 140, ease: 'Quad.Out' });
       s.tweens.add({ targets: im, alpha: 0, x: cx + 30, delay: 260, duration: 420, ease: 'Quad.In', onComplete: () => im.destroy() });
     }

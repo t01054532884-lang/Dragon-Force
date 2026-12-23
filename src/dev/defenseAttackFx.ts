@@ -17,6 +17,7 @@ import type { Enemy } from '../objects/Enemy';
 import { playSfx } from '../systems/Sfx';
 import { text as ktext } from '../ui/kit';
 import { BAND_ART } from './defenseLegend';
+import { pickArt } from './ch2NewArt';
 
 export const ATK_RULES = {
   /** 발사체 그림 크기 배율(판정 반지름은 그대로) */
@@ -72,14 +73,23 @@ export const ATK_RULES = {
     sand: { glow: 0.4, trail: 0.55, dot: 0.6, impact: 0.55, impactMs: 0.7, alpha: 0.5 },
     steel: { glow: 0.5, trail: 0.5, dot: 1, impact: 1, impactMs: 1, alpha: 0.5 },
     // 전설 시작 모양(2-1절 ②) 면적 목표: 오로라 빛살 꼬리 · 크로노 화살 꼬리(길게), 보이드 구슬 둘레 일그러짐 고리
-    aurora: { trail: 2.2, dot: 0.85 },
+    // 탄 둘레 둥근 빛이 원판 도형처럼 보임(관리자팀 12/23): 오로라 · 크로노 · 옐로 크기 60% · 불투명도 절반(보이는 빛만, 판정 그대로)
+    aurora: { trail: 2.2, dot: 0.85, glow: 0.6, glowAlpha: 0.275 },
     arcane: { trail: 1.8, glow: 1.25 },
-    chrono: { trail: 2, dot: 0.75 },
+    chrono: { trail: 2, dot: 0.75, glow: 0.6, glowAlpha: 0.275 },
+    yellow: { glow: 0.6, glowAlpha: 0.275 },
+    // 기어스 포탄 착탄: 적보다 아래 층 · 절반 불투명(적 · 예고를 가리지 않게, 관리자팀 12/23). fx-turret-blast 그림이 오면 그것
+    gears: { impactDepth: 3.95, alpha: 0.5, impactArt: 'fx-turret-blast' },
     void: { glowArt: 'fx-void-burst', glow: 0.42, glowAlpha: 0.4 },
-  } as Partial<Record<DragonId, { glow?: number; trail?: number; dot?: number; impact?: number; impactMs?: number; alpha?: number; glowArt?: string; glowAlpha?: number }>>,
+  } as Partial<Record<DragonId, { glow?: number; trail?: number; dot?: number; impact?: number; impactMs?: number; alpha?: number; glowArt?: string; glowAlpha?: number; impactDepth?: number; impactArt?: string }>>,
   /** 하울: 고리 불투명도 30%, 바닥 큰 파도 그림 대신 고리 가장자리 음파 입자 · 블룸: 꽃 폭발 · 꽃잎 시간 60% */
   ringAlpha: 0.3,
-  ringDots: 16,
+  /** 고리가 퍼지기 시작한 0.1초(고리 0.4초 중 앞 25%)는 앞 테두리를 밝게(관리자팀 12/23) */
+  ringFlash: 0.25,
+  /** 고리를 따라 퍼지는 휘어진 파동 결(호 조각) 수 — 동그란 점은 비눗방울처럼 보여서 바꿈 */
+  ringDots: 12,
+  /** 파동 결 그림(휘어진 결) · 화면 크기(px) */
+  ringArc: { art: 'fx-crescent-slash', w: 46, h: 20 },
   bloomMs: 0.6,
   /** 블룸 씨앗 범위 테두리: 터지기 직전 이 비율 동안만 */
   bloomWarn: 0.5,
@@ -111,7 +121,10 @@ export const ATK_ART: Record<string, string> = {
   'ch2-clock-mark': 'art/sigil/sigil-chrono.webp',
 };
 /** 크로노 시계 표식 크기(px): 기본 + 중첩마다 */
-const MARK = { px: 30, per: 7, ms: 1600 };
+/** 크로노 시계 표식(캡처에서 안 보여 키움, 관리자팀 12/23): 크기 · 중첩당 + · 안 맞히면 사라지는 시간 */
+const MARK = { px: 44, per: 8, ms: 1800 };
+/** 아케인 분열 마법진(적 위 층 · 더 크고 길게) */
+const SIGIL = { from: 64, to: 128, ms: 460, depth: 6.2 };
 
 interface Glow { img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; spin?: boolean }
 export interface AtkDragon { img: Phaser.GameObjects.Image; basic: { readyIn: number }; id: DragonId; angle: () => number; recoil?: { x: number; y: number } }
@@ -122,7 +135,7 @@ export class DefenseAttackFx implements AttackStyle {
   private charge = new Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image>();
   /** 측정용: 발사체 꾸밈·적중 연출 수 */
   readonly stat = { bullets: 0, impacts: 0, breath: 0 };
-  readonly trim = { ringAlpha: ATK_RULES.ringAlpha, bloomMs: ATK_RULES.bloomMs, bloomWarn: ATK_RULES.bloomWarn };
+  readonly trim = { ringAlpha: ATK_RULES.ringAlpha, ringFlash: ATK_RULES.ringFlash, bloomMs: ATK_RULES.bloomMs, bloomWarn: ATK_RULES.bloomWarn };
 
   constructor(private s: Phaser.Scene) {}
 
@@ -156,7 +169,7 @@ export class DefenseAttackFx implements AttackStyle {
       this.glows.push({ img, glow, spin: true });
     } else if (this.glows.length < ATK_RULES.maxGlows && s.textures.exists('fx-dot')) {
       const sz = Math.min(ATK_RULES.glowMax, Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize * (tr?.glow ?? 1));
-      glow = s.add.image(img.x, img.y, 'fx-dot').setTint(col[1] ?? col[0]).setBlendMode(Phaser.BlendModes.ADD).setAlpha(ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
+      glow = s.add.image(img.x, img.y, 'fx-dot').setTint(col[1] ?? col[0]).setBlendMode(Phaser.BlendModes.ADD).setAlpha(tr?.glowAlpha ?? ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
       this.glows.push({ img, glow });
     }
     let em: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
@@ -193,20 +206,34 @@ export class DefenseAttackFx implements AttackStyle {
     }
     const id = TEX_TO_ID[tex];
     const col = this.colors(tex);
-    const key = id ? IMPACT[id] : undefined;
     const tr = id ? ATK_RULES.trim[id] : undefined;
+    const key = tr?.impactArt && this.s.textures.exists(tr.impactArt) ? tr.impactArt : id ? IMPACT[id] : undefined;
     const px = ATK_RULES.impactPx * (big ? 1.5 : 1) * (tr?.impact ?? 1);
     this.stat.impacts++;
     if (id === 'red' && big) this.floorFire(h, x, y, col);
     if (key && id === 'silva') this.vines(x, y, key, col);
-    else if (key) h.fx?.pop(key, x, y, px * 0.35, px, 260 * (tr?.impactMs ?? 1), { depth: 8, tint: col[0], spin: 0.8, alpha: tr?.alpha });
+    if (id === 'silva' && e && this.s.textures.exists('fx-vine-bind') && (e as unknown as { rootLeft: number }).rootLeft > 0) this.vineBind(e);
+    else if (key) h.fx?.pop(key, x, y, px * 0.35, px, 260 * (tr?.impactMs ?? 1), { depth: tr?.impactDepth ?? 8, tint: col[0], spin: 0.8, alpha: tr?.alpha });
+    if (tr?.impactDepth !== undefined) return; // 아래 층 착탄(기어스 포탄): 적 위로 튀는 파편은 없음
     // 맞은 방향으로 튀는 파편(속성색) + 흰 섬광
     h.fx?.burst(x + Math.cos(angle) * 6, y + Math.sin(angle) * 6, [0xffffff, ...col], big ? 9 : 6, big ? 44 : 30, big ? 15 : 12);
     if (big) this.debris(x, y, col);
   }
 
+  /** 실바 덩굴 속박 그림(fx-vine-bind가 있을 때만): 묶인 적 발밑, 같은 적은 0.6초에 한 번 */
+  private vineAt = new WeakMap<Enemy, number>();
+  private vineBind(e: Enemy): void {
+    const now = this.s.time.now;
+    if (now - (this.vineAt.get(e) ?? -1e9) < 600) return;
+    this.vineAt.set(e, now);
+    const sz = e.def.radius * 2.6;
+    const im = this.s.add.image(e.x, e.y + e.def.radius * 0.3, 'fx-vine-bind').setDepth(4.95).setDisplaySize(sz * 0.6, sz * 0.6);
+    this.s.tweens.add({ targets: im, displayWidth: sz, displayHeight: sz, alpha: { from: 1, to: 0 }, duration: 600, ease: 'Quad.Out', onComplete: () => im.destroy() });
+  }
+
   melee(h: CombatHost, x: number, y: number, angle: number, range: number, arc: number, tex: string, spin: boolean): void {
     const col = this.colors(tex);
+    if (spin && tex === 'bolt-crescent' && this.s.textures.exists('fx-blood-spin')) h.fx?.pop('fx-blood-spin', x, y, range * 0.5, range * 2, 320, { depth: 8.1, spin: 1.2 }); // 크림슨 피의 회전(새 그림이 있을 때)
     const breath = tex === 'bolt-breath';
     this.stat.breath++;
     // 브레스·베기 줄기: 드래곤 입에서 부채꼴 끝까지 빛 입자가 흘러감
@@ -224,13 +251,21 @@ export class DefenseAttackFx implements AttackStyle {
   pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void {
     const col = this.colors(tex);
     // 하울 포효(기획 개성 4-1절): 바닥을 덮던 큰 파도 그림은 빼고, 고리 가장자리를 따라 퍼지는 음파 입자만(고리는 불투명도 30%)
+    // 점 대신 고리를 따라 휘어진 짧은 파동 결(볼록한 쪽이 바깥), 가운데는 비워 둠
     const s = this.s;
-    if (!s.textures.exists('fx-dot')) return;
+    const A = ATK_RULES.ringArc;
+    const art = s.textures.exists(A.art) ? A.art : s.textures.exists('fx-dot') ? 'fx-dot' : null;
+    if (!art) return;
     const n = ATK_RULES.ringDots;
+    const off = Math.random() * Math.PI * 2;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.3;
-      const p = s.add.image(x + Math.cos(a) * 12, y + Math.sin(a) * 12, 'fx-dot').setTint(col[i % col.length]).setBlendMode(Phaser.BlendModes.ADD).setDepth(7.9).setScale(1.5).setAlpha(1);
-      s.tweens.add({ targets: p, x: x + Math.cos(a) * max, y: y + Math.sin(a) * max, scale: 0.8, alpha: { from: 1, to: 0.15 }, duration: 400, ease: 'Linear', onComplete: () => p.destroy() });
+      const a = off + (i / n) * Math.PI * 2;
+      const p = s.add.image(x + Math.cos(a) * 16, y + Math.sin(a) * 16, art).setTint(col[i % col.length]).setBlendMode(Phaser.BlendModes.ADD).setDepth(7.9).setAlpha(0.95);
+      if (art === A.art) p.setDisplaySize(A.w * 0.6, A.h * 0.6).setRotation(a - Math.PI / 2); // 그림의 볼록한 쪽이 아래(+y)
+      else p.setScale(1.2);
+      const sx = art === A.art ? A.w / p.width : p.scaleX;
+      const sy = art === A.art ? A.h / p.height : p.scaleY;
+      s.tweens.add({ targets: p, x: x + Math.cos(a) * max, y: y + Math.sin(a) * max, scaleX: sx, scaleY: sy, alpha: { from: 0.95, to: 0.1 }, duration: 400, ease: 'Linear', onComplete: () => p.destroy() });
     }
   }
 
@@ -470,27 +505,38 @@ export class DefenseAttackFx implements AttackStyle {
   }
 
   // ───────── 전설 시작 모양(기획 개성 2-1절 ②) ─────────
-  private marks = new Map<Enemy, { img: Phaser.GameObjects.Image; at: number }>();
+  private marks = new Map<Enemy, { img: Phaser.GameObjects.Image; at: number; stacks?: number }>();
 
   /** 아케인 분열: 갈라지는 자리 바닥에 작은 마법진(적보다 아래 층) */
   splitFx(x: number, y: number, tex: string): void {
     if (tex !== 'bolt-arcane' || !this.s.textures.exists('ch2-arcane-sigil')) return;
-    const im = this.s.add.image(x, y, 'ch2-arcane-sigil').setDepth(3.95).setDisplaySize(40, 40).setAlpha(1);
-    this.s.tweens.add({ targets: im, displayWidth: 84, displayHeight: 84, angle: 60, alpha: 0, duration: 340, ease: 'Quad.Out', onComplete: () => im.destroy() });
+    // 적 그림에 가려 안 보였음 → 적 위 층(짧게 지나가서 예고를 오래 가리지 않음), ADD로 밝게
+    const im = this.s.add.image(x, y, 'ch2-arcane-sigil').setDepth(SIGIL.depth).setDisplaySize(SIGIL.from, SIGIL.from).setAlpha(1).setBlendMode(Phaser.BlendModes.ADD);
+    this.s.tweens.add({ targets: im, displayWidth: SIGIL.to, displayHeight: SIGIL.to, angle: 70, alpha: { from: 1, to: 0 }, duration: SIGIL.ms, ease: 'Quad.Out', onComplete: () => im.destroy() });
   }
 
   /** 크로노 시계 표식: 엘리트 · 보스 머리 위, 중첩마다 커짐(최대 max) */
   mark(e: Enemy, stacks: number, max: number): void {
     const s = this.s;
-    if (!s.textures.exists('ch2-clock-mark')) return;
+    const clock = pickArt(s, 'fx-clock-mark', 'ch2-clock-mark');
+    if (!s.textures.exists(clock)) return;
     let m = this.marks.get(e);
     if (!m) {
-      m = { img: s.add.image(e.x, e.y - e.def.radius - 18, 'ch2-clock-mark').setDepth(6.15).setAlpha(0.95), at: 0 };
+      m = { img: s.add.image(e.x, e.y - e.def.radius - 18, clock).setDepth(6.15).setAlpha(0.95), at: 0 };
       this.marks.set(e, m);
     }
     m.at = s.time.now;
     const px = MARK.px + MARK.per * Math.min(stacks, max);
+    const grew = (m.stacks ?? -1) < stacks;
+    m.stacks = stacks;
     m.img.setDisplaySize(px, px).setTint(stacks >= max ? 0xffe082 : 0xffffff);
+    if (grew) {
+      // 중첩이 오를 때 한 번 톡 튀어 커졌다 돌아옴
+      const sx = m.img.scaleX, sy = m.img.scaleY;
+      s.tweens.killTweensOf(m.img);
+      m.img.setScale(sx * 1.35, sy * 1.35);
+      s.tweens.add({ targets: m.img, scaleX: sx, scaleY: sy, duration: 180, ease: 'Back.Out' });
+    }
   }
 
   destroy(): void {
