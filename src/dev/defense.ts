@@ -27,6 +27,7 @@ import { DefenseStrike } from './defenseStrike';
 import { DefenseControl } from './defenseControl';
 import { DefenseSynergy, FAMILY, pairSyn } from './defenseSynergy';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
+import { releaseOtherUlt } from '../ui/artMemory';
 import { basicArtKey } from '../ui/cardEffect';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
@@ -535,6 +536,7 @@ export class Defense implements DefenseMode, CardOwner {
   }
 
   preload(scene: Phaser.Scene): void {
+    releaseOtherUlt(scene, this.opts.ids[0]); // 2팀 ch2-perf: 로비를 안 거친 연속 판에서 앞 출격 드래곤 필살기 영상 · 소리가 쌓이지 않게
     const keys = new Set<string>();
     // 2팀 12/22: 이 판에 실제로 나오는 몬스터 그림만(빌려 오는 단계 전체 → 역할·엘리트·보스·소환물)
     if (CH2_MOB_ART_RULES.onlyUsed && this.opts.stage) for (const k of ch2MobArtKeys(this.plan)) keys.add(k);
