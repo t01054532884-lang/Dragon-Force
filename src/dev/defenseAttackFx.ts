@@ -10,7 +10,7 @@
  */
 import Phaser from 'phaser';
 import { DRAGONS, type DragonId } from '../data/dragons';
-import { PALETTE } from '../fx/BattleFx';
+import { PALETTE, type BattleFx } from '../fx/BattleFx';
 import type { AttackStyle } from '../systems/BasicAttack';
 import type { CombatHost } from '../systems/CombatHost';
 import type { Enemy } from '../objects/Enemy';
@@ -401,8 +401,14 @@ export class DefenseAttackFx implements AttackStyle {
       // 연기 한 줌(회색, 위로 퍼짐) + 파편 2조각
       const sz = e.def.radius * 2.4;
       for (let i = 0; i < 2; i++) {
-        const p = s.add.image(e.x + (i - 0.5) * 10, e.y, 'fx-dot').setTint(0x8d8d8d).setAlpha(0.55).setDepth(6.4).setDisplaySize(sz * 0.6, sz * 0.6);
-        s.tweens.add({ targets: p, y: e.y - 22, displayWidth: sz * 1.5, displayHeight: sz * 1.5, alpha: 0, duration: 420, ease: 'Quad.Out', onComplete: () => p.destroy() });
+        const x = e.x + (i - 0.5) * 10;
+        // ch2-perf2: 트윈 대신 BattleFx의 다시 쓰는 그림(같은 움직임 · Quad.Out 420ms)
+        const fx = (s as unknown as { fx?: BattleFx }).fx;
+        if (fx) fx.drift('fx-dot', x, e.y, { depth: 6.4, tint: 0x8d8d8d, alpha: 0.55, w0: sz * 0.6, w1: sz * 1.5, tx: x, ty: e.y - 22, ms: 420 });
+        else {
+          const p = s.add.image(x, e.y, 'fx-dot').setTint(0x8d8d8d).setAlpha(0.55).setDepth(6.4).setDisplaySize(sz * 0.6, sz * 0.6);
+          s.tweens.add({ targets: p, y: e.y - 22, displayWidth: sz * 1.5, displayHeight: sz * 1.5, alpha: 0, duration: 420, ease: 'Quad.Out', onComplete: () => p.destroy() });
+        }
       }
       this.debris(e.x, e.y, col, 2);
     }
@@ -550,8 +556,12 @@ export class DefenseAttackFx implements AttackStyle {
       const key = pickArt(s, `ch2-debris-${i + 1}`, `fx-debris-${i + 1}`); // 챕터 2 새 파편 그림(12/24)이 있으면 그것
       if (!s.textures.exists(key)) continue;
       const a = Math.random() * Math.PI * 2;
-      const p = s.add.image(x, y, key).setDisplaySize(18, 18).setTint(col[i % col.length]).setDepth(8);
-      s.tweens.add({ targets: p, x: x + Math.cos(a) * 44, y: y + Math.sin(a) * 44 - 16, angle: 360, alpha: 0, duration: 380, ease: 'Quad.Out', onComplete: () => p.destroy() });
+      const fx = (s as unknown as { fx?: BattleFx }).fx;
+      if (fx) fx.drift(key, x, y, { depth: 8, tint: col[i % col.length], alpha: 1, w0: 18, w1: 18, tx: x + Math.cos(a) * 44, ty: y + Math.sin(a) * 44 - 16, rot1: Math.PI * 2, ms: 380 });
+      else {
+        const p = s.add.image(x, y, key).setDisplaySize(18, 18).setTint(col[i % col.length]).setDepth(8);
+        s.tweens.add({ targets: p, x: x + Math.cos(a) * 44, y: y + Math.sin(a) * 44 - 16, angle: 360, alpha: 0, duration: 380, ease: 'Quad.Out', onComplete: () => p.destroy() });
+      }
     }
   }
 
