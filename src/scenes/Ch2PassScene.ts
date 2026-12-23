@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DRAGONS } from '../data/dragons';
-import { C2_SOON_LABEL, CH2_PASS, c2Sellable, type C2Slot, type C2Track } from '../data/ch2Pass';
+import { C2_SOON_LABEL, CH2_PASS, c2Sellable, type C2Slot, type C2Track, CH2_PASS_RELEASED } from '../data/ch2Pass';
 import { c2SlotDragon } from '../data/ch2PassSlots';
 import { ndPaidShown } from '../data/ndPass';
 import { PASS_ITEM_ICON, PASS_ITEM_LABEL, type PassItem } from '../data/pass';
@@ -76,6 +76,8 @@ export class Ch2PassScene extends Phaser.Scene {
   }
 
   create(): void {
+    // 출시 스위치가 꺼진 빌드(1.2.0)에서는 어떤 길로 들어와도 바로 로비로(개발 서버 ?dev=1만 시험용으로 열림)
+    if (!CH2_PASS_RELEASED && !DEV_ALL) return void this.scene.start('lobby');
     this.popup = false;
     this.paid = ndPaidShown(PLATFORM, CASH_SHOP, DEV_ALL);
     this.col = this.paid ? COL_PAID : COL_FREE;

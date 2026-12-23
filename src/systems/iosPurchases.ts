@@ -2,6 +2,7 @@ import type { ServerSkinState, ServerSpin } from '../data/skinRoulette';
 import { PRODUCT_CATEGORY, PURCHASES_ERROR_CODE, Purchases } from '@revenuecat/purchases-capacitor';
 import { IAP_PRODUCTS, type ServerGrant } from '../data/iap';
 import { cloud } from './Cloud';
+import { setStoreCountryReader } from './Version';
 import { deliverPending, setPurchaseProvider, type CheckResult, type PurchaseProvider, type StoreProduct } from './Purchases';
 
 // iOS·안드로이드 결제(RevenueCat Capacitor SDK + Firebase 서버 함수) — docs/PAYMENTS.md. 안드로이드도 이 파일 그대로(2026-11-26).
@@ -78,6 +79,8 @@ const RevenueCatPurchases: PurchaseProvider = {
 export async function installIosPurchases(apiKey: string): Promise<void> {
   await Purchases.configure({ apiKey, appUserID: cloud.uid });
   setPurchaseProvider(RevenueCatPurchases);
+  // 1.2.0 필수 업데이트 minExcept: 스토어 나라(App Store 'TWN' · Play 'TW' 모양, Version.ts normalizeCountry)
+  setStoreCountryReader(async () => (await Purchases.getStorefront()).countryCode || null);
   cloud.onUser((uid) => {
     void Purchases.logIn({ appUserID: uid })
       .then(() => deliverPending())

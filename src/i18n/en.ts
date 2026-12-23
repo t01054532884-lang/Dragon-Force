@@ -3492,4 +3492,6 @@ export const EN: Record<string, string> = {
  "영웅 패스 보상 모두 포함 + 신화 드래곤": "All Epic Pass rewards + Mythic dragon",
  // 업적 collector-3 새 조건(2팀 ch2-global 12/24, 일본 컴플리트 가챠 규정)
  "쉬움 5단계 클리어": "Clear Easy Stage 5",
+ // 필수 업데이트 창 문의 줄(2팀 ch2-release 12/24)
+ "스토어에서 받을 수 없나요? {0}": "Can't get it from the store? {0}",
 };

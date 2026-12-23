@@ -23,6 +23,10 @@ export type C2Item =
   | { kind: 'restFrag'; n: number }
   | { kind: 'soon'; what: C2Soon; n: number };
 
+// 출시 스위치는 src/data/release.ts(테스트가 vi.mock으로 켜서 12/28 규칙을 시험할 수 있게 따로 둠)
+import { CH2_PASS_RELEASED } from './release';
+export { CH2_PASS_RELEASED };
+
 export const CH2_PASS = {
   id: 'c2p1',
   /** 기획 4-3 기본안: 2027-02-01 0시(KST) 이후 업데이트와 같이 — 임시. nd1 종료(2/1 0시)를 더 늘리지 않음 */

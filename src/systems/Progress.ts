@@ -54,7 +54,7 @@ import { PLATFORM, store as platformStore } from '../platform';
 import { claimActivity, claimDailyAttendance, randomCardDragon } from './Activity';
 import { accountXp } from './AccountLevel';
 import { ND_PASS, ndOpen } from '../data/ndPass';
-import { CH2_PASS, C2_WINDOW } from '../data/ch2Pass';
+import { CH2_PASS, CH2_PASS_RELEASED, C2_WINDOW } from '../data/ch2Pass';
 import { c2NewDragons } from '../data/ch2PassSlots';
 import { passOpen } from '../data/passWindow';
 import { emptyRec, fromLegacyNd, mergePassMaps, mergeRec, passRec, toLegacyNd, withPassRec, type LegacyNdPass } from './passRecs';
@@ -105,7 +105,7 @@ export function passRunStats(rec: { pts: number; runs: number }, levels = CH2_PA
  */
 /** quiet: 미리 계산(포기 골드 미리 보기)이라 출력하지 않음 */
 export function c2AfterRun(p: PlayerProgress, xp: number, chapter: 1 | 2, ids: (DragonId | undefined)[], now: number, quiet = false): PlayerProgress {
-  if (!passOpen(C2_WINDOW, now) || !ch2PassEligible(p)) return p;
+  if (!CH2_PASS_RELEASED || !passOpen(C2_WINDOW, now) || !ch2PassEligible(p)) return p; // 출시 전에는 점수를 몰래 쌓지 않음(ch2-release)
   const cur = passRec(p, CH2_PASS.id);
   const rec = cur.id === CH2_PASS.id ? cur : emptyRec(CH2_PASS.id);
   const news = c2NewDragons();

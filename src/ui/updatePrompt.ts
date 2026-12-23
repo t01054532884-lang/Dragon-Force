@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { PLATFORM } from '../platform';
-import { APP_VERSION, storeUrl, type VersionCheck } from '../systems/Version';
+import { APP_VERSION, canDeferRequired, deferRequired, storeUrl, SUPPORT_MAIL, type VersionCheck } from '../systems/Version';
 import { button, modal, text } from './kit';
 import { COLOR, TYPE } from './theme';
 
@@ -15,7 +15,10 @@ export function showUpdatePrompt(scene: Phaser.Scene, v: VersionCheck, onLater: 
   m.body(text(scene, 0, -80, `지금 버전 v${APP_VERSION} → 새 버전 v${v.latest}`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
   m.body(text(scene, 0, -20, v.notice || fallback, TYPE.tiny, COLOR.textSub, true).setOrigin(0.5).setWordWrapWidth(520).setAlign('center'));
   const url = storeUrl();
-  m.body(button(scene, required ? 0 : -130, 110, 240, 72, '업데이트하기', () => url && window.open(url, '_system'), { kind: 'cta', size: TYPE.body }).root);
-  if (!required) m.body(button(scene, 130, 110, 220, 72, '나중에', () => (m.close(), onLater()), { kind: 'secondary', size: TYPE.body }).root);
+  // 1.2.0((다), 관리자팀 12/24): 판매를 내린 나라 등 스토어에서 못 받는 사람을 위해 문의 메일 + 하루 1번 "나중에"(version.json hard면 없음)
+  const later = !required || canDeferRequired(v);
+  if (required) m.body(text(scene, 0, 50, `스토어에서 받을 수 없나요? ${SUPPORT_MAIL}`, 15, COLOR.textSub, true).setOrigin(0.5).setWordWrapWidth(520).setAlign('center'));
+  m.body(button(scene, later ? -130 : 0, 130, 240, 72, '업데이트하기', () => url && window.open(url, '_system'), { kind: 'cta', size: TYPE.body }).root);
+  if (later) m.body(button(scene, 130, 130, 220, 72, '나중에', () => (required && deferRequired(), m.close(), onLater()), { kind: 'secondary', size: TYPE.body }).root);
   return m.close;
 }

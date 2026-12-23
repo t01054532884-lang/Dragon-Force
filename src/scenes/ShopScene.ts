@@ -3,6 +3,7 @@ import { makeTextures } from '../textures';
 import { DRAGONS, RARITY_COLOR, RARITY_LABEL } from '../data/dragons';
 import { BOXES, DEALS, DRAGON_BOX, EQUIPMENT_BOX, ESSENCE, FREE_DAILY_GIFT, GOLD_OFFERS, LAUNCH_FEATURED_PACK, PACKAGES, RARITIES, RUBY_PRODUCTS, STARTER_PACK, type BoxId, type PackageDef } from '../data/economy';
 import { tossSkuMissing } from '../data/iap';
+import { productLive } from '../data/serverProducts';
 import { AD_RUBY, adRubyClaimed, buyFailText, buyProduct, CASH_SHOP, claimAdRuby, claimFreeDaily, freeDailyClaimed, grantLine, packageBought, PAY_NOTICE, onStorePrices, payWaitText, priceKrw, priceLocked, priceText, purchases, rememberStorePrices, restoreAll, retryPay, TRANSFER_LIMIT_TEXT, type RubyProduct } from '../systems/Purchases';
 import { rewardPopup } from '../ui/celebrate';
 import { gameNow } from '../ui/widgets';
@@ -407,7 +408,8 @@ export class ShopScene extends Phaser.Scene {
     });
     const end = y + 100 + (list.length - 1) * 220 + 110;
     // 영구 광고 생략권(2026-12-20): 한정 탭 맨 아래. 토스는 콘솔 sku 등록 전까지 숨김
-    if (cur.key === 'once' && !(PLATFORM === 'toss' && tossSkuMissing(AD_SKIP.productId))) return this.adSkipCard(end + 100, hasAdSkip(p));
+    // ch2-release: 서버(functions) 재배포 전에는 광고 생략권 카드를 숨김(productLive, version.json serverProducts)
+    if (cur.key === 'once' && productLive(AD_SKIP.productId) && !(PLATFORM === 'toss' && tossSkuMissing(AD_SKIP.productId))) return this.adSkipCard(end + 100, hasAdSkip(p));
     return end;
   }
 
@@ -440,7 +442,7 @@ export class ShopScene extends Phaser.Scene {
     if (!CASH_SHOP) return [];
     const p = Progress.load();
     const now = gameNow();
-    const can = (pk: PackageDef) => packageBought(p, pk.productId, now) < pk.limit && !(PLATFORM === 'toss' && tossSkuMissing(pk.productId));
+    const can = (pk: PackageDef) => productLive(pk.productId) && packageBought(p, pk.productId, now) < pk.limit && !(PLATFORM === 'toss' && tossSkuMissing(pk.productId));
     const out: { pk: PackageDef; badge: string }[] = [];
     if (can(STARTER_PACK)) out.push({ pk: STARTER_PACK, badge: '계정당 1회' });
     const launch = PACKAGES.find((x) => x.productId === LAUNCH_FEATURED_PACK);

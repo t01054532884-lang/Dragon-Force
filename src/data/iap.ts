@@ -1,7 +1,7 @@
 import { AD_SKIP } from './adSkip';
 import { DEALS, PACKAGES, RUBY_PRODUCTS, STARTER_PACK, type PackageDef } from './economy';
 import { ND_PASS, ND_WINDOW } from './ndPass';
-import { CH2_PASS, C2_WINDOW, c2TossKrw } from './ch2Pass';
+import { CH2_PASS, CH2_PASS_RELEASED, C2_WINDOW, c2TossKrw } from './ch2Pass';
 import { passOpen, type PassWindow } from './passWindow';
 import { PASS } from './pass';
 import { RUBY_PASS } from './rubyPass';
@@ -94,8 +94,9 @@ export const IAP_PRODUCTS: IapProduct[] = [
   { productId: ND_PASS.productId.pass, kind: 'ndpass', name: '신규 드래곤 패스', krw: ND_PASS.price.pass, grant: { ...emptyGrant, ndPass: 'pass' }, period: 'ndpass', limit: 1, passId: ND_PASS.id },
   { productId: ND_PASS.productId.bahamut, kind: 'ndpass', name: '바하무트 패스', krw: ND_PASS.price.bahamut, grant: { ...emptyGrant, ndPass: 'bahamut' }, period: 'ndpass', limit: 1, passId: ND_PASS.id },
   // 챕터 2 패스(ch2-pass): 상품 id · 가격이 제작자 결정 전이라 비어 있으면 상품표에 넣지 않음(스토어 · 토스 등록 전 결제 창이 열리지 않게)
-  ...(CH2_PASS.productId.pass ? [{ productId: CH2_PASS.productId.pass, kind: 'c2pass', name: '영웅 패스', krw: CH2_PASS.price.pass, grant: { ...emptyGrant, c2Pass: 'pass' }, period: 'ndpass', limit: 1, passId: CH2_PASS.id } satisfies IapProduct] : []),
-  ...(CH2_PASS.productId.myth ? [{ productId: CH2_PASS.productId.myth, kind: 'c2pass', name: '신화 패스', krw: CH2_PASS.price.myth, grant: { ...emptyGrant, c2Pass: 'myth' }, period: 'ndpass', limit: 1, passId: CH2_PASS.id } satisfies IapProduct] : []),
+  // 출시 스위치가 꺼져 있으면 상품 번호가 있어도 상품표에 넣지 않음(ch2-release)
+  ...(CH2_PASS_RELEASED && CH2_PASS.productId.pass ? [{ productId: CH2_PASS.productId.pass, kind: 'c2pass', name: '영웅 패스', krw: CH2_PASS.price.pass, grant: { ...emptyGrant, c2Pass: 'pass' }, period: 'ndpass', limit: 1, passId: CH2_PASS.id } satisfies IapProduct] : []),
+  ...(CH2_PASS_RELEASED && CH2_PASS.productId.myth ? [{ productId: CH2_PASS.productId.myth, kind: 'c2pass', name: '신화 패스', krw: CH2_PASS.price.myth, grant: { ...emptyGrant, c2Pass: 'myth' }, period: 'ndpass', limit: 1, passId: CH2_PASS.id } satisfies IapProduct] : []),
   // 영구 광고 생략권(제작자 확정 2026-12-20, 5,900원): 비소모성 · 계정당 1번. 지급은 저장 adSkip 플래그(AdSkip.ts)
   { productId: AD_SKIP.productId, kind: 'adskip', name: AD_SKIP.name, krw: AD_SKIP.krw, grant: { ...emptyGrant, adSkip: true }, period: 'once', limit: 1 },
 ];
@@ -358,7 +359,7 @@ export const TOSS_KRW: Record<string, number> = {
   deal_weekly_growth: 5_500,
   [PASS.productId.royal]: 19_800,
   [RUBY_PASS.productId]: 24_200,
-  ...c2TossKrw(), // 신화 패스 48,400(공급가 44,000, 제작자 확정 12/24) · 영웅 패스 11,000 — 상품 번호가 정해지면 들어감
+  ...(CH2_PASS_RELEASED ? c2TossKrw() : {}), // 신화 패스 48,400(공급가 44,000, 제작자 확정 12/24) · 영웅 패스 11,000 — 상품 번호가 정해지면 들어감
 };
 
 /** 상품 가격(원): 토스면 토스 판매가, 아니면 기획 가격(App Store) */
