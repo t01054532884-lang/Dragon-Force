@@ -4,7 +4,9 @@ import { CH2_EASY_BHP, CH2_EASY_ELHP, CH2_EASY_MIDHP, CH2_HARD, DEFENSE_STAGE_TU
 // 12/23 관리자팀: 체력 배율을 역할별(마지막 보스 · 중간 보스 · 엘리트)로 나눔. 기준 단계 2-1 · 2-10 · 2-20은 셋이 같아 기준 결과가 그대로
 describe('챕터 2 역할별 체력 배율', () => {
   it('기준 단계는 세 역할이 같은 값', () => {
-    for (const n of [1, 10, 20]) {
+    // 쉬움 2-1 마지막 보스는 12/23 관리자팀 결정으로 34,000(엘리트 · 중간은 기준값 그대로)
+    expect(CH2_EASY_ELHP[0]).toBe(3.4);
+    for (const n of [10, 20]) {
       expect(CH2_EASY_MIDHP[n - 1]).toBe(CH2_EASY_BHP[n - 1]);
       expect(CH2_EASY_ELHP[n - 1]).toBe(CH2_EASY_BHP[n - 1]);
     }
