@@ -131,6 +131,7 @@ export interface BasicTraits {
   focusRanked?: boolean; // 연속 적중을 엘리트 · 보스에게만(챕터 2 크로노)
   wallHeal?: { chance: number; pct: number }; // 챕터 2 화이트 ② 성광: 기본 공격 처치 때 chance 확률로 회복 pct(챕터 2는 방어선 회복) — 특성 처치 회복과 따로 굴림
   executeAdd?: number; // 챕터 2 블랙 ② 파편 처형: 체력 30% 이하 적에게 처형 특성 +x만큼(BasicAttack.hitE에서 곱하기로 — 장면은 카드가 바꾼 traits를 안 읽음)
+  ndBlast?: number; // 신규 B 충돌 폭발 · C 무리 폭발 피해 +x(고유 특성 snagBlast · swarmBlast, 관리자팀 12/24 시작값)
   rootedAdd?: number; // 챕터 2 블룸 ② 뿌리 감옥: 속박된 적에게 씨앗 피해 +x(곱하기)
 }
 
@@ -585,8 +586,8 @@ export const DRAGONS: Record<DragonId, DragonDef> = {
   crystal: { id: 'crystal', name: '크리스탈 드래곤', short: '크리스탈', element: 'crystal', rarity: 'epic', role: '관통 수정 창', color: 0xeceff1, accent: 0xffd54f, belly: 0xffffff, ...B(12.5, 110, 270), trait: { id: 'pierceRamp', text: '수정 창이 관통할 때마다 피해 +15%', value: 0.15 }, basic: CRYSTAL },
   bahamut: { id: 'bahamut', name: '바하무트 드래곤', short: '바하무트', element: 'dragonking', rarity: 'legendary', role: '전방 광역 브레스', color: 0x263238, accent: 0xffd54f, belly: 0x90a4ae, ...B(14.5, 125, 270), trait: { id: 'focus', text: '브레스가 같은 적을 연속으로 맞힐 때마다 피해 +5%(최대 5번)', value: 0.05 }, basic: BAHAMUT },
   // 챕터 2 신규 5종 시제품(이름 · 색 · 특성은 임시, 출시 전 기획팀 표로 교체)
-  nd2b: { id: 'nd2b', name: '신규 B', short: '신규 B', element: 'earth', rarity: 'epic', role: '낚아채 부딪치기', color: 0x6d5a45, accent: 0xb0b0b0, belly: 0xc9b79c, ...B(12, 120, 255), trait: { id: 'guard', text: '받는 피해 −10%', value: 0.1 }, basic: ND2B },
-  nd2c: { id: 'nd2c', name: '신규 C', short: '신규 C', element: 'forest', rarity: 'epic', role: '날개 무리 물기', color: 0x3f7d3a, accent: 0xc6e86a, belly: 0xdcedc8, ...B(12.5, 105, 275), trait: { id: 'swift', text: '이동속도 +10%', value: 0.1 }, basic: ND2C },
+  nd2b: { id: 'nd2b', name: '신규 B', short: '신규 B', element: 'earth', rarity: 'epic', role: '낚아채 부딪치기', color: 0x6d5a45, accent: 0xb0b0b0, belly: 0xc9b79c, ...B(12, 120, 255), trait: { id: 'snagBlast', text: '충돌 폭발 피해 +20%', value: 0.2 }, basic: ND2B },
+  nd2c: { id: 'nd2c', name: '신규 C', short: '신규 C', element: 'forest', rarity: 'epic', role: '날개 무리 물기', color: 0x3f7d3a, accent: 0xc6e86a, belly: 0xdcedc8, ...B(12.5, 105, 275), trait: { id: 'swarmBlast', text: '무리 폭발 피해 +25%', value: 0.25 }, basic: ND2C },
 };
 
 export const DRAGON_ORDER: DragonId[] = ['red', 'blue', 'yellow', 'green', 'white', 'black', 'stone', 'wind', 'water', 'arcane', 'sand', 'steel', 'bloom', 'howl', 'crimson', 'mirror', 'chrono', 'void', 'aurora', 'gears', 'silva', 'forge', 'crystal', 'bahamut', 'nd2b', 'nd2c'];

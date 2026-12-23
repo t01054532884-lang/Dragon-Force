@@ -22,3 +22,19 @@ describe('신화 드래곤 등급', () => {
     expect(releasedDragons().some((id) => DRAGONS[id].rarity === 'mythic')).toBe(false);
   });
 });
+
+// 신규 B · C 고유 특성(관리자팀 12/24 시작값): 1성부터 켜짐, 4성 ×1.5 · 5성 ×2.0
+describe('신규 B · C 고유 특성', () => {
+  const NOUP = { attack: 0, hp: 0, speed: 0 } as const;
+  it('B 충돌 폭발 +20% · C 무리 폭발 +25%, 별 배율', async () => {
+    const { buildRunStats } = await import('../src/data/progression');
+    expect(DRAGONS.nd2b.trait).toMatchObject({ id: 'snagBlast', value: 0.2 });
+    expect(DRAGONS.nd2c.trait).toMatchObject({ id: 'swarmBlast', value: 0.25 });
+    const b = (stars: number) => buildRunStats(DRAGONS.nd2b, NOUP, { level: 1, stars }).traits.ndBlast;
+    const c = (stars: number) => buildRunStats(DRAGONS.nd2c, NOUP, { level: 1, stars }).traits.ndBlast;
+    expect(b(1)).toBeCloseTo(0.2);
+    expect(b(4)).toBeCloseTo(0.3);
+    expect(c(5)).toBeCloseTo(0.5);
+    expect(buildRunStats(DRAGONS.red, NOUP, { level: 1, stars: 5 }).traits.ndBlast).toBe(0);
+  });
+});

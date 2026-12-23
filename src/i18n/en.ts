@@ -2203,6 +2203,8 @@ export const EN: Record<string, string> = {
  "포지": "Forge",
  "망치 투척·충격파": "Hammer Throw · Shockwave",
  "망치 충격파 피해 +25%": "Hammer shockwave damage +25%",
+ "충돌 폭발 피해 +20%": "Collision blast damage +20%",
+ "무리 폭발 피해 +25%": "Swarm blast damage +25%",
  "크리스탈 드래곤": "Crystal Dragon",
  "크리스탈": "Crystal",
  "관통 수정 창": "Piercing Crystal Lance",

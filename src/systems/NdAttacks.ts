@@ -24,6 +24,8 @@ export interface NdHost {
   ch2: () => boolean;
   /** 챕터 2 C 사냥감 우선순위(클수록 먼저: 사격 3 · 술사 2 · 자폭 1 · 나머지 0) */
   huntRank?: (e: Enemy) => number;
+  /** 고유 특성: B 충돌 폭발 · C 무리 폭발 피해 +x(별 배율 포함) */
+  blastBonus?: () => number;
   texture: string;
   color: number;
 }
@@ -229,7 +231,7 @@ export class NdAttack {
 
   private collide(gr: Snag['groups'][number], S: NonNullable<BasicLevel['snag']>, L: BasicLevel): void {
     const n = Math.min(5, gr.caught.filter((c) => c.e.active).length || 1);
-    const mult = (1 + S.bonusPer * n) * gr.coef;
+    const mult = (1 + S.bonusPer * n) * gr.coef * (1 + (this.n.blastBonus?.() ?? 0));
     const r = this.n.area(S.blast);
     let hits = 0;
     for (const e of this.n.h.enemies()) {
@@ -380,7 +382,7 @@ export class NdAttack {
     let hits = 0;
     for (const e of this.n.h.enemies()) {
       if (!e.active || Phaser.Math.Distance.Between(sw.x, sw.y, e.x, e.y) >= r + e.def.radius) continue;
-      this.n.hit(e, { source: 'basic', coef: C.blastCoef, levelMod: L.levelMod, tag: 'basic-swarm-burst' });
+      this.n.hit(e, { source: 'basic', coef: C.blastCoef * (1 + (this.n.blastBonus?.() ?? 0)), levelMod: L.levelMod, tag: 'basic-swarm-burst' });
       hits++;
     }
     this.stat.blasts++;

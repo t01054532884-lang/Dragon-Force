@@ -1434,6 +1434,7 @@ export class BasicAttack {
       hit: (e, spec) => this.hitE(e, spec),
       ch2: () => !!BasicAttack.style,
       huntRank: (e) => BasicAttack.huntRank?.(e) ?? 0,
+      blastBonus: () => this.traits.ndBlast ?? 0,
       texture: this.spec.texture,
       color: this.L.snag ? 0xc79a5a : 0x8fe07a, // 임시 색(B 대지 갈색 · C 생명 연두)
     }));
