@@ -4,7 +4,8 @@
  * - 아케인: 맞히면 2갈래 분열(각 30%) + 갈라질 때 작은 마법진
  * - 오로라: 빛살에 짧은 꼬리 + 6초마다 좁은 극광 띠(50%) — 띠는 아래 AuroraBands(새 코드)
  * - 보이드: 4번째 공격마다 1.6m 작은 중력 폭발(100%) + 구슬 둘레 일그러짐 고리
- * - 크로노: 엘리트 · 보스에 시계 표식, 계속 맞히면 +4%씩(최대 3번)
+ * - 크로노: 멈춘 초침(8-4절 안 A, 12/24) — 4번째 공격마다 화살 3발이 드래곤 앞 1m에 0.6초 멈췄다가 한꺼번에(한 발 55%, 관통 2).
+ *   (멈추는 자리는 그림에 안 묻히게 앞 2m) 예전 시계 표식(엘리트 · 보스 +4% × 3)은 뺌 — 표식은 고유 ② 초읽기에만 남음. 첫 조절 값 = hold.pierce(2 → 모자라면 3)
  * "첫 조절 값"(7-3절): 보이드 = 시작 폭발 계수, 아케인 = 시작 분열 계수 — 다시 잰 뒤 이 값부터 움직임
  * - 바하무트: 그대로
  * 시작 모양을 더한 만큼 화력이 올라서 계수를 낮게 잡음. 총 화력이 전설 범위를 넘으면 이 계수를 먼저 낮춘다.
@@ -22,21 +23,22 @@ export const LEGEND_START = {
   arcane: { split: { count: 2, coef: 0.3, homing: Math.PI * 1.5 } },
   aurora: { band: { every: 6000, coef: 0.5, height: 1.0 * M } },
   void: { explodeEvery: 4, explosion: { radius: 1.6 * M, coef: 1.0, color: 0x7c4dff } },
-  chrono: { focusBonus: 0.04, focusMax: 3 },
+  /**
+   * 크로노 멈춘 초침: every번째 공격 · shots발 · 한 발 coef(지금 기본 공격 계수가 더 크면 그 값) · 관통 pierce · 멈춤 ms · 드래곤 앞 dist.
+   * dist는 기획 "약 1m"였는데 챕터 2 드래곤 그림(약 1.5m 폭)에 화살이 묻혀서 2m(12/24 2팀 캡처 확인) — 멈춘 동안은 판정 없음
+   */
+  chrono: { hold: { every: 4, shots: 3, coef: 0.55, pierce: 2, ms: 600, dist: 2 * M } },
 };
 
 /** 판 시작 값에 전설 시작 모양을 덧붙임(그 밖의 드래곤은 그대로) */
-export function applyLegendStart(id: DragonId, base: BasicLevel, traits: Any): boolean {
+export function applyLegendStart(id: DragonId, base: BasicLevel, _traits?: Any): boolean {
   if (id === 'arcane') base.split = { ...LEGEND_START.arcane.split };
   else if (id === 'aurora') base.band = { ...LEGEND_START.aurora.band };
   else if (id === 'void') {
     base.explodeEvery = LEGEND_START.void.explodeEvery;
     base.explosion = { ...LEGEND_START.void.explosion };
-  } else if (id === 'chrono') {
-    traits.focusBonus = LEGEND_START.chrono.focusBonus;
-    traits.focusMax = LEGEND_START.chrono.focusMax;
-    traits.focusRanked = true;
-  } else return false;
+  } else if (id === 'chrono') base.hold = { ...LEGEND_START.chrono.hold };
+  else return false;
   return true;
 }
 

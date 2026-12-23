@@ -31,6 +31,7 @@ import { toast } from '../ui/screen';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
 import type { CombatHost } from '../systems/CombatHost';
 import type { DefenseMode } from '../systems/defenseHook';
+import { lineWarnArt, pullChain, slowZoneArt, syncPullChain } from '../fx/ch1ShapeArt';
 import { StageDirector } from '../systems/StageDirector';
 import { shouldPile } from '../systems/revive';
 import { shouldShowPart1Ending, showPart1Ending } from '../ui/part1Ending';
@@ -265,11 +266,12 @@ export class GameScene extends Phaser.Scene {
   private hazards: Hazard[] = [];
   // ── 7단계 공통 패턴 ──
   private enemyShots: EnemyShot[] = [];
-  private slowZones: { x: number; y: number; r: number; left: number; slow: number; g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; src?: Enemy }[] = [];
+  private slowZones: { x: number; y: number; r: number; left: number; slow: number; g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image | Phaser.GameObjects.Container; src?: Enemy }[] = [];
   private followFx: { obj: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; target: Enemy; left: number }[] = [];
   private playerSlow = { until: 0, ratio: 0 };
   /** 21~30 끌어당김(닻·소용돌이)과 낙인(1.0.7) */
-  private pulls: { x: number; y: number; left: number; speed: number; g: Phaser.GameObjects.Graphics; src?: Enemy }[] = [];
+  /** g: 사슬 그림(ch1ShapeArt) 또는 예전 선 · 고리 */
+  private pulls: { x: number; y: number; left: number; speed: number; g: Phaser.GameObjects.Graphics | Phaser.GameObjects.Image; src?: Enemy }[] = [];
   /** 1.0.8: 예고·장판을 낸 적(사라질 때 정리를 한 번만 걸려고) */
   private fxOwners = new WeakSet<Enemy>();
   private marks: { e: Enemy; left: number; r: number; damage: number; ring: Phaser.GameObjects.Arc }[] = [];
@@ -931,6 +933,7 @@ export class GameScene extends Phaser.Scene {
     this.skin.setVisible(false);
     const topKey = `top-${this.dragon.id}`;
     playUltCutscene(this, {
+      chapter2: !!this.defense, // 설정을 안 골랐을 때 기본: 챕터 1 매번 · 챕터 2 처음만
       dragonId: this.dragon.id,
       name: this.signature.ultName,
       color: this.signature.def.color,
@@ -1773,7 +1776,11 @@ export class GameScene extends Phaser.Scene {
         p.g.destroy();
         return false;
       }
-      // 끌리는 줄(점선 대신 가는 선 + 고리) — 프레임마다 다시 그림
+      // 끌리는 줄 — 프레임마다 다시 그림(사슬 그림이면 길이 · 방향만 맞춤)
+      if (p.g instanceof Phaser.GameObjects.Image) {
+        syncPullChain(p.g, p.x, p.y, px, py);
+        return true;
+      }
       p.g.clear().lineStyle(4, 0x80deea, 0.55).lineBetween(p.x, p.y, px, py).lineStyle(5, 0x80deea, 0.9).strokeCircle(p.x, p.y, 26 + 6 * Math.sin(p.left / 90));
       return true;
     });
@@ -2158,6 +2165,12 @@ export class GameScene extends Phaser.Scene {
           this.hazards.push({ left: act.ms, run: () => ownAim.forEach((o) => o.destroy()), objs: ownAim });
           break;
         }
+        // 챕터 1 곧은 선: 단색 굵은 선 대신 빛줄기 그림(ch1ShapeArt, 판정 그대로)
+        const beam = !act.curve ? lineWarnArt(this, act.x, act.y, act.angle, act.length, act.width, act.ms, this.atk.warn) : null;
+        if (beam) {
+          this.hazards.push({ left: act.ms, run: () => beam.destroy(), objs: [beam] });
+          break;
+        }
         const g = this.add.graphics().setDepth(4);
         g.lineStyle(act.width, this.atk.warn, 0.35);
         if (act.curve) {
@@ -2421,12 +2434,12 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'slowZone': {
-        const g = this.add.circle(act.x, act.y, act.r, 0xb3e5fc, 0.22).setStrokeStyle(3, 0xe1f5fe, 0.8).setDepth(3);
+        const g = (slowZoneArt(this, act.x, act.y, act.r, this.atkDecal) as Phaser.GameObjects.Container | null) ?? this.add.circle(act.x, act.y, act.r, 0xb3e5fc, 0.22).setStrokeStyle(3, 0xe1f5fe, 0.8).setDepth(3);
         this.slowZones.push({ x: act.x, y: act.y, r: act.r, left: act.ms, slow: act.slow, g });
         break;
       }
       case 'pull': {
-        this.pulls.push({ x: act.x, y: act.y, left: act.ms, speed: act.speed, g: this.add.graphics().setDepth(4) });
+        this.pulls.push({ x: act.x, y: act.y, left: act.ms, speed: act.speed, g: pullChain(this) ?? this.add.graphics().setDepth(4) });
         break;
       }
       case 'mark': {
@@ -3686,8 +3699,9 @@ export class GameScene extends Phaser.Scene {
     let rb: Phaser.GameObjects.Container;
     if (this.textures.exists(resKey)) {
       const im = this.add.image(0, 0, resKey);
-      im.setScale(470 / im.width);
-      rb = this.add.container(360, 124, [im, ktext(this, 0, clear ? 28 : 11, titleTxt, 32, clear ? 0x4a2a00 : 0xffe0d0, true, true).setOrigin(0.5)]);
+      // 12/24 관리자팀: 배너 아래 장식이 단계 이름 줄을 덮음(승리 최대 22px · 패배 15px) → 470 → 430으로 줄이고 위로 8px, 이름 줄은 그 아래로
+      im.setScale(430 / im.width);
+      rb = this.add.container(360, 116, [im, ktext(this, 0, clear ? 26 : 10, titleTxt, 30, clear ? 0x4a2a00 : 0xffe0d0, true, true).setOrigin(0.5)]);
     } else rb = ribbon(this, 360, 160, 440, titleTxt, clear ? 0xe0a032 : COLOR.danger, 84);
     add(rb);
     rb.setScale(0.6).setAlpha(0);
@@ -3701,8 +3715,26 @@ export class GameScene extends Phaser.Scene {
         im.setScale(size / Math.max(im.width, im.height));
       } else T(x, y, glyph, 26);
     };
+    // 판 테두리(그림 두께 약 28px) 안쪽에만 글자를 둔다(관리자팀 12/23: 글자가 테두리에 걸림) — 판 위아래 여백 PAD, 좌우 글자 X0~X1
+    const PAD = 28;
+    const X0 = 74;
+    const X1 = 646;
+    const fit = (t: Phaser.GameObjects.Text, w: number) => (t.width > w ? t.setScale(w / t.width) : t);
+    // 가운뎃점 대신 조각마다 글자를 따로 놓고 사이를 GAP만큼 띄움(12/24 관리자팀: 두 칸 띄우기는 붙어 보여 "·"가 빠진 것처럼 읽힘).
+    // x = 가운데(ox 0.5) 또는 왼쪽 끝(ox 0). 다 합쳐 w보다 길면 같은 비율로 줄임
+    const GAP = 26;
+    const row = (x: number, y: number, parts: [string, number][], size: number, w: number, ox = 0.5) => {
+      const ts = parts.map(([s, c]) => T(0, y, s, size, c, 0));
+      const total = ts.reduce((a, t) => a + t.width, 0) + GAP * (ts.length - 1);
+      const k = total > w ? w / total : 1;
+      let cx = x - total * k * ox;
+      for (const t of ts) {
+        t.setScale(k).setX(cx);
+        cx += (t.width + GAP) * k;
+      }
+    };
     // 1) 정보: 단계 이름 한 줄 + 통계 3칸(아이콘 + 큰 숫자 + 작은 이름)
-    T(360, 238, `${stageLabel}  ${this.dragon.name}`, 22);
+    row(360, 235, [[stageLabel, COLOR.text], [this.dragon.name, COLOR.gold]], 22, 640);
     const cells: { key: string; glyph: string; label: string; value: string; color: number }[] = [
       { key: '', glyph: '⏱', label: clear ? '클리어' : reason === 'timeout' ? '시간' : '생존', value: mmss(this.elapsed), color: COLOR.text },
       { key: '', glyph: '★', label: '레벨', value: `Lv.${this.level}`, color: COLOR.text },
@@ -3710,10 +3742,10 @@ export class GameScene extends Phaser.Scene {
     ];
     cells.forEach((c, i) => {
       const x = 140 + i * 220;
-      stone(x, 318, 208, 108);
-      icon(x - 62, 296, c.key, c.glyph);
-      T(x + 16, 296, c.label, 18, COLOR.textSub);
-      T(x, 340, c.value, 32, c.color);
+      stone(x, 314, 208, 128);
+      icon(x - 56, 290, c.key, c.glyph, 34);
+      fit(T(x + 18, 290, c.label, 18, COLOR.textSub), 104);
+      fit(T(x, 336, c.value, 32, c.color), 150);
     });
 
     // 어려움 최초 클리어 루비: 오른쪽 위에 어려움 전용 테두리 카드(frame-hard, 요청서 6 ⑤ — 그림이 있을 때만)
@@ -3728,36 +3760,36 @@ export class GameScene extends Phaser.Scene {
     }
 
     // 2) 다음 성장 목표(실패) / 전투 기록(클리어) — 두 줄
-    stone(360, 436, 660, 100);
+    stone(360, 436, 660, 112);
     if (!clear) {
       const lo = loadout(Progress.load(), this.dragon.id);
       const rec = recommendedCp(this.stage.id, this.difficulty);
       const short = lo.cp < rec;
-      T(360, 414, short ? '전투력 부족 → 강화 필요' : '도전 가능', 22, short ? COLOR.danger : COLOR.ok);
-      T(360, 452, `권장 ${shownPower(rec)}  현재 ${shownPower(lo.cp)}`, 18, COLOR.textSub);
+      fit(T(360, 420, short ? '전투력 부족 → 강화 필요' : '도전 가능', 22, short ? COLOR.danger : COLOR.ok), X1 - X0);
+      row(360, 452, [[`권장 ${shownPower(rec)}`, COLOR.textSub], [`현재 ${shownPower(lo.cp)}`, short ? COLOR.danger : COLOR.ok]], 18, X1 - X0);
     } else {
       const el = d.eliteSlots.map((st, i) => (st === 'killed' ? secTxt(d.record.eliteKillMs[i]) : st === 'absorbed' ? '흡수' : '—')).join('  ');
       const done = this.stage.id === 20 && !this.hard ? '시즌 1 완료!' : this.stage.id === 30 && !this.hard ? '천공 균열 지대 완료!' : this.stage.id === 35 && !this.hard ? '태엽 성채 완료!' : this.stage.id === 40 && !this.hard ? '1부 완결!' : '';
-      T(360, 414, done || '전투 기록', 22, COLOR.gold);
-      T(360, 452, `엘리트 ${el}  보스 ${secTxt(d.record.bossKillMs)}`, 18, COLOR.textSub);
+      fit(T(360, 420, done || '전투 기록', 22, COLOR.gold), X1 - X0);
+      row(360, 452, [[`엘리트 ${el}`, COLOR.textSub], [`보스 ${secTxt(d.record.bossKillMs)}`, COLOR.textSub]], 18, X1 - X0);
     }
 
     // 3) 피해 비중 상위 3(이름 + 막대 + 비율)
     const total = Object.values(this.dmgLog).reduce((a, b) => a + b, 0) || 1;
     const top = Object.entries(this.dmgLog).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    stone(360, 584, 660, 172);
-    T(60, 522, '피해 비중 상위 3', 18, COLOR.textSub, 0);
+    stone(360, 590, 660, 180);
+    row(X0, 500 + PAD + 10, [['피해 비중', COLOR.textSub], ['상위 3', COLOR.gold]], 18, X1 - X0, 0);
     const gbar = add(this.add.graphics());
     top.forEach(([k, v], i) => {
-      const y = 560 + i * 38;
+      const y = 570 + i * 34;
       const pct = v / total;
       const name = k === 'basic' ? this.dragon.basic.name : k === 'signature' ? this.signature.def.name : sourceName(k) || (k.startsWith('basic') ? this.dragon.basic.name : '전투 스킬');
       gbar.fillStyle(0x0b0d17, 0.8).fillRoundedRect(250, y - 9, 330, 18, 9);
       gbar.fillStyle(i === 0 ? COLOR.ember : 0x8a63ff, 1).fillRoundedRect(250, y - 9, Math.max(10, 330 * pct), 18, 9);
-      T(60, y, name, 18, COLOR.text, 0);
-      T(664, y, `${Math.round(pct * 100)}%`, 22, i === 0 ? COLOR.gold : COLOR.text, 1);
+      fit(T(X0, y, name, 18, COLOR.text, 0), 250 - X0 - 10);
+      T(X1, y, `${Math.round(pct * 100)}%`, 22, i === 0 ? COLOR.gold : COLOR.text, 1);
     });
-    if (!top.length) T(360, 584, '—', 22, COLOR.textSub);
+    if (!top.length) T(360, 590, '—', 22, COLOR.textSub);
 
     // 4) 골드 정산: 기본+생존 한 줄, 처치 골드 따로, 나머지 보너스 한 줄, 합계 강조
     const L = gold.lines.map((l) => l.gold);
@@ -3773,22 +3805,23 @@ export class GameScene extends Phaser.Scene {
       DIFFICULTY_REWARD[this.difficulty].gold !== 1 ? `${DIFFICULTY_LABEL[this.difficulty]} ×${DIFFICULTY_REWARD[this.difficulty].gold}` : '',
       gold.resultMult === 1 ? '' : gold.resultMult === 0 ? '30초 전 포기 0%' : '실패 50%',
     ].filter(Boolean);
-    const g0 = 684;
-    const gh = 104 + shown.length * 32;
+    const g0 = 688;
+    const step = shown.length > 3 ? 26 : 28;
+    const ty = g0 + 76 + shown.length * step + 18; // 총 획득 줄
+    const gh = ty + 16 + PAD - g0;
     const gy = g0 + gh / 2;
     stone(360, gy, 660, gh);
-    icon(70, g0 + 30, 'ui-gold', 'G', 34);
-    T(96, g0 + 30, '골드 정산', 22, COLOR.text, 0);
+    icon(X0 + 12, g0 + 46, 'ui-gold', 'G', 32);
+    T(X0 + 36, g0 + 46, '골드 정산', 22, COLOR.text, 0);
     shown.forEach(([label, g], i) => {
-      T(60, g0 + 66 + i * 32, label, 18, COLOR.textSub, 0);
-      T(664, g0 + 66 + i * 32, `${g}G`, 18, COLOR.text, 1);
+      fit(T(X0, g0 + 76 + i * step, label, 18, COLOR.textSub, 0), 420);
+      T(X1, g0 + 76 + i * step, `${g}G`, 18, COLOR.text, 1);
     });
-    const ty = g0 + 66 + shown.length * 32 + 8;
-    add(this.add.rectangle(360, ty - 18, 610, 2, COLOR.line));
-    T(60, ty + 4, `총 획득${notes.length ? `(${notes.join('  ')})` : ''}`, 18, COLOR.textSub, 0);
-    T(664, ty + 4, `${paid ? '+' : ''}${gold.total.toLocaleString()}G`, 32, COLOR.gold, 1);
+    add(this.add.rectangle(360, ty - 24, X1 - X0, 2, COLOR.line));
+    const sum = T(X1, ty, `${paid ? '+' : ''}${gold.total.toLocaleString()}G`, 32, COLOR.gold, 1);
+    fit(T(X0, ty, `총 획득${notes.length ? `(${notes.join('  ')})` : ''}`, 18, COLOR.textSub, 0), X1 - X0 - sum.width - 16);
     // 카드·루비·보유 골드: 아이콘 + 숫자(글자만 있는 줄 금지)
-    const ey = gy + gh / 2 + 32;
+    const ey = gy + gh / 2 + 28;
     const chips: { key: string; glyph: string; str: string }[] = [
       ...(cards ? [{ key: 'ui-card', glyph: '🃏', str: `+${cards}` }] : []),
       ...(rubies ? [{ key: 'ui-ruby', glyph: '◆', str: `+${rubies}` }] : []),
@@ -3804,8 +3837,8 @@ export class GameScene extends Phaser.Scene {
     // 앱인토스: 클리어하면 시드 글자 자리에 '자랑하기'(친구 초대 공유, 보상 없음)
     if (import.meta.env.VITE_PLATFORM === 'toss' && clear) {
       const msg = `드래곤 특공대 ${this.difficulty === 'extreme' ? '매우 어려움 ' : this.difficulty === 'hard' ? '어려움 ' : '쉬움 '}${this.stage.id}단계를 깼어요! 같이 해요`;
-      add(kitButton(this, 360, ey + 50, 220, 52, '자랑하기', () => void import('../systems/tossGrowth').then((m) => m.shareInvite(msg)), { kind: 'secondary', size: TYPE.tiny }).root);
-    } else T(360, ey + 36, `시드 ${this.seed}`, 18, COLOR.textDim);
+      add(kitButton(this, 360, ey + 42, 220, 48, '자랑하기', () => void import('../systems/tossGrowth').then((m) => m.shareInvite(msg)), { kind: 'secondary', size: TYPE.tiny }).root);
+    } else T(360, ey + 32, `시드 ${this.seed}`, 18, COLOR.textDim);
 
     // 다음 단계는 그 난이도에서 열린 범위까지(쉬움 30, 어려움·매우 어려움 20 — 1.0.7)
     const next = this.stage.id < maxStage(this.difficulty) ? STAGES.find((s) => s.id === this.stage.id + 1) : undefined;

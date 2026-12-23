@@ -50,6 +50,8 @@ export interface BasicLevel {
   explosion?: { radius: number; coef: number; color: number; core?: number; pull?: number }; // pull = 챕터 2 보이드 ② 사건의 지평선: 폭발이 일반 적을 가운데로 당기는 시간(ms)
   rootElite?: number; // 챕터 2 블룸 ② 뿌리 감옥: 엘리트도 이 시간(ms) 멈춤(보스는 기존처럼 둔화)
   bounceGrow?: number; // 챕터 2 미러 ② 증폭 거울: 튕길 때마다 탄 크기 +x(판정도 같이)
+  /** 챕터 2 크로노 시작 모양 "멈춘 초침": every번째 공격의 화살 shots발이 드래곤 앞 dist에 ms 동안 멈췄다가 한꺼번에 날아감(한 발 coef 이상 · 관통 pierce 이상) */
+  hold?: { every: number; shots: number; coef: number; pierce: number; ms: number; dist: number; gap?: number }; // gap: 멈춘 화살 옆 간격(px, 보이는 자리만)
   timeBomb?: { every: number; delay: number; radius: number; coef: number }; // 챕터 2 크로노 ① 시계 폭탄: every번째 공격의 첫 화살이 적에 박혀 delay 뒤 폭발
   splash?: { radius: number; coef: number; knock?: number }; // 적중 지점 주변 다른 적에게 피해(충격파)
   split?: { count: number; coef: number; homing: number }; // 적중 시 분열
@@ -74,7 +76,7 @@ export interface BasicLevel {
   plant?: { count: number; fire: number; range: number }; // 실바(2026-11-27 제작자 결정): 드래곤 둘레에 식물 count개가 따라다니며 fire ms마다 가까운 적에게 잎 shots장(coef)
   // ── 신규 2묶음(하울·크림슨·미러) ──
   pulse?: { radius: number; layers: number; stunEvery?: number; stunMs?: number }; // 음파 고리: 드래곤 둘레로 퍼지는 고리(적마다 고리당 1회), layers겹, stunEvery번째 고리마다 일반 적 기절
-  melee?: { range: number; arc: number; back?: boolean; spinEvery?: number }; // 근접 베기: 가장 가까운 적 쪽 부채꼴(arc 라디안) 안 모두, back = 뒤쪽도, spinEvery번째마다 360°(×1.5)
+  melee?: { range: number; arc: number; back?: boolean; spinEvery?: number; artArc?: number }; // artArc = 베기 그림이 그려진 폭(챕터 2 크림슨만, 그림 폭을 arc/artArc 배로) // 근접 베기: 가장 가까운 적 쪽 부채꼴(arc 라디안) 안 모두, back = 뒤쪽도, spinEvery번째마다 360°(×1.5)
   bounceFalloff?: number; // 튕길 때마다 피해 감소율(미러 0.15, Lv.7 0)
   // ── 6단계 v1.2 영구 성장(permGrowth.ts)이 덧붙이는 값. 전투 중 Lv.1~7 데이터에는 없다 ──
   bounce?: number; // 적중 후 근처 다른 적으로 튕기는 횟수

@@ -18,7 +18,7 @@ import { enterBattle } from '../ui/entry';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { releaseBattleArt } from '../ui/artMemory';
 import { button, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
-import { applySound, loadSettings, markTip, saveSettings, tipSeen, ULT_CUT_LABEL, ULT_CUT_MODES } from '../systems/Settings';
+import { applySound, loadSettings, markTip, nextUltCut, saveSettings, tipSeen, ULT_CUT_DESC, ULT_CUT_LABEL } from '../systems/Settings';
 import { LANG_LABEL, nextLang } from '../i18n/langs';
 import { kstDay, runLobbyPopups } from '../data/lobbyPopups';
 import { PACKAGES } from '../data/economy';
@@ -59,7 +59,7 @@ import { rotationIndex, syncSkinBoard } from '../systems/Skins';
 import { SKIN_ROULETTE } from '../data/skins';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
 import { offY } from '../ui/layout';
-import { takeDeepLink } from '../systems/DeepLink';
+import { deepLinkGate, takeDeepLink } from '../systems/DeepLink';
 import { shownPower } from '../data/shown';
 
 /** 처리방침·약관 공개 주소(GitHub Pages, public/*.html) */
@@ -233,9 +233,19 @@ export class LobbyScene extends Phaser.Scene {
     // ── 양옆 바로가기
     const live = eventActive(now);
     // 딥 링크(1.0.1): App Store 이벤트 카드 "열기" 등으로 들어왔으면 그 화면으로(이벤트는 기간 중에만, 룰렛은 결제가 될 때만)
+    // 12/24 스토어 이벤트: 챕터 2 · 드래곤 패스 · 랭킹도. 못 여는 곳이면 여는 조건을 안내(deepLinkGate)
     const deep = takeDeepLink();
-    const deepOk = deep === 'event' ? live : deep === 'skins' ? purchases.available || tossCash : deep === 'shop';
-    if (deep && deepOk) this.time.delayedCall(0, () => this.scene.start(deep));
+    if (deep) {
+      const gate = deepLinkGate(deep, { tutorial: this.lobbyTut, ch2Unlocked: ch2Unlocked(p), ch2LockText: ch2LockText(p), eventLive: live, skins: purchases.available || tossCash, ranking: !this.lobbyTut && !!this.rankingOpener() });
+      this.time.delayedCall(0, () => {
+        if (!this.scene.isActive()) return;
+        if (!gate.go) return void (gate.msg && this.lockedBanner(gate.msg));
+        if (deep === 'chapter2') {
+          if (!this.ch2) (this.ch2 = true), this.scene.restart();
+        } else if (deep === 'ranking') this.rankingOpener()?.();
+        else this.scene.start(deep);
+      });
+    }
     const evAlert = live && (spinsAvailable(eventState(p)) > 0 || (attendanceActive(now) && !attendedToday(p, now)));
     // 2026-11-22 제작자 요청: 왼쪽 이벤트·미션·업적·출석, 오른쪽 우편함·설정. 진행도 상자는 드래곤 아래에서 바로 받기
     const t0 = gameNow();
@@ -424,20 +434,13 @@ export class LobbyScene extends Phaser.Scene {
     // 로비 튜토리얼 동안은 "게임 시작"(안내 문구와 같은 이름) · 행동력 0
     // 앱인토스(toss-growth): '전투 시작' 오른쪽 빈자리에 '랭킹'(토스 게임센터 리더보드, 토스앱 5.221.0+).
     // 오른쪽 칸 줄은 축제 기간에 넘친 '출석'이 쓰고 그 아래는 단계 상자 판이라 여기에 둔다. 로비 튜토리얼 중에는 숨김
-    if (import.meta.env.VITE_PLATFORM === 'toss' && !this.lobbyTut && tossGrowth?.leaderboardSupported()) {
-      const g = tossGrowth;
-      iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => g.openLeaderboard() });
-    }
     // iOS(1.1.0): 같은 자리에 게임센터 리더보드. 게임센터를 꺼 둔 기기면 안내
-    if (import.meta.env.VITE_PLATFORM === 'ios' && !this.lobbyTut) {
-      void import('../systems/gameCenter').then((m) => m.syncProgress()); // 업적·리더보드 진행 보내기(바뀐 것만)
-      iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => void import('../systems/gameCenter').then((m) => m.openLeaderboard()).then((r) => r === 'none' && this.scene.isActive() && this.toast('설정 앱에서 Game Center에 로그인하면 랭킹을 볼 수 있어요')) });
-    }
     // 안드로이드(2026-12-22): 같은 자리에 Play 게임즈 랭킹(iOS와 같은 리더보드 4개). 리더보드 ID가 없는 빌드는 버튼 없음
-    if (import.meta.env.VITE_PLATFORM === 'android' && !this.lobbyTut && pgsConfigured()) {
-      void import('../systems/playGames').then((m) => m.syncProgress());
-      iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: () => void import('../systems/playGames').then((m) => m.openLeaderboard()).then((r) => r === 'none' && this.scene.isActive() && this.toast('Google Play 게임즈 앱을 설치하거나 업데이트하면 랭킹을 볼 수 있어요')) });
-    }
+    // (12/24: 여는 동작은 rankingOpener 하나 — 스토어 이벤트 링크 dragonforce://ranking도 같은 걸 씀)
+    if (import.meta.env.VITE_PLATFORM === 'ios' && !this.lobbyTut) void import('../systems/gameCenter').then((m) => m.syncProgress()); // 업적·리더보드 진행 보내기(바뀐 것만)
+    if (import.meta.env.VITE_PLATFORM === 'android' && !this.lobbyTut && pgsConfigured()) void import('../systems/playGames').then((m) => m.syncProgress());
+    const openRanking = this.lobbyTut ? null : this.rankingOpener();
+    if (openRanking) iconTile(this, 652, 1070, 'ic-trophy', { size: 68, label: '랭킹', onClick: openRanking });
     // 1.0.9 던전 칸(기획서 v0.3 2-1): 전투 시작 (275,1088) 350×80 · 던전 (532,1088) 140×80. 로비 튜토리얼 중에는 예전 배치
     const withDungeon = !this.lobbyTut;
     const startBtn: KitButton = button(this, withDungeon ? 275 : 360, 1088, withDungeon ? 350 : 420, 80, this.lobbyTut ? '게임 시작' : this.ch2 ? (ch2Go ? '출전 편대' : '잠김') : !s ? '준비 중' : !isOpen ? '잠김' : '전투 시작', go, {
@@ -725,6 +728,21 @@ export class LobbyScene extends Phaser.Scene {
     this.tweens.add({ targets: flick, scaleY: 1.2, scaleX: 0.85, alpha: 0.15, yoyo: true, repeat: -1, duration: 280, ease: 'Sine.InOut' });
   }
 
+  /** 로비 '랭킹' 버튼이 하는 일(플랫폼별). 이 빌드 · 기기에서 못 열면 null — 버튼 · 스토어 이벤트 링크가 같이 씀 */
+  private rankingOpener(): (() => void) | null {
+    if (import.meta.env.VITE_PLATFORM === 'toss') {
+      const g = tossGrowth;
+      return g?.leaderboardSupported() ? () => void g.openLeaderboard() : null;
+    }
+    if (import.meta.env.VITE_PLATFORM === 'ios') {
+      return () => void import('../systems/gameCenter').then((m) => m.openLeaderboard()).then((r) => r === 'none' && this.scene.isActive() && this.toast('설정 앱에서 Game Center에 로그인하면 랭킹을 볼 수 있어요'));
+    }
+    if (import.meta.env.VITE_PLATFORM === 'android' && pgsConfigured()) {
+      return () => void import('../systems/playGames').then((m) => m.openLeaderboard()).then((r) => r === 'none' && this.scene.isActive() && this.toast('Google Play 게임즈 앱을 설치하거나 업데이트하면 랭킹을 볼 수 있어요'));
+    }
+    return null;
+  }
+
   private lockedBanner(msg: string): void {
     this.lockedBannerObjs?.forEach((o) => o.destroy());
     const y = 640;
@@ -905,15 +923,18 @@ export class LobbyScene extends Phaser.Scene {
         }, { kind: 'secondary', size: TYPE.caption }).root,
       );
     }
-    // 필살기 컷신(기획팀 12/21 외부 피드백 5절): 처음만(기본) → 매번 → 끄기 순서로 바뀜
+    // 필살기 컷신(기획팀 12/21 외부 피드백 5절, 관리자팀 12/23): 기본(챕터 1 매번 · 챕터 2 처음만) → 처음만 → 매번 → 끄기 → 기본
     const cutY = PLATFORM !== 'toss' ? -100 : -190;
     const dy = PLATFORM !== 'toss' ? 80 : 0;
-    const cut = st.ultCut ?? 'first';
+    const cut = st.ultCut;
     m.body(text(this, -240, cutY, '필살기 컷신', TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-    m.body(text(this, -240, cutY + 38, '처음만: 판마다 드래곤별 첫 번째만 길게', TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+    const desc = m.body(text(this, -240, cutY + 38, ULT_CUT_DESC[cut ?? 'default'], TYPE.tiny, COLOR.textSub, true).setOrigin(0, 0.5));
+    if (desc.width > 320) desc.setScale(320 / desc.width); // 오른쪽 버튼(170 ± 85)과 안 겹치게
     m.body(
-      button(this, 170, cutY + 12, 170, 70, ULT_CUT_LABEL[cut], () => {
-        saveSettings({ ...st, ultCut: ULT_CUT_MODES[(ULT_CUT_MODES.indexOf(cut) + 1) % ULT_CUT_MODES.length] });
+      button(this, 170, cutY + 12, 170, 70, cut ? ULT_CUT_LABEL[cut] : '기본값', () => {
+        const nx = nextUltCut(cut);
+        const { ultCut: _old, ...rest } = st;
+        saveSettings(nx ? { ...rest, ultCut: nx } : rest);
         this.openSettings();
       }, { kind: 'secondary', size: TYPE.caption }).root,
     );

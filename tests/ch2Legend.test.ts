@@ -19,7 +19,8 @@ describe('전설 시작 모양', () => {
     expect(v.explodeEvery).toBe(4);
     expect(v.explosion?.coef).toBe(1.0);
     applyLegendStart('chrono', c, t);
-    expect(t).toMatchObject({ focusBonus: 0.04, focusMax: 3, focusRanked: true });
+    expect(t).toEqual({}); // 12/24 멈춘 초침: 시계 표식은 고유 ② 초읽기에만
+    expect(c.hold).toMatchObject({ every: 4, shots: 3, pierce: 2, ms: 600 });
   });
   it('바하무트 · 영웅 이하는 시작 모양 없음, 챕터 1 데이터는 그대로', () => {
     for (const id of ['bahamut', 'red', 'yellow', 'forge', 'crystal', 'gears'] as DragonId[]) {

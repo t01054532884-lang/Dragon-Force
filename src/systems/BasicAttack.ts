@@ -15,6 +15,8 @@ import { PALETTE } from '../fx/BattleFx';
 const EXECUTE_HP = 0.3;
 /** 챕터 2 보이드 ② 당기기 최고 속도(px/초) */
 const PULL_MAX_SPEED = 520;
+/** 크로노 멈춘 화살 옆 간격 기본값(px) — 챕터 2 화살 그림(83px 틀, 톱니 지름 약 35px)이 겹치지 않게 */
+export const HOLD_GAP = 52;
 /** 크로노 시계 폭탄 색(크로노 드래곤 색) */
 const DRAGONS_COLOR_CLOCK = 0x9c5b2e;
 
@@ -45,6 +47,8 @@ interface Bullet {
   /** 스틸 강철 원반: 날아간 거리·되돌아오는 중인지 */
   ret?: { dist: number; traveled: number; back: boolean; mult: number };
   grow?: number; // 챕터 2 미러 ② 증폭 거울: 튕긴 만큼 커진 배율
+  /** 챕터 2 크로노 멈춘 초침: 남은 멈춤 시간 · 드래곤 기준 자리(드래곤이 움직이면 따라감) · 멈춤 연출 끄기 */
+  hold?: { left: number; ox: number; oy: number; fresh: boolean; unfx?: () => void };
 }
 
 /** 챕터 2 크로노 ① 시계 폭탄: 적에 박혀 따라다니다 delay 뒤 폭발(적이 먼저 쓰러지면 그 자리에서) */
@@ -149,6 +153,8 @@ export interface AttackStyle {
   trim?: { ringAlpha: number; ringFlash?: number; bloomMs: number; bloomWarn: number };
   /** 챕터 2 전설 시작 모양(기획 개성 2-1절): 분열 순간(아케인 작은 마법진) · 연속 적중 표식(크로노 시계) */
   splitFx?(x: number, y: number, tex: string): void;
+  /** 크로노 멈춘 초침: 멈춘 화살 연출(떨림 · 금빛 · 시계 표식 · 째깍). 돌려준 함수로 끔 */
+  hold?(h: CombatHost, imgs: Phaser.GameObjects.Image[]): (() => void) | void;
   mark?(e: Enemy, stacks: number, max: number): void;
 }
 
@@ -196,6 +202,8 @@ export class BasicAttack {
   override: BasicLevel | null = null;
   /** 챕터 2 디펜스 짧은 사거리 2단계(기획 14-12): 사거리 안 엘리트·보스를 먼저 겨눔 */
   preferRanked = false;
+  /** 측정용(봇): 근접 베기 횟수 · 엘리트 · 보스를 겨눈 횟수 · 맞은 적 수 */
+  readonly meleeStat = { slashes: 0, ranked: 0, hits: 0 };
   /** 같은 규칙: 엘리트·보스에게 주는 근접·음파 기본 공격 피해 배율 */
   rankedMult = 1;
 
@@ -276,7 +284,9 @@ export class BasicAttack {
       else this.timer += L.interval * this.traits.intervalMult * this.hasteMult;
     } else if (this.timer <= 0) {
       // 부채꼴 산탄(샌드)은 가장 가까운 적 하나 쪽으로 모든 발을 고르게 벌린다
-      const targets = L.spread ? this.selectDistinctFirst(this.spec.range, 1).flatMap((t) => Array.from({ length: L.shots }, () => t)) : this.selectDistinctFirst(this.spec.range, L.shots);
+      const held = !!L.hold && !L.seed && (this.volleyCount + 1) % L.hold.every === 0; // 챕터 2 크로노 멈춘 초침 묶음
+      const shots = held ? Math.max(L.shots, L.hold!.shots) : L.shots;
+      const targets = L.spread ? this.selectDistinctFirst(this.spec.range, 1).flatMap((t) => Array.from({ length: shots }, () => t)) : this.selectDistinctFirst(this.spec.range, shots);
       if (targets.length === 0) {
         this.timer = 0; // 준비된 상태로 기다리다가 적이 사거리에 들어오면 바로 쏜다
       } else {
@@ -286,9 +296,10 @@ export class BasicAttack {
         const blast = !!L.blast && this.volleyCount % L.blast.every === 0;
         if (L.seed) targets.forEach((t) => this.plantSeed(t, volley)); // 블룸: 투사체 대신 적 발밑에 씨앗
         else targets.forEach((t, i) => this.spawnBullet(t, volley, explode && i === 0, i, targets, blast && i === 0));
-        // 연출: 묶음당 한 번(탄마다 소리를 내지 않음 — 기획 10.1)
+        // 연출: 묶음당 한 번(탄마다 소리를 내지 않음 — 기획 10.1). 멈춘 초침은 날아가는 순간에
         const { x: px, y: py } = this.h.player;
-        this.h.onFire?.(Phaser.Math.Angle.Between(px, py, targets[0].x, targets[0].y));
+        if (held) this.holdVolley(this.bullets.slice(-targets.length), L.hold!);
+        else this.h.onFire?.(Phaser.Math.Angle.Between(px, py, targets[0].x, targets[0].y));
         this.timer += L.interval * this.traits.intervalMult * this.hasteMult; // 넘친 시간을 버리지 않고 이어 간다
       }
     }
@@ -388,6 +399,7 @@ export class BasicAttack {
     const enemies = this.h.enemies().filter((e) => e.active);
 
     this.bullets = this.bullets.filter((b) => {
+      if (b.hold && this.holding(b, delta, enemies)) return true;
       b.life -= delta;
       if (b.homing > 0) {
         // 대상이 죽었으면 반경 3m 안에서 새 대상을 찾고, 없으면 사라진다(추적탄)
@@ -902,11 +914,13 @@ export class BasicAttack {
       // 예전엔 0.06 부채꼴을 그림 밑에 같이 깔았는데, 공격 속도가 빠른 후반(바하무트 브레스 · 크림슨 베기)에 0.2초짜리 면이 여러 장 겹쳐 진한 단색 부채꼴로 남았다. 판정(아래 arc)은 그대로
       if (!art) g.slice(x, y, range, a - m.arc / 2, a + m.arc / 2).fillPath().strokePath();
       else {
-        const s = this.h.scene.add.image(x + Math.cos(a) * range * 0.55, y + Math.sin(a) * range * 0.55, artKey).setDepth(8).setRotation(a).setDisplaySize(range * 1.1, range * 1.1);
-        this.h.scene.tweens.add({ targets: s, alpha: 0, scale: s.scale * 1.15, duration: 220, onComplete: () => s.destroy() });
+        const s = this.h.scene.add.image(x + Math.cos(a) * range * 0.55, y + Math.sin(a) * range * 0.55, artKey).setDepth(8).setRotation(a).setDisplaySize(range * 1.1, range * 1.1 * (m.artArc ? m.arc / m.artArc : 1));
+        this.h.scene.tweens.add({ targets: s, alpha: 0, scaleX: s.scaleX * 1.15, scaleY: s.scaleY * 1.15, duration: 220, onComplete: () => s.destroy() }); // 가로세로 따로(챕터 2 크림슨 그림 폭이 달라도 비율 유지)
       }
     }
     this.h.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
+    this.meleeStat.slashes++;
+    if (target.rank !== 'normal') this.meleeStat.ranked++;
     BasicAttack.style?.melee(this.h, x, y, ang, range, m.arc, this.spec.texture, spin);
     for (const e of this.h.enemies()) {
       if (!e.active) continue;
@@ -914,6 +928,7 @@ export class BasicAttack {
       if (d > range + e.def.radius) continue;
       const ea = Phaser.Math.Angle.Between(x, y, e.x, e.y);
       if (!spin && !dirs.some((a) => Math.abs(Phaser.Math.Angle.Wrap(ea - a)) <= m.arc / 2 + Math.atan2(e.def.radius, Math.max(1, d)))) continue;
+      this.meleeStat.hits++;
       const coef = L.coef * (spin ? 1.5 : 1) * this.focusHit(e, this.volleyCount, L, null) * (e.rank === 'normal' ? 1 : this.rankedMult);
       if (L.burn) e.burn(RED_BASIC.burn.perSec * (L.burnMult ?? 1), RED_BASIC.burn.ms, RED_BASIC.burn.maxStacks);
       this.hitE(e, { source: 'basic', coef, levelMod: L.levelMod, tag: 'basic-melee' });
@@ -1357,7 +1372,50 @@ export class BasicAttack {
     });
   }
 
+  /**
+   * 챕터 2 크로노 멈춘 초침(기획 개성 8-4절 안 A): 방금 쏜 묶음을 드래곤 앞에 세움.
+   * 멈춘 동안은 맞지 않고 수명도 줄지 않음. 일시정지 · 레벨업 창은 update가 안 불려서 그대로 멈춰 있음.
+   */
+  private holdVolley(bs: Bullet[], hd: NonNullable<BasicLevel['hold']>): void {
+    const { x: px, y: py } = this.h.player;
+    const a = bs[0].angle;
+    const n = bs.length;
+    bs.forEach((b, i) => {
+      // 세 발이 옆으로 나란히(12/24 관리자팀: 22px는 화살 그림이 겹쳐 2발로 보임 → 기본 52px). 피해 · 관통 · 멈춤 값과 무관
+      // 첫 화살(시계 폭탄 · 발사 소리 담당)은 가운데 칸: 간격을 벌려도 가운데가 먼저 닿아 같은 묶음 중복 금지로 폭탄이 빠지지 않게
+      const slot = i === 0 ? (n - 1) / 2 : i <= (n - 1) / 2 ? i - 1 : i;
+      const side = (slot - (n - 1) / 2) * (hd.gap ?? HOLD_GAP);
+      b.hold = { left: hd.ms, fresh: true, ox: Math.cos(a) * hd.dist - Math.sin(a) * side, oy: Math.sin(a) * hd.dist + Math.cos(a) * side };
+      b.coef = Math.max(b.coef, hd.coef);
+      b.pierceLeft = Math.max(b.pierceLeft, hd.pierce);
+      b.tag = 'basic-hold';
+      b.img.setPosition(px + b.hold.ox, py + b.hold.oy).setRotation(a);
+    });
+    const off = BasicAttack.style?.hold?.(this.h, bs.map((b) => b.img));
+    if (off) bs[0].hold!.unfx = off;
+  }
+
+  /** 멈춘 화살: 아직 멈춤이면 true. 풀리는 순간 지금 대상(쓰러졌으면 사거리 안 가장 가까운 적)으로 다시 겨누고 날아감 */
+  private holding(b: Bullet, delta: number, enemies: Enemy[]): boolean {
+    const hd = b.hold!;
+    const { x: px, y: py } = this.h.player;
+    if (hd.fresh) hd.fresh = false; // 쏜 프레임은 세지 않음(멈춤을 온전히 ms만큼)
+    else hd.left -= delta;
+    if (hd.left > 0) {
+      b.img.setPosition(px + hd.ox, py + hd.oy);
+      return true;
+    }
+    hd.unfx?.();
+    b.hold = undefined;
+    if (!b.target?.active) b.target = this.nearestTo(px, py, this.spec.range, enemies, b.hitSet);
+    if (b.target) b.angle = Phaser.Math.Angle.Between(b.img.x, b.img.y, b.target.x, b.target.y);
+    b.img.setRotation(b.angle);
+    if (b.first) this.h.onFire?.(b.angle); // 발사 소리 · 반동 · 3타 세기는 묶음당 한 번
+    return false;
+  }
+
   private kill(b: Bullet): false {
+    b.hold?.unfx?.();
     b.stopTrail?.();
     b.img.destroy();
     return false;
@@ -1365,7 +1423,7 @@ export class BasicAttack {
 
   /** 판이 끝날 때 남은 그림 정리 */
   destroy(): void {
-    [...this.bullets, ...this.queued].forEach((b) => (b.stopTrail?.(), b.img.destroy()));
+    [...this.bullets, ...this.queued].forEach((b) => (b.hold?.unfx?.(), b.stopTrail?.(), b.img.destroy()));
     this.clouds.forEach((c) => c.g.destroy());
     this.spinImgs.forEach((i) => i.destroy());
     this.seeds.forEach((sd) => (sd.g.destroy(), sd.warn?.destroy()));

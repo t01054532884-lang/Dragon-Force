@@ -19,7 +19,7 @@ import { cardEffectIcon, ch2UpEffect, effectLabel, evoDots, kindBorder } from '.
 import { COLOR, TYPE } from '../ui/theme';
 import { GEARS_FIELD } from './defenseGears';
 import { applyLegendStart } from './defenseLegend';
-import { CH2_BASIC_MULT, CH2_GEARS_TURRET_COEF, CH2_UNIQUE1_DMG } from '../data/chapter2';
+import { CH2_BASIC_MULT, CH2_CRIMSON_ARC, CH2_GEARS_TURRET_COEF, CH2_UNIQUE1_DMG } from '../data/chapter2';
 import { UNIQUE, UNIQUE_BY_ID } from './defenseUnique';
 import { upIconKey } from './ch2NewArt';
 
@@ -268,11 +268,16 @@ export class LevelUps {
         base.levelMod *= bm;
         b.override = base;
       }
+      // 크림슨 2단계(기획 8-7절): 베기 폭 2.2 → 2.75, 그림은 artArc 기준으로 같이 넓어짐(챕터 1은 artArc 없음 = 그대로)
+      if (id === 'crimson' && base.melee && !base.melee.artArc) {
+        base.melee = { ...base.melee, artArc: base.melee.arc, arc: CH2_CRIMSON_ARC };
+        b.override = base;
+      }
       if (base.turret && base.coef !== CH2_GEARS_TURRET_COEF) {
         base.coef = CH2_GEARS_TURRET_COEF;
         b.override = base;
       }
-      // 전설 시작 모양(기획 개성 2-1절 ②, 챕터 2만): 아케인 분열 · 오로라 극광 띠 · 보이드 중력 폭발 · 크로노 시계 표식
+      // 전설 시작 모양(기획 개성 2-1절 ②, 챕터 2만): 아케인 분열 · 오로라 극광 띠 · 보이드 중력 폭발 · 크로노 멈춘 초침(12/24)
       const traits0 = { ...b.traits };
       if (applyLegendStart(id, base, traits0)) {
         b.override = base;

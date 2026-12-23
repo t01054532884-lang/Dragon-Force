@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ENEMIES, type EnemyKind } from '../data/enemies';
 import type { Enemy } from '../objects/Enemy';
+import { CH1_SHAPE_ART, swarmLink, swarmMark, warnLine } from '../fx/ch1ShapeArt';
 import { BattleFx } from '../fx/BattleFx';
 
 /**
@@ -135,9 +136,14 @@ export class S2Swarms {
     const sx = p.x - Math.cos(ang) * far, sy = p.y - Math.sin(ang) * far;
     const len = far * 2;
     // 경고선: 돌진 방향으로 붉은 띠(0.6초 깜박)
+    if (CH1_SHAPE_ART.rush) {
+      const band = warnLine(sc, sx, sy, ang, len, 90, SWARM.rush.warnMs, 0xff4d4d).setDepth(3);
+      sc.time.delayedCall(SWARM.rush.warnMs, () => band.destroy());
+    } else {
     const warn = sc.add.rectangle(sx, sy, len, 90, 0xff3d3d, 0.18).setOrigin(0, 0.5).setRotation(ang).setDepth(3);
     const edge = sc.add.rectangle(sx, sy, len, 4, 0xff6e6e, 0.8).setOrigin(0, 0.5).setRotation(ang).setDepth(3);
     sc.tweens.add({ targets: [warn, edge], alpha: { from: 0.2, to: 1 }, duration: 150, yoyo: true, repeat: 1, onComplete: () => { warn.destroy(); edge.destroy(); } });
+    }
     const kind = this.fastKind();
     const n = this.between(SWARM.rush.count);
     sc.time.delayedCall(SWARM.rush.warnMs, () => {
@@ -157,6 +163,19 @@ export class S2Swarms {
     const r = SWARM.ring.radius;
     const kind = this.pickKind();
     const pts = Array.from({ length: n }, (_, i) => ({ x: p.x + Math.cos((i / n) * Math.PI * 2) * r, y: p.y + Math.sin((i / n) * Math.PI * 2) * r }));
+    // 12/23: 나올 자리에 경고 그림만(ch1ShapeArt, 그림이 없으면 예전 원 + 고리)
+    const art = pts.map((q) => swarmMark(sc, q.x, q.y, SWARM.ring.warnMs));
+    if (art.every(Boolean)) {
+      // 표시 사이를 흐린 빛으로 이음(포위 느낌). 깜빡임 · 커짐은 swarmMark가 함
+      const links = pts.map((q, i) => swarmLink(sc, q.x, q.y, pts[(i + 1) % n].x, pts[(i + 1) % n].y)).filter((l): l is Phaser.GameObjects.Image => !!l);
+      sc.time.delayedCall(SWARM.ring.warnMs, () => {
+        art.forEach((m) => m!.destroy());
+        links.forEach((l) => l.destroy());
+        pts.forEach((q) => this.make(kind, q.x, q.y, 1, 'ring'));
+      });
+      return;
+    }
+    art.forEach((a) => a?.destroy());
     const marks = pts.map((q) => sc.add.circle(q.x, q.y, 18, 0xff5252, 0.25).setStrokeStyle(3, 0xff8a80, 0.9).setDepth(3));
     const circle = sc.add.circle(p.x, p.y, r, 0, 0).setStrokeStyle(4, 0xff8a80, 0.6).setDepth(3);
     sc.tweens.add({ targets: [...marks, circle], alpha: { from: 0.3, to: 1 }, duration: 125, yoyo: true, repeat: 1 });

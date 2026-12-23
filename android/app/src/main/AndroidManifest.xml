@@ -28,6 +28,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- 앱 열기 주소 dragonforce://chapter2 · pass · ranking 등(스토어 이벤트, 2026-12-24). 받은 주소는 src/systems/DeepLink.ts -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dragonforce" />
+            </intent-filter>
+
         </activity>
 
         <provider

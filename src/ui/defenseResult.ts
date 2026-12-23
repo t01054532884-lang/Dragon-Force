@@ -197,7 +197,15 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   const mvpOn = r.share.length > 1 && (r.share[mvp]?.dmg ?? 0) > 0; // 피해가 없으면 MVP 없음
   const order = [1, 0, 2]; // share[0] = 메인 → 가운데
   const slotX = [150, 360, 570];
-  const baseY = top + 430;
+  // 보상 · 상자 줄(아래 판 크기를 정함) — 드래곤 자리도 이걸 보고 정해서 먼저 계산
+  const rewards = (o.rewards ?? []).filter((x) => x.amount > 0).slice(0, win ? 8 : 4);
+  const chestLine = !!o.newChests && o.newChests > 0;
+  // 12/22: 승리 + 보상 한 줄 + 상자 줄이어도 아래 버튼이 450×800에서 잘려서 같이 줄임
+  const tight = rewards.length > 4 || (!win && rewards.length > 0) || (rewards.length > 0 && chestLine); // 보상 두 줄(또는 패배 + 보상)이면 칸·그래프를 줄여 버튼이 화면 안에 들어오게
+  // 상자 한 줄까지 있으면(12/22) 통계 칸·그래프 줄을 조금 더 줄여 그 한 줄 높이만큼 되찾음(아래 버튼이 화면 밖으로 안 나가게)
+  const squeeze = tight && chestLine;
+  // 12/23: 판 테두리 여백이 늘어난 만큼, 줄인 화면에서는 드래곤 줄을 20 올림(제목 아랫줄과 트로피 사이 여유 약 36)
+  const baseY = top + (tight ? 410 : 430);
   order.forEach((si, k) => {
     const d = r.share[si];
     if (!d) return;
@@ -234,21 +242,17 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
     }
   });
   // ---- 보상(있을 때만, 승리만): 한 칸씩 튀어나오며 숫자 롤업
-  let y = baseY + 140;
+  // 12/23: 아래 판들이 테두리 여백만큼 커져서, 드래곤 이름(baseY+92) 아래 빈 줄을 줄여 그만큼 되찾음(버튼이 화면 안에)
+  let y = baseY + 114;
   // 챕터 2 보상(기획팀 문서 7-1, 1팀이 결과에 넣음): 골드·출전 3마리 카드·단계 상자·선물함 몫 — 한 줄 4칸, 많으면 두 줄(패배는 한 줄)
-  const rewards = (o.rewards ?? []).filter((x) => x.amount > 0).slice(0, win ? 8 : 4);
-  const chestLine = !!o.newChests && o.newChests > 0;
-  // 12/22: 승리 + 보상 한 줄 + 상자 줄이어도 아래 버튼이 450×800에서 잘려서 같이 줄임
-  const tight = rewards.length > 4 || (!win && rewards.length > 0) || (rewards.length > 0 && chestLine); // 보상 두 줄(또는 패배 + 보상)이면 칸·그래프를 줄여 버튼이 화면 안에 들어오게
-  // 상자 한 줄까지 있으면(12/22) 통계 칸·그래프 줄을 조금 더 줄여 그 한 줄 높이만큼 되찾음(아래 버튼이 화면 밖으로 안 나가게)
-  const squeeze = tight && chestLine;
   if (rewards.length) {
     const n = rewards.length;
     const per = Math.min(4, n);
     const rows = Math.ceil(n / per);
     const w = 150;
-    const ch = tight ? 74 : 90;
-    const step = tight ? 82 : 100;
+    // 돌 판 테두리(약 28px) 안쪽에 두 줄(숫자 · 이름)이 들어가게(관리자팀 12/23: 이름이 아래 테두리에 걸림)
+    const ch = tight ? 86 : 100;
+    const step = tight ? 92 : 108;
     rewards.forEach((rw, i) => {
       const row = Math.floor(i / per);
       const inRow = Math.min(per, n - row * per);
@@ -258,17 +262,17 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
       const c = pin(matPlate(scene, x, cy, w, ch, 'stone'), 5);
       enter(c, at, { alpha: 0, scale: 0.4 }, { alpha: 1, scale: 1 }, 280);
       if (has(rw.icon)) {
-        const ic = pin(scene.add.image(x - w / 2 + 32, cy - 4, rw.icon), 6);
-        ic.setScale((tight ? 38 : 44) / Math.max(ic.width, ic.height));
+        const ic = pin(scene.add.image(x - w / 2 + 40, cy - 4, rw.icon), 6);
+        ic.setScale((tight ? 32 : 36) / Math.max(ic.width, ic.height));
         enter(ic, at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
       }
-      const t = pin(text(scene, x + 22, cy - (tight ? 8 : 10), '0', 22, COLOR.ok, true, true).setOrigin(0.5), 6);
+      const t = pin(text(scene, x + 20, cy - (tight ? 7 : 9), '0', tight ? 20 : 22, COLOR.ok, true, true).setOrigin(0.5), 6);
       enter(t, at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
       roll(t, rw.amount, at + 0.1, (v) => `+${v.toLocaleString()}`);
       const sub = rw.mail ? '→ 선물함' : rw.label;
       if (sub) {
-        const l = pin(text(scene, x, cy + (tight ? 20 : 26), sub, 16, rw.mail ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5), 6);
-        if (l.width > w - 12) l.setScale((w - 12) / l.width);
+        const l = pin(text(scene, x, cy + (tight ? 11 : 13), sub, tight ? 14 : 16, rw.mail ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0.5), 6);
+        if (l.width > w - 60) l.setScale((w - 60) / l.width);
         enter(l, at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
       }
     });
@@ -299,52 +303,60 @@ function build(scene: Phaser.Scene, r: DefenseResultView, o: DefenseResultOpts):
   const sAt = win ? 2.8 : 1.8;
   stats.forEach((st, i) => {
     const x = 108 + i * 168;
-    const c = pin(matPlate(scene, x, y + 56, 156, squeeze ? 100 : 112, 'stone'), 5);
-    enter(c, sAt + i * 0.06, { alpha: 0, y: y + 86 }, { alpha: 1, y: y + 56 }, 260, 'Cubic.easeOut');
-    const icon = st.icon && has(st.icon) ? pin(scene.add.image(x - 46, y + 38, st.icon), 6) : pin(text(scene, x - 46, y + 38, st.glyph, 26, COLOR.text, true, true).setOrigin(0.5), 6);
-    if (icon instanceof Phaser.GameObjects.Image) icon.setScale(40 / Math.max(icon.width, icon.height));
+    // 판 테두리 안쪽: 위 28 · 아래 28을 비우고 이름 · 숫자 두 줄(관리자팀 12/23)
+    const sh = squeeze ? 112 : 124;
+    const c = pin(matPlate(scene, x, y + sh / 2, 156, sh, 'stone'), 5);
+    enter(c, sAt + i * 0.06, { alpha: 0, y: y + sh / 2 + 30 }, { alpha: 1, y: y + sh / 2 }, 260, 'Cubic.easeOut');
+    const ly = y + (squeeze ? 41 : 43);
+    const icon = st.icon && has(st.icon) ? pin(scene.add.image(x - 40, ly, st.icon), 6) : pin(text(scene, x - 40, ly, st.glyph, 24, COLOR.text, true, true).setOrigin(0.5), 6);
+    if (icon instanceof Phaser.GameObjects.Image) icon.setScale(30 / Math.max(icon.width, icon.height));
     enter(icon, sAt + i * 0.06, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
-    const lab = pin(text(scene, x + 14, y + 38, st.label, 18, COLOR.textSub, true, true).setOrigin(0.5), 6);
+    const lab = pin(text(scene, x + 14, ly, st.label, 18, COLOR.textSub, true, true).setOrigin(0.5), 6);
+    if (lab.width > 70) lab.setScale(70 / lab.width);
     enter(lab, sAt + i * 0.06, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
-    const val = pin(text(scene, x, y + 80, st.value, 32, st.color, true, true).setOrigin(0.5), 6);
+    const val = pin(text(scene, x, y + (squeeze ? 71 : 79), st.value, squeeze ? 28 : 32, st.color, true, true).setOrigin(0.5), 6);
     enter(val, sAt + i * 0.06, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
     if (st.rollTo !== undefined) roll(val, st.rollTo, sAt + 0.1, (v) => v.toLocaleString());
   });
-  y += squeeze ? 112 : 128;
+  y += squeeze ? 120 : 136;
   // ---- 패배: 어디서 무너졌나(아이콘 + 한 줄)
   if (!win) {
     const msg = collapseReason(r.wall, r.wallPattern ?? 0);
-    const c = pin(matPlate(scene, 360, y + 30, 660, 60, 'stone'), 5);
+    const c = pin(matPlate(scene, 360, y + 40, 660, 80, 'stone'), 5);
     enter(c, sAt + 0.3, { alpha: 0 }, { alpha: 1 }, 250, 'Linear');
-    const warn = pin(text(scene, 60, y + 30, '⚠', 26, COLOR.danger, true, true).setOrigin(0.5), 6);
+    const warn = pin(text(scene, 80, y + 40, '⚠', 24, COLOR.danger, true, true).setOrigin(0.5), 6);
     enter(warn, sAt + 0.3, { alpha: 0 }, { alpha: 1 }, 250, 'Linear');
-    const t = pin(text(scene, 90, y + 30, msg, 22, 0xff8a80, true, true).setOrigin(0, 0.5), 6);
+    const t = pin(text(scene, 104, y + 40, msg, 22, 0xff8a80, true, true).setOrigin(0, 0.5), 6);
+    if (t.width > 540) t.setScale(540 / t.width);
     enter(t, sAt + 0.3, { alpha: 0 }, { alpha: 1 }, 250, 'Linear');
-    y += 76;
+    y += 94;
   }
   // ---- 피해 그래프: 초상 + 속성 색 막대 + %
   const rowH = squeeze ? 34 : tight ? 38 : 50;
-  const gH = 64 + r.share.length * rowH;
+  // 제목 줄은 위 테두리(28) 아래로, 마지막 줄 아래에도 테두리만큼 여백(관리자팀 12/23)
+  const head = squeeze ? 40 : 44;
+  const row0 = head + (tight ? 32 : 38);
+  const gH = row0 + (r.share.length - 1) * rowH + (tight ? 46 : 52);
   const gp = pin(matPlate(scene, 360, y + gH / 2, 660, gH, 'stone'), 5);
   enter(gp, sAt + 0.2, { alpha: 0 }, { alpha: 1 }, 250, 'Linear');
-  const gT = pin(text(scene, 70, y + 24, '드래곤별 피해', 18, COLOR.textSub, true, true).setOrigin(0, 0.5), 6);
+  const gT = pin(text(scene, 74, y + head, '드래곤별 피해', 18, COLOR.textSub, true, true).setOrigin(0, 0.5), 6);
   enter(gT, sAt + 0.2, { alpha: 0 }, { alpha: 1 }, 250, 'Linear');
   const maxPct = Math.max(1, ...r.share.map((d) => d.pct));
   r.share.forEach((d, i) => {
-    const yy = y + 62 + i * rowH;
+    const yy = y + row0 + i * rowH;
     const at = sAt + 0.3 + i * 0.1;
     const key = has(`portrait-${d.id}`) ? `portrait-${d.id}` : `top-${d.id}`;
-    if (has(key)) enter(pin(scene.add.image(76, yy, key).setDisplaySize(tight ? 36 : 48, tight ? 36 : 48), 6), at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
+    if (has(key)) enter(pin(scene.add.image(84, yy, key).setDisplaySize(tight ? 34 : 44, tight ? 34 : 44), 6), at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
     const col = ELEMENT_CHIP[DRAGONS[d.id]?.element ?? ''] ?? 0xffb74d;
-    pin(scene.add.rectangle(112, yy, 440, 22, 0x000000, 0.45).setOrigin(0, 0.5), 6);
-    const bar = pin(scene.add.rectangle(112, yy, Math.max(4, 440 * (d.pct / maxPct)), 22, col).setOrigin(0, 0.5), 7);
+    pin(scene.add.rectangle(116, yy, 420, 22, 0x000000, 0.45).setOrigin(0, 0.5), 6);
+    const bar = pin(scene.add.rectangle(116, yy, Math.max(4, 420 * (d.pct / maxPct)), 22, col).setOrigin(0, 0.5), 7);
     enter(bar, at, { scaleX: 0 }, { scaleX: 1 }, 500, 'Cubic.easeOut');
-    if (i === mvp && mvpOn) pin(text(scene, 116, yy, 'MVP', 18, 0x1a1206, true).setOrigin(0, 0.5), 8);
-    const pt = pin(text(scene, 650, yy, `${d.pct}%`, 22, i === mvp && mvpOn ? COLOR.gold : COLOR.text, true, true).setOrigin(1, 0.5), 7);
+    if (i === mvp && mvpOn) pin(text(scene, 120, yy, 'MVP', 18, 0x1a1206, true).setOrigin(0, 0.5), 8);
+    const pt = pin(text(scene, 646, yy, `${d.pct}%`, 22, i === mvp && mvpOn ? COLOR.gold : COLOR.text, true, true).setOrigin(1, 0.5), 7);
     enter(pt, at, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
   });
   // ---- 상세 전투 기록 ›(그래프 판 오른쪽 위)
-  const more = pin(text(scene, 650, y + 24, '상세 전투 기록 ›', 18, COLOR.gold, true, true).setOrigin(1, 0.5), 6);
+  const more = pin(text(scene, 646, y + head, '상세 전투 기록 ›', 18, COLOR.gold, true, true).setOrigin(1, 0.5), 6);
   enter(more, sAt + 0.5, { alpha: 0 }, { alpha: 1 }, 200, 'Linear');
   more.setInteractive({ useHandCursor: true }).on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, ev: Phaser.Types.Input.EventData) => {
     ev?.stopPropagation?.();

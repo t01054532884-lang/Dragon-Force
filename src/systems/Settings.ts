@@ -38,6 +38,19 @@ function deviceLang(): Lang {
 export type UltCutMode = 'first' | 'always' | 'off';
 export const ULT_CUT_MODES: UltCutMode[] = ['first', 'always', 'off'];
 export const ULT_CUT_LABEL: Record<UltCutMode, string> = { first: '처음만', always: '매번', off: '끄기' };
+/** 설정 줄 설명(지금 값). 고른 적이 없으면 'default' — 챕터마다 기본이 다름 */
+export const ULT_CUT_DESC: Record<UltCutMode | 'default', string> = {
+  default: '기본값: 챕터 1은 매번, 챕터 2는 처음만 길게',
+  first: '처음만: 판마다 드래곤별 첫 번째만 길게',
+  always: '매번: 필살기마다 길게',
+  off: '끄기: 짧은 얼굴 띠만',
+};
+/** 설정 버튼 순서: 기본(고른 값 없음) → 처음만 → 매번 → 끄기 → 기본 */
+export function nextUltCut(cur: UltCutMode | undefined): UltCutMode | undefined {
+  if (cur === undefined) return ULT_CUT_MODES[0];
+  const i = ULT_CUT_MODES.indexOf(cur);
+  return i >= ULT_CUT_MODES.length - 1 ? undefined : ULT_CUT_MODES[i + 1];
+}
 
 const DEFAULTS: Settings = { sound: true, music: true, tips: [], lang: 'ko', ndPopHideUntil: 0 };
 
@@ -104,8 +117,11 @@ export const soundOn = (): boolean => current().sound;
 export const voiceLang = (): 'ko' | 'en' => assetLang(current().lang);
 /** 화면 흔들림을 해도 되는지(기본 켜짐, main.ts가 카메라 shake에서 확인) */
 export const shakeOn = (): boolean => current().shake !== false;
-/** 필살기 컷신 설정(기본 처음만) */
-export const ultCutMode = (): UltCutMode => current().ultCut ?? 'first';
+/**
+ * 필살기 컷신 설정. 사용자가 고른 값이 있으면 두 챕터 모두 그 값,
+ * 안 골랐으면 챕터 1 = 매번(출시판 그대로), 챕터 2 = 처음만(관리자팀 12/23 — "처음만"은 챕터 2 기획으로 승인)
+ */
+export const ultCutMode = (chapter2 = false): UltCutMode => current().ultCut ?? (chapter2 ? 'first' : 'always');
 /** 배경 음악을 틀어도 되는지(Music.ts가 확인) */
 export const musicOn = (): boolean => current().music;
 
