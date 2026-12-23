@@ -21,7 +21,9 @@ export const CH2_NEW_FX = {
 // 넣은 그림 이름(효과 그림 또는 up-<드래곤 id>-<1|2>) — 파일을 넣은 뒤 CH2_NEW_ART_READY에 추가
 /** 고유 카드 아이콘 24종 × 2(12/24 제작자 GPT card-01~12, scripts/process_art_ch2_48.py) */
 const UP_ICONS_READY: readonly DragonId[] = ['gears', 'arcane', 'aurora', 'chrono', 'void', 'bahamut', 'blue', 'forge', 'crystal', 'crimson', 'wind', 'silva', 'mirror', 'bloom', 'howl', 'sand', 'white', 'black', 'stone', 'water', 'steel', 'green', 'red', 'yellow'];
-export const CH2_NEW_ART_READY: string[] = [...UP_ICONS_READY.flatMap((id) => [`up-${id}-1`, `up-${id}-2`])];
+/** 효과 그림 6종(12/24 제작자 GPT, 챕터 2 전투에서만 읽음 — 챕터 1과 같이 쓰는 fx-debris·fx-ricochet-orb·fx-sound-ring·sigil-*은 안 바꿈) */
+const FX_READY: readonly (keyof typeof CH2_NEW_FX)[] = ['fx-aurora-band', 'fx-clock-mark', 'fx-turret-blast', 'fx-anvil', 'fx-blood-spin', 'fx-vine-bind'];
+export const CH2_NEW_ART_READY: string[] = [...UP_ICONS_READY.flatMap((id) => [`up-${id}-1`, `up-${id}-2`]), ...FX_READY];
 
 /** 고유 카드 아이콘 키 */
 export const upIconKey = (id: DragonId, slot: 1 | 2): string => `up-${id}-${slot}`;

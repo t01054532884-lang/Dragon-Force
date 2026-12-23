@@ -146,6 +146,19 @@ def cards() -> None:
                 c.resize((256, 256), Image.LANCZOS).save(CARD / f'up-{d}-{slot}.webp', 'WEBP', quality=86, method=6)
 
 
+# 2묶음: 챕터 2 전투에서만 읽는 효과 그림(src/dev/ch2NewArt.ts CH2_NEW_FX). 챕터 1에서도 보이는 fx-debris·fx-ricochet-orb·
+# fx-sound-ring·sigil-*과 쓰는 곳이 없는 fx-enemy-shot은 넣지 않음(관리자팀 12/24)
+FX = {'fx-clock-mark': 256, 'fx-turret-blast': 512, 'fx-anvil': 512, 'fx-blood-spin': 512, 'fx-vine-bind': 384}
+
+
+def fx() -> None:
+    out = Path('public/art/fx')
+    for name, size in FX.items():
+        fit_square(Image.open(SRC / f'{name}.png').convert('RGBA'), size).save(out / f'{name}.webp', 'WEBP', quality=88, method=6)
+    band = trim_alpha(Image.open(SRC / 'fx-aurora-band.png').convert('RGBA'))  # 가로로 긴 띠: 비율 그대로 너비 768
+    band.resize((768, round(band.height * 768 / band.width)), Image.LANCZOS).save(out / 'fx-aurora-band.webp', 'WEBP', quality=88, method=6)
+
+
 if __name__ == '__main__':
     parts = sys.argv[2:] or ['floors', 'obstacles', 'lobby', 'cards']  # 일부만: ... lobby cards
     for name in parts:
