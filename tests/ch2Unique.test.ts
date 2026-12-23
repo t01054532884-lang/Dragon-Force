@@ -95,9 +95,9 @@ describe('고유 ① 보장 스위치', () => {
     const lv = new LevelUps({ upgradeLevels: new Map(), defense: { opts: { stage: 1 } }, rng }, ids.map((id) => ({ id, ba: fakeBa(id) as never })));
     return lv;
   };
-  it('기본은 꺼짐, 드래곤별 고유 ① 표(레드 · 옐로 · 바하무트는 기존 카드)', async () => {
+  it('기본은 켬(12/23), 드래곤별 고유 ① 표(레드 · 옐로 · 바하무트는 기존 카드)', async () => {
     const { CARD_RULES2, UNIQUE_ONE } = await import('../src/dev/defenseLevelUp');
-    expect(CARD_RULES2.unique.on).toBe(false);
+    expect(CARD_RULES2.unique.on).toBe(true);
     expect(UNIQUE_ONE.red).toBe('red-blast');
     expect(UNIQUE_ONE.yellow).toBe('yellow-chain');
     expect(UNIQUE_ONE.bahamut).toBe('bahamut-breath');
@@ -106,6 +106,7 @@ describe('고유 ① 보장 스위치', () => {
   });
   it('켜면 첫 레벨업 3번 안에 가운데 드래곤 고유 ①이 꼭 나옴(시드 40개 × 여러 드래곤)', async () => {
     const { CARD_RULES2, UNIQUE_ONE } = await import('../src/dev/defenseLevelUp');
+    const on0 = CARD_RULES2.unique.on;
     CARD_RULES2.unique.on = true;
     try {
       for (const main of ['red', 'green', 'gears', 'arcane', 'aurora', 'howl'] as DragonId[]) {
@@ -120,7 +121,7 @@ describe('고유 ① 보장 스위치', () => {
         }
       }
     } finally {
-      CARD_RULES2.unique.on = false;
+      CARD_RULES2.unique.on = on0;
     }
   });
 });

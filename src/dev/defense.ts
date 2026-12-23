@@ -72,6 +72,8 @@ import { aimWarn, bandFlash, circleWarn, lingerMark, reachWall, sweepWarn } from
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
+/** 고유 ① 보장 기본값(봇 판이 바꿔도 다음 판에 되돌림) */
+const UNIQUE_ON0 = CARD_RULES2.unique.on;
 
 /** 조정값(콘솔 __defenseTune으로 바꿔 보기) */
 /** 14-15: 자리에 남는 패턴 종류(well=pull, tide=slowZone, 장판·pillars=area, geyser=march, pylon=lineRadial, brand) */
@@ -2765,8 +2767,8 @@ const ROLE_HP0 = { e: { final: [...CH2_EASY_BHP], mid: [...CH2_EASY_MIDHP], elit
 function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; labMax?: number; sdmg?: number; scnt?: number; shaste?: number; sbhp?: number; smid?: number; sel?: number; fixSeat?: number | boolean; uniq?: number | boolean; uniqFirst?: number | boolean; etune?: { hp?: Partial<Record<EnemyKind, number>>; dmg?: Partial<Record<EnemyKind, number>> }; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   DEF_TUNE.fixSeat = !!o.fixSeat;
-  // 측정 전용(12/23 드래곤 24종): 고유 ① 보장 스위치를 이 판만 켬(기본값은 끔 그대로)
-  CARD_RULES2.unique.on = !!o.uniq;
+  // 측정 전용(12/23 드래곤 24종): 고유 ① 보장 스위치를 이 판만 바꿈(uniq 0이면 끔), 안 주면 기본값
+  CARD_RULES2.unique.on = o.uniq === undefined ? UNIQUE_ON0 : !!o.uniq;
   // 봇 측정(12/22 관리자팀): 신화 목걸이 · 반지 끼우기. 주면 장비를 이 목록으로 바꿔 저장(빈 목록 = 모두 뺌), 판 시작 때 그대로 읽힘
   // 봇 측정(12/22 관리자팀): 실제 육성 상태로 재기. 연구소 · 드래곤 레벨과 별 · 장비(부위 순서 무기 · 갑옷 · 목걸이 · 반지)를 저장에 넣음. cp를 안 주면 이 능력치 그대로 싸움
   // 측정 전용(12/23 관리자팀): 연구소 최대를 이 판에서만 늘림(레벨당 증가는 지금 그대로 이어서). 게임 최대 레벨 · 비용은 그대로

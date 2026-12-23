@@ -3421,5 +3421,6 @@ export const EN: Record<string, string> = {
  "맞히면 3개(각 40%)로 갈라져 다른 적을 쫓아요": "On hit, splits into 3 (40% each) that chase other foes",
  "마력 범람": "Mana Flood",
  "5번째마다 갈래 2배": "Double split every 5th",
- "5번째 마력탄이 터지며 갈라지는 탄이 2배가 돼요": "Every 5th bolt bursts and splits into twice as many shots"
+ "5번째 마력탄이 터지며 갈라지는 탄이 2배가 돼요": "Every 5th bolt bursts and splits into twice as many shots",
+ "기본 공격 피해도 10% 올라요": "Basic Attack damage also +10%",
 };

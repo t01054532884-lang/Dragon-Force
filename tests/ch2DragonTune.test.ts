@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { CH2_BASIC_MULT, CH2_GEARS_TURRET_COEF, CH2_UNIQUE1_DMG } from '../src/data/chapter2';
+import { DRAGONS } from '../src/data/dragons';
+
+// 챕터 2 드래곤 1단계 조절(기획 7d5f878): 챕터 2 전용 표, 챕터 1 드래곤 값은 그대로
+describe('챕터 2 드래곤 1단계 조절', () => {
+  it('기본 공격 배율은 있는 드래곤만, 모두 1 이상', () => {
+    for (const [id, m] of Object.entries(CH2_BASIC_MULT)) {
+      expect(DRAGONS[id as keyof typeof DRAGONS], id).toBeTruthy();
+      expect(m!).toBeGreaterThanOrEqual(1);
+    }
+    expect(CH2_UNIQUE1_DMG).toBe(1.1);
+  });
+  it('기어스 포탑 계수는 챕터 2만 0.17, 챕터 1 표는 0.2 그대로', () => {
+    expect(CH2_GEARS_TURRET_COEF).toBe(0.17);
+    const lv = (DRAGONS.gears.basic as unknown as { levels: { coef: number }[] }).levels;
+    if (lv) expect(lv[0].coef).toBe(0.2);
+  });
+});

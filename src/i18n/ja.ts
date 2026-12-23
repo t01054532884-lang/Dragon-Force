@@ -3419,5 +3419,6 @@ export const JA: Record<string, string> = {
  "루비는 게임 보상과 Google Play 구매로 얻을 수 있어요.": "ルビーはゲーム内報酬とGoogle Playでの購入で入手できます。",
  "결제는 Google Play 앱에서 할 수 있어요": "決済はGoogle Play版アプリで行えます",
  "구매 복원은 Google Play 앱에서 할 수 있어요": "購入の復元はGoogle Play版アプリで行えます",
- "열쇠는 Google Play 앱에서 구매할 수 있어요": "鍵はGoogle Play版アプリで購入できます"
+ "열쇠는 Google Play 앱에서 구매할 수 있어요": "鍵はGoogle Play版アプリで購入できます",
+ "기본 공격 피해도 10% 올라요": "通常攻撃のダメージも10%上がります",
 };

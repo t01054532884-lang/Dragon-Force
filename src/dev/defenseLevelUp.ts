@@ -19,6 +19,7 @@ import { cardEffectIcon, ch2UpEffect, effectLabel, evoDots, kindBorder } from '.
 import { COLOR, TYPE } from '../ui/theme';
 import { GEARS_FIELD } from './defenseGears';
 import { applyLegendStart } from './defenseLegend';
+import { CH2_BASIC_MULT, CH2_GEARS_TURRET_COEF, CH2_UNIQUE1_DMG } from '../data/chapter2';
 import { UNIQUE, UNIQUE_BY_ID } from './defenseUnique';
 import { upIconKey } from './ch2NewArt';
 
@@ -158,11 +159,11 @@ export const CARD_RULES2 = {
   /** 진화에 필요한 강화 횟수 상한(12/21 4차: 첫 진화 8.4웨이브·0회 38% → 2번이면 4~7웨이브 목표. 짝 패시브는 그대로 필요) */
   upCap: 2,
   /**
-   * 고유 ① 보장(기획 드래곤 개성 2-1절 ①) [임시] — 스위치, 기본 꺼짐. 켜는 것은 관리자팀이 1팀 측정 뒤에.
+   * 고유 ① 보장(기획 드래곤 개성 2-1절 ①) — 스위치, 기본 켬(12/23 관리자팀: 24종 끔 · 켬 측정 뒤 출시에 켬).
    * 켜면: 첫 레벨업 uniqueWithin번 중 한 번은 가운데 드래곤 고유 ①이 카드 3장 안에(세 마리 한 번씩 규칙의 가운데 몫을 이것으로),
    * 옆 칸 드래곤 고유 ①은 레벨 sideUntil까지 가중치 × sideBoost.
    */
-  unique: { on: false, uniqueWithin: 3, sideBoost: 2, sideUntil: 7 },
+  unique: { on: true, uniqueWithin: 3, sideBoost: 2, sideUntil: 7 },
 };
 
 /** 드래곤별 고유 ①(모양이 바뀌는 카드). 레드 · 옐로 · 바하무트는 기존 카드, 나머지는 첫 묶음 표. 크로노 ①은 두 번째 묶음이라 없음 */
@@ -250,6 +251,16 @@ export class LevelUps {
         base.turret = { ...base.turret, range: GEARS_FIELD.range };
         b.override = base;
       }
+      // 챕터 2 드래곤 1단계 조절(기획 7d5f878): 판 시작 기본 공격 배율, 기어스 포탑 포탄 계수
+      const bm = CH2_BASIC_MULT[id] ?? 1;
+      if (bm !== 1) {
+        base.levelMod *= bm;
+        b.override = base;
+      }
+      if (base.turret && base.coef !== CH2_GEARS_TURRET_COEF) {
+        base.coef = CH2_GEARS_TURRET_COEF;
+        b.override = base;
+      }
       // 전설 시작 모양(기획 개성 2-1절 ②, 챕터 2만): 아케인 분열 · 오로라 극광 띠 · 보이드 중력 폭발 · 크로노 시계 표식
       const traits0 = { ...b.traits };
       if (applyLegendStart(id, base, traits0)) {
@@ -323,6 +334,9 @@ export class LevelUps {
       L.split = had ? { ...had, count: had.count + n('split') } : { count: 1 + n('split'), coef: 0.4, homing: Math.PI };
     }
     if (n('damage')) L.levelMod *= Math.pow(1.2, n('damage'));
+    // 고유 ① 처음 고를 때 기본 공격 피해 +10%(한 번만, 최대 2장인 ①도 한 번 · 기획 7d5f878)
+    const one = UNIQUE_ONE[d.id];
+    if (one && n(one)) L.levelMod *= CH2_UNIQUE1_DMG;
     // 고유
     if (n('red-burn')) L.burn = true;
     if (n('red-blast')) {
@@ -707,7 +721,8 @@ export class LevelUps {
         card.add(badge(s, -100, -58, o.up.only ? '고유 강화' : '기본 공격', o.up.only ? 0xb8860b : 0xff8a3d));
         card.add(ktext(s, -20, -58, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, -16, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-        card.add(ktext(s, -140, 32, epic ? `${describe(o.up, o.d.shape, next)}\n에픽: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next), 20, epic ? COLOR.gold : COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
+        const u1 = next === 1 && UNIQUE_ONE[o.d.id] === o.up.id ? '\n기본 공격 피해도 10% 올라요' : '';
+        card.add(ktext(s, -140, 32, epic ? `${describe(o.up, o.d.shape, next)}${u1}\n에픽: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next) + u1, 20, epic ? COLOR.gold : COLOR.textSub, true, false, { wordWrap: { width: 450 } }).setOrigin(0, 0.5));
         if (epic) card.add(badge(s, 60, -58, '에픽', 0xd4a017));
         // 세 갈래 아이콘(오른쪽 위, 자물쇠 왼쪽)
         const br = BRANCH[o.up.id];

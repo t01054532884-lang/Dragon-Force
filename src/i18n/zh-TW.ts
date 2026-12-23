@@ -3418,5 +3418,6 @@ export const ZH_TW: Record<string, string> = {
  "루비는 게임 보상과 Google Play 구매로 얻을 수 있어요.": "紅寶石可透過遊戲獎勵與 Google Play 購買取得。",
  "결제는 Google Play 앱에서 할 수 있어요": "請在 Google Play 版 App 中付款",
  "구매 복원은 Google Play 앱에서 할 수 있어요": "請在 Google Play 版 App 中恢復購買",
- "열쇠는 Google Play 앱에서 구매할 수 있어요": "鑰匙可在 Google Play 應用程式中購買"
+ "열쇠는 Google Play 앱에서 구매할 수 있어요": "鑰匙可在 Google Play 應用程式中購買",
+ "기본 공격 피해도 10% 올라요": "普通攻擊傷害也提升 10%",
 };
