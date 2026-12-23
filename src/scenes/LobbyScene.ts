@@ -17,6 +17,8 @@ import { devMode, devQuery, gameNow } from '../ui/widgets';
 import { enterBattle } from '../ui/entry';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { releaseBattleArt } from '../ui/artMemory';
+import { onRequiredUpdate, requiredUpdate, type VersionCheck } from '../systems/Version';
+import { showUpdatePrompt } from '../ui/updatePrompt';
 import { button, fitTexts, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
 import { applySound, loadSettings, markTip, nextUltCut, saveSettings, tipSeen, ULT_CUT_DESC, ULT_CUT_LABEL } from '../systems/Settings';
 import { LANG_LABEL, nextLang } from '../i18n/langs';
@@ -147,6 +149,16 @@ export class LobbyScene extends Phaser.Scene {
     const dev = devMode();
     const tossCash = PLATFORM === 'toss' && CASH_SHOP; // 1.1.3: 토스 결제 준비 중에도 현금 칸을 보임(누르면 준비 안내)
     const now = gameNow();
+    // ch2-global(12/24): 필수 업데이트(켜 둔 채 돌아왔을 때 알게 된 것 포함)는 로비에서만 막는 창 — 전투 중이면 로비로 돌아올 때 뜸
+    let updateShown = false;
+    const block = (v: VersionCheck) => {
+      if (updateShown) return;
+      updateShown = true;
+      showUpdatePrompt(this, v, undefined, 3000);
+    };
+    const knownUpdate = requiredUpdate();
+    if (knownUpdate) block(knownUpdate);
+    this.events.once('shutdown', onRequiredUpdate(block));
     // 테스터 링크(?dev=1, 웹만): 로비에 올 때마다 루비·골드 20,000 이상 + 만든 단계 전부 열기
     if (devQuery()) Progress.devBoost(STAGES.map((st) => st.id));
     Progress.syncMail(now, dev); // 운영자 캠페인·지난 최초 클리어 소급 → 선물함, 오래된 선물 정리

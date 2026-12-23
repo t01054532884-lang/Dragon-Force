@@ -8,8 +8,9 @@ import { playMusic, preloadMusic } from '../systems/Music';
 import { DEMO, PLATFORM } from '../platform';
 import { loadSettings, saveSettings } from '../systems/Settings';
 import { fullH } from '../ui/layout';
-import { APP_STORE_URL, APP_VERSION, checkVersion, type VersionCheck } from '../systems/Version';
-import { button, modal } from '../ui/kit';
+import { APP_VERSION, checkVersion, noteVersion, type VersionCheck } from '../systems/Version';
+import { button } from '../ui/kit';
+import { showUpdatePrompt } from '../ui/updatePrompt';
 import { pendingOnboard } from '../systems/Onboarding';
 import { showOnboarding } from '../ui/onboarding';
 import { devQuery } from '../ui/widgets';
@@ -31,7 +32,7 @@ export class TitleScene extends Phaser.Scene {
   preload(): void {
     // 업데이트 확인 → 정보 불러오기(초록 막대 + %) — 제작자 요청 2026-11-23
     this.checked = null;
-    this.version = checkVersion().then((v) => (this.checked = v));
+    this.version = checkVersion(3000, PLATFORM, getLang()).then((v) => (noteVersion(v), (this.checked = v)));
     const bar = this.add.graphics();
     const label = text(this, 360, 1146, '업데이트 확인 중…', TYPE.caption, COLOR.text, true, true).setOrigin(0.5);
     const pct = text(this, 360, 1191, '0%', TYPE.tiny, COLOR.text, true, true).setOrigin(0.5).setDepth(1);
@@ -102,7 +103,7 @@ export class TitleScene extends Phaser.Scene {
     void this.version?.then((v) => {
       if (!this.scene.isActive() || v.status === 'ok') return;
       blocked = true; // 창이 떠 있는 동안 화면 터치로 시작하지 않게(선택 업데이트는 "나중에"로 풀림)
-      this.updatePrompt(v, () => this.time.delayedCall(200, () => (blocked = false)));
+      showUpdatePrompt(this, v, () => this.time.delayedCall(200, () => (blocked = false)));
     });
     const go = () => {
       if (going || blocked) return;
@@ -128,13 +129,4 @@ export class TitleScene extends Phaser.Scene {
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('lobby'));
   }
 
-  /** 업데이트 안내 창: 필수 업데이트는 닫기 없음 */
-  private updatePrompt(v: VersionCheck, onLater: () => void): void {
-    const required = v.status === 'required';
-    const m = modal(this, 600, 520, required ? '업데이트가 필요해요' : '새 버전이 나왔어요', { closeOnBackdrop: false, ribbonColor: COLOR.violet });
-    m.body(text(this, 0, -80, `지금 버전 v${APP_VERSION} → 새 버전 v${v.latest}`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5));
-    m.body(text(this, 0, -20, v.notice || (required ? '계속하려면 App Store에서 업데이트해 주세요' : '새로운 드래곤과 기능이 기다리고 있어요'), TYPE.tiny, COLOR.textSub, true).setOrigin(0.5).setWordWrapWidth(520).setAlign('center'));
-    m.body(button(this, required ? 0 : -130, 110, 240, 72, '업데이트하기', () => window.open(APP_STORE_URL, '_system'), { kind: 'cta', size: TYPE.body }).root);
-    if (!required) m.body(button(this, 130, 110, 220, 72, '나중에', () => (m.close(), onLater()), { kind: 'secondary', size: TYPE.body }).root);
-  }
 }

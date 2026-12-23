@@ -193,8 +193,8 @@ function corpus(): Corpus {
   for (const id of DRAGON_ORDER) add('전투 알림', `${DRAGONS[id].short} 각성!`);
   for (const d of Object.values(DEF_CARDS)) add('전투 알림', `${(d as { name: string }).name} 버림`);
 
-  // 업데이트 안내 창(TitleScene.updatePrompt · 불러오기 줄)
-  add('업데이트 안내', '업데이트 확인 중…', `게임 정보 불러오는 중… ${42}%`, '업데이트가 필요해요', '새 버전이 나왔어요', `지금 버전 v${'1.0.5'} → 새 버전 v${'1.1.0'}`,
+  // 업데이트 안내 창(ui/updatePrompt.ts — 시작 화면 · 로비 공용, 불러오기 줄)
+  add('업데이트 안내', '계속하려면 Google Play에서 업데이트해 주세요', '업데이트 확인 중…', `게임 정보 불러오는 중… ${42}%`, '업데이트가 필요해요', '새 버전이 나왔어요', `지금 버전 v${'1.0.5'} → 새 버전 v${'1.1.0'}`,
     '계속하려면 App Store에서 업데이트해 주세요', '새로운 드래곤과 기능이 기다리고 있어요', '업데이트하기', '나중에');
 
   // 상점 · 선물함 오류 · 안내 토스트(Purchases.buyFailText · grantLine, ShopScene · rubyShop · staminaShop · GiftScene)

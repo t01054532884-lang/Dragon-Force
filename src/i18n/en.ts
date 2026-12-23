@@ -3486,4 +3486,6 @@ export const EN: Record<string, string> = {
  "챕터 2: 성벽 방어전": "Chapter 2: Defend the Wall",
  "새 전장이 열렸어요! 세 드래곤으로 성벽을 지켜요\n선물함에 무료 드래곤 개봉권 {0}장을 넣어드렸어요!": "A new battlefield is open! Defend the wall with three dragons\nWe sent {0} Free Dragon Chest Tickets to your Mailbox!",
  "새 전장이 열렸어요! 세 드래곤으로 성벽을 지켜요": "A new battlefield is open! Defend the wall with three dragons",
+ // 업데이트 안내 · 안드로이드(2팀 ch2-global 12/24)
+ "계속하려면 Google Play에서 업데이트해 주세요": "Please update on Google Play to continue",
 };
