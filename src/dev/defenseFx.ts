@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
-import { DRAGONS, type DragonId } from '../data/dragons';
+import { DRAGONS, type BaseDragonId, type DragonId } from '../data/dragons';
 import { M } from '../data/stats';
 import { text as ktext } from '../ui/kit';
 import { COLOR, TYPE } from '../ui/theme';
@@ -58,7 +58,7 @@ const C: AwakenArt = 'fx-crescent-slash';
 const V: AwakenArt = 'fx-vortex';
 const S: AwakenArt = 'fx-impact-star';
 /** 24마리에 (그림, 움직임) 24쌍을 하나씩, 겹치지 않게 */
-export const AWAKEN_STYLE: Record<DragonId, { art: AwakenArt; motion: AwakenMotion }> = {
+const AWAKEN_STYLE0: Record<BaseDragonId, { art: AwakenArt; motion: AwakenMotion }> = {
   red: { art: C, motion: 'sweep' }, crimson: { art: C, motion: 'cross' }, steel: { art: C, motion: 'dash' }, sand: { art: C, motion: 'drop' },
   howl: { art: C, motion: 'trio' }, black: { art: C, motion: 'spin' }, white: { art: C, motion: 'rise' }, gears: { art: C, motion: 'burst' },
   yellow: { art: V, motion: 'spin' }, wind: { art: V, motion: 'sweep' }, water: { art: V, motion: 'rise' }, blue: { art: V, motion: 'drop' },
@@ -66,6 +66,8 @@ export const AWAKEN_STYLE: Record<DragonId, { art: AwakenArt; motion: AwakenMoti
   bahamut: { art: S, motion: 'burst' }, arcane: { art: S, motion: 'trio' }, stone: { art: S, motion: 'drop' }, forge: { art: S, motion: 'rise' },
   crystal: { art: S, motion: 'cross' }, aurora: { art: S, motion: 'sweep' }, silva: { art: S, motion: 'spin' }, green: { art: S, motion: 'dash' },
 };
+/** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
+export const AWAKEN_STYLE: Record<DragonId, { art: AwakenArt; motion: AwakenMotion }> = { ...AWAKEN_STYLE0, nd2b: AWAKEN_STYLE0.stone, nd2c: AWAKEN_STYLE0.silva };
 
 export function awakenArt(id: DragonId): AwakenArt {
   return AWAKEN_STYLE[id]?.art ?? S;

@@ -691,12 +691,14 @@ export class Defense implements DefenseMode, CardOwner {
     if (this.depth) this.depth.rankScale = DEF_TUNE.mobScale;
     this.atk = new DefenseAttackFx(s);
     BasicAttack.style = this.atk;
+    BasicAttack.huntRank = (e) => this.mobs?.huntRank(e) ?? 0; // 신규 C 사냥감 순서(사격 → 술사 → 자폭)
     // 전투 개선 P0-4: 흰 번쩍·더 큰 밀려남(챕터 2만, 끝나면 되돌림)
     const feel0 = { flashMs: HIT_FEEL.flashMs, nudgePx: HIT_FEEL.nudgePx, nudgeMs: HIT_FEEL.nudgeMs };
     Enemy.fillFlash = true;
     Object.assign(HIT_FEEL, { flashMs: 110, nudgePx: 12, nudgeMs: 120 });
     scene.events.once('shutdown', () => {
       BasicAttack.style = null;
+      BasicAttack.huntRank = null;
       Enemy.fillFlash = false;
       Object.assign(HIT_FEEL, feel0);
       this.atk?.destroy();
@@ -781,7 +783,17 @@ export class Defense implements DefenseMode, CardOwner {
       const ba = s.basic as Any;
       const ls = this.legStat;
       const hitE0 = ba.hitE.bind(ba);
-      ba.hitE = (e: Enemy, spec: HitSpec) => { const t = spec.tag ?? spec.source; ls.hits[t] = (ls.hits[t] ?? 0) + 1; return hitE0(e, spec); };
+      ba.hitE = (e: Enemy, spec: HitSpec) => { const t = spec.tag ?? spec.source; ls.hits[t] = (ls.hits[t] ?? 0) + 1; ls.fireHit = true; return hitE0(e, spec); };
+      // 12/24 측정 칸(신규 드래곤 기획 v1.0): 가운데 드래곤 공격 중 아무도 못 맞힌 비율 · 처치 시간(첫 피해 → 쓰러짐, 등급별 · 모든 공격)
+      const of0 = s.onFire?.bind(s);
+      if (of0) s.onFire = (a: number) => { ls.fires++; if (ls.fires > 1 && !ls.fireHit) ls.empty++; ls.fireHit = false; return of0(a); };
+      const he0 = (s as Any).hitEnemy.bind(s);
+      (s as Any).hitEnemy = (e: Enemy, spec: HitSpec) => {
+        if (e.active && !ls.first.has(e.uid)) ls.first.set(e.uid, this.t);
+        const k = he0(e, spec) as boolean;
+        if (k) { const r = e.rank === 'normal' ? 'normal' : e.rank === 'boss' ? 'boss' : 'elite'; const b = ls.kill[r]; b.n++; b.ms += this.t - (ls.first.get(e.uid) ?? this.t); ls.first.delete(e.uid); }
+        return k;
+      };
       const fh0 = ba.focusHit.bind(ba);
       ba.focusHit = (e: Enemy, ...r: Any[]) => {
         const m = fh0(e, ...r) as number;
@@ -2194,7 +2206,11 @@ export class Defense implements DefenseMode, CardOwner {
   }
 
   private botSwapT = 0;
-  private legStat = { hits: {} as Record<string, number>, fHits: 0, fMult: 0, marks: 0, markBy: { normal: 0, elite: 0, boss: 0 } };
+  private legStat = {
+    hits: {} as Record<string, number>, fHits: 0, fMult: 0, marks: 0, markBy: { normal: 0, elite: 0, boss: 0 },
+    fires: 0, empty: 0, fireHit: false, first: new Map<number, number>(),
+    kill: { normal: { n: 0, ms: 0 }, elite: { n: 0, ms: 0 }, boss: { n: 0, ms: 0 } },
+  };
   /**
    * 봇 자리 바꾸기(관리자팀 12/21: 상황에 맞게): 1초마다 세 가지 맞바꿈을 점수로 비교.
    * 점수 = Σ 자리 배율 × 드래곤 원래 화력 × (1 + 그 칸 방어선 가까이 몹 체력 비중) + 시너지 수 × 0.15. 지금보다 10% 넘게 좋을 때만
@@ -2446,7 +2462,16 @@ export class Defense implements DefenseMode, CardOwner {
         const sh = (t: string) => ({ team: Math.round(((L[t] ?? 0) / tot) * 1000) / 10, main: Math.round(((L[t] ?? 0) / main) * 1000) / 10 });
         const f = this.legStat;
         return { mainPct: Math.round((main / tot) * 1000) / 10, hits: f.hits, explosion: sh('basic-explosion'), split: sh('basic-split'), band: sh('basic-aurora-band'), hold: sh('basic-hold'), bands: this.bands ? { ...this.bands.stat } : null,
-          focus: { hits: f.fHits, marks: f.marks, by: f.markBy, bonusPct: f.fHits ? Math.round((1 - f.fHits / f.fMult) * 1000) / 10 : 0 } };
+          focus: { hits: f.fHits, marks: f.marks, by: f.markBy, bonusPct: f.fHits ? Math.round((1 - f.fHits / f.fMult) * 1000) / 10 : 0 },
+          // 낭비: 빈 공격(맞힌 적 없는 공격 비율) · 초과 피해(가운데 드래곤 피해 중 남은 체력을 넘긴 몫) · 처치 시간(초, 첫 피해 → 쓰러짐)
+          waste: (() => {
+            const R = (this.s.dmgRaw ?? {}) as Record<string, number>;
+            const mk = (o: Record<string, number>) => Object.entries(o).filter(([k]) => !k.startsWith('sub') && k !== 'bomb' && !k.startsWith('syn:')).reduce((x, [, v]) => x + v, 0);
+            const raw = mk(R), got = mk(L);
+            const kt = (b: { n: number; ms: number }) => ({ n: b.n, sec: b.n ? Math.round(b.ms / b.n / 100) / 10 : 0 });
+            return { fires: f.fires, emptyPct: f.fires ? Math.round((f.empty / f.fires) * 1000) / 10 : 0, hitPct: f.fires ? Math.round((1 - f.empty / f.fires) * 1000) / 10 : 0, overPct: raw ? Math.round((1 - got / raw) * 1000) / 10 : 0, kill: { normal: kt(f.kill.normal), elite: kt(f.kill.elite), boss: kt(f.kill.boss) } };
+          })(),
+          nd: (this.s.basic as Any).ndStat ?? undefined };
       })() : undefined,
       rerolls: this.lv.rerollLog,
       fort: { sum: fortSum(this.fortLv), freeUsed: this.lv.freeUsed, startCard: this.startCard },

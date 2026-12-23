@@ -50,9 +50,14 @@ export const DEFENSE_PASSIVES: Record<string, { name: string; text: string; key:
   wings: { name: '거인 사냥', text: '엘리트와 보스에게 주는 피해 10% 증가', key: 'giant' },
 };
 
+/** 신규 B: 한 사슬이 낚는 적 수 상한 */
+const ND_SNAG_MAX = 5;
+
 /** 공격 모양(엔진이 쓰는 값으로 판별) */
-export type Shape = 'bullet' | 'returning' | 'seed' | 'turret' | 'plant' | 'pulse' | 'melee';
+export type Shape = 'bullet' | 'returning' | 'seed' | 'turret' | 'plant' | 'pulse' | 'melee' | 'snag' | 'swarm';
 export function shapeOf(L: BasicLevel): Shape {
+  if (L.snag) return 'snag';
+  if (L.swarm) return 'swarm';
   if (L.turret) return 'turret';
   if (L.plant) return 'plant';
   if (L.pulse) return 'pulse';
@@ -84,14 +89,14 @@ export interface UpDef {
  * per = 모양이 다른 공격에서 그 강화가 무엇이 되는지(대응표).
  */
 export const UPS: UpDef[] = [
-  { id: 'shots', name: '발사 개수', short: '+1발', max: 3, per: { turret: '포탑 +1대', plant: '식물 +1개', pulse: '고리 +1겹', melee: '베기 폭 +25%', seed: '씨앗 +1개' } },
-  { id: 'interval', name: '공격 속도', short: '공격 주기 15% 감소', max: 4, per: { turret: '설치 주기와 포탑 발사 주기 15% 감소', plant: '식물 발사 주기 15% 감소' } },
-  { id: 'range', name: '사거리', short: '사거리 20% 증가', max: 3, per: { melee: '브레스·베기 길이 20% 증가', pulse: '고리 반지름 20% 증가', turret: '포탑 사거리 20% 증가', plant: '식물 사거리 20% 증가' } },
-  { id: 'pierce', name: '관통', short: '+1마리 관통', max: 3, skip: ['melee', 'pulse', 'seed'] },
-  { id: 'split', name: '분열', short: '맞힌 자리에서 작은 탄', max: 3, skip: ['melee', 'pulse', 'seed'] },
+  { id: 'shots', name: '발사 개수', short: '+1발', max: 3, skip: ['snag'], per: { swarm: '날개 +1마리', turret: '포탑 +1대', plant: '식물 +1개', pulse: '고리 +1겹', melee: '베기 폭 +25%', seed: '씨앗 +1개' } },
+  { id: 'interval', name: '공격 속도', short: '공격 주기 15% 감소', max: 4, per: { snag: '사슬 던지는 간격 15% 감소', swarm: '물기 간격 15% 감소', turret: '설치 주기와 포탑 발사 주기 15% 감소', plant: '식물 발사 주기 15% 감소' } },
+  { id: 'range', name: '사거리', short: '사거리 20% 증가', max: 3, per: { swarm: '무리 사거리 20% 증가', melee: '브레스·베기 길이 20% 증가', pulse: '고리 반지름 20% 증가', turret: '포탑 사거리 20% 증가', plant: '식물 사거리 20% 증가' } },
+  { id: 'pierce', name: '관통', short: '+1마리 관통', max: 3, skip: ['melee', 'pulse', 'seed', 'swarm'], per: { snag: '낚는 적 +1마리' } },
+  { id: 'split', name: '분열', short: '맞힌 자리에서 작은 탄', max: 3, skip: ['melee', 'pulse', 'seed', 'snag', 'swarm'] },
   { id: 'damage', name: '피해', short: '피해 20% 증가', max: 5 },
   // 전투 개선 P0-5(관리자팀 12/21): 공격 모양이 눈에 보이게 바뀌는 카드
-  { id: 'boom', name: '폭발 탄환', short: '탄이 터져요', max: 2, skip: ['melee', 'pulse'] },
+  { id: 'boom', name: '폭발 탄환', short: '탄이 터져요', max: 2, skip: ['melee', 'pulse'], per: { snag: '충돌 폭발 범위 25% 증가', swarm: '무리 폭발 범위 25% 증가' } },
   { id: 'strike', name: '강화 기본기', short: '강화 공격이 더 자주', max: 1 },
   { id: 'chainBoom', name: '연쇄 폭발', short: '쓰러진 적이 폭발', max: 2 },
   { id: 'red-burn', only: 'red', name: '화상', short: '맞은 적 화상', max: 1 },
@@ -357,7 +362,7 @@ export class LevelUps {
     L.shots = Math.min(LEVEL_RULES.shotCap, L.shots); // 고유 카드(모래 폭풍 +2 등)를 더해도 발사 상한 7
     if (n('boom') && L.explodeEvery) L.explodeEvery = Math.min(L.explodeEvery, 4 - n('boom')); // 고유 폭발 카드를 골라도 폭발 탄환의 주기 단축은 그대로
     // 에픽(같은 강화 3장째, 카드구조 3절) [임시 근사 — 효과 문구는 EPIC_TEXT]
-    if (n('shots') >= 3 && !L.turret && !L.plant && !L.pulse && !L.melee) L.levelMod *= 1 + 0.5 / Math.max(1, L.shots); // 가운데 큰 탄 ×1.5 몫
+    if (n('shots') >= 3 && !L.turret && !L.plant && !L.pulse && !L.melee && !L.swarm) L.levelMod *= 1 + 0.5 / Math.max(1, L.shots); // 가운데 큰 탄 ×1.5 몫
     if (n('interval') >= 3) {
       L.interval /= 1.5; // 2번마다 1번 겹쳐 쏨 = 평균 1.5배
       if (L.turret) L.turret.fire /= 1.5;
@@ -372,6 +377,16 @@ export class LevelUps {
       L.levelMod *= 1.1;
     }
     if (n('split') >= 3 && L.split) L.split = { ...L.split, homing: L.split.homing * 2.5 };
+    // 신규 B · C(시제품, 기획 v1.0 1-7 · 2-7절): 관통 = 낚는 수 +1(최대 5), 폭발 탄환 = 충돌 · 무리 폭발 반경 +25%/장, 탄 폭발 · 관통은 안 씀
+    if (L.snag || L.swarm) {
+      if (L.snag) L.snag = { ...L.snag, count: Math.min(ND_SNAG_MAX, L.snag.count + (L.pierce ?? 0)) };
+      const bk = 1 + 0.25 * n('boom');
+      if (L.snag) L.snag = { ...L.snag, blast: L.snag.blast * bk };
+      if (L.swarm) L.swarm = { ...L.swarm, blast: L.swarm.blast * bk };
+      L.pierce = 0;
+      delete L.explodeEvery;
+      delete L.explosion;
+    }
     // 진화(진화 상자): 별창 = 관통 무제한, 파편 폭풍 = 작은 탄 2배(나머지는 defenseEvo.ts)
     const evo = this.evolved.get(d.id);
     if (evo === 'starlance') L.pierce = 99;

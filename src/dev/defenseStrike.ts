@@ -8,7 +8,7 @@
  */
 import Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
-import { DRAGONS, type DragonId } from '../data/dragons';
+import { DRAGONS, type BaseDragonId, type DragonId } from '../data/dragons';
 import { M } from '../data/stats';
 import { PALETTE } from '../fx/BattleFx';
 import { playCh2Strike } from '../systems/ch2Sfx';
@@ -28,7 +28,7 @@ interface StrikeDef {
 }
 
 /** 드래곤 24종 → 강화 공격(모양 × 그림이 겹치지 않게) */
-export const STRIKES: Record<DragonId, StrikeDef> = {
+const STRIKES0: Record<BaseDragonId, StrikeDef> = {
   red: { form: 'breath', art: 'fx-fire-ground' },
   crimson: { form: 'breath', art: 'fx-crescent-slash', blast: true },
   bahamut: { form: 'breath', art: 'fx-breath-nova', wide: true },
@@ -54,6 +54,8 @@ export const STRIKES: Record<DragonId, StrikeDef> = {
   bloom: { form: 'vines', art: 'fx-bloom-burst' },
   chrono: { form: 'vines', art: 'fx-reverse-ring', slow: true },
 };
+/** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
+export const STRIKES: Record<DragonId, StrikeDef> = { ...STRIKES0, nd2b: STRIKES0.stone, nd2c: STRIKES0.silva };
 
 export const STRIKE_RULES = {
   every: 3,

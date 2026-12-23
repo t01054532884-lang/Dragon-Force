@@ -14,7 +14,12 @@ export type DragonId = 'red' | 'blue' | 'yellow' | 'green' | 'white' | 'black' |
   // 신규 3묶음(2026-11-22) — 전용 스킬 대신 "기본 공격 N회마다 자동 발동"(제작자 결정)
   | 'chrono' | 'void' | 'aurora'
   // 신규 4묶음(2026-11-27, 제작자 기획 — docs/NEW_DRAGONS_24.md)
-  | 'gears' | 'silva' | 'forge' | 'crystal' | 'bahamut';
+  | 'gears' | 'silva' | 'forge' | 'crystal' | 'bahamut'
+  // 챕터 2 신규 5종 시제품(2026-12-24, 코드 id만 — 이름은 출시 전 비공개). DRAGON_RELEASED 꺼짐
+  | 'nd2b' | 'nd2c';
+/** 신규 시제품 id · 그 밖의 드래곤 id(표에서 신규 칸을 임시로 빌려 채울 때) */
+export type NdId = 'nd2b' | 'nd2c';
+export type BaseDragonId = Exclude<DragonId, NdId>;
 export type DragonRarity = 'starter' | 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export type DragonElement = 'fire' | 'ice' | 'lightning' | 'poison' | 'light' | 'dark' | 'earth' | 'wind' | 'water' | 'arcane' | 'sand' | 'steel' | 'bloom' | 'sound' | 'blood' | 'mirror' | 'time' | 'gravity' | 'aurora'
   | 'machine' | 'forest' | 'forge' | 'crystal' | 'dragonking';
@@ -76,6 +81,11 @@ export interface BasicLevel {
   plant?: { count: number; fire: number; range: number }; // 실바(2026-11-27 제작자 결정): 드래곤 둘레에 식물 count개가 따라다니며 fire ms마다 가까운 적에게 잎 shots장(coef)
   // ── 신규 2묶음(하울·크림슨·미러) ──
   pulse?: { radius: number; layers: number; stunEvery?: number; stunMs?: number }; // 음파 고리: 드래곤 둘레로 퍼지는 고리(적마다 고리당 1회), layers겹, stunEvery번째 고리마다 일반 적 기절
+  // ── 챕터 2 신규 5종(시제품, 코드 id nd2a~nd2e — systems/NdAttacks.ts) ──
+  /** B 낚아채 부딪치기: 앞선 적 + 둘레 radius 안 count-1마리를 끌어 blast 반경 coef 폭발(낚은 수마다 +bonusPer, 최대 5). chains 2 = 두 갈래(각 chainCoef) */
+  snag?: { count: number; radius: number; blast: number; bonusPer: number; chains?: number; chainCoef?: number }; // 폭발 계수 = coef
+  /** C 날개 무리: wings개(+ 추가 탄)가 사냥감을 날개마다 bite ms로 coef 물기, 무리 전체 need번이면 blast 반경 blastCoef 폭발. groups 2 = 두 무리, nest = 폭발마다 5초 날개 +1 */
+  swarm?: { wings: number; need: number; blast: number; blastCoef: number; groups?: number; nest?: boolean }; // 물기 계수 = coef, 날개마다 물기 간격 = interval
   melee?: { range: number; arc: number; back?: boolean; spinEvery?: number }; // 근접 베기: 가장 가까운 적 쪽 부채꼴(arc 라디안) 안 모두, back = 뒤쪽도, spinEvery번째마다 360°(×1.5)
   bounceFalloff?: number; // 튕길 때마다 피해 감소율(미러 0.15, Lv.7 0)
   // ── 6단계 v1.2 영구 성장(permGrowth.ts)이 덧붙이는 값. 전투 중 Lv.1~7 데이터에는 없다 ──
@@ -468,6 +478,32 @@ const GEARS = common('소형 포탑', '⚙️', 'bolt-gear', build(
     { shots: 2, text: '진화 — 포탑이 2발씩 쏨' },
   ],
 ), { range: 9 * M });
+// 챕터 2 신규 B(영웅 · 대지, 기획 v1.0 1절) [임시]: 사슬로 앞선 적 + 둘레 적을 낚아 한 점에서 부딪쳐 폭발
+const ND2B = common('사슬 낚기', '⛓️', 'bolt-rock', build(
+  { ...STRAIGHT, shots: 1, coef: 1.2, levelMod: 1, interval: 1300, snag: { count: 3, radius: 3.5 * M, blast: 1.6 * M, bonusPer: 0.1 } },
+  [
+    { text: '사슬로 3마리를 낚아 부딪쳐 폭발' },
+    { levelMod: 1.15, text: '피해 +15%' },
+    { snag: { count: 3, radius: 4.5 * M, blast: 1.6 * M, bonusPer: 0.1 }, text: '더 넓게 낚기' },
+    { snag: { count: 3, radius: 4.5 * M, blast: 2.0 * M, bonusPer: 0.1 }, text: '폭발 반경 1.6 → 2.0m' },
+    { levelMod: 1.45, text: '피해 +30%' },
+    { interval: 1100, text: '간격 1.3 → 1.1초' },
+    { snag: { count: 5, radius: 4.5 * M, blast: 2.0 * M, bonusPer: 0.1 }, text: '진화 5마리 낚기' },
+  ],
+), { range: 7 * M });
+// 챕터 2 신규 C(영웅 · 생명, 기획 v1.0 2절) [임시]: 날개 무리가 사냥감을 물고, 무리 전체 12번 물면 본체가 내리쳐 무리 폭발
+const ND2C = common('날개 무리', '🪲', 'bolt-leaf', build(
+  { ...STRAIGHT, shots: 1, coef: 0.2, levelMod: 1, interval: 800, swarm: { wings: 4, need: 12, blast: 1.2 * M, blastCoef: 0.9 } },
+  [
+    { text: '날개 무리가 12번 물면 터뜨리기' },
+    { levelMod: 1.15, text: '피해 +15%' },
+    { swarm: { wings: 5, need: 12, blast: 1.2 * M, blastCoef: 0.9 }, text: '날개 5마리' },
+    { interval: 700, text: '물기 간격 0.8 → 0.7초' },
+    { levelMod: 1.45, text: '피해 +30%' },
+    { swarm: { wings: 5, need: 12, blast: 1.5 * M, blastCoef: 1.1 }, text: '폭발 반경 1.5m 피해 110%' },
+    { swarm: { wings: 6, need: 12, blast: 1.5 * M, blastCoef: 1.1, nest: true }, text: '진화 둥지' },
+  ],
+), { range: 9 * M });
 // 실바(영웅): 나뭇가지 탄, 같은 적을 연속으로 맞히면 굵은 가지가 뻗어 추가 공격
 // 2026-11-27 제작자 결정: 나뭇가지 탄 → 드래곤 둘레에 식물을 소환(강화할수록 1 → 2 → 3개), 식물이 잎을 쏜다. 드래곤 자신은 쏘지 않음
 const SILVA = common('세계수 새싹', '🌱', 'bolt-leaf', build(
@@ -548,9 +584,12 @@ export const DRAGONS: Record<DragonId, DragonDef> = {
   forge: { id: 'forge', name: '포지 드래곤', short: '포지', element: 'forge', rarity: 'epic', role: '망치 투척·충격파', color: 0x5d4037, accent: 0xff7043, belly: 0xbcaaa4, ...B(13, 125, 250), trait: { id: 'splashBonus', text: '망치 충격파 피해 +25%', value: 0.25 }, basic: FORGE },
   crystal: { id: 'crystal', name: '크리스탈 드래곤', short: '크리스탈', element: 'crystal', rarity: 'epic', role: '관통 수정 창', color: 0xeceff1, accent: 0xffd54f, belly: 0xffffff, ...B(12.5, 110, 270), trait: { id: 'pierceRamp', text: '수정 창이 관통할 때마다 피해 +15%', value: 0.15 }, basic: CRYSTAL },
   bahamut: { id: 'bahamut', name: '바하무트 드래곤', short: '바하무트', element: 'dragonking', rarity: 'legendary', role: '전방 광역 브레스', color: 0x263238, accent: 0xffd54f, belly: 0x90a4ae, ...B(14.5, 125, 270), trait: { id: 'focus', text: '브레스가 같은 적을 연속으로 맞힐 때마다 피해 +5%(최대 5번)', value: 0.05 }, basic: BAHAMUT },
+  // 챕터 2 신규 5종 시제품(이름 · 색 · 특성은 임시, 출시 전 기획팀 표로 교체)
+  nd2b: { id: 'nd2b', name: '신규 B', short: '신규 B', element: 'earth', rarity: 'epic', role: '낚아채 부딪치기', color: 0x6d5a45, accent: 0xb0b0b0, belly: 0xc9b79c, ...B(12, 120, 255), trait: { id: 'guard', text: '받는 피해 −10%', value: 0.1 }, basic: ND2B },
+  nd2c: { id: 'nd2c', name: '신규 C', short: '신규 C', element: 'forest', rarity: 'epic', role: '날개 무리 물기', color: 0x3f7d3a, accent: 0xc6e86a, belly: 0xdcedc8, ...B(12.5, 105, 275), trait: { id: 'swift', text: '이동속도 +10%', value: 0.1 }, basic: ND2C },
 };
 
-export const DRAGON_ORDER: DragonId[] = ['red', 'blue', 'yellow', 'green', 'white', 'black', 'stone', 'wind', 'water', 'arcane', 'sand', 'steel', 'bloom', 'howl', 'crimson', 'mirror', 'chrono', 'void', 'aurora', 'gears', 'silva', 'forge', 'crystal', 'bahamut'];
+export const DRAGON_ORDER: DragonId[] = ['red', 'blue', 'yellow', 'green', 'white', 'black', 'stone', 'wind', 'water', 'arcane', 'sand', 'steel', 'bloom', 'howl', 'crimson', 'mirror', 'chrono', 'void', 'aurora', 'gears', 'silva', 'forge', 'crystal', 'bahamut', 'nd2b', 'nd2c'];
 
 /**
  * 출시 스위치(2026-11-22): 켜진 드래곤만 상점 뽑기·도감·로비·미션 고르기에 나온다. 저장 데이터는 모든 드래곤 칸을 갖는다.
@@ -564,6 +603,8 @@ export const DRAGON_RELEASED: Record<DragonId, boolean> = {
   mirror: true, chrono: true, void: true, aurora: true,
   // 신규 5종(2026-11-27 기획, 11/28 그림·영상·이펙트가 모두 와서 1.0.4에 공개)
   gears: true, silva: true, forge: true, crystal: true, bahamut: true,
+  // 챕터 2 신규 5종 시제품: 출시 전까지 꺼 둠(?newdragons=1 시험 주소에서만)
+  nd2b: false, nd2c: false,
 };
 /**
  * 신화 드래곤 등급(챕터 2 신규 5종 기획 v1.0 · 관리자팀 확정안 12/24) [임시]

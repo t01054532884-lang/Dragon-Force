@@ -73,6 +73,14 @@ export class DefenseMobs {
     return bomberKind(this.h.stage);
   }
 
+  /** 신규 C 사냥감 우선순위(기획 v1.0 2-4절): 사격 3 · 술사 2 · 자폭 1 · 나머지 0 */
+  huntRank(e: Enemy): number {
+    if (this.bombers.has(e)) return 1;
+    if (e.rank !== 'normal') return 0;
+    const b = e.def.behavior;
+    return b === 'ranged' ? 3 : b === 'summoner' ? 2 : 0;
+  }
+
   private isRangedKind(k: string): boolean {
     return ENEMIES[k as EnemyKind]?.behavior === 'ranged';
   }

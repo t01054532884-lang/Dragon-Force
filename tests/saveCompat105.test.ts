@@ -11,7 +11,8 @@ describe('저장 호환(1.0.3 · 1.0.4 → 1.0.5 전투 스킬)', () => {
       const old = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
       const p = sanitize(JSON.parse(JSON.stringify(raw))) as unknown as Record<string, unknown>;
       // 저장 버전 번호만 올라감(1.0.9 v5: 던전 칸 추가)
-      for (const k of Object.keys(old)) expect(p[k], k).toEqual(k === 'saveVersion' ? SAVE_VERSION : old[k]);
+      // 새 드래곤 칸(챕터 2 신규 시제품 nd2b · nd2c)은 기본값으로 덧붙고 예전 칸은 그대로
+      for (const k of Object.keys(old)) if (k === 'dragons') expect(p[k], k).toMatchObject(old[k] as object); else expect(p[k], k).toEqual(k === 'saveVersion' ? SAVE_VERSION : old[k]);
     });
   }
   it('1.0.4 저장: 신규 드래곤·난이도 진행·출격 그대로', () => {

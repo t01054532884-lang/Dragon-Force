@@ -10,6 +10,7 @@ import { applyPerm, PERM_RULES, ZERO_PERM, type PermState } from '../data/permGr
 import { playSfx } from './Sfx';
 import { M } from '../data/stats';
 import { PALETTE } from '../fx/BattleFx';
+import { NdAttack } from './NdAttacks';
 
 /** 처형 기준 체력 비율(GameScene.damageBonus · ch2SubTraits와 같은 30%) */
 const EXECUTE_HP = 0.3;
@@ -159,6 +160,12 @@ export interface AttackStyle {
 export class BasicAttack {
   /** 챕터 2 디펜스가 판 시작 때 넣고 끝날 때 null로 */
   static style: AttackStyle | null = null;
+  /** 챕터 2 신규 C 사냥감 우선순위(사격 3 · 술사 2 · 자폭 1). 디펜스가 style과 같이 넣고 뺌 */
+  static huntRank: ((e: Enemy) => number) | null = null;
+  /** 신규 B · C(시제품): 낚아채기 · 날개 무리 */
+  private nd: NdAttack | null = null;
+  /** 측정용: 신규 B · C 기록 */
+  get ndStat() { return this.nd?.stat ?? null; }
   /** 챕터 2 집중 공격: 사거리 안이면 이 적을 먼저 노림(챕터 1은 null) */
   static focus: Enemy | null = null;
   /** 먼저 노릴 적(챕터 2 옆 칸 엄호 사격: 원거리·엘리트). 사거리 안에 있으면 가까운 적보다 앞에, 집중 공격 대상은 그보다 앞 */
@@ -273,6 +280,11 @@ export class BasicAttack {
         this.placeTurret(L);
         this.timer += L.interval * this.traits.intervalMult * this.hasteMult;
       }
+    } else if (L.swarm) {
+      this.timer = 0; // 신규 C: 날개 무리가 스스로 사냥(updateNd)
+    } else if (this.timer <= 0 && L.snag) {
+      if (!this.ndAtk().fireSnag(L)) this.timer = 0;
+      else this.timer += L.interval * this.traits.intervalMult * this.hasteMult;
     } else if (this.timer <= 0 && (L.pulse || L.melee)) {
       // 하울 음파 고리 · 크림슨 근접 베기: 투사체 없이 드래곤 자리에서. 범위 안에 적이 없으면 준비된 채로 기다린다
       const fired = L.pulse ? this.firePulse(L) : this.fireMelee(L);
@@ -313,6 +325,7 @@ export class BasicAttack {
     this.updateRings(delta);
     this.updateTurrets(delta);
     this.updatePlants(delta);
+    if (L.snag || L.swarm || this.nd) this.ndAtk().update(delta, L);
     this.drainClock += delta;
     if (this.drainClock >= 1000) {
       this.drainClock -= 1000;
@@ -1412,7 +1425,23 @@ export class BasicAttack {
   }
 
   /** 판이 끝날 때 남은 그림 정리 */
+  private ndAtk(): NdAttack {
+    return (this.nd ??= new NdAttack({
+      h: this.h,
+      range: () => this.spec.range,
+      interval: () => this.L.interval * this.traits.intervalMult * this.hasteMult,
+      area: (r) => this.area(r),
+      hit: (e, spec) => this.hitE(e, spec),
+      ch2: () => !!BasicAttack.style,
+      huntRank: (e) => BasicAttack.huntRank?.(e) ?? 0,
+      texture: this.spec.texture,
+      color: this.L.snag ? 0xc79a5a : 0x8fe07a, // 임시 색(B 대지 갈색 · C 생명 연두)
+    }));
+  }
+
   destroy(): void {
+    this.nd?.destroy();
+    this.nd = null;
     [...this.bullets, ...this.queued].forEach((b) => (b.hold?.unfx?.(), b.stopTrail?.(), b.img.destroy()));
     this.clouds.forEach((c) => c.g.destroy());
     this.spinImgs.forEach((i) => i.destroy());

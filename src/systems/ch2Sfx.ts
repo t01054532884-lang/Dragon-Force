@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { DRAGONS, type DragonId } from '../data/dragons';
+import { DRAGONS, type BaseDragonId, type DragonId } from '../data/dragons';
 import { BASIC_FIRE_SFX, playSfx } from './Sfx';
 
 /**
@@ -24,6 +24,9 @@ export const CH2_FIRE_EXTRA: Partial<Record<DragonId, SfxLayer[]>> = {
   stone: [{ key: 'sfx-fault-crack', rate: 1.45, maxMs: 200 }], // 대지: 짧은 돌 깨짐
   gears: [{ key: 'sfx-steel-disc', rate: 1.6, maxMs: 140 }], // 기계: 높은 금속 철컥(스틸 원반보다 짧고 높게)
   silva: [{ key: 'sfx-wind-blade', rate: 1.45, maxMs: 180 }], // 숲: 잎이 스치는 휙
+  // 신규 시제품(임시 소리, 출시 전 교체): B 사슬 던짐 · C 날개 펼침
+  nd2b: [{ key: 'sfx-fault-crack', rate: 1.2, maxMs: 200 }],
+  nd2c: [{ key: 'sfx-wind-blade', rate: 1.25, maxMs: 180 }],
   forge: [{ key: 'sfx-steel-swords', rate: 0.7, maxMs: 220 }], // 대장간: 낮은 쇠망치 쾅
   crystal: [{ key: 'sfx-ice-shard', rate: 1.35 }], // 수정: 빙하보다 높은 쨍
   // 전설 바하무트: 레드 화염보다 낮은 불길 + 더 낮은 울림을 겹쳐 묵직하게
@@ -70,7 +73,7 @@ export function playCh2Fire(scene: Phaser.Scene, id: DragonId, side = 1, onlyExt
 }
 
 /** 3타(강화 공격) 소리: 24종 속성마다 다른 소리, 전설은 낮은 울림 한 겹 더 */
-export const CH2_STRIKE_SFX: Record<DragonId, SfxLayer> = {
+const CH2_STRIKE_SFX0: Record<BaseDragonId, SfxLayer> = {
   red: { key: 'sfx-fire-ground', rate: 1.0 },
   crimson: { key: 'sfx-crimson-drain', rate: 1.35, maxMs: 380 },
   bahamut: { key: 'sfx-fire-ground', rate: 0.78 },
@@ -96,6 +99,8 @@ export const CH2_STRIKE_SFX: Record<DragonId, SfxLayer> = {
   bloom: { key: 'sfx-bloom-pop', rate: 0.6, maxMs: 380, vol: 1.3 },
   chrono: { key: 'sfx-chrono-boom', rate: 1.25, maxMs: 420 },
 };
+/** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
+export const CH2_STRIKE_SFX: Record<DragonId, SfxLayer> = { ...CH2_STRIKE_SFX0, nd2b: { ...CH2_STRIKE_SFX0.stone, rate: 0.85 }, nd2c: { ...CH2_STRIKE_SFX0.silva, rate: 1.1 } };
 
 /** 전설 3타에 얹는 낮고 묵직한 층(폭발음을 반 빠르기로) */
 export const LEGEND_STRIKE_LAYER: SfxLayer = { key: 'sfx-explode', rate: 0.52, maxMs: 520, vol: 0.75 };

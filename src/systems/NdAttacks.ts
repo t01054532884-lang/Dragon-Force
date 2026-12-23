@@ -1,0 +1,346 @@
+import Phaser from 'phaser';
+import { M } from '../data/stats';
+import type { BasicLevel } from '../data/dragons';
+import type { Enemy } from '../objects/Enemy';
+import type { CombatHost } from './CombatHost';
+import type { HitSpec } from './Damage';
+
+/**
+ * 챕터 2 신규 드래곤 시제품(기획 v1.0 1 · 2절, 관리자팀 12/24 승인) — 코드 id nd2b · nd2c.
+ * - B(snag): 사슬로 가장 가까운(챕터 2는 가장 앞선) 적 + 둘레 2마리를 낚아 한 점에서 부딪쳐 폭발
+ * - C(swarm): 날개 무리를 쏘아 보내 사냥감을 물고, 무리 전체 need번 물면 본체가 내리쳐 무리 폭발
+ * 프레임마다 update로 진행(타이머 · 트윈 없음) → 봇의 고정 걸음 판에서도 같은 시드 = 같은 결과.
+ * 그림은 임시(기존 탄 그림 · 선). 출시 전 교체 목록: docs/plan/신규드래곤_임시그림_목록.md
+ */
+export interface NdHost {
+  h: CombatHost;
+  range: () => number;
+  /** 지금 공격 주기(ms, 공속 특성 · 가속 포함). C는 날개마다 물기 간격 */
+  interval: () => number;
+  area: (r: number) => number;
+  hit: (e: Enemy, spec: HitSpec) => boolean | void;
+  /** 챕터 2 디펜스(방어선이 화면 아래). 첫 대상 = 가장 앞선 적, 끌려오는 적은 아래로 안 움직임 */
+  ch2: () => boolean;
+  /** 챕터 2 C 사냥감 우선순위(클수록 먼저: 사격 3 · 술사 2 · 자폭 1 · 나머지 0) */
+  huntRank?: (e: Enemy) => number;
+  texture: string;
+  color: number;
+}
+
+/** 측정용(봇 legend 기록) */
+export interface NdStat {
+  throws: number; caught: number; singles: number; blasts: number; blastHits: number;
+  cycles: number; cycleMs: number; bites: number; preyChanges: number; firstPrey: number; firstPreyRanked: number;
+}
+
+interface Caught { e: Enemy; fx: number; fy: number }
+interface Snag { t: number; groups: { caught: Caught[]; px: number; py: number; coef: number; boss: boolean }[]; g: Phaser.GameObjects.Graphics }
+
+type Phase = 'launch' | 'fly' | 'bite' | 'slam' | 'rest' | 'return' | 'orbit';
+interface Swarm {
+  x: number; y: number; prey: Enemy | null; phase: Phase; t: number; bites: number; biteT: number; wings: number; born: number;
+  imgs: Phaser.GameObjects.Image[]; temp: number[];
+}
+
+const B_TIME = { latch: 300, pull: 200 } as const; // 0.3초에 걸림, 0.2초 당김 → 0.5초에 충돌
+const C_TIME = { launch: 250, slam: 150, rest: 400, retarget: 300 } as const;
+const C_SPEED = 12 * M; // 날개 무리 비행 속도(px/초)
+const B_SAFE = 2.5 * M; // 챕터 1: 충돌 지점이 드래곤 몸 이 거리 안이면 밖으로
+const B_BOSS = 1.5;
+const C_WING_MAX = 7;
+
+export class NdAttack {
+  readonly stat: NdStat = { throws: 0, caught: 0, singles: 0, blasts: 0, blastHits: 0, cycles: 0, cycleMs: 0, bites: 0, preyChanges: 0, firstPrey: 0, firstPreyRanked: 0 };
+  private snags: Snag[] = [];
+  private busy = new Map<number, number>(); // 끌려가는 적 uid → 남은 ms
+  private swarms: Swarm[] = [];
+  private orbitA = 0;
+
+  constructor(private readonly n: NdHost) {}
+
+  private get me() { return this.n.h.player; }
+
+  private alive(): Enemy[] {
+    const { x, y } = this.me;
+    const r = this.n.range();
+    return this.n.h.enemies().filter((e) => e.active && Phaser.Math.Distance.Between(x, y, e.x, e.y) <= r + e.def.radius);
+  }
+
+  /** 챕터 1 = 드래곤에게 가장 가까운 적, 챕터 2 = 가장 앞선(방어선에 가장 가까운, y가 큰) 적 */
+  private first(list: Enemy[]): Enemy | undefined {
+    const { x, y } = this.me;
+    if (this.n.ch2()) return list.reduce<Enemy | undefined>((b, e) => (!b || e.y > b.y ? e : b), undefined);
+    return list.reduce<Enemy | undefined>((b, e) => (!b || Phaser.Math.Distance.Squared(x, y, e.x, e.y) < Phaser.Math.Distance.Squared(x, y, b.x, b.y) ? e : b), undefined);
+  }
+
+  // ───────── B: 낚아채 부딪친다 ─────────
+  /** 사슬을 던짐. 사거리 안에 적이 없으면 false(준비된 채로 기다림) */
+  fireSnag(L: BasicLevel): boolean {
+    const S = L.snag!;
+    const list = this.alive().filter((e) => !this.busy.has(e.uid));
+    const f0 = this.first(list);
+    if (!f0) return false;
+    const radius = this.n.area(S.radius);
+    // 둘레 대상은 드래곤 사거리와 상관없이 첫 대상 둘레(기획 1-4절)
+    const all = this.n.h.enemies().filter((e) => e.active && !this.busy.has(e.uid));
+    const groups: Snag['groups'] = [];
+    const used = new Set<number>();
+    const chains = Math.max(1, S.chains ?? 1);
+    let head: Enemy | undefined = f0;
+    for (let c = 0; c < chains && head; c++) {
+      const h0: Enemy = head;
+      const near = all
+        .filter((e) => e !== h0 && !used.has(e.uid) && e.rank !== 'boss' && Phaser.Math.Distance.Between(h0.x, h0.y, e.x, e.y) <= radius)
+        .sort((a, b) => Phaser.Math.Distance.Squared(h0.x, h0.y, a.x, a.y) - Phaser.Math.Distance.Squared(h0.x, h0.y, b.x, b.y))
+        .slice(0, Math.max(0, S.count - 1));
+      const caught = [h0, ...near];
+      caught.forEach((e) => used.add(e.uid));
+      const boss = h0.rank === 'boss';
+      let px: number;
+      let py: number;
+      if (boss) [px, py] = [h0.x, h0.y]; // 보스는 안 끌려옴: 보스 자리가 충돌 지점
+      else if (this.n.ch2()) [px, py] = [caught.reduce((a, e) => a + e.x, 0) / caught.length, Math.min(...caught.map((e) => e.y))]; // 아래(방어선 쪽)로는 0m
+      else {
+        [px, py] = [caught.reduce((a, e) => a + e.x, 0) / caught.length, caught.reduce((a, e) => a + e.y, 0) / caught.length];
+        const d = Phaser.Math.Distance.Between(this.me.x, this.me.y, px, py);
+        if (d < B_SAFE) {
+          const a = d > 1 ? Phaser.Math.Angle.Between(this.me.x, this.me.y, px, py) : Phaser.Math.Angle.Between(this.me.x, this.me.y, h0.x, h0.y);
+          [px, py] = [this.me.x + Math.cos(a) * B_SAFE, this.me.y + Math.sin(a) * B_SAFE];
+        }
+      }
+      groups.push({ caught: caught.map((e) => ({ e, fx: e.x, fy: e.y })), px, py, coef: c === 0 ? 1 : S.chainCoef ?? 1, boss });
+      if (chains > 1 && c === 0 && S.chainCoef) groups[0].coef = S.chainCoef; // 두 갈래: 두 폭발 모두 각 chainCoef
+      // 다음 사슬: 첫 무리 둘레(radius) 밖에서 가장 앞선 적
+      head = this.first(list.filter((e) => !used.has(e.uid) && Phaser.Math.Distance.Between(f0.x, f0.y, e.x, e.y) > radius));
+    }
+    for (const g of groups) for (const c of g.caught) this.busy.set(c.e.uid, B_TIME.latch + B_TIME.pull + 200);
+    this.snags.push({ t: 0, groups, g: this.n.h.scene.add.graphics().setDepth(8) });
+    this.stat.throws++;
+    this.n.h.onFire?.(Phaser.Math.Angle.Between(this.me.x, this.me.y, f0.x, f0.y));
+    return true;
+  }
+
+  private updateSnags(delta: number, L: BasicLevel): void {
+    for (const [uid, ms] of this.busy) {
+      if (ms - delta <= 0) this.busy.delete(uid);
+      else this.busy.set(uid, ms - delta);
+    }
+    const S = L.snag;
+    for (const sn of this.snags) {
+      sn.t += delta;
+      const g = sn.g.clear();
+      const k = Phaser.Math.Clamp((sn.t - B_TIME.latch) / B_TIME.pull, 0, 1);
+      for (const gr of sn.groups) {
+        for (const c of gr.caught) {
+          if (sn.t < B_TIME.latch) {
+            // 사슬이 날아감(거리와 상관없이 0.2초, 0.1초에 출발)
+            const f = Phaser.Math.Clamp((sn.t - 100) / 200, 0, 1);
+            g.lineStyle(4, 0x8d8d8d, 0.95).lineBetween(this.me.x, this.me.y, this.me.x + (c.e.x - this.me.x) * f, this.me.y + (c.e.y - this.me.y) * f);
+            continue;
+          }
+          if (c.e.active && c.e.rank !== 'boss') {
+            const nx = c.fx + (gr.px - c.fx) * k;
+            const ny = this.n.ch2() ? Math.min(c.fy, c.fy + (gr.py - c.fy) * k) : c.fy + (gr.py - c.fy) * k;
+            c.e.setPosition(nx, ny);
+          }
+          if (sn.t < B_TIME.latch + B_TIME.pull) g.lineStyle(4, 0x8d8d8d, 0.95).lineBetween(this.me.x, this.me.y, c.e.x, c.e.y);
+        }
+      }
+      if (sn.t >= B_TIME.latch + B_TIME.pull && S) {
+        for (const gr of sn.groups) this.collide(gr, S, L);
+        sn.t = Infinity;
+      }
+    }
+    const done = this.snags.filter((s) => s.t === Infinity);
+    done.forEach((s) => s.g.destroy());
+    if (done.length) this.snags = this.snags.filter((s) => s.t !== Infinity);
+  }
+
+  private collide(gr: Snag['groups'][number], S: NonNullable<BasicLevel['snag']>, L: BasicLevel): void {
+    const n = Math.min(5, gr.caught.filter((c) => c.e.active).length || 1);
+    const mult = (1 + S.bonusPer * n) * gr.coef;
+    const r = this.n.area(S.blast);
+    let hits = 0;
+    for (const e of this.n.h.enemies()) {
+      if (!e.active || Phaser.Math.Distance.Between(gr.px, gr.py, e.x, e.y) >= r + e.def.radius) continue;
+      this.n.hit(e, { source: 'basic', coef: L.coef * mult * (e.rank === 'boss' ? B_BOSS : 1), levelMod: L.levelMod, tag: 'basic-snag' });
+      hits++;
+    }
+    this.stat.caught += gr.caught.length;
+    if (gr.caught.length === 1) this.stat.singles++;
+    this.stat.blasts++;
+    this.stat.blastHits += hits;
+    this.n.h.fx?.explode(gr.px, gr.py, r, this.n.color);
+    this.n.h.fx?.elementBurst(this.n.texture, gr.px, gr.py, r, this.n.color);
+  }
+
+  // ───────── C: 떼로 물어뜯는다 ─────────
+  /** 사냥감 고르기. skip = 다른 무리가 무는 적(두 무리는 서로 다른 사냥감, 없으면 같은 적도 됨) */
+  private prey(from: { x: number; y: number } | null, skip?: Set<number>): Enemy | undefined {
+    const all = this.alive();
+    const free = skip ? all.filter((e) => !skip.has(e.uid)) : all;
+    const list = free.length ? free : all;
+    if (!list.length) return undefined;
+    if (this.n.ch2() && this.n.huntRank) {
+      const top = Math.max(...list.map((e) => this.n.huntRank!(e)));
+      const best = list.filter((e) => this.n.huntRank!(e) === top);
+      return this.first(best);
+    }
+    if (from) return list.reduce<Enemy | undefined>((b, e) => (!b || Phaser.Math.Distance.Squared(from.x, from.y, e.x, e.y) < Phaser.Math.Distance.Squared(from.x, from.y, b.x, b.y) ? e : b), undefined);
+    return this.first(list);
+  }
+
+  private wingCount(L: BasicLevel, group: number, groups: number): number {
+    const w = Math.min(C_WING_MAX, L.swarm!.wings + L.shots - 1);
+    if (groups === 1) return w;
+    return group === 0 ? Math.ceil(w / 2) : Math.floor(w / 2);
+  }
+
+  private syncSwarms(L: BasicLevel): void {
+    const groups = Math.max(1, L.swarm!.groups ?? 1);
+    while (this.swarms.length < groups) this.swarms.push({ x: this.me.x, y: this.me.y, prey: null, phase: 'orbit', t: 0, bites: 0, biteT: 0, wings: 0, born: 0, imgs: [], temp: [] });
+    this.swarms.forEach((sw, i) => (sw.wings = this.wingCount(L, i, groups)));
+  }
+
+  private updateSwarms(delta: number, L: BasicLevel): void {
+    const C = L.swarm!;
+    this.syncSwarms(L);
+    const range = this.n.range();
+    for (const sw of this.swarms) {
+      const taken = new Set(this.swarms.filter((o) => o !== sw && o.prey?.active).map((o) => o.prey!.uid));
+      sw.t += delta;
+      sw.temp = sw.temp.map((ms) => ms - delta).filter((ms) => ms > 0);
+      const prey = sw.prey;
+      if (prey && !prey.active) {
+        // 사냥감이 쓰러짐: 쓰러진 자리에서 가장 가까운 적으로(물기 수는 이어서)
+        const at = { x: prey.x, y: prey.y };
+        sw.prey = this.prey(at, taken) ?? null;
+        if (sw.prey && sw.phase === 'bite') { sw.phase = 'fly'; this.stat.preyChanges++; }
+      }
+      const fly = (tx: number, ty: number): boolean => {
+        const d = Phaser.Math.Distance.Between(sw.x, sw.y, tx, ty);
+        const step = (C_SPEED * delta) / 1000;
+        if (d <= step) { sw.x = tx; sw.y = ty; return true; }
+        sw.x += ((tx - sw.x) / d) * step;
+        sw.y += ((ty - sw.y) / d) * step;
+        return false;
+      };
+      switch (sw.phase) {
+        case 'orbit':
+        case 'rest': {
+          if (sw.phase === 'rest' && sw.t < C_TIME.rest) break;
+          const p = this.prey(null, taken);
+          if (!p) {
+            this.orbitA += delta / 600;
+            sw.x = this.me.x + Math.cos(this.orbitA) * 1.2 * M;
+            sw.y = this.me.y + Math.sin(this.orbitA) * 1.2 * M;
+            sw.phase = 'orbit';
+            break;
+          }
+          sw.prey = p;
+          sw.x = this.me.x;
+          sw.y = this.me.y;
+          sw.phase = 'launch';
+          sw.t = 0;
+          sw.born = 0;
+          this.stat.firstPrey++;
+          if ((this.n.huntRank?.(p) ?? 0) > 0) this.stat.firstPreyRanked++;
+          this.n.h.onFire?.(Phaser.Math.Angle.Between(this.me.x, this.me.y, p.x, p.y)); // 본체가 날개를 펼쳐 쏘아 보냄
+          break;
+        }
+        case 'launch':
+          sw.born += delta;
+          if (sw.t >= C_TIME.launch) { sw.phase = 'fly'; sw.t = 0; }
+          break;
+        case 'fly':
+        case 'return': {
+          sw.born += delta;
+          if (sw.phase === 'return') {
+            if (fly(this.me.x, this.me.y)) { sw.phase = 'orbit'; sw.t = 0; }
+            break;
+          }
+          if (!sw.prey) { sw.phase = 'return'; break; }
+          if (fly(sw.prey.x, sw.prey.y)) { sw.phase = 'bite'; sw.t = 0; sw.biteT = this.n.interval() / Math.max(1, sw.wings + sw.temp.length); } // 닿는 순간 첫 물기
+          break;
+        }
+        case 'bite': {
+          sw.born += delta;
+          const p = sw.prey;
+          if (!p) { sw.phase = 'return'; break; }
+          if (Phaser.Math.Distance.Between(this.me.x, this.me.y, p.x, p.y) > range + p.def.radius) { sw.phase = 'return'; sw.prey = null; break; } // 사거리 밖으로
+          sw.x = p.x;
+          sw.y = p.y;
+          const wings = sw.wings + sw.temp.length;
+          const gap = this.n.interval() / Math.max(1, wings); // 날개마다 bite ms, 날개끼리 엇갈림
+          sw.biteT += delta;
+          while (sw.biteT >= gap && sw.bites < C.need && p.active) {
+            sw.biteT -= gap;
+            sw.bites++;
+            this.stat.bites++;
+            this.n.hit(p, { source: 'basic', coef: L.coef, levelMod: L.levelMod, tag: 'basic-swarm' });
+          }
+          if (sw.bites >= C.need) { sw.phase = 'slam'; sw.t = 0; this.n.h.onFire?.(Phaser.Math.Angle.Between(this.me.x, this.me.y, sw.x, sw.y)); } // 본체 날개 내리치기
+          break;
+        }
+        case 'slam':
+          sw.born += delta;
+          if (sw.prey?.active) { sw.x = sw.prey.x; sw.y = sw.prey.y; }
+          if (sw.t >= C_TIME.slam) {
+            this.burst(sw, L);
+            sw.phase = 'rest';
+            sw.t = 0;
+          }
+          break;
+      }
+      this.drawSwarm(sw);
+    }
+  }
+
+  private burst(sw: Swarm, L: BasicLevel): void {
+    const C = L.swarm!;
+    const r = this.n.area(C.blast);
+    let hits = 0;
+    for (const e of this.n.h.enemies()) {
+      if (!e.active || Phaser.Math.Distance.Between(sw.x, sw.y, e.x, e.y) >= r + e.def.radius) continue;
+      this.n.hit(e, { source: 'basic', coef: C.blastCoef, levelMod: L.levelMod, tag: 'basic-swarm-burst' });
+      hits++;
+    }
+    this.stat.blasts++;
+    this.stat.blastHits += hits;
+    this.stat.cycles++;
+    this.stat.cycleMs += sw.born + C_TIME.rest;
+    sw.bites = 0;
+    sw.prey = null;
+    if (C.nest && sw.wings + sw.temp.length < C_WING_MAX) sw.temp.push(5000); // 진화 둥지: 5초짜리 날개 +1(최대 7)
+    this.n.h.fx?.explode(sw.x, sw.y, r, this.n.color);
+    this.n.h.fx?.elementBurst(this.n.texture, sw.x, sw.y, r, this.n.color);
+  }
+
+  /** 무리 하나 = 위치 하나 + 그림 여러 장(판정 물체 없음) */
+  private drawSwarm(sw: Swarm): void {
+    const want = sw.wings + sw.temp.length;
+    const s = this.n.h.scene;
+    const tex = s.textures.exists(this.n.texture) ? this.n.texture : 'fx-dot';
+    while (sw.imgs.length < want) sw.imgs.push(s.add.image(sw.x, sw.y, tex).setDepth(8.3).setDisplaySize(18, 18).setTint(this.n.color));
+    while (sw.imgs.length > want) sw.imgs.pop()!.destroy();
+    const t = s.time.now / 160;
+    sw.imgs.forEach((im, i) => {
+      const a = t + (i / Math.max(1, want)) * Math.PI * 2;
+      const rr = sw.phase === 'bite' || sw.phase === 'slam' ? 14 : 22;
+      im.setPosition(sw.x + Math.cos(a) * rr, sw.y + Math.sin(a) * rr * 0.7).setRotation(a);
+      im.setAlpha(sw.phase === 'slam' ? 1 : 0.9).setScale(im.scaleX, im.scaleY);
+    });
+  }
+
+  update(delta: number, L: BasicLevel): void {
+    if (L.snag || this.snags.length) this.updateSnags(delta, L);
+    if (L.swarm) this.updateSwarms(delta, L);
+  }
+
+  destroy(): void {
+    this.snags.forEach((s) => s.g.destroy());
+    this.snags = [];
+    this.swarms.forEach((sw) => sw.imgs.forEach((i) => i.destroy()));
+    this.swarms = [];
+  }
+}

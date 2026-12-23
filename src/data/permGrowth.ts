@@ -1,5 +1,5 @@
 import { M } from './stats';
-import type { BasicLevel, DragonId } from './dragons';
+import type { BasicLevel, BaseDragonId, DragonId } from './dragons';
 
 // 개발 6단계 v1.2 — 드래곤 영구 레벨 5레벨 단위 고유 성장 (기획 수정안 v1.2 2장 "5레벨 단위 고유 성장표")
 // 효과 이름은 원문 그대로, 수치(확률·계수·반경)는 원문에 없어 모두 **임시 밸런스 수치(AI 1차안)**다.
@@ -51,7 +51,7 @@ const t = (name: string, text: string, mod: Partial<PermState>): Tier => ({ name
 const blast = (every: number, radius: number, coef: number, color: number) => ({ every, radius: radius * M, coef, color, status: true });
 
 /** 영구 Lv.5·10·15·20·25·30·35·40 효과(원문 이름 + 임시 수치) */
-export const PERM_TIERS: Record<DragonId, Tier[]> = {
+const PERM_TIERS0: Record<BaseDragonId, Tier[]> = {
   red: [
     t('화염 피해↑', '기본 공격 피해 +10%', { dmg: 0.1 }),
     t('화염탄 +1', '한 번에 화염탄 +1발', { shots: 1 }),
@@ -297,6 +297,8 @@ export const PERM_TIERS: Record<DragonId, Tier[]> = {
     t('용왕 폭발', '4번째 공격마다 2.6m 용왕 폭발(160%)', { blast: blast(4, 2.6, 1.6, 0xffd54f) }),
   ],
 };
+/** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
+export const PERM_TIERS: Record<DragonId, Tier[]> = { ...PERM_TIERS0, nd2b: PERM_TIERS0.stone, nd2c: PERM_TIERS0.silva };
 
 export const PERM_TIER_LEVELS = [5, 10, 15, 20, 25, 30, 35, 40];
 

@@ -19,8 +19,8 @@ const mkLv = (ids: DragonId[]) => new LevelUps({ upgradeLevels: new Map(), defen
 
 // 기획 드래곤 개성 2절: 고유 강화 첫 묶음 37장 + 두 번째 묶음 5장
 describe('고유 강화 첫 묶음', () => {
-  it('42장, 드래곤마다 ① · ② 표에 맞음, 두 번째 묶음 5장 있음, 세 갈래 색 있음', () => {
-    expect(UNIQUE.length).toBe(42);
+  it('46장(42 + 신규 시제품 B · C 4장), 드래곤마다 ① · ② 표에 맞음, 두 번째 묶음 5장 있음, 세 갈래 색 있음', () => {
+    expect(UNIQUE.length).toBe(46);
     const second = [['white', 2], ['bloom', 2], ['mirror', 2], ['chrono', 1], ['void', 2]] as const;
     for (const [id, slot] of second) expect(UNIQUE.filter((u) => u.only === id && u.slot === slot).length).toBe(1);
     // 레드 · 옐로 · 바하무트 빼고 21종은 ① · ② 한 장씩(기어스 ①은 2장까지 고름)

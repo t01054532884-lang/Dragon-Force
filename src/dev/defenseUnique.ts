@@ -49,6 +49,9 @@ export const UNIQUE_TUNE = {
   // v0.2 그대로(다시 잰 뒤 정함)
   silva: { root: 600 },
   gears: { twinBoom: 1.3 },
+  // 챕터 2 신규 B · C 시제품(기획 v1.0 1-7 · 2-7절) [임시]
+  nd2b: { chainCoef: 0.75, crashRadius: 1.3, crashDmg: 1.25 },
+  nd2c: { hungerNeed: 8 },
 };
 
 /** 드래곤별 "첫 조절 값"(기획 7-3 · 7-4절): 다시 잰 뒤 모자라거나 넘치면 이 값 하나부터 움직임 */
@@ -132,6 +135,16 @@ export const UNIQUE: UniqueDef[] = [
     apply: (L, _t, n) => { if (L.turret) L.turret.max = Math.min(GEARS_FIELD.maxTurrets, L.turret.max + n); } },
   { id: 'gears-twin', only: 'gears', slot: 2, branch: 3, max: 1, name: '쌍포', short: '포탑 2발씩', text: '포탑이 2발씩 쏘고 포탄 폭발이 30% 커져요',
     apply: (L) => { L.shots = Math.max(L.shots, lv7('gears').shots); if (L.turret) L.turret.boom = (L.turret.boom ?? 1) * T.gears.twinBoom; } },
+  // 신규 B(시제품): ① 두 갈래 · ② 대충돌
+  { id: 'nd2b-twin', only: 'nd2b', slot: 1, branch: 3, max: 1, name: '두 갈래', short: '사슬 2줄', text: '사슬 2줄로 두 무리를 따로 낚아요. 폭발 피해는 각 75%예요',
+    apply: (L) => { if (L.snag) L.snag = { ...L.snag, chains: 2, chainCoef: T.nd2b.chainCoef }; } },
+  { id: 'nd2b-crash', only: 'nd2b', slot: 2, branch: 2, max: 1, name: '대충돌', short: '폭발 30% 넓게', text: '충돌 폭발 범위가 30% 넓어지고 피해가 25% 커져요',
+    apply: (L) => { if (L.snag) L.snag = { ...L.snag, blast: L.snag.blast * T.nd2b.crashRadius }; L.coef *= T.nd2b.crashDmg; } },
+  // 신규 C(시제품): ① 두 무리 · ② 굶주림
+  { id: 'nd2c-split', only: 'nd2c', slot: 1, branch: 3, max: 1, name: '두 무리', short: '무리 2개', text: '날개 무리가 둘로 나뉘어 서로 다른 사냥감을 물어요',
+    apply: (L) => { if (L.swarm) L.swarm = { ...L.swarm, groups: 2 }; } },
+  { id: 'nd2c-hunger', only: 'nd2c', slot: 2, branch: 2, max: 1, name: '굶주림', short: '8번 물면 폭발', text: '무리가 8번만 물어도 터져요',
+    apply: (L) => { if (L.swarm) L.swarm = { ...L.swarm, need: T.nd2c.hungerNeed }; } },
   // 빙하(블루)
   { id: 'blue-freeze', only: 'blue', slot: 1, branch: 2, max: 1, name: '빙결', short: '15% 확률 얼림', text: '15% 확률로 적을 1초 얼리고 둔화가 45%가 돼요',
     apply: (L) => { L.freeze = { chance: T.blue.freeze, ms: T.blue.freezeMs }; L.slow = { ...(L.slow ?? lv7('blue').slow!), ratio: T.blue.slow }; } },

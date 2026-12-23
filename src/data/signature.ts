@@ -1,5 +1,5 @@
 import { M } from './stats';
-import { DRAGONS, type DragonId } from './dragons';
+import { DRAGONS, type BaseDragonId, type DragonId } from './dragons';
 
 // 드래곤 전용 액티브(기획 v1.2 3장 + v1.3 2장).
 // v1.3(제작자 2026-11-18): "공격력 총 5배" 규칙 폐기 → 쓰는 순간의 **현재 기본 공격 DPS**를 기준으로 한다.
@@ -67,7 +67,7 @@ export const SIGNATURE_RULES = {
 
 const R = SIGNATURE_RULES;
 const CD = R.cooldownMs;
-export const SIGNATURES: Record<DragonId, SignatureDef> = {
+const SIGNATURES0: Record<BaseDragonId, SignatureDef> = {
   red: { name: '화염 폭풍', icon: '🔥', text: '주변 광역 화염 피해', detail: `주변 5m 적마다 초당 피해 ${R.aoePerTargetSec}초치, 모두 합쳐 최대 ${R.aoeTotalCapSec}초치, 화상까지`, kind: 'aoe', cooldownMs: CD, radius: 5 * M, burn: true, color: 0xff5a3d },
   blue: { name: '얼음 감옥', icon: '🧊', text: '주변을 느리게, 일반 적은 얼림', detail: `주변 5.6m 적마다 초당 피해 ${R.aoePerTargetSec}초치, 일반 적은 2.5초 얼고 4초 동안 50% 느려짐`, kind: 'aoe', cooldownMs: CD, radius: 5.6 * M, freezeMs: 2500, slow: { ratio: 0.5, ms: 4000 }, color: 0x9be7ff },
   yellow: { name: '천둥 폭발', icon: '⚡', text: '범위 내 연쇄 전격', detail: `주변 6.2m 적마다 초당 피해 ${R.aoePerTargetSec}초치, 3초 감전`, kind: 'aoe', cooldownMs: CD, radius: 6.2 * M, shock: true, color: 0xfff176 },
@@ -96,6 +96,8 @@ export const SIGNATURES: Record<DragonId, SignatureDef> = {
   aurora: { name: '극광의 장막', icon: '🌌', text: '기본 공격 20회마다 바라보는 방향으로 극광이 휩쓺', detail: '기본 공격 20회마다 바라보는 쪽으로 길이 14m 폭 4.4m 극광, 적마다 초당 피해 6초치', kind: 'counter', cooldownMs: 0, every: 20, length: 14 * M, width: 2.2 * M, perTargetSec: 6, color: 0x7cf2c4 },
   arcane: { name: '마력 폭주', icon: '🔮', text: '짧은 시간 추가 마력탄', detail: `4초 동안 마력탄 10발, 엘리트와 보스 먼저, 모두 합쳐 초당 피해 ${R.singleSec}초치`, kind: 'single', cooldownMs: CD, durationMs: 4000, ticks: 10, radius: 11 * M, color: 0xb693ff },
 };
+/** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
+export const SIGNATURES: Record<DragonId, SignatureDef> = { ...SIGNATURES0, nd2b: SIGNATURES0.stone, nd2c: SIGNATURES0.silva };
 
 /**
  * 필살기(2026-11-25 제작자 확정, docs/ULTIMATE.md): 60초 전용 스킬 → 3초 컷신이 나오는 필살기.
@@ -136,13 +138,15 @@ export function ultEffectText(id: DragonId): string {
   return SIGNATURES[id].detail.replace(/^(자동: )?기본 공격 \d+회마다 /, '');
 }
 /** 필살기 이름(시트 "180초 필살기" 1차안) */
-export const ULT_NAMES: Record<DragonId, string> = {
+const ULT_NAMES0: Record<BaseDragonId, string> = {
   red: '불의 파도', blue: '절대영도', yellow: '천둥 그물', green: '독의 폭우', sand: '사막의 균열', steel: '천 개의 검',
   white: '성광의 기둥', black: '그림자 포식', stone: '운석 낙하', bloom: '천화의 만개', howl: '천지의 포효',
   wind: '대폭풍', water: '심해의 격류', crimson: '핏빛 초승달', mirror: '거울 세계',
   chrono: '시간 정지', void: '사건의 지평선', aurora: '극광의 심판', arcane: '마력 강림',
   gears: '전술 포대', silva: '세계수의 각성', forge: '대지 강타', crystal: '수정의 폭발', bahamut: '용왕의 숨결',
 };
+/** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
+export const ULT_NAMES: Record<DragonId, string> = { ...ULT_NAMES0, nd2b: ULT_NAMES0.stone, nd2c: ULT_NAMES0.silva };
 
 /** 광역형 한 마리당 피해: 대상당 DPS × 4초, 맞은 적이 많으면 총합 DPS × 24초를 나눈다 */
 export function aoePerTarget(dps: number, targets: number): number {
@@ -198,6 +202,8 @@ export function sigGrowth(id: DragonId, tier: number): SigGrowth {
     case 'silva': return { dmg, radius: 1 + 0.08 * t, count: 4 + 2 * t, lingerMs: 0 }; // 나무 파편 수
     case 'forge': return { dmg, radius: 1 + 0.08 * t, count: t >= 3 ? 3 : t >= 2 ? 2 : 1, lingerMs: 0 }; // 충격파 횟수
     case 'crystal': return { dmg, radius: 1 + 0.08 * t, count: 1 + Math.ceil(t / 2), lingerMs: 0 }; // 수정 기둥 줄 수
+    case 'nd2b': return sigGrowth('stone', tier); // 신규 시제품: 필살기는 임시로 빌림
+    case 'nd2c': return sigGrowth('silva', tier);
     case 'bahamut': return { dmg, radius: 1 + 0.08 * t, count: 1 + Math.ceil(t / 2), lingerMs: 0 }; // 브레스 줄 수
   }
 }

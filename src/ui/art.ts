@@ -149,6 +149,8 @@ export const ART_FILES: Record<string, string> = {
   ...Object.fromEntries(['sand', 'steel', 'bloom', 'howl', 'crimson', 'mirror', 'chrono', 'void', 'aurora'].map((id) => [`sig-${id}`, `sig/sig-${id}.webp`])), // 전용 스킬 배지(확정)
   // 신규 4묶음(2026-11-27, 1.0.4): 제작자 ChatGPT 확정 초상·필살기 아이콘(scripts/process_art_newdragons.py). 스틸 아이콘도 둥근 사각형 금테로 교체
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`portrait-${id}`, `portrait-${id}.webp`])),
+  // 챕터 2 신규 시제품 임시 그림(nd2b ← 스톤, nd2c ← 실바 그림을 빌림). 출시 전 교체: docs/plan/신규드래곤_임시그림_목록.md
+  ...Object.fromEntries(([['nd2b', 'stone'], ['nd2c', 'silva']] as const).flatMap(([id, from]) => [[`portrait-${id}`, `portrait-${from}.webp`], [`top-${id}`, `top/top-${from}.webp`], [`sig-${id}`, `sig/sig-${from}.webp`]])),
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`sig-${id}`, `sig/sig-${id}.webp`])),
   // 게임용 세트(2026-11-28 Higgsfield, scripts/process_art_newdragons_hf.py): 전투 탑다운·기본 공격 아이콘·전용 스킬 효과·해금 마법진(속성 이름)
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`top-${id}`, `top/top-${id}.webp`])),
