@@ -50,7 +50,7 @@ import { UPGRADES } from '../data/upgrades';
 import { DEFENSE_PASSIVES, LEVEL_RULES, LevelUps, UPS, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
-import { CH2_COUNT_CURVE, CH2_DIFF, CH2_EASY_CNT, CH2_EASY_BHP, CH2_EASY_MIDHP, CH2_EASY_ELHP, CH2_EASY_DMG, CH2_EASY_HASTE, CH2_HARD, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, DEFENSE_STAGE_TUNE_EASY, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_COUNT_CURVE, CH2_DIFF, CH2_EASY_CNT, CH2_EASY_BHP, CH2_EASY_MIDHP, CH2_EASY_ELHP, CH2_EASY_DMG, CH2_EASY_HASTE, CH2_HARD, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, DEFENSE_STAGE_TUNE_EASY, DEFENSE_STAGE_TUNE_HARD, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
@@ -475,9 +475,9 @@ export class Defense implements DefenseMode, CardOwner {
   private get stageTune() {
     if (!this.opts.stage) return undefined;
     const t = DEFENSE_STAGE_TUNE[this.opts.stage];
-    const e = this.opts.diff === 'hard' ? undefined : DEFENSE_STAGE_TUNE_EASY[this.opts.stage];
+    const e = (this.opts.diff === 'hard' ? DEFENSE_STAGE_TUNE_HARD : DEFENSE_STAGE_TUNE_EASY)[this.opts.stage];
     if (!e) return t;
-    // 쉬움 전용 몹별 배율을 같이 쓰는 표 위에 곱함
+    // 난이도 전용 몹별 배율을 같이 쓰는 표 위에 곱함
     const mul = (a?: Partial<Record<EnemyKind, number>>, b?: Partial<Record<EnemyKind, number>>) => {
       const o: Partial<Record<EnemyKind, number>> = { ...a };
       for (const [k, v] of Object.entries(b ?? {})) o[k as EnemyKind] = (o[k as EnemyKind] ?? 1) * v!;
@@ -2752,8 +2752,8 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
     ch2RoleHp(h, 'final')[o.stage - 1] = o.sbhp ?? r0.final[o.stage - 1];
     ch2RoleHp(h, 'mid')[o.stage - 1] = o.smid ?? r0.mid[o.stage - 1];
     ch2RoleHp(h, 'elite')[o.stage - 1] = o.sel ?? r0.elite[o.stage - 1];
-    // 측정 전용: 쉬움 전용 몹 보정을 이 판에서만(안 주면 코드 값)
-    if (!h) { if (!(o.stage in ETUNE0)) ETUNE0[o.stage] = DEFENSE_STAGE_TUNE_EASY[o.stage]; const v = o.etune ?? ETUNE0[o.stage]; if (v) DEFENSE_STAGE_TUNE_EASY[o.stage] = v; else delete DEFENSE_STAGE_TUNE_EASY[o.stage]; }
+    // 측정 전용: 난이도 전용 몹 보정을 이 판에서만(안 주면 코드 값, 어려움 판이면 어려움 표)
+    { const tb = h ? DEFENSE_STAGE_TUNE_HARD : DEFENSE_STAGE_TUNE_EASY; const k = (h ? 100 : 0) + o.stage; if (!(k in ETUNE0)) ETUNE0[k] = tb[o.stage]; const v = o.etune ?? ETUNE0[k]; if (v) tb[o.stage] = v; else delete tb[o.stage]; }
   }
   if (o.prog) {
     const p = Progress.load();

@@ -466,6 +466,24 @@ export const DEFENSE_STAGE_TUNE_EASY: Partial<Record<number, Pick<Ch2StageTune, 
   18: { dmg: { vespera: 1.11, resonar: 1.11, crypt_knight: 1.11, bone_giant: 1.11 } }, // 세기 ×1.231, 보스 · 엘리트 피해 ×1.11
   19: { dmg: { oblivia: 1.118, vespera: 1.118, mist_ferryman: 1.118, drowned_titan: 1.118 } }, // 세기 ×1.25, 보스 · 엘리트 피해 ×1.118
 };
+/** 어려움에만 더하는 단계 보정(12/23 관리자팀: 쉬움과 따로). hp · dmg는 몹별로 곱해짐 */
+export const DEFENSE_STAGE_TUNE_HARD: Partial<Record<number, Pick<Ch2StageTune, 'hp' | 'dmg'>>> = {
+  1: { dmg: { bardor: 1.4 } },
+  2: { dmg: { current_knight: 0.5, vortex_priestess: 0.5, rock_claw: 0.5, nelrak: 0.75 } },
+  3: { dmg: { coral_turtle: 0.5, pearl_siren: 0.5, current_knight: 0.5, marencia: 0.85 } },
+  4: { dmg: { lighthouse_guard: 0.804, stormbird_queen: 0.804, coral_turtle: 0.804, lumenhart: 0.8 } },
+  5: { dmg: { glass_golem: 0.9, sand_assassin: 0.9, lighthouse_guard: 0.9 } },
+  8: { dmg: { solaken: 0.821 } },
+  9: { dmg: { hashad: 0.886, urban: 0.85 } },
+  11: { dmg: { steam_hammer: 0.8, gear_thrower: 0.8, dream_warden: 0.8, cogran: 0.9 } },
+  12: { dmg: { boiler_giant: 0.9, steam_mage: 0.9, steam_hammer: 0.9, boilak: 0.85 } },
+  13: { dmg: { arma: 0.85 } },
+  15: { dmg: { brassbell: 0.8 } },
+  16: { dmg: { grimward: 1.35, gate_statue: 1.3, chain_hunter: 1.3, boiler_giant: 1.3 } },
+  17: { dmg: { cave_weaver: 1.15, stalagmite_brute: 1.15, gate_statue: 1.15 } },
+  18: { dmg: { vespera: 1.1, crypt_knight: 1.25, bone_giant: 1.25, cave_weaver: 1.25, resonar: 0.85 } },
+  19: { dmg: { mist_ferryman: 1.2, drowned_titan: 1.2, crypt_knight: 1.2 } },
+};
 export const DEFENSE_STAGE_TUNE: Partial<Record<number, Ch2StageTune>> = {
   // 2-10: rift_spawn이 일반 생성·균열 사도 소환 3·솜니르 소환 4로 세 군데서 나와 0/10 → 소환 2, 중간 보스 우르반 체력 ×0.45
   // 14-9(12/20): 2-10 특례 모두 되돌림 — 원인은 챕터 1 MID_EASE 피해 보정(30단계 ×2.0)이었고 디펜스는 그 보정을 안 씀.
@@ -500,10 +518,13 @@ export const CH2_HARD = {
   cnt: ch2Lerp({ 1: 1.3, 10: 1.3, 20: 1 }),
   haste: ch2Lerp({ 1: 1.4, 10: 1.4, 20: 1 }),
   /** 단계별 엘리트 · 보스 체력 배율(12/23) */
-  bossHp: ch2Lerp({ 1: 3.8, 10: 1.45, 20: 1.07 }),
-  /** 중간 보스 · 엘리트 체력 배율(12/23 역할별로 나눔, 기준 단계는 bossHp와 같음) */
-  midHp: ch2Lerp({ 1: 3.8, 10: 1.45, 20: 1.07 }),
-  eliteHp: ch2Lerp({ 1: 3.8, 10: 1.45, 20: 1.07 }),
+  /* 12/23 관리자팀: 쉬움과 같은 방법(역할별 예산 엘리트 35 · 중간 15 · 마지막 35 · 잡몹 5, 바닥선 마지막 46,000 · 중간 15,000 · 엘리트 6,000).
+     2-1은 마지막 보스 56,000 · 피해 ×1.4(첫판 보스가 가장 오래 걸리지 않게), 2-11~2-19 마지막 보스 48,000 고르게(2-15 52,000), 어려워지는 정도는 피해로만.
+     2-7 · 2-10 · 2-20은 그대로. 피해는 DEFENSE_STAGE_TUNE_HARD. 기준: ch2Lerp({ 1: 3.8, 10: 1.45, 20: 1.07 }) */
+  bossHp: [2.646, 3.539, 3.278, 1.837, 1.791, 2.494, 2.233, 1.972, 1.386, 1.45, 1.345, 1.321, 1.3, 1.277, 0.983, 1.235, 1.215, 1.194, 1.175, 1.07],
+  /** 중간 보스 · 엘리트 체력 배율(12/23 역할별로 나눔, 기준 단계 2-10 · 2-20은 bossHp와 같음) */
+  midHp: [3.8, 3.539, 2.459, 1.961, 2.756, 1.621, 2.233, 1.562, 1.256, 1.45, 1.412, 1.374, 1.336, 1.298, 1.26, 1.222, 1.184, 1.146, 1.108, 1.07],
+  eliteHp: [2.47, 2.221, 2.098, 1.984, 1.312, 1.898, 2.233, 1.726, 1.112, 1.45, 1.412, 1.374, 1.336, 1.298, 1.26, 1.222, 1.184, 1.146, 1.108, 1.07],
   /** 어려움 단계 하나만(관리자팀 12/23): 2-1 12판 9/9 → 피해 +10%, 2-20 진 판 8개 중 6개가 웨이브 15(아비소르 성벽 피해 1위) → 체력 30% 아래 +15% 뺌 */
   stage: { 1: { dmg: 1.1 }, 20: { noLowHaste: true } } as Partial<Record<number, { dmg?: number; noLowHaste?: boolean }>>,
   /** 엘리트 체력 30% 아래 공격 간격 −20%(patternSpeed 1 / 0.8) */
