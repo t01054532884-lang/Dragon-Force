@@ -205,6 +205,12 @@ export class CardBar {
       u.icon.setAlpha(this.aiming && this.aiming.which === i ? 0.45 : 1);
       u.name.setText(c ? c.name : '');
       u.short.setText(c ? c.short : '');
+      // 12/24 영어 화면: 칸 이름(Hourglass of Time)이 옆 칸 이름과 겹침 → 칸 간격 안에 들어올 때까지 글자만 줄임
+      const room = (this.slots >= 5 ? 114 : 138) - 8;
+      for (const [t, base] of [[u.name, 17], [u.short, 14]] as const) {
+        t.setFontSize(base);
+        for (let px = base; t.width > room && px > 10; ) t.setFontSize(--px);
+      }
     });
     const w = this.wait;
     const W = this.waitUi;
