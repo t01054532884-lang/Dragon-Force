@@ -49,14 +49,14 @@ import { UPGRADES } from '../data/upgrades';
 import { DEFENSE_PASSIVES, LEVEL_RULES, LevelUps, UPS, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
-import { CH2_COUNT_CURVE, CH2_DIFF, CH2_HARD, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
+import { CH2_COUNT_CURVE, CH2_DIFF, CH2_EASY_DMG, CH2_HARD, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
 import { DefenseMobs, type MobQ } from './defenseMobs';
 import { DefenseEvo, EVO_ART } from './defenseEvo';
 import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
 import { ch2ChestState, ch2QuitGold, settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
 import { reportCh2Clear } from '../systems/ch2Leaderboard';
-import { GOLD, PERMANENT_UPGRADES } from '../data/progression';
+import { GOLD, PERMANENT_UPGRADES, computeRunGold } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
@@ -317,6 +317,8 @@ export interface DefenseResult {
   rewards?: Ch2RewardLine[];
   /** 이번 판에 새로 도달한 단계 상자 칸 수(2팀 12/22: 결과 화면 "상자가 열렸어요 — 로비에서 받기") */
   newChests?: number;
+  /** 봇 기록(12/23): 이 판 정산 골드(반복 판 기준, 카드 골드 · 상자 · 처음 클리어 제외) */
+  runGold?: number;
   bombDmg: number;
   level: number;
   powerK: number;
@@ -555,11 +557,11 @@ export class Defense implements DefenseMode, CardOwner {
     this.kinds = [...new Set(Object.values(this.plan.kinds).flat())];
     // 어려움(12/22): 적 체력 · 공격 기본 배율 CH2_DIFF.hard [임시]. 쉬움은 1 그대로
     const dv = this.opts.stage ? CH2_DIFF[this.opts.diff ?? 'easy'] : CH2_DIFF.easy;
-    // 어려움 구간 배율(CH2_HARD.bandHp · bandDmg, 12/23). 쉬움은 1
+    // 어려움 단계 배율(CH2_HARD.hp · dmg, 12/23) · 쉬움 단계 피해(CH2_EASY_DMG)
     const band = this.opts.stage && this.opts.diff === 'hard' ? Math.floor((this.opts.stage - 1) / 5) : -1;
-    this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult * (this.opts.stage ? CH2_HP_CURVE[this.opts.stage - 1] ?? 1 : 1) * dv.enemyHp * (band >= 0 ? CH2_HARD.bandHp[band] : 1);
+    this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult * (this.opts.stage ? CH2_HP_CURVE[this.opts.stage - 1] ?? 1 : 1) * dv.enemyHp * (band >= 0 ? CH2_HARD.hp[this.opts.stage! - 1] : 1);
     // 14-9: 디펜스 적 피해 = 단계 기본 피해(difficulty) × 방어선 피해 배율. 챕터 1 MID_EASE 피해 보정(30단계 ×2.0 등)은 안 씀
-    this.dmgMult = s.director.damageMult * dv.enemyDmg * (band >= 0 ? CH2_HARD.bandDmg[band] * (CH2_HARD.stage[this.opts.stage!]?.dmg ?? 1) : 1);
+    this.dmgMult = s.director.damageMult * dv.enemyDmg * (this.opts.stage && band < 0 ? CH2_EASY_DMG[this.opts.stage - 1] : 1) * (band >= 0 ? CH2_HARD.dmg[this.opts.stage! - 1] * (CH2_HARD.stage[this.opts.stage!]?.dmg ?? 1) : 1);
     let k = this.opts.powerK ?? 1;
     if (this.opts.cp) {
       const cp = this.opts.cp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage, this.opts.diff).recCp / CH2_RULES.formationMult : recommendedCp(SCENE_STAGE, 'easy')) : this.opts.cp;
@@ -2425,6 +2427,13 @@ export class Defense implements DefenseMode, CardOwner {
     if (s.timeScale !== 1) this.setAimSlow(false);
     s.mode = 'result';
     s.physics.pause();
+    if (this.opts.stage) {
+      const g = computeRunGold({
+        stageId: 20 + this.opts.stage, durationMs: 0, outcome: clear ? 'clear' : reason === 'quit' ? 'quit' : 'dead', elapsedMs: this.t,
+        normalKills: this.killRank.normal, eliteKills: this.killRank.elite, bossKilled: clear, treasureGold: 0, coinGold: Math.floor(this.killRank.normal / 100) * 5,
+      });
+      r.runGold = Math.round(g.total * CH2_DIFF[this.opts.diff ?? 'easy'].goldMult);
+    }
     this.opts.onEnd?.(r);
     // 챕터 2 진행 기록(봇·측정 판은 저장 안 함): 깬 단계 → 다음 단계 열림
     // 챕터 2 정산(봇·측정 판은 지급·저장 안 함): 골드·출전 3마리 카드·단계 상자 칸·최초 클리어 선물, 깬 단계 → 다음 단계 열림
