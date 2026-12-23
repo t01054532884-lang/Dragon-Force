@@ -547,7 +547,7 @@ export class DefenseAttackFx implements AttackStyle {
   private debris(x: number, y: number, col: readonly number[], n = 3): void {
     const s = this.s;
     for (let i = 0; i < n; i++) {
-      const key = `fx-debris-${i + 1}`;
+      const key = pickArt(s, `ch2-debris-${i + 1}`, `fx-debris-${i + 1}`); // 챕터 2 새 파편 그림(12/24)이 있으면 그것
       if (!s.textures.exists(key)) continue;
       const a = Math.random() * Math.PI * 2;
       const p = s.add.image(x, y, key).setDisplaySize(18, 18).setTint(col[i % col.length]).setDepth(8);

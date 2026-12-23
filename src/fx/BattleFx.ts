@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEBRIS_FALLBACK, DEBRIS_KEYS, HIT_FEEL } from './hitFeel';
+import { CH2_DEBRIS } from '../dev/ch2NewArt';
 
 // 전투 연출(8단계 v2.0 7장 "레드 드래곤 전투 연출"). 보이기만 하는 층 — 판정·좌표·피해는 건드리지 않는다.
 // 시간 값은 기획서 7.2·7.4 표의 초기 제안 값, 개수 상한은 13.1 Standard(장식 파티클 160 · 충격 링 12).
@@ -279,7 +280,9 @@ export class BattleFx {
   /** 속성색 파편 그림(조각이 튀었다가 떨어지며 사라짐). 그림이 없으면 건너뜀 */
   private debris(x: number, y: number, colors: readonly number[], k = 1): void {
     const tex = this.scene.textures;
-    const keys = DEBRIS_KEYS.filter((t) => tex.exists(t));
+    // 챕터 2 판에서만 읽는 새 파편 그림(ch2-debris-*)이 있으면 그것, 없으면 기존 그림
+    const ch2 = CH2_DEBRIS.filter((t) => tex.exists(t));
+    const keys = ch2.length ? ch2 : DEBRIS_KEYS.filter((t) => tex.exists(t));
     const pool = keys.length ? keys : DEBRIS_FALLBACK.filter((t) => tex.exists(t));
     if (!pool.length) return;
     const n = Math.round((HIT_FEEL.debrisMin + Math.random() * (HIT_FEEL.debrisMax - HIT_FEEL.debrisMin)) * Math.min(1.5, k));

@@ -8,8 +8,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: {} }));
 
 import { arenaLayout } from '../src/data/arenas';
+import { roleKinds } from '../src/data/chapter2';
 import { DRAGONS } from '../src/data/dragons';
-import { CH2_NEW_ART_READY, upIconKey } from '../src/dev/ch2NewArt';
+import { CH2_DEBRIS, CH2_ENEMY_SHOT, CH2_NEW_ART_READY, CH2_SOUND_RING, upIconKey } from '../src/dev/ch2NewArt';
 import { ART_FILES, OBSTACLE_ART_READY, STAGE_ART_ALIAS } from '../src/ui/art';
 
 const STAGES = Array.from({ length: 20 }, (_, i) => i + 21);
@@ -52,5 +53,13 @@ describe('챕터 2 새 그림 48장', () => {
 
   it('챕터 2 효과 그림은 넣은 파일만 목록에 있다', () => {
     for (const k of CH2_NEW_ART_READY.filter((x) => !x.startsWith('up-'))) expect(existsSync(`public/art/fx/${k}.webp`), k).toBe(true);
+  });
+
+  it('챕터 2 원거리 적은 모두 속성 탄 그림이 있고, 파편·하울 고리는 챕터 2 전용 이름으로 읽는다', () => {
+    for (let id = 21; id <= 40; id++) for (const k of roleKinds(id).ranged) expect(CH2_ENEMY_SHOT[k], `${id} ${k}`).toBeDefined();
+    for (const k of [...CH2_DEBRIS, CH2_SOUND_RING, ...Object.values(CH2_ENEMY_SHOT)]) {
+      expect(k.startsWith('ch2-'), k).toBe(true);
+      expect(CH2_NEW_ART_READY, k).toContain(k);
+    }
   });
 });

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CH2_SOUND_RING } from '../dev/ch2NewArt';
 import type { Enemy } from '../objects/Enemy';
 import { RED_BASIC } from '../data/basicAttack';
 import { FOCUS_MAX_STACKS, NO_TRAITS, type BasicLevel, type BasicSpec, type BasicTraits } from '../data/dragons';
@@ -841,8 +842,10 @@ export class BasicAttack {
         return true;
       }
       // 그림(fx-sound-ring, 19차분)이 있으면 그것을 고리 크기에 맞춰 키움. 그림의 고리 바깥 반지름 = 그림 크기의 43%(20차분 수정본)
-      if (!rg.g) rg.g = this.h.scene.textures.exists('fx-sound-ring')
-        ? this.h.scene.add.image(x, y, 'fx-sound-ring').setDepth(8).setBlendMode(Phaser.BlendModes.ADD)
+      // 챕터 2 판에서만 읽는 새 고리(ch2-sound-ring, 12/24)가 있으면 그것 — 챕터 1은 그 그림을 읽지 않아 기존 그대로
+      const ringKey = this.h.scene.textures.exists(CH2_SOUND_RING) ? CH2_SOUND_RING : 'fx-sound-ring';
+      if (!rg.g) rg.g = this.h.scene.textures.exists(ringKey)
+        ? this.h.scene.add.image(x, y, ringKey).setDepth(8).setBlendMode(Phaser.BlendModes.ADD)
         : this.h.scene.add.circle(x, y, 10).setStrokeStyle(6, 0x8fa8ff, 0.85).setDepth(8);
       rg.r = Math.min(rg.max, rg.r + rg.max * speed * (delta / 1000));
       const tr = BasicAttack.style?.trim;

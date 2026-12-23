@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CH2_ENEMY_SHOT } from '../dev/ch2NewArt';
 import { makeTextures } from '../textures';
 import { applyShapeArt } from '../battleArt';
 import { ENEMIES, HIT_CAP, HIT_CAP_S2_NORMAL, type EnemyKind } from '../data/enemies';
@@ -2305,10 +2306,13 @@ export class GameScene extends Phaser.Scene {
         const homing = act.kind === 'orb';
         const size = act.kind === 'shot' ? act.size : 1;
         // 맵 테마 탄(가시·초승달·화염구·얼음 조각·유령불·별빛). 추적 구체는 맵 색으로 물들임. 판정 반지름은 그대로
-        const img = !homing && this.atkShot
-          ? this.add.image(act.x, act.y, this.atkShot).setDepth(9)
+        // 챕터 2: 원거리 적마다 속성 탄 그림(CH2_ENEMY_SHOT, 12/24)이 있으면 그것. 크기·판정은 테마 탄과 같음
+        const own = !homing && this.defense ? CH2_ENEMY_SHOT[e.kind] : undefined;
+        const shotKey = own && this.textures.exists(own) ? own : this.atkShot;
+        const img = !homing && shotKey
+          ? this.add.image(act.x, act.y, shotKey).setDepth(9)
           : this.add.image(act.x, act.y, homing ? 'e-orb' : 'e-shot').setDepth(9).setScale(homing ? 1 : size);
-        if (!homing && this.atkShot) img.setDisplaySize(46 * size, (46 * size * img.height) / img.width);
+        if (!homing && shotKey) img.setDisplaySize(46 * size, (46 * size * img.height) / img.width);
         if (homing) img.setTint(this.atk.warn);
         // 1.0.8: 쏘는 순간 적이 뒤로 반동 + 발사점 섬광(한 프레임에 여러 발이어도 한 번)
         if (e.active && e.muzzleAt !== this.elapsed) {
