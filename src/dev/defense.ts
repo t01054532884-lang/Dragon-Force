@@ -1130,7 +1130,7 @@ export class Defense implements DefenseMode, CardOwner {
       if (this.ended) return;
       for (const t of s.enemies.getChildren() as Enemy[]) if (t.active && Math.hypot(t.x - x, t.y - y) <= r + t.def.radius) s.hitEnemy(t, { source: 'active', coef: 0, flat: amt, tag, colors: PALETTE[id] });
       if (s.textures.exists('fx-impact-star')) {
-        const im = s.add.image(x, y, 'fx-impact-star').setTint(PALETTE[id][0]).setDepth(8.5).setDisplaySize(30, 30);
+        const im = s.add.image(x, y, 'fx-impact-star').setTint((PALETTE[id] ?? PALETTE.red)[0]).setDepth(8.5).setDisplaySize(30, 30);
         s.tweens.add({ targets: im, displayWidth: r * 2.2, displayHeight: r * 2.2, alpha: 0, duration: 260, onComplete: () => im.destroy() });
       }
     });
