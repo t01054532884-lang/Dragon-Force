@@ -29,6 +29,11 @@ import { DEF_CARDS } from '../src/dev/defenseCards';
 import { SEASON2_ENEMIES } from '../src/data/season2';
 import { SEASON1_ENEMIES } from '../src/data/season1';
 import { CH2_STAGES } from '../src/data/chapter2';
+import { STAGES } from '../src/data/stages';
+import { ENEMIES } from '../src/data/enemies';
+import { stageRule } from '../src/data/veryHardStages';
+import { ESSENCE } from '../src/data/economy';
+import { buyFailText, grantLine, TRANSFER_LIMIT_TEXT } from '../src/systems/Purchases';
 
 /**
  * 코드가 만들거나 이어 붙인 문장의 번역 전수 검사(관리자팀 12/24).
@@ -81,7 +86,7 @@ function corpus(): Corpus {
         const base = cardDescribe(u, sh, n);
         add('고유 강화', base, u.name, u.short);
         if (u.only) add('고유 강화', `${base}\n${UNIQUE1_LINE}`, `${DRAGONS[u.only].name} ${u.name}`);
-        if (EPIC_TEXT[u.id]) add('고유 강화', `${base}\n에픽: ${EPIC_TEXT[u.id]}`);
+        if (EPIC_TEXT[u.id]) add('고유 강화', `${base}\n영웅: ${EPIC_TEXT[u.id]}`);
       }
   for (const uq of UNIQUE) add('고유 강화', uq.name, uq.short, uq.text);
   for (const dp of Object.values(DEFENSE_PASSIVES)) add('고유 강화', dp.name, dp.text);
@@ -171,6 +176,49 @@ function corpus(): Corpus {
     add('결과 화면', label, `어려움 ${label}`, `${label} · 웨이브 3/15 · Lv.12 · 처치 150`, `← ${label}`);
   }
 
+  // 전투 중 알림(배너 · 토스트 · HUD — GameScene · StageDirector · defense*.ts와 같은 모양, 관리자팀 12/24 범위 추가)
+  for (const st of STAGES) {
+    add('전투 알림', `${st.id}단계 — ${st.name}`, ...DIFFICULTIES.filter((d) => d !== 'easy').map((d) => `${st.id}단계 — ${st.name} (${DIFFICULTY_LABEL[d]})`));
+    const h = stageRule('hard', st.id), vh = stageRule('extreme', st.id);
+    if (h) add('전투 알림', `어려움 ${st.id}단계 — ${h.title}`);
+    if (vh) add('전투 알림', `매우 어려움 ${st.id}단계 — ${vh.title}`);
+  }
+  for (const e of Object.values(ENEMIES)) {
+    const n = e.name;
+    add('전투 알림', `${n} — 보스 2페이즈!`, `${n} — 최종 페이즈!`, `${n} — 최종 광폭화!`, `${n} — 분노! 공격이 빨라진다`, `${n} — 광폭화!`, `${n} — 대지 진동! 가까이 붙어 피하세요`,
+      `${n} 분노!`, `${n} 처치!`, `${n} 둘 다 처치!`, `◀${n}`, `${n} 분노▶`, `${n}`, `${n} — 격노!`, `${n} — 분노`);
+  }
+  add('전투 알림', '보스 처치!', `잔존 엘리트: ${['HP +10%', '피해 +10%'].join(' · ')}`, '잔존 엘리트: HP +10%', `처치 ${150}`, `수호막 ${3}초`, `${45}초`, `최후의 비늘! ${1.5}초 보호`, `${2}/3 골랐어요`);
+  for (let i = 1; i <= 15; i++) add('전투 알림', `웨이브 ${i} 돌파!`, `웨이브 ${i}/15  중간 보스 생존`, `웨이브 ${i}/15  ${12}초`, `웨이브 ${i}/15`);
+  for (const id of DRAGON_ORDER) add('전투 알림', `${DRAGONS[id].short} 각성!`);
+  for (const d of Object.values(DEF_CARDS)) add('전투 알림', `${(d as { name: string }).name} 버림`);
+
+  // 업데이트 안내 창(TitleScene.updatePrompt · 불러오기 줄)
+  add('업데이트 안내', '업데이트 확인 중…', `게임 정보 불러오는 중… ${42}%`, '업데이트가 필요해요', '새 버전이 나왔어요', `지금 버전 v${'1.0.5'} → 새 버전 v${'1.1.0'}`,
+    '계속하려면 App Store에서 업데이트해 주세요', '새로운 드래곤과 기능이 기다리고 있어요', '업데이트하기', '나중에');
+
+  // 상점 · 선물함 오류 · 안내 토스트(Purchases.buyFailText · grantLine, ShopScene · rubyShop · staminaShop · GiftScene)
+  const reasons = ['unavailable', 'preparing', 'connect', 'update', 'limit', 'owned', 'closed', 'tier', 'price', 'pending', 'undelivered', 'offline', 'failed', 'product'] as const;
+  for (const r of reasons) add('상점 · 선물함 오류', buyFailText(r));
+  add('상점 · 선물함 오류', '지금은 결제할 수 없어요. 잠시 뒤 다시 시도해 주세요', '결제를 준비하고 있어요. 잠시 뒤 다시 눌러 주세요', '연결이 안 됐어요. 다시 연결하고 있어요',
+    '토스 앱을 최신 버전으로 업데이트하면 살 수 있어요', '지금은 결제할 수 없어요', TRANSFER_LIMIT_TEXT, '복원 완료', '복원할 결제가 없어요');
+  const grants = [{ rubies: 550 }, { rubies: 1200, gold: 20000 }, { gold: 20000, dragonTickets: 3 }, { equipTickets: 2, runeTickets: 5 }, { skinKeys: 1 }, { rubies: 300, gold: 5000, dragonTickets: 1, equipTickets: 1, runeTickets: 1, skinKeys: 1 }];
+  for (const g of grants) {
+    const line = grantLine(g as Parameters<typeof grantLine>[0]);
+    add('상점 · 선물함 오류', line, `복원 완료  ${line}`, `복원 완료 · ${line}`);
+  }
+  const E = ESSENCE.essenceToFragments;
+  add('상점 · 선물함 오류', `정수 1개는 조각으로 일반 ${E.common}개, 희귀 ${E.rare}개, 영웅 ${E.epic}개, 전설 ${E.legendary}개`, `무료 개봉권 ${3}장`, `행동력 +${5}`, `행동력 +${40}`);
+  for (const k of GIFT_KINDS) {
+    const g = GIFT_LABEL[k];
+    const tag = g.icon ? `${g.icon} ` : '';
+    for (const f of Object.values(CLAIM_FAIL_TEXT)) {
+      const kept = `${tag}${3}${g.unit} — ${f}`;
+      add('상점 · 선물함 오류', kept, `남겨 둔 선물 ${2}개: ${kept}`);
+    }
+  }
+  for (const id of DRAGON_ORDER) add('상점 · 선물함 오류', `영웅 드래곤 정수: ${DRAGONS[id].name} 해금!`, `영웅 드래곤 정수: ${DRAGONS[id].name} 이미 있어서 조각 +${50}`);
+
   for (const k of Object.keys(c)) c[k] = [...new Set(c[k])];
   return c;
 }
@@ -191,6 +239,6 @@ describe('코드가 만든 문장: 3개 언어에서 한글이 남지 않음', (
       expect(left).toEqual([]);
     }, 120_000);
   it('영역마다 문장이 실제로 만들어짐(빈 영역 없음)', () => {
-    for (const a of ['드래곤 특성', '고유 강화', '전용 스킬', '필살기 요약', '시너지', '연구소', '장비', '룬', '던전', '임무', '패스', '우편', '결과 화면']) expect(c[a]?.length ?? 0, a).toBeGreaterThan(0);
+    for (const a of ['드래곤 특성', '고유 강화', '전용 스킬', '필살기 요약', '시너지', '연구소', '장비', '룬', '던전', '임무', '패스', '우편', '결과 화면', '전투 알림', '업데이트 안내', '상점 · 선물함 오류']) expect(c[a]?.length ?? 0, a).toBeGreaterThan(0);
   });
 });

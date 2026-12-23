@@ -7,7 +7,7 @@ import { PLATFORM } from '../platform';
 import { gameNow } from '../ui/widgets';
 import { choosePick, claimNd, ndCellState, ndLevel, ndOwned, ndRec, pickLocked, syncNd, type NdGot } from '../systems/NdPass';
 import { Progress, type PlayerProgress } from '../systems/Progress';
-import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceKrw, priceLocked, priceText, purchases, rememberStorePrices } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, payNoticeInline, priceKrw, priceLocked, priceText, purchases, rememberStorePrices } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, modal, progressBar, text, glyph } from '../ui/kit';
@@ -151,7 +151,7 @@ export class NdPassScene extends Phaser.Scene {
     }
     let y = row0 + ND_PASS.levels * ROW_GAP + 10;
     const note = this.paid
-      ? `신규 패스·바하무트 패스는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.\n${PAY_NOTICE.replace(/\n/g, ' ')}`
+      ? `신규 패스·바하무트 패스는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.\n${payNoticeInline(PAY_NOTICE)}`
       : '기간 안에 레벨을 올려 무료 보상을 받으세요. 기간이 끝나면 받지 않은 보상은 사라져요.';
     text(this, 360, y + 20, note, 13, COLOR.textSub, true).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(660).setLineSpacing(4);
     y += 130 + BAR_H;

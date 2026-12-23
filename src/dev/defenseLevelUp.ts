@@ -699,7 +699,7 @@ export class LevelUps {
         const epic = !!EPIC_TEXT[o.up.id] && next === 3;
         const u1 = next === 1 && UNIQUE_ONE[o.d.id] === o.up.id ? `\n${UNIQUE1_LINE}` : '';
         const ep = this.evolved.has(o.d.id) ? undefined : EVO_PAIRS.find((e) => e.up === o.up.id && this.evoFits(o.d, e));
-        const src = epic ? `${describe(o.up, o.d.shape, next)}${u1}\n에픽: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next) + u1;
+        const src = epic ? `${describe(o.up, o.d.shape, next)}${u1}\n영웅: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next) + u1;
         return { t: descText(s, src, epic ? COLOR.gold : COLOR.textSub), dots: !!ep };
       }
       const dp = DEFENSE_PASSIVES[o.u.id];
@@ -771,7 +771,7 @@ export class LevelUps {
         card.add(ktext(s, -20, top + L.badge, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         card.add(ktext(s, -140, top + L.title, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
         card.add(desc);
-        if (epic) card.add(badge(s, 60, top + L.badge, '에픽', 0xd4a017));
+        if (epic) card.add(badge(s, 60, top + L.badge, '영웅', 0xd4a017));
         // 세 갈래 아이콘(오른쪽 위, 자물쇠 왼쪽)
         const br = BRANCH[o.up.id];
         const bk = br ? BRANCH_ART[br] : null;

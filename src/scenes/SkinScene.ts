@@ -7,7 +7,7 @@ import { applyServerSpin, boardSlots, confirmSkinKeyProduct, nextRotationAt, res
 import { skinKeyTier, tossSkuMissing } from '../data/iap';
 import { PLATFORM } from '../platform';
 import type { ServerSkinState } from '../data/skinRoulette';
-import { buyFailText, buyProduct, CASH_SHOP, grantLine, PAY_NOTICE, payWaitText, priceKrw, priceText, purchases, retryPay, storePrice } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, grantLine, PAY_NOTICE, payNoticeInline, payWaitText, priceKrw, priceText, purchases, retryPay, storePrice } from '../systems/Purchases';
 import { preloadArt, preloadKeys } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { button, modal, text, type KitButton } from '../ui/kit';
@@ -217,7 +217,7 @@ export class SkinScene extends Phaser.Scene {
       const buy = this.keep(button(this, 572, 1054, 210, 70, '열쇠 구매', () => this.buyKey(), { kind: 'metal', size: TYPE.caption, sub: priceText(tier.productId, 'won') }));
       if (this.textures.exists('ui-skinkey')) buy.root.add(this.add.image(-78, 0, 'ui-skinkey').setDisplaySize(46, 46));
     }
-    this.A(this.add.text(360, 1102, PAY_NOTICE.replace(/\n/g, ' '), { fontFamily: FONT, fontSize: '13px', color: '#b9a9d9', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
+    this.A(this.add.text(360, 1102, payNoticeInline(PAY_NOTICE), { fontFamily: FONT, fontSize: '13px', color: '#b9a9d9', align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
   }
 
   /** 칸 하나: 스킨이면 스킨 그림, 재화면 아이콘 + 수량. 받은 칸은 어둡게 + "획득" */

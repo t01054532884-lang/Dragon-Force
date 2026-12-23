@@ -36,7 +36,7 @@ function corpus(): string[] {
         const base = describe(u, sh, n);
         out.add(base);
         if (u.only) out.add(`${base}\n${UNIQUE1_LINE}`);
-        if (EPIC_TEXT[u.id]) out.add(`${base}\n에픽: ${EPIC_TEXT[u.id]}`);
+        if (EPIC_TEXT[u.id]) out.add(`${base}\n영웅: ${EPIC_TEXT[u.id]}`);
       }
   for (const dp of Object.values(DEFENSE_PASSIVES)) out.add(dp.text);
   for (const u of UPGRADES.filter((x) => x.kind === 'passive' && !LEVEL_RULES.noPassives.includes(x.id)))  // 챕터 2에 나오는 패시브만(roll과 같은 거르기)

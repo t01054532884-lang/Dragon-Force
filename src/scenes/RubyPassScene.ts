@@ -4,7 +4,7 @@ import { RUBY_PASS, rubyPassPaidTotal, rubyPassValuePct } from '../data/rubyPass
 import { accountLevel } from '../systems/AccountLevel';
 import { claimRubyPass, rubyCellState, rubyPassLevel, type RubyTrack } from '../systems/RubyPass';
 import { Progress } from '../systems/Progress';
-import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, PAY_STATE, priceKrw, priceLocked, priceText, purchases, rememberStorePrices } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, payNoticeInline, PAY_STATE, priceKrw, priceLocked, priceText, purchases, rememberStorePrices } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup } from '../ui/celebrate';
 import { badge, button, progressBar, text, glyph } from '../ui/kit';
@@ -98,7 +98,7 @@ export class RubyPassScene extends Phaser.Scene {
     }
     let y = ROW0 + RUBY_PASS.levels * ROW_GAP + 10;
     // 앱인토스: 결제 안내 대신 무료 줄 안내
-    text(this, 360, y + 20, CASH_SHOP ? `루비 패스는 계정당 한 번 살 수 있어요\n${PAY_NOTICE.replace(/\n/g, ' ')}` : PAY_STATE === 'unsupported' ? '토스 앱을 최신 버전으로 업데이트하면 루비 패스를 살 수 있어요' : '계정 레벨을 올려 무료 루비 보상을 받으세요', 13, COLOR.textSub, true)
+    text(this, 360, y + 20, CASH_SHOP ? `루비 패스는 계정당 한 번 살 수 있어요\n${payNoticeInline(PAY_NOTICE)}` : PAY_STATE === 'unsupported' ? '토스 앱을 최신 버전으로 업데이트하면 루비 패스를 살 수 있어요' : '계정 레벨을 올려 무료 루비 보상을 받으세요', 13, COLOR.textSub, true)
       .setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(660).setLineSpacing(4);
     y += 130 + BAR_H;
 

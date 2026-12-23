@@ -1,6 +1,8 @@
 import type { ServerSkinState, ServerSpin } from '../data/skinRoulette';
 import { PLATFORM } from '../platform';
 import { getLang } from '../i18n';
+import { payNoticeFor } from './payNotice';
+export { payNoticeInline } from './payNotice';
 
 /**
  * 현금 상품(루비 구매·패키지·특혜·구매 복원)을 화면에 보일지(2026-11-26).
@@ -403,14 +405,8 @@ export async function restorePassesFromLedger(): Promise<string[]> {
   }
 }
 
-/** 결제 전 안내(상점·루비 충전·패스 화면 공통, 전자상거래법 청약철회 고지 — 법률 검토 전 초안, docs/legal/) */
-export const PAY_NOTICE =
-  PLATFORM === 'toss'
-    ? // 앱인토스(toss-iap): 결제는 토스 인앱결제, 환불은 iOS = Apple 고객센터 · Android = 토스 앱 '환불받기'(문서 guide/monetization/in-app-payment FAQ)
-      "결제는 토스 인앱결제로 진행돼요\n환불: iPhone은 Apple 고객센터, Android는 토스 앱 '환불받기'\n" +
-      '미성년자는 보호자 동의 후 구매해 주세요\n받은 유료 상품을 쓰지 않았다면 7일 안에\n청약철회를 요청할 수 있고, 쓰거나 연 상품은 철회가 제한돼요'
-    : (PLATFORM === 'android' ? '결제·환불은 Google Play 정책을 따라요' : '결제·환불은 App Store 정책을 따라요') + '\n미성년자는 보호자 동의 후 구매해 주세요\n' +
-      '받은 유료 상품을 쓰지 않았다면 7일 안에 청약철회를 요청할 수 있고,\n쓰거나 연 상품은 철회가 제한돼요\n유료 상품은 결제 서버 확인 뒤 지급돼요';
+/** 결제 전 안내(상점·루비 충전·패스 화면 공통). 문구는 payNotice.ts(플랫폼별, 바꾸지 않음) */
+export const PAY_NOTICE = payNoticeFor(PLATFORM);
 
 /** 화면 안내 문구 */
 export function buyFailText(reason: Exclude<BuyResult, { ok: true }>['reason']): string | null {

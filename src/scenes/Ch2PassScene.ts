@@ -8,7 +8,7 @@ import { PLATFORM } from '../platform';
 import { gameNow } from '../ui/widgets';
 import { c2CellState, c2DaysLeft, c2Items, c2Level, c2PickLocked, c2Rec, c2Visible, chooseC2Pick, claimC2, restSlot, syncC2, type C2CellItem, type C2Got } from '../systems/Ch2Pass';
 import { passRunStats, Progress, type PlayerProgress } from '../systems/Progress';
-import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceText, purchases } from '../systems/Purchases';
+import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, payNoticeInline, priceText, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { button, progressBar, text, glyph } from '../ui/kit';
@@ -121,7 +121,7 @@ export class Ch2PassScene extends Phaser.Scene {
     }
     let y = row0 + CH2_PASS.levels * ROW_GAP + 10;
     const note = this.paid
-      ? `신규 패스와 신화 패스는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.\n${PAY_NOTICE.replace(/\n/g, ' ')}`
+      ? `신규 패스와 신화 패스는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.\n${payNoticeInline(PAY_NOTICE)}`
       : '기간 안에 레벨을 올려 무료 보상을 받으세요. 기간이 끝나면 받지 않은 보상은 사라져요.';
     text(this, 360, y + 20, note, 13, COLOR.textSub, true).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(660).setLineSpacing(4);
     y += 130 + BAR_H;
