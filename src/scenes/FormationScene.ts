@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { makeTextures } from '../textures';
-import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, dragonShown, ELEMENT_LABEL, GROWTH, RARITY_COLOR, type DragonId } from '../data/dragons';
+import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, dragonShown, ELEMENT_LABEL, releasedDragons, GROWTH, RARITY_COLOR, type DragonId } from '../data/dragons';
 import { econRarity, ESSENCE, unlockFragments } from '../data/economy';
 import { CH2_WALL_EFFECT, ch2WallNote } from '../ui/ch2WallNotes';
 import { CH2_STYLE_HINT } from '../ui/ch2StageHint';
@@ -141,7 +141,7 @@ export class FormationScene extends Phaser.Scene {
   }
 
   private list(): DragonId[] {
-    return DRAGON_ORDER.filter((id) => dragonShown(id));
+    return releasedDragons(); // 시험 주소(?newdragons=1)면 신규 시제품도(도감과 같은 조건)
   }
 
   private A<T extends Phaser.GameObjects.GameObject>(o: T): T {
