@@ -2446,7 +2446,9 @@ export class Defense implements DefenseMode, CardOwner {
         const sh = (t: string) => ({ team: Math.round(((L[t] ?? 0) / tot) * 1000) / 10, main: Math.round(((L[t] ?? 0) / main) * 1000) / 10 });
         const f = this.legStat;
         return { mainPct: Math.round((main / tot) * 1000) / 10, hits: f.hits, explosion: sh('basic-explosion'), split: sh('basic-split'), band: sh('basic-aurora-band'), hold: sh('basic-hold'), bands: this.bands ? { ...this.bands.stat } : null,
-          focus: { hits: f.fHits, marks: f.marks, by: f.markBy, bonusPct: f.fHits ? Math.round((1 - f.fHits / f.fMult) * 1000) / 10 : 0 } };
+          focus: { hits: f.fHits, marks: f.marks, by: f.markBy, bonusPct: f.fHits ? Math.round((1 - f.fHits / f.fMult) * 1000) / 10 : 0 },
+          // 크림슨 2단계 측정: 베기 중 엘리트 · 보스를 겨눈 비율, 베기 1번당 맞은 적 수
+          melee: (() => { const m = (this.s.basic as Any).meleeStat as { slashes: number; ranked: number; hits: number }; return m?.slashes ? { slashes: m.slashes, rankedPct: Math.round((m.ranked / m.slashes) * 1000) / 10, perSlash: Math.round((m.hits / m.slashes) * 100) / 100 } : undefined; })() };
       })() : undefined,
       rerolls: this.lv.rerollLog,
       fort: { sum: fortSum(this.fortLv), freeUsed: this.lv.freeUsed, startCard: this.startCard },

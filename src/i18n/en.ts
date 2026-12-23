@@ -3354,7 +3354,7 @@ export const EN: Record<string, string> = {
  "4번째마다 빛 폭발": "Light burst every 4th",
  "4번째 공격마다 2m 빛 폭발이 일어나고(180%) 빛이 1마리를 뚫어요": "Every 4th attack sets off a 2m light burst (180%), and light pierces 1 foe",
  "5번째마다 암흑 폭발": "Dark blast every 5th",
- "5번째 공격마다 1.6m 암흑 폭발이 일어나요(55%)": "Every 5th attack sets off a 1.6m dark blast (55%)",
+ "5번째 공격마다 1.6m 암흑 폭발이 일어나요(47%)": "Every 5th attack sets off a 1.6m dark blast (47%)",
  "파편 처형": "Shard Execution",
  "처치하면 파편 2개": "2 shards on defeat",
  "적을 쓰러뜨리면 파편 2개가 튀고(각 35%) 처형 피해가 30%가 돼요": "Defeating a foe sends out 2 shards (35% each), and Execute damage rises to 30%",

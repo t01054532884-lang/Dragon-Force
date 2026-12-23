@@ -200,6 +200,8 @@ export class BasicAttack {
   override: BasicLevel | null = null;
   /** 챕터 2 디펜스 짧은 사거리 2단계(기획 14-12): 사거리 안 엘리트·보스를 먼저 겨눔 */
   preferRanked = false;
+  /** 측정용(봇): 근접 베기 횟수 · 엘리트 · 보스를 겨눈 횟수 · 맞은 적 수 */
+  readonly meleeStat = { slashes: 0, ranked: 0, hits: 0 };
   /** 같은 규칙: 엘리트·보스에게 주는 근접·음파 기본 공격 피해 배율 */
   rankedMult = 1;
 
@@ -910,11 +912,13 @@ export class BasicAttack {
       // 예전엔 0.06 부채꼴을 그림 밑에 같이 깔았는데, 공격 속도가 빠른 후반(바하무트 브레스 · 크림슨 베기)에 0.2초짜리 면이 여러 장 겹쳐 진한 단색 부채꼴로 남았다. 판정(아래 arc)은 그대로
       if (!art) g.slice(x, y, range, a - m.arc / 2, a + m.arc / 2).fillPath().strokePath();
       else {
-        const s = this.h.scene.add.image(x + Math.cos(a) * range * 0.55, y + Math.sin(a) * range * 0.55, artKey).setDepth(8).setRotation(a).setDisplaySize(range * 1.1, range * 1.1);
-        this.h.scene.tweens.add({ targets: s, alpha: 0, scale: s.scale * 1.15, duration: 220, onComplete: () => s.destroy() });
+        const s = this.h.scene.add.image(x + Math.cos(a) * range * 0.55, y + Math.sin(a) * range * 0.55, artKey).setDepth(8).setRotation(a).setDisplaySize(range * 1.1, range * 1.1 * (m.artArc ? m.arc / m.artArc : 1));
+        this.h.scene.tweens.add({ targets: s, alpha: 0, scaleX: s.scaleX * 1.15, scaleY: s.scaleY * 1.15, duration: 220, onComplete: () => s.destroy() }); // 가로세로 따로(챕터 2 크림슨 그림 폭이 달라도 비율 유지)
       }
     }
     this.h.scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
+    this.meleeStat.slashes++;
+    if (target.rank !== 'normal') this.meleeStat.ranked++;
     BasicAttack.style?.melee(this.h, x, y, ang, range, m.arc, this.spec.texture, spin);
     for (const e of this.h.enemies()) {
       if (!e.active) continue;
@@ -922,6 +926,7 @@ export class BasicAttack {
       if (d > range + e.def.radius) continue;
       const ea = Phaser.Math.Angle.Between(x, y, e.x, e.y);
       if (!spin && !dirs.some((a) => Math.abs(Phaser.Math.Angle.Wrap(ea - a)) <= m.arc / 2 + Math.atan2(e.def.radius, Math.max(1, d)))) continue;
+      this.meleeStat.hits++;
       const coef = L.coef * (spin ? 1.5 : 1) * this.focusHit(e, this.volleyCount, L, null) * (e.rank === 'normal' ? 1 : this.rankedMult);
       if (L.burn) e.burn(RED_BASIC.burn.perSec * (L.burnMult ?? 1), RED_BASIC.burn.ms, RED_BASIC.burn.maxStacks);
       this.hitE(e, { source: 'basic', coef, levelMod: L.levelMod, tag: 'basic-melee' });
