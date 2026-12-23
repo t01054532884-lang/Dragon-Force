@@ -261,7 +261,7 @@ export class LevelUps {
         base.coef = CH2_GEARS_TURRET_COEF;
         b.override = base;
       }
-      // 전설 시작 모양(기획 개성 2-1절 ②, 챕터 2만): 아케인 분열 · 오로라 극광 띠 · 보이드 중력 폭발 · 크로노 시계 표식
+      // 전설 시작 모양(기획 개성 2-1절 ②, 챕터 2만): 아케인 분열 · 오로라 극광 띠 · 보이드 중력 폭발 · 크로노 멈춘 초침(12/24)
       const traits0 = { ...b.traits };
       if (applyLegendStart(id, base, traits0)) {
         b.override = base;

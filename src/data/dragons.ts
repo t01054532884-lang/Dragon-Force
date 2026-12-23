@@ -50,6 +50,8 @@ export interface BasicLevel {
   explosion?: { radius: number; coef: number; color: number; core?: number; pull?: number }; // pull = 챕터 2 보이드 ② 사건의 지평선: 폭발이 일반 적을 가운데로 당기는 시간(ms)
   rootElite?: number; // 챕터 2 블룸 ② 뿌리 감옥: 엘리트도 이 시간(ms) 멈춤(보스는 기존처럼 둔화)
   bounceGrow?: number; // 챕터 2 미러 ② 증폭 거울: 튕길 때마다 탄 크기 +x(판정도 같이)
+  /** 챕터 2 크로노 시작 모양 "멈춘 초침": every번째 공격의 화살 shots발이 드래곤 앞 dist에 ms 동안 멈췄다가 한꺼번에 날아감(한 발 coef 이상 · 관통 pierce 이상) */
+  hold?: { every: number; shots: number; coef: number; pierce: number; ms: number; dist: number };
   timeBomb?: { every: number; delay: number; radius: number; coef: number }; // 챕터 2 크로노 ① 시계 폭탄: every번째 공격의 첫 화살이 적에 박혀 delay 뒤 폭발
   splash?: { radius: number; coef: number; knock?: number }; // 적중 지점 주변 다른 적에게 피해(충격파)
   split?: { count: number; coef: number; homing: number }; // 적중 시 분열

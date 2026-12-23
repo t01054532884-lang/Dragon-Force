@@ -83,7 +83,7 @@ describe('고유 강화 첫 묶음', () => {
     expect(aL.split).toMatchObject({ count: 3, coef: 0.4 });
     expect(aL.splitBoostEvery).toBe(5);
     const c = mkLv(['chrono', 'red', 'yellow']).ds[0];
-    expect((c.ba as unknown as { traits: { focusBonus: number } }).traits.focusBonus).toBe(0.04); // 시작 모양
+    expect((c.ba as unknown as { traits: { focusBonus: number } }).traits.focusBonus).toBeUndefined(); // 12/24 시작 모양이 멈춘 초침으로 바뀌어 표식은 ② 초읽기에만
   });
 });
 

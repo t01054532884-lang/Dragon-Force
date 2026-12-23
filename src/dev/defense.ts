@@ -2445,7 +2445,7 @@ export class Defense implements DefenseMode, CardOwner {
         const main = Object.entries(L).filter(([k]) => !k.startsWith('sub') && k !== 'bomb' && !k.startsWith('syn:')).reduce((x, [, v]) => x + v, 0) || 1;
         const sh = (t: string) => ({ team: Math.round(((L[t] ?? 0) / tot) * 1000) / 10, main: Math.round(((L[t] ?? 0) / main) * 1000) / 10 });
         const f = this.legStat;
-        return { mainPct: Math.round((main / tot) * 1000) / 10, hits: f.hits, explosion: sh('basic-explosion'), split: sh('basic-split'), band: sh('basic-aurora-band'), bands: this.bands ? { ...this.bands.stat } : null,
+        return { mainPct: Math.round((main / tot) * 1000) / 10, hits: f.hits, explosion: sh('basic-explosion'), split: sh('basic-split'), band: sh('basic-aurora-band'), hold: sh('basic-hold'), bands: this.bands ? { ...this.bands.stat } : null,
           focus: { hits: f.fHits, marks: f.marks, by: f.markBy, bonusPct: f.fHits ? Math.round((1 - f.fHits / f.fMult) * 1000) / 10 : 0 } };
       })() : undefined,
       rerolls: this.lv.rerollLog,

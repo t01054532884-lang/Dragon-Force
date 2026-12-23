@@ -44,6 +44,8 @@ interface Bullet {
   /** 스틸 강철 원반: 날아간 거리·되돌아오는 중인지 */
   ret?: { dist: number; traveled: number; back: boolean; mult: number };
   grow?: number; // 챕터 2 미러 ② 증폭 거울: 튕긴 만큼 커진 배율
+  /** 챕터 2 크로노 멈춘 초침: 남은 멈춤 시간 · 드래곤 기준 자리(드래곤이 움직이면 따라감) · 멈춤 연출 끄기 */
+  hold?: { left: number; ox: number; oy: number; fresh: boolean; unfx?: () => void };
 }
 
 /** 챕터 2 크로노 ① 시계 폭탄: 적에 박혀 따라다니다 delay 뒤 폭발(적이 먼저 쓰러지면 그 자리에서) */
@@ -148,6 +150,8 @@ export interface AttackStyle {
   trim?: { ringAlpha: number; ringFlash?: number; bloomMs: number; bloomWarn: number };
   /** 챕터 2 전설 시작 모양(기획 개성 2-1절): 분열 순간(아케인 작은 마법진) · 연속 적중 표식(크로노 시계) */
   splitFx?(x: number, y: number, tex: string): void;
+  /** 크로노 멈춘 초침: 멈춘 화살 연출(떨림 · 금빛 · 시계 표식 · 째깍). 돌려준 함수로 끔 */
+  hold?(h: CombatHost, imgs: Phaser.GameObjects.Image[]): (() => void) | void;
   mark?(e: Enemy, stacks: number, max: number): void;
 }
 
@@ -275,7 +279,9 @@ export class BasicAttack {
       else this.timer += L.interval * this.traits.intervalMult * this.hasteMult;
     } else if (this.timer <= 0) {
       // 부채꼴 산탄(샌드)은 가장 가까운 적 하나 쪽으로 모든 발을 고르게 벌린다
-      const targets = L.spread ? this.selectDistinctFirst(this.spec.range, 1).flatMap((t) => Array.from({ length: L.shots }, () => t)) : this.selectDistinctFirst(this.spec.range, L.shots);
+      const held = !!L.hold && !L.seed && (this.volleyCount + 1) % L.hold.every === 0; // 챕터 2 크로노 멈춘 초침 묶음
+      const shots = held ? Math.max(L.shots, L.hold!.shots) : L.shots;
+      const targets = L.spread ? this.selectDistinctFirst(this.spec.range, 1).flatMap((t) => Array.from({ length: shots }, () => t)) : this.selectDistinctFirst(this.spec.range, shots);
       if (targets.length === 0) {
         this.timer = 0; // 준비된 상태로 기다리다가 적이 사거리에 들어오면 바로 쏜다
       } else {
@@ -285,9 +291,10 @@ export class BasicAttack {
         const blast = !!L.blast && this.volleyCount % L.blast.every === 0;
         if (L.seed) targets.forEach((t) => this.plantSeed(t, volley)); // 블룸: 투사체 대신 적 발밑에 씨앗
         else targets.forEach((t, i) => this.spawnBullet(t, volley, explode && i === 0, i, targets, blast && i === 0));
-        // 연출: 묶음당 한 번(탄마다 소리를 내지 않음 — 기획 10.1)
+        // 연출: 묶음당 한 번(탄마다 소리를 내지 않음 — 기획 10.1). 멈춘 초침은 날아가는 순간에
         const { x: px, y: py } = this.h.player;
-        this.h.onFire?.(Phaser.Math.Angle.Between(px, py, targets[0].x, targets[0].y));
+        if (held) this.holdVolley(this.bullets.slice(-targets.length), L.hold!);
+        else this.h.onFire?.(Phaser.Math.Angle.Between(px, py, targets[0].x, targets[0].y));
         this.timer += L.interval * this.traits.intervalMult * this.hasteMult; // 넘친 시간을 버리지 않고 이어 간다
       }
     }
@@ -387,6 +394,7 @@ export class BasicAttack {
     const enemies = this.h.enemies().filter((e) => e.active);
 
     this.bullets = this.bullets.filter((b) => {
+      if (b.hold && this.holding(b, delta, enemies)) return true;
       b.life -= delta;
       if (b.homing > 0) {
         // 대상이 죽었으면 반경 3m 안에서 새 대상을 찾고, 없으면 사라진다(추적탄)
@@ -1354,7 +1362,47 @@ export class BasicAttack {
     });
   }
 
+  /**
+   * 챕터 2 크로노 멈춘 초침(기획 개성 8-4절 안 A): 방금 쏜 묶음을 드래곤 앞에 세움.
+   * 멈춘 동안은 맞지 않고 수명도 줄지 않음. 일시정지 · 레벨업 창은 update가 안 불려서 그대로 멈춰 있음.
+   */
+  private holdVolley(bs: Bullet[], hd: NonNullable<BasicLevel['hold']>): void {
+    const { x: px, y: py } = this.h.player;
+    const a = bs[0].angle;
+    const n = bs.length;
+    bs.forEach((b, i) => {
+      const side = (i - (n - 1) / 2) * 22; // 세 발이 옆으로 나란히(겹치지 않게)
+      b.hold = { left: hd.ms, fresh: true, ox: Math.cos(a) * hd.dist - Math.sin(a) * side, oy: Math.sin(a) * hd.dist + Math.cos(a) * side };
+      b.coef = Math.max(b.coef, hd.coef);
+      b.pierceLeft = Math.max(b.pierceLeft, hd.pierce);
+      b.tag = 'basic-hold';
+      b.img.setPosition(px + b.hold.ox, py + b.hold.oy).setRotation(a);
+    });
+    const off = BasicAttack.style?.hold?.(this.h, bs.map((b) => b.img));
+    if (off) bs[0].hold!.unfx = off;
+  }
+
+  /** 멈춘 화살: 아직 멈춤이면 true. 풀리는 순간 지금 대상(쓰러졌으면 사거리 안 가장 가까운 적)으로 다시 겨누고 날아감 */
+  private holding(b: Bullet, delta: number, enemies: Enemy[]): boolean {
+    const hd = b.hold!;
+    const { x: px, y: py } = this.h.player;
+    if (hd.fresh) hd.fresh = false; // 쏜 프레임은 세지 않음(멈춤을 온전히 ms만큼)
+    else hd.left -= delta;
+    if (hd.left > 0) {
+      b.img.setPosition(px + hd.ox, py + hd.oy);
+      return true;
+    }
+    hd.unfx?.();
+    b.hold = undefined;
+    if (!b.target?.active) b.target = this.nearestTo(px, py, this.spec.range, enemies, b.hitSet);
+    if (b.target) b.angle = Phaser.Math.Angle.Between(b.img.x, b.img.y, b.target.x, b.target.y);
+    b.img.setRotation(b.angle);
+    if (b.first) this.h.onFire?.(b.angle); // 발사 소리 · 반동 · 3타 세기는 묶음당 한 번
+    return false;
+  }
+
   private kill(b: Bullet): false {
+    b.hold?.unfx?.();
     b.stopTrail?.();
     b.img.destroy();
     return false;
@@ -1362,7 +1410,7 @@ export class BasicAttack {
 
   /** 판이 끝날 때 남은 그림 정리 */
   destroy(): void {
-    [...this.bullets, ...this.queued].forEach((b) => (b.stopTrail?.(), b.img.destroy()));
+    [...this.bullets, ...this.queued].forEach((b) => (b.hold?.unfx?.(), b.stopTrail?.(), b.img.destroy()));
     this.clouds.forEach((c) => c.g.destroy());
     this.spinImgs.forEach((i) => i.destroy());
     this.seeds.forEach((sd) => (sd.g.destroy(), sd.warn?.destroy()));

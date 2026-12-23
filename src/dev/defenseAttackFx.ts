@@ -590,6 +590,38 @@ export class DefenseAttackFx implements AttackStyle {
     }
   }
 
+  /**
+   * 크로노 멈춘 초침(기획 개성 8-4절 안 A): 멈춘 화살은 살짝 떨리며 금빛(PALETTE 0xe0a14a)으로 반짝, 가운데 화살 밑에 시계 표식이 째깍 돎.
+   * 있는 그림(화살 그림 · ch2-clock-mark/fx-clock-mark)과 소리(sfx-chrono-tick)만. 도형은 그리지 않음.
+   * 시간 대신 프레임마다 따라가서, 일시정지 · 레벨업 창 동안에는 같이 멈춤. 돌려준 함수(풀릴 때 · 판 끝)로 모두 지움.
+   */
+  hold(_h: CombatHost, imgs: Phaser.GameObjects.Image[]): () => void {
+    const s = this.s;
+    const mid = imgs[Math.floor(imgs.length / 2)];
+    const clock = pickArt(s, 'fx-clock-mark', 'ch2-clock-mark');
+    const mk = s.textures.exists(clock) ? s.add.image(mid.x, mid.y + 6, clock).setDepth(8.9).setDisplaySize(30, 30).setAlpha(0.9) : null;
+    const base = imgs.map((im) => ({ im, sx: im.scaleX, sy: im.scaleY }));
+    let t = 0;
+    const tick = (_: number, dt: number) => {
+      t += dt;
+      const k = 0.5 + 0.5 * Math.sin(t / 55);
+      for (const { im, sx, sy } of base) {
+        if (!im.active) continue;
+        im.setTint(Phaser.Display.Color.GetColor(255, Math.round(255 - 95 * k), Math.round(255 - 181 * k))); // 흰색 ↔ 0xe0a14a 쪽 금빛
+        im.setScale(sx * (1 + 0.06 * k), sy * (1 + 0.06 * k));
+        im.x += (Math.random() - 0.5) * 2.4; // 떨림(다음 프레임에 제자리로 돌아감)
+      }
+      if (mk && mid.active) mk.setPosition(mid.x, mid.y + 6).setRotation(Math.floor(t / 150) * (Math.PI / 6)); // 째깍째깍 한 칸씩
+    };
+    s.events.on('postupdate', tick);
+    playSfx(s, 'sfx-chrono-tick', { vol: 1 });
+    return () => {
+      s.events.off('postupdate', tick);
+      mk?.destroy();
+      for (const { im, sx, sy } of base) if (im.active) im.clearTint().setScale(sx, sy);
+    };
+  }
+
   destroy(): void {
     for (const m of this.marks.values()) m.img.destroy();
     this.marks.clear();
