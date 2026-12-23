@@ -11,7 +11,7 @@ import type { Enemy } from '../objects/Enemy';
 import { DRAGONS, type DragonId } from '../data/dragons';
 import { M } from '../data/stats';
 import { PALETTE } from '../fx/BattleFx';
-import { playSfx } from '../systems/Sfx';
+import { playCh2Strike } from '../systems/ch2Sfx';
 
 export type StrikeForm = 'breath' | 'roar' | 'blades' | 'storm' | 'barrage' | 'vines';
 
@@ -67,6 +67,11 @@ export const STRIKE_RULES = {
   storm: { r: 2.2 * M, ticks: 3, tickMs: 400, coef: 0.45, slow: 0.35 },
   barrage: { r: 1.1 * M, around: 1.6 * M, coef: 0.4, gapMs: 90 },
   vines: { r: 2.4 * M, coef: 0.9, slow: 0.6, slowMs: 1500 },
+  /**
+   * 강화 공격 최소 간격(ms, 관리자팀 12/23): 기어스는 포탑 사격도 공격으로 세서 포탑이 여럿이면 3타가 너무 잦음 → 2.5초.
+   * 간격 안에 3타 차례가 오면 충전(고리)을 유지한 채 다음 공격에서 낸다. 다른 드래곤은 없음(레드 · 옐로 · 바하무트 화력 그대로)
+   */
+  minGapMs: { gears: 2500 } as Partial<Record<DragonId, number>>,
 };
 
 export const STRIKE_ART: Record<string, string> = Object.fromEntries([...new Set(Object.values(STRIKES).map((d) => d.art))].map((k) => [k, `art/fx/${k}.webp`]));
@@ -74,6 +79,8 @@ export const STRIKE_ART: Record<string, string> = Object.fromEntries([...new Set
 interface Slot {
   id: DragonId;
   fires: number;
+  /** 마지막 강화 공격 시각(장면 시간 ms) */
+  lastAt?: number;
   live: number;
   every: number;
   attack: () => number;
@@ -125,6 +132,14 @@ export class DefenseStrike {
     if (a.fires % a.every !== 0 || a.live >= STRIKE_RULES.maxLive) return;
     const def = STRIKES[a.id];
     if (!def) return;
+    const gap = STRIKE_RULES.minGapMs[a.id];
+    const now = this.s.time.now;
+    if (gap && a.lastAt !== undefined && now - a.lastAt < gap) {
+      a.fires--; // 다음 공격이 다시 3타 차례(충전 고리 유지)
+      this.charged(idx, a, true);
+      return;
+    }
+    a.lastAt = now;
     const { x, y } = a.pos();
     // 목표: 가장 가까운 적(없으면 쏜 방향 4m)
     let tgt: Enemy | null = null;
@@ -153,7 +168,7 @@ export class DefenseStrike {
     else if (def.form === 'storm') this.storm(ctx);
     else if (def.form === 'barrage') this.barrage(ctx);
     else this.vines(ctx);
-    playSfx(this.s, 'sfx-crit', { pitch: 0.7 + Math.random() * 0.1, vol: 0.7 });
+    playCh2Strike(this.s, a.id); // 속성별 3타 소리, 전설은 낮은 울림 한 겹 더(2팀 12/23 — 예전엔 24종 모두 sfx-crit)
   }
 
   /** 2타 마력 축적: 다음이 강화 공격이면 드래곤 둘레에 속성색 고리 */
