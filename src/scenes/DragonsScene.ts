@@ -11,7 +11,7 @@ import { Progress, universalLimit } from '../systems/Progress';
 import { loadout } from '../systems/Loadout';
 import { preloadArt } from '../ui/art';
 import { dragonCanGrow } from '../ui/alerts';
-import { artBar, badge, button, modal, text, type KitButton } from '../ui/kit';
+import { artBar, badge, button, fitTexts, modal, text, type KitButton } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { matPlate } from '../ui/material';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
@@ -230,6 +230,7 @@ export class DragonsScene extends Phaser.Scene {
       }
     } else tile.add(text(this, 0, 60, '★ MAX', 12, COLOR.gold, true, true).setOrigin(0.5));
     if (!own && this.textures.exists('ch2-card-lock') && !(o.fragments >= need)) tile.add(this.add.image(0, -14, 'ch2-card-lock').setDisplaySize(44, 44));
+    fitTexts(tile, W - 14); // 긴 이름(새 드래곤 · 일본어 10자)이 칸 밖으로 안 나가게
     if (v) {
       // 선택 중: "선택" 띠(편대 출전 띠 재사용)
       if (this.textures.exists('ch2-form-deploy')) {

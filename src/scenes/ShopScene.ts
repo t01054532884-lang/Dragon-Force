@@ -30,7 +30,7 @@ import { ChestOpening } from '../ui/ChestOpening';
 import { dragonUnlock } from '../ui/celebrate';
 import { CHEST_SFX_FILES, playSfx, preloadSfx } from '../systems/Sfx';
 import { CHEST_LAYER_KEYS, equipIcon, itemIcon, preloadArt, preloadKeys } from '../ui/art';
-import { badge, button, progressBar, text, type KitButton } from '../ui/kit';
+import { badge, button, fitLines, fitTexts, progressBar, text, type KitButton } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { matPlate } from '../ui/material';
 import { payStateLine, redrawOnPay, screenFrame, type ScreenFrame } from '../ui/screen';
@@ -695,8 +695,11 @@ export class ShopScene extends Phaser.Scene {
         card.add(this.add.image(0, -40 * big, image).setDisplaySize((mythic ? 84 : 96) * big, (mythic ? 84 : 96) * big));
       }
       else card.add(text(this, 0, -40 * big, icon, 50 * big, color).setOrigin(0.5));
-      card.add(text(this, 0, 30 * big, title, 17 * big, COLOR.text, true, true).setOrigin(0.5, 0).setWordWrapWidth(116 * big).setAlign('center'));
-      card.add(text(this, 0, 76 * big, sub, 16 * big, color, true, true).setOrigin(0.5, 0));
+      // 제목은 2줄까지(긴 드래곤 이름이 3줄이 되어 아래 줄과 겹치지 않게 글자를 줄임), 아래 줄은 칸 폭에 맞춤
+      card.add(fitLines(text(this, 0, 30 * big, title, 17 * big, COLOR.text, true, true).setOrigin(0.5, 0).setWordWrapWidth(116 * big).setAlign('center'), 2, 11 * big));
+      const subT = text(this, 0, 76 * big, sub, 16 * big, color, true, true).setOrigin(0.5, 0);
+      fitTexts(subT, 116 * big);
+      card.add(subT);
       if (times > 1 && res.kind === 'equipment') card.add(badge(this, 0, -118 * big, `×${times}`, color));
       // 드래곤 정수: 일반 보상보다 강한 빛(속성 색 고리가 숨 쉬듯) + "정수" 배지 + 정수 소리(2026-11-21 기획서 4.4)
       if (res.kind === 'essence') {

@@ -34,7 +34,7 @@ export const CH2_PASS = {
   rate: { ch2: 1, ch1: 0.5 },
   /** 새 드래곤(slots에 정해진 5종) 중 한 마리라도 넣은 판의 추가 비율 — 설정값(관리자팀 12/24: 0.2) */
   newDragonBonus: 0.2,
-  /** 새 드래곤 칸 → 드래곤 id(정해지기 전엔 null). A 희귀 · B · C 영웅 · D 전설 · E 신화 */
+  /** 새 드래곤 칸 → 드래곤 id 직접 지정(시험용, 보통은 null — 칸 A~E = nd2a~nd2e가 공개되면 src/data/ch2PassSlots.ts가 이음). A 희귀 · B · C 영웅 · D 전설 · E 신화 */
   slots: { A: null, B: null, C: null, D: null, E: null } as Record<C2Slot, DragonId | null>,
   slotRarity: { A: 'rare', B: 'epic', C: 'epic', D: 'legendary', E: 'mythic' } as Record<C2Slot, 'rare' | 'epic' | 'legendary' | 'mythic'>,
   /** 해금 조각 수(희귀 60 · 영웅 100 · 전설 160 · 신화 240 임시) — 이미 가진 드래곤을 패스로 받으면 이만큼 조각(기획 4-4) */
@@ -52,8 +52,7 @@ export const CH2_PASS = {
 
 export const C2_WINDOW: PassWindow = { id: CH2_PASS.id, start: CH2_PASS.start, days: CH2_PASS.days, maxExtraDays: CH2_PASS.maxExtraDays, remoteStart: true }; // 챕터 2 출시일 = version.json passEnds 줄의 start(없으면 위 상수)
 
-/** 정해진 새 드래곤 id 목록(보너스 판정용) */
-export const c2NewDragons = (): DragonId[] => (Object.values(CH2_PASS.slots) as (DragonId | null)[]).filter((x): x is DragonId => !!x);
+// 칸 → 드래곤(공개 여부 포함)과 새 드래곤 목록은 src/data/ch2PassSlots.ts(c2SlotDragon · c2NewDragons)
 /** 패스 구매 · 신화 패스 가능 여부(상품 id가 정해졌나) */
 export const c2Sellable = (kind: 'pass' | 'myth') => CH2_PASS.productId[kind] !== '';
 

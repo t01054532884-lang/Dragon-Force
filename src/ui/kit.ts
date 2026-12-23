@@ -8,6 +8,30 @@ import { matPanel, matRibbon, type Material } from './material';
 // 형식: 통통한 카툰 UI — 굵은 어두운 외곽선, 흰 글자 + 어두운 테두리, 누르는 버튼은 아래 두께.
 
 /** 글자. outline=true면 흰 글자에 어두운 테두리(카툰 제목·버튼용) */
+/**
+ * 칸 안 글자 넘침 막기(2팀 ch2-pass-ui 12/24, 새 드래곤 이름 — 일본어 최대 10자): 칸 폭보다 넓은 글자만 그 폭에 맞게 줄인다.
+ * 컨테이너를 주면 바로 아래 글자들을 모두 본다. 좁은 글자는 그대로(기존 화면 모습 유지).
+ * '이름 Lv.40'처럼 끝에 레벨이 붙은 글자는 85%까지 줄여도 넘칠 때만 레벨을 빼고(상세에서 보임) 그다음 줄인다 — 너무 작아져 못 읽지 않게.
+ */
+export function fitTexts(target: Phaser.GameObjects.Container | Phaser.GameObjects.Text, maxW: number): void {
+  const list = target instanceof Phaser.GameObjects.Container ? target.list : [target];
+  for (const o of list) {
+    if (!(o instanceof Phaser.GameObjects.Text)) continue;
+    if (o.width * 0.85 > maxW && / Lv\.\d+$/.test(o.text)) o.setText(o.text.replace(/ Lv\.\d+$/, ''));
+    const w = o.width;
+    if (w > maxW && w > 0) o.setScale((o.scaleY || 1) * (maxW / w));
+  }
+}
+/** 줄바꿈 글자가 maxLines줄을 넘으면 글자 크기를 줄여 그 안에 맞춤(최소 minSize) */
+export function fitLines(t: Phaser.GameObjects.Text, maxLines: number, minSize = 10): Phaser.GameObjects.Text {
+  let size = parseFloat(String(t.style.fontSize)) || 16;
+  while (size > minSize && t.getWrappedText().length > maxLines) {
+    size -= 1;
+    t.setFontSize(size);
+  }
+  return t;
+}
+
 export function text(scene: Phaser.Scene, x: number, y: number, s: string, size: number = TYPE.body, color: number = COLOR.text, bold = false, outline = false, extra?: Phaser.Types.GameObjects.Text.TextStyle) {
   // 2026-12-03(토스 잡렉): 테두리(·extra의 줄바꿈 폭·정렬)를 처음 스타일에 넣는다 — 예전엔 만든 뒤 setStroke 등으로
   // 글자를 다시 그려 GPU에 여러 번 올림(결과는 같음)

@@ -1,5 +1,6 @@
 import type { DragonId } from '../data/dragons';
 import { C2_REWARDS, C2_WINDOW, CH2_PASS, type C2Item, type C2Slot, type C2Track } from '../data/ch2Pass';
+import { c2SlotDragon } from '../data/ch2PassSlots';
 import type { PassItem } from '../data/pass';
 import { passEnd, passOpen } from '../data/passWindow';
 import { giveFragments } from './NdPass';
@@ -54,9 +55,9 @@ export function c2Items(t: C2Track, lv: number): C2CellItem[] {
 
 /** 보상 하나의 대상 드래곤(조각 · 해금). 아직 정해지지 않았으면 null, 드래곤이 아닌 보상이면 undefined */
 function targetOf(rec: PassRec, it: C2CellItem): DragonId | null | undefined {
-  if (it.kind === 'slotFrag') return CH2_PASS.slots[it.slot];
-  if (it.kind === 'restFrag') { const s = restSlot(rec.pick); return s ? CH2_PASS.slots[s] : null; }
-  if (it.kind === 'unlock') { const s = it.slot === 'pick' ? (rec.pick as C2Slot | null) : it.slot; return s ? CH2_PASS.slots[s] : null; }
+  if (it.kind === 'slotFrag') return c2SlotDragon(it.slot);
+  if (it.kind === 'restFrag') { const s = restSlot(rec.pick); return s ? c2SlotDragon(s) : null; }
+  if (it.kind === 'unlock') { const s = it.slot === 'pick' ? (rec.pick as C2Slot | null) : it.slot; return s ? c2SlotDragon(s) : null; }
   return undefined;
 }
 const resolvable = (rec: PassRec, it: C2CellItem) => it.kind !== 'soon' && targetOf(rec, it) !== null;
@@ -96,8 +97,8 @@ function grantItem(p: PlayerProgress, it: C2CellItem): { progress: PlayerProgres
   const rec = c2Rec(p);
   if (it.kind === 'unlock') {
     const slot = (it.slot === 'pick' ? rec.pick : it.slot) as C2Slot;
-    const u = unlockDragon(p, CH2_PASS.slots[slot]!, slot);
-    return { progress: u.progress, got: { ...it, dragonId: CH2_PASS.slots[slot]!, unlocked: u.unlocked, fragments: u.fragments } };
+    const u = unlockDragon(p, c2SlotDragon(slot)!, slot);
+    return { progress: u.progress, got: { ...it, dragonId: c2SlotDragon(slot)!, unlocked: u.unlocked, fragments: u.fragments } };
   }
   if (it.kind === 'slotFrag' || it.kind === 'restFrag') {
     const id = targetOf(rec, it)!;

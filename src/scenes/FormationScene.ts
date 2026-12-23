@@ -11,7 +11,7 @@ import { Progress } from '../systems/Progress';
 import { loadout } from '../systems/Loadout';
 import { store } from '../platform';
 import { preloadArt } from '../ui/art';
-import { artBar, button, text, type KitButton } from '../ui/kit';
+import { artBar, button, fitTexts, text, type KitButton } from '../ui/kit';
 import { plate } from '../ui/kit2';
 import { screenFrame, toast } from '../ui/screen';
 import { enterCh2 } from '../ui/entry';
@@ -375,6 +375,7 @@ export class FormationScene extends Phaser.Scene {
       }
       c.add(text(this, 0, 8, DEPLOY_LABEL[at], 13, COLOR.text, true, true).setOrigin(0.5));
     }
+    fitTexts(c, CARD_W - 12); // 긴 이름(새 드래곤 · 일본어 10자)이 카드 밖으로 안 나가게
     c.setSize(CARD_W, CARD_H).setInteractive({ useHandCursor: own, draggable: own });
     if (!own) {
       c.on('pointerdown', () => toast(this, '아직 없는 드래곤이에요', COLOR.textSub));

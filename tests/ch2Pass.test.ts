@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { C2_REWARDS, C2_WINDOW, CH2_PASS, c2PopupDue, pickPassPopup, type C2Item } from '../src/data/ch2Pass';
-import { DRAGON_ORDER, type DragonId } from '../src/data/dragons';
+import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, type DragonId } from '../src/data/dragons';
+import { C2_SLOT_IDS, c2NewDragons, c2SlotDragon } from '../src/data/ch2PassSlots';
 import { canBuy, IAP_PRODUCTS, iapPeriodKey, iapProduct, passSaleOf } from '../src/data/iap';
 import { ND_PASS, ND_WINDOW, ndEnd } from '../src/data/ndPass';
 import { applyRemotePassEnds } from '../src/data/passes';
@@ -9,7 +10,7 @@ import { c2CellState, c2Level, c2Rec, c2Visible, chooseC2Pick, claimC2, grantVer
 import { ch2Unlocked } from '../src/systems/chapter2Unlock';
 import { ch2QuitGold, settleCh2 } from '../src/systems/chapter2Reward';
 import { accountXp } from '../src/systems/AccountLevel';
-import { restorePassFlags } from '../src/systems/passRecs';
+import { emptyRec, restorePassFlags } from '../src/systems/passRecs';
 import { grantVerifiedNdPass, ndLevel, ndRec, syncNd } from '../src/systems/NdPass';
 import { ch2PassEligible, PASS_MARK, defaultProgress, downloadPlan, loadProgress, mergeSides, passRunStats, sanitize, saveProgress, settleRun, type PlayerProgress } from '../src/systems/Progress';
 
@@ -338,6 +339,59 @@ describe('예전 앱이 passes를 지운 저장(관리자팀 12/24 (c))', () => 
     expect(ndRec(nd.progress)).toMatchObject({ id: 'nd1', pass: true, baseXp: 777 });
     // 상품 id가 빈 지금은 장부에 무엇이 있어도 패스로 보지 않음
     expect(passSaleOf('')).toBe(null);
+  });
+  it('환불 · 취소된 패스 구매는 되살리지 않음(관리자팀 12/24)', () => {
+    // 서버 장부: 스토어 취소(RevenueCat CANCELLATION) · 토스 환불 모두 refunded=true로 적힘(functions rcWebhook · tossVerify),
+    // 다른 계정으로 옮겨 간 구매는 장부 uid가 바뀌어 이 계정 iapHistory에 아예 안 나옴
+    const p = opened(T);
+    const sale = (id: string) => (id === 'c2_line' ? { passId: 'c2p1', kind: 'line' as const } : id === 'c2_top' ? { passId: 'c2p1', kind: 'top' as const } : null);
+    // 환불만 있음 → 아무것도 안 켬
+    const a = restorePassFlags(p, [{ productId: 'c2_line', refunded: true }, { productId: 'c2_top', refunded: true }], sale, 0);
+    expect(a.restored).toEqual([]);
+    expect(a.progress).toBe(p);
+    expect(c2Rec(a.progress).id).toBe('');
+    // 신화는 환불, 신규 패스는 유효 → 신규 패스 줄만
+    const b = restorePassFlags(p, [{ productId: 'c2_top', refunded: true }, { productId: 'c2_line', refunded: false }], sale, 0);
+    expect(c2Rec(b.progress)).toMatchObject({ pass: true, top: false });
+    // 같은 상품을 환불 뒤 다시 산 경우(환불 한 줄 + 유효 한 줄) → 켬
+    const c = restorePassFlags(p, [{ productId: 'c2_top', refunded: true }, { productId: 'c2_top' }], sale, 0);
+    expect(c2Rec(c.progress)).toMatchObject({ pass: true, top: true });
+    // 되살리기는 켜기만 함: 이미 켜진 저장에서 환불 줄을 봐도 끄지 않음(빼기는 서버 revoke 지급 쪽 몫)
+    const owned = { ...p, passes: { ...p.passes, c2p1: { ...emptyRec('c2p1'), pass: true } } };
+    expect(restorePassFlags(owned, [{ productId: 'c2_line', refunded: true }], sale, 0).progress).toBe(owned);
+  });
+});
+
+describe('새 드래곤 칸 A~E ↔ nd2a~nd2e(공개 전 "준비 중")', () => {
+  const D = DRAGONS as Record<string, unknown>;
+  const R = DRAGON_RELEASED as Record<string, boolean>;
+  afterEach(() => {
+    delete D.nd2a;
+    delete R.nd2a;
+  });
+  it('칸 이름표는 A=nd2a … E=nd2e', () => {
+    expect(C2_SLOT_IDS).toEqual({ A: 'nd2a', B: 'nd2b', C: 'nd2c', D: 'nd2d', E: 'nd2e' });
+  });
+  it('드래곤 표에 없거나 공개 스위치가 꺼져 있으면 null → 그 칸은 "soon", 보너스도 없음', () => {
+    expect(c2SlotDragon('A')).toBe(null);
+    D.nd2a = { ...DRAGONS.red, id: 'nd2a' };
+    R.nd2a = false;
+    expect(c2SlotDragon('A')).toBe(null);
+    expect(c2NewDragons()).toEqual([]);
+    const lv = C2_REWARDS.free.findIndex((row) => row.some((it) => it.kind === 'slotFrag' && it.slot === 'A'));
+    if (lv >= 0) expect(c2CellState({ ...syncC2(opened(), T), passes: { c2p1: { ...emptyRec('c2p1'), pts: 17_400 } } }, 'free', lv + 1, T)).toBe('soon');
+  });
+  it('공개되면 그 드래곤으로 이어지고 새 드래곤 보너스에도 들어감', () => {
+    D.nd2a = { ...DRAGONS.red, id: 'nd2a' };
+    R.nd2a = true;
+    expect(c2SlotDragon('A')).toBe('nd2a');
+    expect(c2NewDragons()).toEqual(['nd2a']);
+    const r = settleCh2(opened(), ch2Run('slot1', [DRAGON_ORDER[0], 'nd2a' as DragonId, DRAGON_ORDER[1]]), T);
+    expect(c2Level(r.progress).points).toBe(Math.floor(125 * 1.2));
+  });
+  it('직접 지정(CH2_PASS.slots)이 있으면 그것이 먼저', () => {
+    CH2_PASS.slots.B = DRAGON_ORDER[2];
+    expect(c2SlotDragon('B')).toBe(DRAGON_ORDER[2]);
   });
 });
 
