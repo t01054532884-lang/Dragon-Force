@@ -842,7 +842,9 @@ export class ShopScene extends Phaser.Scene {
       lines.push(!CASH_SHOP ? '루비는 게임 보상으로 얻을 수 있어요.' : PLATFORM === 'toss' ? '루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요.' : PLATFORM === 'android' ? '루비는 게임 보상과 Google Play 구매로 얻을 수 있어요.' : '루비는 게임 보상과 App Store 구매로 얻을 수 있어요.');
     }
     const cjk = lang === 'ja' || lang === 'zh-TW'; // 한자·가나는 줄이 더 많이 꺾여 닫기 버튼에 닿음 → 조금 작게
-    add(this.add.text(48, 230, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: cjk ? '16px' : '18px', color: css(0xe1d5f5), lineSpacing: cjk ? 6 : 9, wordWrap: { width: 624 } }));
+    const body = add(this.add.text(48, 230, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: cjk ? '16px' : '18px', color: css(0xe1d5f5), lineSpacing: cjk ? 6 : 9, wordWrap: { width: 624 } }));
+    // 12/24 영어 화면에서 마지막 줄이 닫기 버튼(위 끝 1042)에 덮임 → 글이 버튼 위에서 끝날 때까지 글자만 줄임(숫자 · 문장은 그대로)
+    for (let px = cjk ? 16 : 18; body.y + body.height > 1030 && px > 12; ) { px--; body.setFontSize(px); body.setLineSpacing(Math.round(px * 0.45)); }
   }
 
   /** 구매 내역(앱인토스, 서버 장부 최근 100건): 날짜 · 상품 · 환불 여부 */
