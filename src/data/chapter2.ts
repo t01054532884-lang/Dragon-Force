@@ -419,7 +419,7 @@ export const CH2_EASY_DMG: readonly number[] = ch2Lerp({ 1: 1.6, 20: 1.6 });
 export const CH2_EASY_CNT: readonly number[] = ch2Lerp({ 1: 1.3, 20: 1.3 });
 export const CH2_EASY_HASTE: readonly number[] = ch2Lerp({ 1: 1.4, 20: 1.4 });
 /** 쉬움 단계별 엘리트 · 보스 체력 배율 [임시, 12/23] */
-export const CH2_EASY_BHP: readonly number[] = ch2Lerp({ 1: 4, 10: 1.7, 20: 1.45 });
+export const CH2_EASY_BHP: readonly number[] = ch2Lerp({ 1: 3.4, 10: 1.48, 20: 1.45 });
 export const CH2_HP_CURVE: readonly number[] = Array.from({ length: 20 }, (_, i) => Math.round((0.85 + 0.0065 * i) * 1000) / 1000);
 
 /**
