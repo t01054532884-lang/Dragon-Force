@@ -47,7 +47,10 @@ export interface BasicLevel {
   stun?: { chance: number; ms: number };
   explodeEvery?: number; // N번째 발사 묶음의 첫 발이 적중하면 폭발(1이면 매번)
   /** core: 폭발 가운데 색(없으면 기본 밝은 노랑 — 챕터 1 그대로) */
-  explosion?: { radius: number; coef: number; color: number; core?: number };
+  explosion?: { radius: number; coef: number; color: number; core?: number; pull?: number }; // pull = 챕터 2 보이드 ② 사건의 지평선: 폭발이 일반 적을 가운데로 당기는 시간(ms)
+  rootElite?: number; // 챕터 2 블룸 ② 뿌리 감옥: 엘리트도 이 시간(ms) 멈춤(보스는 기존처럼 둔화)
+  bounceGrow?: number; // 챕터 2 미러 ② 증폭 거울: 튕길 때마다 탄 크기 +x(판정도 같이)
+  timeBomb?: { every: number; delay: number; radius: number; coef: number }; // 챕터 2 크로노 ① 시계 폭탄: every번째 공격의 첫 화살이 적에 박혀 delay 뒤 폭발
   splash?: { radius: number; coef: number; knock?: number }; // 적중 지점 주변 다른 적에게 피해(충격파)
   split?: { count: number; coef: number; homing: number }; // 적중 시 분열
   splitBoostEvery?: number; // 챕터 2 아케인 마력 범람: N번째 발사 묶음의 분열은 갈래 2배
@@ -114,6 +117,8 @@ export interface BasicTraits {
   pierceRamp?: number; // 크리스탈: 관통할 때마다(두 번째 적부터) 피해 +x
   focusMax?: number; // 연속 적중 최대 중첩(없으면 FOCUS_MAX_STACKS) — 챕터 2 크로노 시계 표식 3
   focusRanked?: boolean; // 연속 적중을 엘리트 · 보스에게만(챕터 2 크로노)
+  wallHeal?: { chance: number; pct: number }; // 챕터 2 화이트 ② 성광: 기본 공격 처치 때 chance 확률로 회복 pct(챕터 2는 방어선 회복) — 특성 처치 회복과 따로 굴림
+  rootedAdd?: number; // 챕터 2 블룸 ② 뿌리 감옥: 속박된 적에게 씨앗 피해 +x(곱하기)
 }
 
 /** 실바·바하무트 연속 적중 보너스 최대 중첩 */

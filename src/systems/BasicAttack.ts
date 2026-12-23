@@ -9,6 +9,11 @@ import { playSfx } from './Sfx';
 import { M } from '../data/stats';
 import { PALETTE } from '../fx/BattleFx';
 
+/** 챕터 2 보이드 ② 당기기 최고 속도(px/초) */
+const PULL_MAX_SPEED = 520;
+/** 크로노 시계 폭탄 색(크로노 드래곤 색) */
+const DRAGONS_COLOR_CLOCK = 0x9c5b2e;
+
 interface Volley {
   hitUids: Set<number>; // 이 묶음이 이미 맞힌 적(두 번째부터 50%, 화상·중독도 1중첩만)
   index: number; // 몇 번째 공격 주기인지(독구름 등)
@@ -35,6 +40,16 @@ interface Bullet {
   stopTrail?: () => void; // 화염탄 꼬리(연출) 끄기
   /** 스틸 강철 원반: 날아간 거리·되돌아오는 중인지 */
   ret?: { dist: number; traveled: number; back: boolean; mult: number };
+  grow?: number; // 챕터 2 미러 ② 증폭 거울: 튕긴 만큼 커진 배율
+}
+
+/** 챕터 2 크로노 ① 시계 폭탄: 적에 박혀 따라다니다 delay 뒤 폭발(적이 먼저 쓰러지면 그 자리에서) */
+interface TimeBomb {
+  e: Enemy;
+  x: number;
+  y: number;
+  left: number;
+  g: Phaser.GameObjects.Image;
 }
 
 /** 블룸 씨앗: 심은 자리에서 delay 뒤 터짐 */
@@ -151,6 +166,7 @@ export class BasicAttack {
   private waveTimer = 0;
   private now = 0;
   private seeds: Seed[] = [];
+  private bombs: TimeBomb[] = [];
   private flowers: Flower[] = [];
   private flowerHeals = 0; // 판당 회복 횟수(상한 FLOWER.maxHeals)
   private rings: Ring[] = [];
@@ -281,6 +297,7 @@ export class BasicAttack {
     this.updateSpin(delta);
     this.updateWave(delta);
     this.updateSeeds(delta);
+    this.updateBombs(delta);
     this.updateFlowers(delta);
     this.updateRings(delta);
     this.updateTurrets(delta);
@@ -403,7 +420,7 @@ export class BasicAttack {
         return this.kill(b);
       }
 
-      const r = 9 * (b.child ? 0.8 : this.L.scale);
+      const r = 9 * (b.child ? 0.8 : this.L.scale) * (b.grow ?? 1);
       const hit = enemies.find((e) => e.active && !b.hitSet.has(e.uid) && Phaser.Math.Distance.Between(b.img.x, b.img.y, e.x, e.y) < e.def.radius + r);
       if (hit) {
         b.hitSet.add(hit.uid);
@@ -419,6 +436,12 @@ export class BasicAttack {
             if (this.L.bounceFalloff !== undefined) {
               b.coef *= 1 - this.L.bounceFalloff; // 미러: 튕길 때마다 −15%(Lv.7 0)
               b.tag = 'basic-bounce';
+            }
+            if (this.L.bounceGrow) {
+              // 챕터 2 미러 ② 증폭 거울: 튕길 때마다 탄이 조금 커짐(판정 반경도 같이)
+              const k = 1 + this.L.bounceGrow;
+              b.grow = (b.grow ?? 1) * k;
+              b.img.setScale(b.img.scaleX * k, b.img.scaleY * k);
             }
             b.target = next;
             b.angle = Phaser.Math.Angle.Between(b.img.x, b.img.y, next.x, next.y);
@@ -457,7 +480,8 @@ export class BasicAttack {
     if (!b.child) BasicAttack.style?.impact(this.h, ex, ey, this.spec.texture, b.angle, b.explode || b.blast, e);
     if (L.turret && !this.field) this.h.fx?.burst(ex, ey, [0xffcc80, 0xffffff, 0x80cbc4], L.shots > 1 ? 6 : 4, 26, 11); // 기어스 포탄 착탄 불꽃(챕터 2 전장 포탑은 아래 층 착탄만)
     else if (L.plant) this.h.fx?.burst(ex, ey, [0xc5e1a5, 0x9ccc65, 0xffffff], 3, 18, 9); // 실바 잎 적중
-    if (b.explode && L.explosion) this.explode(ex, ey, L.explosion.radius, L.explosion.coef, L.explosion.color, enemies, undefined, undefined, undefined, false, L.explosion.core);
+    if (b.explode && L.explosion) this.explode(ex, ey, L.explosion.radius, L.explosion.coef, L.explosion.color, enemies, undefined, undefined, undefined, false, L.explosion.core, L.explosion.pull);
+    if (L.timeBomb && b.first && !b.child && !repeat && b.volley.index % L.timeBomb.every === 0 && e.active) this.plantBomb(e);
     if (b.fieldBoom && this.field) {
       const fe = this.field.explosion;
       this.explode(ex, ey, fe.radius * (L.turret?.boom ?? 1), fe.coef, fe.color, enemies, 'basic-turret-boom', undefined, undefined, true);
@@ -476,7 +500,10 @@ export class BasicAttack {
   private applyStatus(e: Enemy, L: BasicLevel, repeat: boolean, angle: number): void {
     if (L.slow) e.slow(L.slow.ratio, L.slow.ms * this.traits.slowDurMult);
     if (L.weaken) e.weaken(L.weaken.ratio, L.weaken.ms);
-    if (L.root) e.root(L.root);
+    if (L.root) {
+      if (L.rootElite && e.rank === 'elite') e.rootElite(L.rootElite); // 챕터 2 블룸 ② 뿌리 감옥: 엘리트도 짧게 멈춤
+      else e.root(L.root);
+    }
     if (L.poison && !repeat) e.poison(L.poison.perSec, L.poison.ms * this.traits.poisonDurMult, L.poison.maxStacks);
     if (L.shock) e.shock(L.shock.mult, L.shock.ms);
     if (L.knock) e.knock(Math.cos(angle), Math.sin(angle), L.knock.speed, L.knock.ms);
@@ -493,7 +520,7 @@ export class BasicAttack {
 
   private explode(
     x: number, y: number, radius: number, coef: number, color: number, enemies: Enemy[],
-    tag = 'basic-explosion', slow?: { ratio: number; ms: number }, status?: BasicLevel, quiet = false, core?: number,
+    tag = 'basic-explosion', slow?: { ratio: number; ms: number }, status?: BasicLevel, quiet = false, core?: number, pull?: number,
   ): void {
     const r = this.area(radius); // 범위형 기본공격이라 마력 확장 적용
     for (const e of enemies) {
@@ -508,6 +535,11 @@ export class BasicAttack {
           if (status.knock) e.knock(e.x - x || 1, e.y - y, status.knock.speed, status.knock.ms);
           if (status.weaken) e.weaken(status.weaken.ratio, status.weaken.ms);
           if (status.root) e.root(status.root);
+        }
+        if (pull && e.rank === 'normal') {
+          // 챕터 2 보이드 ② 사건의 지평선: 일반 적을 가운데로(거리의 80%를 pull ms 동안, 너무 빠르지 않게)
+          const d = Phaser.Math.Distance.Between(x, y, e.x, e.y);
+          if (d > 8) e.knock(x - e.x, y - e.y, Math.min(PULL_MAX_SPEED, (d * 0.8 * 1000) / pull), pull);
         }
         this.h.hit(e, { source: 'basic', coef, tag });
       }
@@ -658,6 +690,9 @@ export class BasicAttack {
       const chance = (L.healChance ?? BASE_HEAL) * (this.traits.killHealChance / BASE_HEAL) + this.traits.healAdd;
       if (Math.random() < chance) this.h.heal?.(this.traits.killHealPct);
     }
+    // 챕터 2 화이트 ② 성광: 특성 처치 회복과 따로 한 번 더 굴림(챕터 2는 heal이 방어선 회복)
+    const wh = this.traits.wallHeal;
+    if (byBasic && wh && Math.random() < wh.chance) this.h.heal?.(wh.pct);
     if (byBasic && L.shardsOnKill) this.shards(e, L.shardsOnKill.count, L.shardsOnKill.coef, 'basic-shard');
     if (L.poisonBurst && e.poisonCount > 0 && L.poison) {
       const r = this.area(L.poisonBurst.radius);
@@ -931,6 +966,32 @@ export class BasicAttack {
     this.h.heal?.(pct);
   }
 
+  // ───────── 시계 폭탄(챕터 2 크로노 ①) ─────────
+  private plantBomb(e: Enemy): void {
+    const tb = this.L.timeBomb!;
+    // 박힌 자리 표식: 크로노 화살 그림을 적 위에 꽂고, 터질 때까지 시곗바늘처럼 돌며 커짐(도형 없음)
+    const g = this.h.scene.add.image(e.x, e.y, this.spec.texture).setDepth(9.2).setScale(0.7);
+    this.h.scene.tweens.add({ targets: g, angle: 360, scale: 1.1, duration: tb.delay, ease: 'Quad.In' });
+    this.bombs.push({ e, x: e.x, y: e.y, left: tb.delay, g });
+  }
+
+  private updateBombs(delta: number): void {
+    if (!this.bombs.length) return;
+    const tb = this.L.timeBomb;
+    this.bombs = this.bombs.filter((bm) => {
+      if (bm.e.active) {
+        bm.x = bm.e.x;
+        bm.y = bm.e.y;
+        bm.g.setPosition(bm.x, bm.y);
+      }
+      bm.left -= delta;
+      if (bm.left > 0) return true;
+      bm.g.destroy();
+      if (tb) this.explode(bm.x, bm.y, tb.radius, tb.coef, DRAGONS_COLOR_CLOCK, this.h.enemies(), 'basic-timebomb');
+      return false;
+    });
+  }
+
   // ───────── 씨앗 폭탄(블룸) ─────────
   private plantSeed(target: Enemy, volley: Volley): void {
     const delay = this.L.seed!.delay;
@@ -984,7 +1045,8 @@ export class BasicAttack {
         const repeat = sd.volley.hitUids.has(e.uid);
         sd.volley.hitUids.add(e.uid);
         this.applyStatus(e, L, repeat, 0);
-        this.h.hit(e, { source: 'basic', coef: L.coef, levelMod: L.levelMod, sameVolley: repeat ? this.spec.sameVolley : 1, tag: 'basic-seed' });
+        const rootedK = this.traits.rootedAdd && e.rooted ? 1 + this.traits.rootedAdd : 1; // 챕터 2 블룸 ② 뿌리 감옥
+        this.h.hit(e, { source: 'basic', coef: L.coef * rootedK, levelMod: L.levelMod, sameVolley: repeat ? this.spec.sameVolley : 1, tag: 'basic-seed' });
       }
       this.bloomBurst(sd.x, sd.y, r);
       if (L.seed?.flower && this.flowerHeals < FLOWER.maxHeals) {
@@ -1283,6 +1345,8 @@ export class BasicAttack {
     this.clouds.forEach((c) => c.g.destroy());
     this.spinImgs.forEach((i) => i.destroy());
     this.seeds.forEach((sd) => (sd.g.destroy(), sd.warn?.destroy()));
+    this.bombs.forEach((bm) => bm.g.destroy());
+    this.bombs = [];
     this.rings.forEach((rg) => rg.g?.destroy());
     this.rings = [];
     this.turrets.forEach((tu) => tu.img.destroy());

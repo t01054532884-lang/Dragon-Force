@@ -1129,6 +1129,14 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
     return true;
   }
 
+  /** 챕터 2 블룸 ② 뿌리 감옥: 엘리트도 짧게 멈춤(보스와 일반 적은 root 규칙 그대로) */
+  rootElite(ms: number): boolean {
+    if (this.def.rank !== 'elite') return this.root(ms);
+    this.rootLeft = Math.max(this.rootLeft, ms);
+    if (this.hitFlash <= 0) this.refreshTint();
+    return true;
+  }
+
   get rooted(): boolean {
     return this.rootLeft > 0;
   }

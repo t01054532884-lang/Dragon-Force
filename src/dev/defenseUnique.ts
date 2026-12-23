@@ -3,7 +3,7 @@
  * - 드래곤마다 ① 모양이 바뀌는 카드 · ② 1등 분야를 키우는 카드. 규칙은 레드 · 옐로 · 바하무트 고유 카드와 같다(UPS only + apply에서 엔진 값).
  * - 수치는 모두 아래 UNIQUE_TUNE 한 곳. 드래곤마다 "첫 조절 값"(UNIQUE_FIRST)이 있어, 관리자팀이 다시 잰 뒤 그 값만 움직인다.
  * - 한 발 계수(%)는 "목표 값"으로 적고, 그 드래곤 Lv.1 계수에 대한 비율로 곱한다(영구 성장 등 다른 배율은 그대로 남게).
- * - 두 번째 묶음(새 코드 5장: 화이트 ② · 블룸 ② · 미러 ② · 크로노 ① · 보이드 ②)은 아직 없음.
+ * - 두 번째 묶음(새 코드 5장: 화이트 ② · 블룸 ② · 미러 ② · 크로노 ① · 보이드 ②)까지 42장. 크로노 ① 폭발 계수 · 미러 ② 커지는 비율은 2팀 임시값(기획팀 확인 대기).
  * - 레드 · 옐로 · 바하무트 카드와 확률은 그대로(이 표에 없음, 1팀 측정 중). 실바 · 기어스는 v0.2 값(다시 잰 뒤 정함).
  * - 카드 문구는 번역 사전 키(한국어 원문)라 숫자를 문장에 직접 적음 → 수치를 바꾸면 문구와 en · ja · zh-TW 사전도 같이(ch2I18n 테스트가 빠진 번역을 잡음).
  */
@@ -27,21 +27,21 @@ export const UNIQUE_TUNE = {
   // 7-3절(올림)
   green: { cloudEvery: 3, cloudRadius: 1.8, cloudMs: 2500, poisonPerSec: 0.12, burstRadius: 2.2, burstCoef: 1.2 },
   water: { waveEvery: 3000, waveRadius: 3.2, waveCoef: 1.2, splashCoef: 0.5, slow: 0.25 },
-  white: { blastEvery: 4, blastRadius: 2.0, blastCoef: 1.8, pierce: 1 },
+  white: { blastEvery: 4, blastRadius: 2.0, blastCoef: 1.8, pierce: 1, healChance: 0.04, healPct: 0.005 },
   crystal: { lanceCoef: 0.85, pierce: 8, scale: 1.4, slow: 0.3, slowMs: 1500, shock: 1.1 },
   blue: { freeze: 0.15, freezeMs: 1000, slow: 0.45, burstRadius: 2.2, burstCoef: 1.6 },
   // 모루 폭발 색: 포지 팔레트(BattleFx PALETTE.forge) — 가운데 진한 주황 · 가장자리 밝은 주황(기획팀 12/23 확정)
   forge: { interval: 1100, anvilEvery: 4, anvilRadius: 2.2, anvilCoef: 1.6, anvilCore: 0xd84315, anvilEdge: 0xff8a50 },
   wind: { bladeCoef: 0.55 },
-  mirror: { bounce: 4, shotCoef: 1.05 },
-  chrono: { countPct: 0.06, countMax: 5, shots: 3 },
-  void: { blastEvery: 3, blastRadius: 2.2, blastCoef: 1.6 },
+  mirror: { bounce: 4, shotCoef: 1.05, grow: 0.12 },
+  chrono: { countPct: 0.06, countMax: 5, shots: 3, bombEvery: 3, bombDelay: 800, bombRadius: 1.6, bombCoef: 1.4 },
+  void: { blastEvery: 3, blastRadius: 2.2, blastCoef: 1.6, pullMs: 260 },
   arcane: { splitCount: 3, splitCoef: 0.4, floodEvery: 5, floodRadius: 1.2, floodCoef: 0.6 },
   aurora: { sweepEvery: 4000, sweepCoef: 1.0, sweepHeight: 2.2, markPct: 1.15 },
   // 7-4절: 공용 카드 한 장과 같은 화력(+18~22%)
   black: { blastEvery: 5, blastRadius: 1.6, blastCoef: 0.55, shards: 2, shardCoef: 0.35, executeAdd: 0.1 },
   stone: { shockRadius: 1.2, shockCoef: 0.12, shockKnock: 380, quakeMult: 1.18 },
-  bloom: { radiusMult: 1.2 },
+  bloom: { radiusMult: 1.2, root: 1500, rootElite: 500, seedCoef: 0.72, rootedAdd: 0.1 },
   howl: { ringCoef: 1.0, resonance: 1.08 },
   steel: { discs: 2, discCoef: 0.25, giantScale: 1.3, returnMult: 1.25 },
   sand: { pillarEvery: 5, pillarRadius: 1.4, pillarCoef: 0.7, stormShots: 1, stormCoef: 0.4 },
@@ -102,9 +102,11 @@ export const UNIQUE: UniqueDef[] = [
     apply: (L) => { L.spin = { ...lv7('wind').spin!, count: T.steel.discs, coef: T.steel.discCoef }; } },
   { id: 'steel-giant', only: 'steel', slot: 2, branch: 1, max: 1, name: '거대 원반', short: '원반 크기 30% 증가', text: '원반이 1.3배 커지고 돌아올 때 피해가 1.25배예요',
     apply: (L) => { L.scale = (L.scale ?? 1) * T.steel.giantScale; if (L.returning) L.returning = { ...L.returning, mult: T.steel.returnMult }; } },
-  // 화이트(②는 두 번째 묶음)
+  // 화이트
   { id: 'white-blast', only: 'white', slot: 1, branch: 2, max: 1, name: '빛 폭발', short: '4번째마다 빛 폭발', text: '4번째 공격마다 2m 빛 폭발이 일어나고(180%) 빛이 1마리를 뚫어요',
     apply: (L) => { L.explodeEvery = T.white.blastEvery; L.explosion = { ...lv7('white').explosion!, radius: T.white.blastRadius * M, coef: T.white.blastCoef }; L.pierce = (L.pierce ?? 0) + T.white.pierce; } },
+  { id: 'white-glow', only: 'white', slot: 2, branch: 2, max: 1, name: '성광', short: '처치하면 방어선 회복', text: '적을 쓰러뜨리면 4% 확률로 방어선이 0.5% 회복돼요',
+    apply: (_L, t) => { t.wallHeal = { chance: T.white.healChance, pct: T.white.healPct }; } },
   // 블랙(7-4)
   { id: 'black-blast', only: 'black', slot: 1, branch: 2, max: 1, name: '암흑 폭발', short: '5번째마다 암흑 폭발', text: '5번째 공격마다 1.6m 암흑 폭발이 일어나요(55%)',
     apply: (L) => { L.explodeEvery = T.black.blastEvery; L.explosion = { ...lv7('black').explosion!, radius: T.black.blastRadius * M, coef: T.black.blastCoef }; } },
@@ -115,9 +117,11 @@ export const UNIQUE: UniqueDef[] = [
     apply: (L) => { L.splash = { radius: T.stone.shockRadius * M, coef: T.stone.shockCoef, knock: T.stone.shockKnock }; } },
   { id: 'stone-quake', only: 'stone', slot: 2, branch: 2, max: 1, name: '땅 울림', short: '12% 확률 기절', text: '12% 확률로 0.8초 기절시키고 더 세게 밀어내며 바위탄이 18% 세져요',
     apply: (L) => { const s = lv7('stone'); L.stun = s.stun; L.knock = s.knock; L.coef *= T.stone.quakeMult; } },
-  // 블룸(7-4, ②는 두 번째 묶음)
+  // 블룸(7-4)
   { id: 'bloom-bloom', only: 'bloom', slot: 1, branch: 3, max: 1, name: '만개', short: '꽃 폭발 20% 증가', text: '꽃 폭발 반경이 1.2배가 돼요',
     apply: (L) => { if (L.seed) L.seed = { ...L.seed, radius: L.seed.radius * T.bloom.radiusMult }; } },
+  { id: 'bloom-jail', only: 'bloom', slot: 2, branch: 2, max: 1, name: '뿌리 감옥', short: '속박 1.5초 · 엘리트도', text: '씨앗이 적을 1.5초 묶고 엘리트도 0.5초 멈추며, 묶인 적에게 피해가 10% 더 들어가요',
+    apply: (L, t) => { L.root = Math.max(L.root ?? 0, T.bloom.root); L.rootElite = T.bloom.rootElite; coefTo(L, 'bloom', T.bloom.seedCoef); t.rootedAdd = T.bloom.rootedAdd; } },
   // 하울(7-4)
   { id: 'howl-stun', only: 'howl', slot: 1, branch: 2, max: 1, name: '기절 고리', short: '3번째 고리마다 기절', text: '3번째 고리마다 일반 적을 0.5초 기절시키고 고리 피해가 100%가 돼요',
     apply: (L) => { const p = lv7('howl').pulse!; if (L.pulse) L.pulse = { ...L.pulse, stunEvery: p.stunEvery, stunMs: p.stunMs }; coefTo(L, 'howl', T.howl.ringCoef); } },
@@ -143,9 +147,11 @@ export const UNIQUE: UniqueDef[] = [
     apply: (L) => { if (L.melee) L.melee = { ...L.melee, back: true }; coefTo(L, 'crimson', T.crimson.slashCoef); } },
   { id: 'crimson-spin', only: 'crimson', slot: 2, branch: 3, max: 1, name: '피의 회전', short: '5번째마다 회전 베기', text: '5번째 공격마다 한 바퀴 돌며 베어요(×1.5)',
     apply: (L) => { if (L.melee) L.melee = { ...L.melee, spinEvery: T.crimson.spinEvery }; } },
-  // 미러(②는 두 번째 묶음)
+  // 미러
   { id: 'mirror-bounce', only: 'mirror', slot: 1, branch: 1, max: 1, name: '다중 반사', short: '튕김 +2번', text: '탄이 적 사이를 4번까지 튕기고 한 발 피해가 105%가 돼요',
     apply: (L) => { L.bounce = Math.max(L.bounce ?? 0, T.mirror.bounce); coefTo(L, 'mirror', T.mirror.shotCoef); } },
+  { id: 'mirror-amp', only: 'mirror', slot: 2, branch: 1, max: 1, name: '증폭 거울', short: '튕겨도 피해 그대로', text: '튕겨도 피해가 줄지 않고 튕길 때마다 탄이 12% 커져요',
+    apply: (L) => { L.bounceFalloff = 0; L.bounceGrow = T.mirror.grow; } },
   // 실바(v0.2 그대로)
   { id: 'silva-leaf', only: 'silva', slot: 1, branch: 1, max: 1, name: '큰 잎', short: '잎 관통 · 크기 30% 증가', text: '잎이 2마리를 뚫고 30% 커져요',
     apply: (L) => { const s = lv7('silva'); L.pierce = Math.max(L.pierce ?? 0, s.pierce ?? 2); L.scale = s.scale; } },
@@ -161,12 +167,16 @@ export const UNIQUE: UniqueDef[] = [
     apply: (L) => { L.pierce = Math.max(L.pierce ?? 0, T.crystal.pierce); L.scale = T.crystal.scale; coefTo(L, 'crystal', T.crystal.lanceCoef); } },
   { id: 'crystal-slow', only: 'crystal', slot: 2, branch: 2, max: 1, name: '결정화', short: '둔화 · 받는 피해 증가', text: '창에 맞은 적이 1.5초 동안 30% 느려지고 피해를 10% 더 받아요',
     apply: (L) => { L.slow = { ratio: T.crystal.slow, ms: T.crystal.slowMs }; L.shock = { mult: T.crystal.shock, ms: T.crystal.slowMs }; } },
-  // 크로노(①은 두 번째 묶음)
+  // 크로노
+  { id: 'chrono-bomb', only: 'chrono', slot: 1, branch: 2, max: 1, name: '시계 폭탄', short: '3번째마다 시계 폭탄', text: '3번째 공격마다 화살이 적에 박혀 0.8초 뒤 1.6m 폭발해요(140%)',
+    apply: (L) => { L.timeBomb = { every: T.chrono.bombEvery, delay: T.chrono.bombDelay, radius: T.chrono.bombRadius * M, coef: T.chrono.bombCoef }; } },
   { id: 'chrono-count', only: 'chrono', slot: 2, branch: 2, max: 1, name: '초읽기', short: '연속 적중 6% 증가', text: '같은 엘리트·보스를 계속 맞히면 피해가 6%씩 커지고(최대 5번) 화살이 3발이 돼요',
     apply: (L, t) => { t.focusBonus = T.chrono.countPct; t.focusMax = T.chrono.countMax; t.focusRanked = true; L.shots = Math.max(L.shots, T.chrono.shots); } },
-  // 보이드(②는 두 번째 묶음)
+  // 보이드
   { id: 'void-blast', only: 'void', slot: 1, branch: 2, max: 1, name: '중력 폭발', short: '3번째마다 중력 폭발', text: '3번째 공격마다 2.2m 중력 폭발이 일어나요(160%)',
     apply: (L) => { const s = lv7('void'); L.explodeEvery = T.void.blastEvery; L.explosion = { ...s.explosion!, radius: T.void.blastRadius * M, coef: T.void.blastCoef }; L.splash = s.splash; } },
+  { id: 'void-horizon', only: 'void', slot: 2, branch: 2, max: 1, name: '사건의 지평선', short: '폭발이 적을 당김', text: '중력 폭발이 주변 일반 적을 가운데로 끌어당겨요',
+    apply: (L) => { if (L.explosion) L.explosion = { ...L.explosion, pull: T.void.pullMs }; } },
   // 오로라
   { id: 'aurora-sweep', only: 'aurora', slot: 1, branch: 2, max: 1, name: '극광 휩쓸기', short: '4초마다 넓은 띠', text: '4초마다 편대 앞을 넓은 극광 띠가 휩쓸어요(100%)',
     apply: (L) => { L.band = { every: T.aurora.sweepEvery, coef: T.aurora.sweepCoef, height: T.aurora.sweepHeight * M }; } },

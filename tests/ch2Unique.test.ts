@@ -17,12 +17,14 @@ function fakeBa(id: DragonId) {
 }
 const mkLv = (ids: DragonId[]) => new LevelUps({ upgradeLevels: new Map(), defense: { opts: { stage: 1 } } }, ids.map((id) => ({ id, ba: fakeBa(id) as never })));
 
-// 기획 드래곤 개성 2절: 고유 강화 첫 묶음 37장
+// 기획 드래곤 개성 2절: 고유 강화 첫 묶음 37장 + 두 번째 묶음 5장
 describe('고유 강화 첫 묶음', () => {
-  it('37장, 드래곤마다 ① · ② 표에 맞음, 두 번째 묶음 5장은 아직 없음, 세 갈래 색 있음', () => {
-    expect(UNIQUE.length).toBe(37);
+  it('42장, 드래곤마다 ① · ② 표에 맞음, 두 번째 묶음 5장 있음, 세 갈래 색 있음', () => {
+    expect(UNIQUE.length).toBe(42);
     const second = [['white', 2], ['bloom', 2], ['mirror', 2], ['chrono', 1], ['void', 2]] as const;
-    for (const [id, slot] of second) expect(UNIQUE.some((u) => u.only === id && u.slot === slot)).toBe(false);
+    for (const [id, slot] of second) expect(UNIQUE.filter((u) => u.only === id && u.slot === slot).length).toBe(1);
+    // 레드 · 옐로 · 바하무트 빼고 21종은 ① · ② 한 장씩(기어스 ①은 2장까지 고름)
+    for (const id of DRAGON_ORDER.filter((x) => !['red', 'yellow', 'bahamut'].includes(x))) expect(UNIQUE.filter((u) => u.only === id).map((u) => u.slot).sort(), id).toEqual([1, 2]);
     for (const u of UNIQUE) {
       expect(BRANCH[u.id as UpId]).toBe(u.branch);
       expect(u.text).toMatch(/요(\(.*\))?$/); // 해요체
@@ -93,13 +95,13 @@ describe('고유 ① 보장 스위치', () => {
     const lv = new LevelUps({ upgradeLevels: new Map(), defense: { opts: { stage: 1 } }, rng }, ids.map((id) => ({ id, ba: fakeBa(id) as never })));
     return lv;
   };
-  it('기본은 꺼짐, 드래곤별 고유 ① 표(레드 · 옐로 · 바하무트는 기존 카드, 크로노는 아직 없음)', async () => {
+  it('기본은 꺼짐, 드래곤별 고유 ① 표(레드 · 옐로 · 바하무트는 기존 카드)', async () => {
     const { CARD_RULES2, UNIQUE_ONE } = await import('../src/dev/defenseLevelUp');
     expect(CARD_RULES2.unique.on).toBe(false);
     expect(UNIQUE_ONE.red).toBe('red-blast');
     expect(UNIQUE_ONE.yellow).toBe('yellow-chain');
     expect(UNIQUE_ONE.bahamut).toBe('bahamut-breath');
-    expect(UNIQUE_ONE.chrono).toBeUndefined();
+    expect(UNIQUE_ONE.chrono).toBe('chrono-bomb');
     expect(UNIQUE_ONE.gears).toBe('gears-turret');
   });
   it('켜면 첫 레벨업 3번 안에 가운데 드래곤 고유 ①이 꼭 나옴(시드 40개 × 여러 드래곤)', async () => {
@@ -120,5 +122,37 @@ describe('고유 ① 보장 스위치', () => {
     } finally {
       CARD_RULES2.unique.on = false;
     }
+  });
+});
+
+// 기획 드래곤 개성 2절: 두 번째 묶음 5장(새 코드)
+describe('고유 강화 두 번째 묶음', () => {
+  const L = (d: { ba: unknown }) => (d.ba as { override: BasicLevel }).override;
+  const tr = (d: { ba: unknown }) => (d.ba as { traits: Record<string, unknown> }).traits;
+  it('화이트 성광 · 블룸 뿌리 감옥 · 미러 증폭 거울', () => {
+    const lv = mkLv(['white', 'bloom', 'mirror']);
+    const [w, b, m] = lv.ds;
+    w.n['white-glow'] = 1; lv.apply(w);
+    expect(tr(w).wallHeal).toEqual({ chance: 0.04, pct: 0.005 });
+    b.n['bloom-jail'] = 1; lv.apply(b);
+    expect(L(b).root).toBe(1500);
+    expect(L(b).rootElite).toBe(500);
+    expect(L(b).coef).toBeCloseTo(0.72);
+    expect(tr(b).rootedAdd).toBeCloseTo(0.1);
+    m.n['mirror-amp'] = 1; lv.apply(m);
+    expect(L(m).bounceFalloff).toBe(0);
+    expect(L(m).bounceGrow).toBeCloseTo(0.12);
+  });
+  it('크로노 시계 폭탄 · 보이드 사건의 지평선(시작 폭발에도, ① 폭발에도 당기기)', () => {
+    const lv = mkLv(['chrono', 'void', 'red']);
+    const [c, v] = lv.ds;
+    c.n['chrono-bomb'] = 1; lv.apply(c);
+    expect(L(c).timeBomb).toMatchObject({ every: 3, delay: 800, coef: 1.4 });
+    v.n['void-horizon'] = 1; lv.apply(v);
+    expect(L(v).explosion!.pull).toBe(260);
+    expect(L(v).explodeEvery).toBe(4); // 시작 모양 폭발
+    v.n['void-blast'] = 1; lv.apply(v);
+    expect(L(v).explodeEvery).toBe(3);
+    expect(L(v).explosion!.pull).toBe(260);
   });
 });

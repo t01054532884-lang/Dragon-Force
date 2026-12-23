@@ -58,6 +58,8 @@ const ELEMENT_FX: Record<string, string> = {
   // 12/23 시트 확인: 빈 칸이던 5종(챕터 2 카드에서만 씀 — 챕터 1은 진화 카드만 이 함수를 부름)
   sound: 'fx-sound-ring', machine: 'proj-turret', forest: 'proj-plant', forge: 'proj-forge',
 };
+/** 챕터 2 카드만 바꾸는 속성 그림(관리자팀 12/23, GPT 그림이 올 때까지 임시): 스틸 갈색 별 → 원반, 옐로 가는 번개 → 칸을 채우는 번개 구슬 */
+const CH2_ELEMENT_FX: Record<string, string> = { steel: 'proj-steel', lightning: 'b110-bolt-lightning' };
 /** 색 없는 흰 그림: 챕터 2 카드에서는 그 드래곤 색을 입힌다(스틸 별 · 크림슨 초승달) */
 const WHITE_FX = new Set(['fx-impact-star', 'fx-crescent-slash']);
 /** 효과 → 큰 그림(없으면 다음 후보) */
@@ -113,7 +115,8 @@ export function cardEffectIcon(
     drawn = true;
   } else if (o.effect === 'status' || (o.effect === 'boom' && o.ch2)) {
     // 상태 · 챕터 2 폭발(연쇄 폭발 · 폭발 탄환): 그 드래곤 속성 그림. 흰 별(fx-impact-star)은 챕터 2에서 드래곤 색을 입힘(관리자팀 12/23: 색 없는 임시 그림처럼 보임)
-    const fx = ELEMENT_FX[d?.element ?? ''] ?? 'fx-impact-star';
+    const el = d?.element ?? '';
+    const fx = (o.ch2 && CH2_ELEMENT_FX[el] && has(CH2_ELEMENT_FX[el]) ? CH2_ELEMENT_FX[el] : ELEMENT_FX[el]) ?? 'fx-impact-star';
     if (has(fx)) {
       const im = put(fit(scene.add.image(x, y, fx), size));
       if (o.ch2 && WHITE_FX.has(fx) && d) im.setTint(d.accent, d.accent, d.color, d.color);
