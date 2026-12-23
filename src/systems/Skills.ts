@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
 import { SKILL } from '../data/upgrades';
+import { meteorEmber, meteorFlash, meteorGlowShape } from '../fx/ch1ShapeArt';
 import { cooldownMult } from '../data/stats';
 import { RED_BASIC } from '../data/basicAttack';
 import type { CombatHost } from './CombatHost';
@@ -297,10 +298,15 @@ export class Skills {
     const sy = my - 520;
     const rock = sc.add.container(sx, sy).setDepth(9);
     const glow = sc.add.circle(0, 0, 26, 0xff6d00, 0.55).setBlendMode(Phaser.BlendModes.ADD);
+    const fallAngle = Math.atan2(my - sy, mx - sx);
     if (sc.textures.exists('fx-meteor-rock')) {
       // 15차분 운석 그림: 불꼬리가 왼쪽 위 → 오른쪽 아래로 떨어지는 방향과 맞춤
-      const img = sc.add.image(0, 0, 'fx-meteor-rock').setDisplaySize(92, 92).setRotation(Math.atan2(my - sy, mx - sx) - Math.atan2(0.45, 1));
-      rock.add([glow, img]);
+      const img = sc.add.image(0, 0, 'fx-meteor-rock').setDisplaySize(92, 92).setRotation(fallAngle - Math.atan2(0.45, 1));
+      if (meteorGlowShape(sc)) rock.add([glow, img]);
+      else {
+        glow.destroy(); // 챕터 1 도형 정리(ch1ShapeArt): 둘레 빛 원 없이 그림만
+        rock.add(img);
+      }
     } else {
       const body = sc.add.circle(0, 0, 16, 0x5d4037, 1).setStrokeStyle(4, 0xffb347, 1);
       const core = sc.add.circle(-4, -4, 6, 0xffe066, 0.9);
@@ -311,6 +317,7 @@ export class Skills {
     sc.tweens.add({ targets: rock, scale: { from: 0.6, to: 1.5 }, duration: fall, ease: 'Quad.In' });
     // 꼬리 불똥
     const trail = sc.time.addEvent({ delay: 40, loop: true, callback: () => {
+      if (meteorEmber(sc, rock.x, rock.y, rock.scale, fallAngle)) return; // 챕터 1 도형 정리: 주황 원 → 작은 불덩이 그림
       const t = sc.add.circle(rock.x, rock.y, 10 * rock.scale, 0xff8a1f, 0.7).setDepth(8.8).setBlendMode(Phaser.BlendModes.ADD);
       sc.tweens.add({ targets: t, scale: 0.2, alpha: 0, duration: 260, onComplete: () => t.destroy() });
     } });
@@ -358,7 +365,7 @@ export class Skills {
     // 12/20: 섬광·고리·흙 조각은 동시에 4번까지(넘으면 불바닥 상한 안에서만 보임)
     const full = this.meteorImpacts.take();
     if (full) sc.time.delayedCall(640, () => this.meteorImpacts.release());
-    if (full) {
+    if (full && !meteorFlash(sc, mx, my, radius)) {
       const flash = sc.add.circle(mx, my, radius * 0.6, 0xfff3c4, 0.95).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
       sc.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 200, onComplete: () => flash.destroy() });
     }
