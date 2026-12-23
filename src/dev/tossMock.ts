@@ -53,6 +53,13 @@ export const User = {
     throw new Error('mock: no toss user');
   },
 };
+// 1.1.3 토스 로그인(tossLogin.ts): 측정 빌드에서는 로그인 창을 띄우지 않음(취소로 처리) — 없으면 TOSS_MOCK 빌드가 MISSING_EXPORT로 멈췄음(2팀 ch2-size 12/24)
+export const TossAuth = {
+  login: async (): Promise<{ authorizationCode: string; referrer: string }> => {
+    throw new Error('mock: no toss login');
+  },
+  isIntegrated: { isSupported: () => false },
+};
 export const IAP = {
   getProductItemList: async () => ({ products: [] }),
   getPendingOrders: async () => ({ orders: [] }),
