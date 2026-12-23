@@ -27,8 +27,9 @@ export interface PermanentUpgradeDef {
  * 최대치(Lv.60): 공격 +100% · 생명 +140% · 비행 +18% · 흡수 반경 +120% (Lv.40: +70% · +100% · +12% · +80%)
  */
 export const PERMANENT_UPGRADES: Record<UpgradeType, PermanentUpgradeDef> = {
-  attack: { name: '공격력 강화', icon: '⚔️', maxLevel: 60, bonusPerLevel: 0.02, breakAt: 20, bonusAfter: 0.015, effect: '모든 공격 피해' },
-  hp: { name: '생명력 강화', icon: '❤️', maxLevel: 60, bonusPerLevel: 0.03, breakAt: 20, bonusAfter: 0.02, effect: '최대 HP' },
+  // 12/23(제작자 · 관리자팀 임시 승인, 기획팀 연구소 61~100 문서): 공격 · 생명만 최대 100, 61~100은 41~60과 같은 레벨당 증가. 비행 · 흡수는 60
+  attack: { name: '공격력 강화', icon: '⚔️', maxLevel: 100, bonusPerLevel: 0.02, breakAt: 20, bonusAfter: 0.015, effect: '모든 공격 피해' },
+  hp: { name: '생명력 강화', icon: '❤️', maxLevel: 100, bonusPerLevel: 0.03, breakAt: 20, bonusAfter: 0.02, effect: '최대 HP' },
   // 1.0.5(제작자 2026-11-29 확정): 비행 레벨당 +1% → +0.3%, 흡수 +5% → +2%, 1~40레벨 모두 같은 증가(최대 +12% · +80%). 비용·최대 레벨·저장된 레벨은 그대로, 효과만 새 수치
   speed: { name: '비행속도 강화', icon: '🪽', maxLevel: 60, bonusPerLevel: 0.003, breakAt: 10, bonusAfter: 0.003, effect: '이동속도' },
   pickup: { name: '경험치 흡수 강화', icon: '💎', maxLevel: 60, bonusPerLevel: 0.02, breakAt: 10, bonusAfter: 0.02, effect: '보석 획득 반경' },
@@ -42,10 +43,12 @@ export function labBonus(type: UpgradeType, level: number): number {
 }
 
 // 비용: Lv.20까지 C(n) = ceil(50 × 1.20^(n−1)) 그대로, 그 뒤는 Lv.20 비용(1,598G)에서 레벨마다 ×1.08(급등 방지 — v1.2, 41~60도 같은 배율로 이어 감)
-export const COST = { base: 50, growth: 1.2, lateFrom: 19, lateGrowth: 1.08 };
+export const COST = { base: 50, growth: 1.2, lateFrom: 19, lateGrowth: 1.08, /** 61~100(심화 연구): Lv.40 비용 7,446G에서 다시 시작해 ×1.02 */ deepFrom: 60, deepBase: 7446, deepGrowth: 1.02 };
 
 /** currentLevel에서 한 레벨 올리는 비용. currentLevel=0 → 50G, 9 → 258G, 19 → 1598G, 39 → 7,446G, 59 → 34,703G */
+/** 60 → 61 7,446G, 99 → 100 16,119G(12/23) */
 export function getUpgradeCost(currentLevel: number): number {
+  if (currentLevel >= COST.deepFrom) return Math.ceil(COST.deepBase * Math.pow(COST.deepGrowth, currentLevel - COST.deepFrom));
   if (currentLevel <= COST.lateFrom) return Math.ceil(COST.base * Math.pow(COST.growth, currentLevel));
   return Math.ceil(COST.base * Math.pow(COST.growth, COST.lateFrom) * Math.pow(COST.lateGrowth, currentLevel - COST.lateFrom));
 }

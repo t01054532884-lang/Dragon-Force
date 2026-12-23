@@ -56,7 +56,7 @@ import { DefenseBoss, BOSS_ART } from './defenseBoss';
 import { setFormationLaunch } from '../scenes/FormationScene';
 import { ch2ChestState, ch2QuitGold, settleCh2, type Ch2RewardLine } from '../systems/chapter2Reward';
 import { reportCh2Clear } from '../systems/ch2Leaderboard';
-import { GOLD } from '../data/progression';
+import { GOLD, PERMANENT_UPGRADES } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
@@ -247,6 +247,8 @@ export interface DefenseOpts {
   onEnd?: (r: DefenseResult) => void;
   /** 세 드래곤 공격력·HP에 곱함(봇: 계정 값 흉내) */
   powerK?: number;
+  /** 봇(12/23 관리자팀): 세 드래곤 화면 전투력(loadout cp) 합을 이 값으로(드래곤끼리 비율 유지). 'rec' = 단계 권장. cp('rec' = 메인 한 마리를 권장 ÷ 2로)와 따로 */
+  teamCp?: number | 'rec';
   /** 메인 전투력을 이 값에 맞춤(같은 배율을 보조에도). 'rec' = 24단계 쉬움 권장 전투력 */
   cp?: number | 'rec';
   /** 측정 전용: cp 목표에 곱함(권장 1.2 · 1.4배 같은 성장 비교, 12/22) */
@@ -318,6 +320,8 @@ export interface DefenseResult {
   bombDmg: number;
   level: number;
   powerK: number;
+  /** 세 드래곤 화면 전투력(loadout cp × 배율^1.1)과 합, 단계 권장(봇 확인용 12/23) */
+  team?: { ids: string[]; cps: number[]; sum: number; rec: number };
   depth: boolean;
   cards: CardBar['log'];
   /** 자동 최후의 비늘 발동 여부 */
@@ -470,6 +474,7 @@ export class Defense implements DefenseMode, CardOwner {
   }
   private hpMult = 1;
   powerK = 1;
+  private team?: DefenseResult['team'];
   private dmgMult = 1;
   private readonly tgt = new Phaser.Math.Vector2();
 
@@ -554,17 +559,29 @@ export class Defense implements DefenseMode, CardOwner {
     const band = this.opts.stage && this.opts.diff === 'hard' ? Math.floor((this.opts.stage - 1) / 5) : -1;
     this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult * (this.opts.stage ? CH2_HP_CURVE[this.opts.stage - 1] ?? 1 : 1) * dv.enemyHp * (band >= 0 ? CH2_HARD.bandHp[band] : 1);
     // 14-9: 디펜스 적 피해 = 단계 기본 피해(difficulty) × 방어선 피해 배율. 챕터 1 MID_EASE 피해 보정(30단계 ×2.0 등)은 안 씀
-    this.dmgMult = s.director.damageMult * dv.enemyDmg * (band >= 0 ? CH2_HARD.bandDmg[band] : 1);
+    this.dmgMult = s.director.damageMult * dv.enemyDmg * (band >= 0 ? CH2_HARD.bandDmg[band] * (CH2_HARD.stage[this.opts.stage!]?.dmg ?? 1) : 1);
     let k = this.opts.powerK ?? 1;
     if (this.opts.cp) {
       const cp = this.opts.cp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage, this.opts.diff).recCp / CH2_RULES.formationMult : recommendedCp(SCENE_STAGE, 'easy')) : this.opts.cp;
       k = Math.pow((cp * (this.opts.cpMult ?? 1)) / combatPower(s.stats.attack, s.stats.maxHp, s.stats.speed, 0), 1 / 1.1);
+    }
+    if (this.opts.teamCp) {
+      const prog = Progress.load();
+      const base = this.opts.ids.reduce((t, id) => t + loadout(prog, id).cp, 0);
+      const target = (this.opts.teamCp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage, this.opts.diff).recCp : recommendedCp(SCENE_STAGE, 'easy') * CH2_RULES.formationMult) : this.opts.teamCp) * (this.opts.cpMult ?? 1);
+      k = Math.pow(target / base, 1 / 1.1);
     }
     if (this.opts.mainCp) {
       const cp = this.opts.mainCp === 'ch1' ? recommendedCp(20, 'easy') : this.opts.mainCp;
       k = Math.pow(cp / combatPower(s.stats.attack, s.stats.maxHp, s.stats.speed, 0), 1 / 1.1);
     }
     this.powerK = k;
+    {
+      const prog = Progress.load();
+      const sk = this.opts.mainCp ? 1 : k;
+      const cps = this.opts.ids.map((id, i) => Math.round(loadout(prog, id).cp * Math.pow(i === 0 ? k : sk, 1.1)));
+      this.team = { ids: [...this.opts.ids], cps, sum: cps.reduce((a, b) => a + b, 0), rec: this.opts.stage ? ch2Stage(this.opts.stage, this.opts.diff).recCp : 0 };
+    }
     if (k !== 1) {
       s.stats.attack *= k;
       s.stats.maxHp *= k;
@@ -582,7 +599,7 @@ export class Defense implements DefenseMode, CardOwner {
       s.load.start();
     }
     // 요새 강화(12/22): 실제 판만 저장값, 봇 · 측정 판은 opts.fort(없으면 0단계)
-    const real = !this.opts.bot && this.opts.cp === undefined && this.opts.mainCp === undefined && this.opts.powerK === undefined;
+    const real = !this.opts.bot && this.opts.cp === undefined && this.opts.mainCp === undefined && this.opts.powerK === undefined && this.opts.teamCp === undefined;
     this.fortLv = this.opts.fort ?? (real ? fortLevels(Progress.load()) : {});
     this.fort = fortEffects(this.fortLv);
     this.lineBase = (s.stats.maxHp + this.subs.reduce((t, b) => t + b.stats.maxHp, 0)) * DEF_TUNE.lineHpMult;
@@ -2342,6 +2359,7 @@ export class Defense implements DefenseMode, CardOwner {
       bombDmg: Math.round(bomb),
       level: s.level,
       powerK: +this.powerK.toFixed(3),
+      team: this.team,
       depth: this.depthOn,
       cards: this.cards.log,
       lastScale: this.lastScaleUsed,
@@ -2646,16 +2664,19 @@ function botCards(d: Defense): void {
   }
 }
 
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; labMax?: number; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   // 봇 측정(12/22 관리자팀): 신화 목걸이 · 반지 끼우기. 주면 장비를 이 목록으로 바꿔 저장(빈 목록 = 모두 뺌), 판 시작 때 그대로 읽힘
   // 봇 측정(12/22 관리자팀): 실제 육성 상태로 재기. 연구소 · 드래곤 레벨과 별 · 장비(부위 순서 무기 · 갑옷 · 목걸이 · 반지)를 저장에 넣음. cp를 안 주면 이 능력치 그대로 싸움
+  // 측정 전용(12/23 관리자팀): 연구소 최대를 이 판에서만 늘림(레벨당 증가는 지금 그대로 이어서). 게임 최대 레벨 · 비용은 그대로
+  if (o.labMax) for (const t of ['attack', 'hp', 'speed'] as const) PERMANENT_UPGRADES[t].maxLevel = Math.max(PERMANENT_UPGRADES[t].maxLevel, o.labMax);
   if (o.prog) {
     const p = Progress.load();
     const dragons = { ...p.dragons };
     for (const [id, v] of Object.entries(o.prog.dragons ?? {})) dragons[id as DragonId] = { ...dragons[id as DragonId], unlocked: true, level: v!.level, stars: v!.stars };
     const slots = ['weapon', 'armor', 'necklace', 'ring'] as const;
-    const items = (o.prog.equip ?? []).map(([itemId, rarity, level], i) => ({ uid: `e${800000 + i}`, itemId, rarity, level, locked: false }));
+    // mythic: 신화 = uid 앞 m + rarity legendary(equipment.ts isMythic)
+    const items = (o.prog.equip ?? []).map(([itemId, rarity, level], i) => ({ uid: `${o.mythic ? 'm' : 'e'}${800000 + i}`, itemId, rarity, level, locked: false }));
     const equipped = { weapon: null, armor: null, necklace: null, ring: null } as Record<string, string | null>;
     items.forEach((it, i) => (equipped[slots[i]] = it.uid));
     const rn = o.prog.runes;
@@ -2675,7 +2696,7 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
   if (o.mob) Object.assign(MOB_RULES, o.mob);
   return new Promise((resolve) => {
     let res: DefenseResult | null = null;
-    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, cpMult: o.cpMult, diff: o.diff, mainCp: o.mainCp, depth: o.depth, stage: o.stage, bot: true, fort: o.fort === 'max' ? FORT_FULL : o.fort === 'rec' ? fortCheapest(fortRecommended(o.stage ?? 1)) : o.fort, onEnd: (r) => (res = r) });
+    const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, teamCp: o.teamCp, cpMult: o.cpMult, diff: o.diff, mainCp: o.mainCp, depth: o.depth, stage: o.stage, bot: true, fort: o.fort === 'max' ? FORT_FULL : o.fort === 'rec' ? fortCheapest(fortRecommended(o.stage ?? 1)) : o.fort, onEnd: (r) => (res = r) });
     const g = game as Any;
     // 측정 전용(seed를 주면): 판이 열리기 전에도 실제 프레임 대신 같은 간격으로만 진행(같은 시드 = 같은 결과, 12/22)
     const fixed = o.seed !== undefined;
