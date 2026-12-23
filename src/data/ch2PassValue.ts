@@ -11,7 +11,7 @@ import { C2_REWARDS, CH2_PASS, type C2Item } from './ch2Pass';
 const FRAG_RUBY = 10;
 const itemRubies = (it: C2Item): number => {
   if (it.kind === 'slotFrag' || it.kind === 'restFrag') return it.n * FRAG_RUBY;
-  if (it.kind === 'soon' || it.kind === 'unlock') return 0;
+  if (it.kind === 'soon') return 0;
   return itemRubyValue(it as PassItem);
 };
 export const c2TrackRubies = (t: 'free' | 'pass' | 'myth'): number => C2_REWARDS[t].flat().reduce((s, it) => s + itemRubies(it), 0);
