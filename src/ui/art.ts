@@ -236,6 +236,7 @@ export const ART_FILES: Record<string, string> = {
   ...Object.fromEntries(['common', 'rare', 'epic', 'legendary'].map((g) => [`frame-${g}`, `frame/frame-${g}.webp`])),
   // 신화 장비 칸(제작자 12/22 1안 무지개 다이아): 테두리(384 정사각, 가운데 투명) + 칸 바탕. 쓰는 곳은 src/ui/mythicFrame.ts
   'frame-mythic': 'frame/frame-mythic.webp',
+  'frame-dragon-mythic': 'frame/frame-dragon-mythic.webp', // 신화 드래곤 칸: 드래곤 테두리 모양 + 무지개 다이아 색(자체 제작, 관리자팀 12/24). 장비 frame-mythic과 따로
   'slot-mythic': 'frame/slot-mythic.webp',
   ...Object.fromEntries(['aura-enrage', 'aura-elite', 'zone-danger'].map((k) => [k, `hard/${k}.webp`])),
   // 13차분(v1.2 마지막 묶음, scripts/process_art_batch13.py): 어려움 배지·최초 클리어 카드 테두리·20단계 왕관·폭죽·보스 2마리 막대 틀

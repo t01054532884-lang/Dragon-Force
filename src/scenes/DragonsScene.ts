@@ -190,7 +190,8 @@ export class DragonsScene extends Phaser.Scene {
     const img = this.add.image(0, -14, `portrait-${id}`).setDisplaySize(100, 100);
     if (!own) img.setTint(0x666666); // 미보유: 40% 밝기(어떤 드래곤인지 보이게)
     tile.add(img);
-    const fk = `frame-${d.rarity === 'starter' ? 'common' : d.rarity}`;
+    // 신화는 드래곤 전용 테두리(장비용 frame-mythic은 정사각 · 장비 칸 전용, 관리자팀 12/24)
+    const fk = d.rarity === 'mythic' ? 'frame-dragon-mythic' : `frame-${d.rarity === 'starter' ? 'common' : d.rarity}`;
     if (this.textures.exists(fk)) tile.add(this.add.image(0, 0, fk).setDisplaySize(W, H));
     else tile.add(this.add.graphics().lineStyle(3, rc, 1).strokeRoundedRect(-W / 2, -H / 2, W, H, 14));
     if (v) tile.add(this.add.graphics().lineStyle(4, COLOR.gold, 1).strokeRoundedRect(-W / 2 - 3, -H / 2 - 3, W + 6, H + 6, 16));
