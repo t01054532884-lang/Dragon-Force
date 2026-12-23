@@ -1546,11 +1546,19 @@ export function grantXmasCatchup(p: PlayerProgress, now: number, capKst: string 
  * 던전 기록(mergeDungeon) · 크리스마스 출석한 날(합집합) · iOS 출석 보정 지급 여부(OR).
  * 다른 쪽 보정 선물이 아직 안 받은 상태면 표시를 옮기지 않는다 → 이 저장에서 합친 출석 기록으로 다음 접속 때 다시 계산(토스에서 받은 날 중복 없음).
  */
+/** 12/23 연구소 61~100: 옛 버전 앱(최대 60)이 60으로 잘라 올린 저장을 받아도 높은 레벨을 잃지 않게 종목마다 큰 쪽(연구소 레벨은 내려가는 일이 없음) */
+export function keepHigherLab(p: PlayerProgress, other: PlayerProgress): PlayerProgress {
+  const upgrades = { ...p.upgrades };
+  let up = false;
+  for (const t of UPGRADE_TYPES) {
+    const v = Math.min(PERMANENT_UPGRADES[t].maxLevel, Math.max(p.upgrades?.[t] ?? 0, other.upgrades?.[t] ?? 0));
+    if (v !== upgrades[t]) { upgrades[t] = v; up = true; }
+  }
+  return up ? { ...p, upgrades } : p;
+}
+
 export function mergeSides(chosen: PlayerProgress, other: PlayerProgress): PlayerProgress {
-  // 12/23 연구소 61~100: 옛 버전 앱(최대 60)이 덮어쓴 쪽이 골라져도 높은 레벨을 잃지 않게 종목마다 큰 쪽
-  const upgrades = { ...chosen.upgrades };
-  for (const t of UPGRADE_TYPES) upgrades[t] = Math.max(chosen.upgrades?.[t] ?? 0, other.upgrades?.[t] ?? 0);
-  let r: PlayerProgress = { ...chosen, upgrades, dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: {
+  let r: PlayerProgress = { ...keepHigherLab(chosen, other), dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: {
     ...chosen.ch2, cleared: unionSorted(chosen.ch2?.cleared, other.ch2?.cleared), chests: unionSorted(chosen.ch2?.chests, other.ch2?.chests), reach: unionSorted(chosen.ch2?.reach, other.ch2?.reach),
     hard: { cleared: unionSorted(chosen.ch2?.hard?.cleared, other.ch2?.hard?.cleared), chests: unionSorted(chosen.ch2?.hard?.chests, other.ch2?.hard?.chests), reach: unionSorted(chosen.ch2?.hard?.reach, other.ch2?.hard?.reach) },
   } };

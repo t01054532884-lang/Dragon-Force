@@ -3,7 +3,7 @@ import { ACCOUNT_KEY, setAccountProvider, wipeLocalData, type AccountProvider, t
 import { AppleCancelled, appleCredential } from './appleAuth';
 import { GoogleCancelled, googleClientId, googleCredential, googleSignOut } from './googleAuth';
 import { CLOUD_KEY, decideSync, ownUploadLanded, paidTxMissing, pickSide, readMeta, saveHash, summarize, type CloudMeta, type SaveSummary } from './cloudSync';
-import { loadProgress, mergeSides, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
+import { keepHigherLab, loadProgress, mergeSides, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
 import { retryPay, setPayRetry, setPayState } from './Purchases';
 
 // 클라우드 저장 1단계(2026-11-21, docs/CLOUD.md): Firebase 익명 로그인(= 게스트 UID) + Firestore users/{uid}에 진행 저장.
@@ -511,7 +511,9 @@ function parseSave(text: string) {
 
 function applyRemote(remote: RemoteDoc, mergeWith?: PlayerProgress): void {
   const r = parseSave(remote.save);
-  const p = mergeWith ? mergeSides(r, mergeWith) : r;
+  // 12/23: 같은 계정의 서버 기록을 받을 때도 기기의 연구소 61 이상을 지킴(옛 버전 앱이 60으로 덮어쓴 서버 기록 대비). 다른 계정이면 안 섞음
+  const same = meta()?.uid === uid;
+  const p = mergeWith ? mergeSides(r, mergeWith) : same ? keepHigherLab(r, loadProgress(store)) : r;
   applying = true;
   try {
     store.setItem(BEFORE_KEY, store.getItem(SAVE_KEY) ?? '');

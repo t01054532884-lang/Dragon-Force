@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getUpgradeCost, labBonus, PERMANENT_UPGRADES } from '../src/data/progression';
-import { defaultProgress, loadProgress, mergeSides, purchase, saveProgress, SAVE_KEY } from '../src/systems/Progress';
+import { defaultProgress, keepHigherLab, loadProgress, mergeSides, purchase, saveProgress, SAVE_KEY } from '../src/systems/Progress';
 
 const mem = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init));
@@ -44,5 +44,16 @@ describe('연구소 61~100(12/23, 공격 · 생명만)', () => {
     const newSide = { ...d, upgrades: { attack: 88, hp: 70, speed: 60, pickup: 60 } };
     expect(mergeSides(oldSide, newSide).upgrades).toEqual({ attack: 88, hp: 70, speed: 60, pickup: 60 });
     expect(mergeSides(newSide, oldSide).upgrades).toEqual({ attack: 88, hp: 70, speed: 60, pickup: 60 });
+  });
+  it('서버 기록 받기(같은 계정): 옛 앱이 60으로 올린 서버 기록을 받아도 기기의 61 이상을 지킴', () => {
+    const d = defaultProgress();
+    const device = { ...d, gold: 100, upgrades: { attack: 85, hp: 72, speed: 60, pickup: 60 } };
+    const fromOldApp = { ...d, gold: 900, upgrades: { attack: 60, hp: 60, speed: 60, pickup: 60 } };
+    const got = keepHigherLab(fromOldApp, device);
+    expect(got.upgrades).toEqual({ attack: 85, hp: 72, speed: 60, pickup: 60 });
+    expect(got.gold).toBe(900); // 연구소 레벨 말고는 서버 기록 그대로
+    expect(keepHigherLab(device, fromOldApp)).toBe(device); // 바뀔 것이 없으면 그대로
+    // 서버 쪽이 더 높으면 서버 값, 최대 레벨을 넘지 않음
+    expect(keepHigherLab({ ...d, upgrades: { attack: 99, hp: 100, speed: 60, pickup: 60 } }, { ...d, upgrades: { attack: 150, hp: 0, speed: 99, pickup: 0 } }).upgrades).toEqual({ attack: 100, hp: 100, speed: 60, pickup: 60 });
   });
 });
