@@ -49,6 +49,8 @@ import { cloud } from './systems/Cloud';
 import { CLOUD_KEY } from './systems/cloudSync';
 import { initOnboarding, ONBOARD_KEY } from './systems/Onboarding';
 import { initRemoteConfig, refreshRemoteConfig, REMOTE_KEY } from './systems/RemoteConfig';
+import { NOTICE_SEEN_KEY } from './data/notice';
+import { markStale } from './data/buildCheck';
 import { BASE_W, centerBase, gameHeightFor } from './ui/layout';
 
 /** 장면이 플랫폼 이벤트를 받고 싶으면 이 함수들을 가진다 */
@@ -61,7 +63,9 @@ export interface PlatformAware {
 
 async function boot(): Promise<void> {
   // 저장소·안전 영역·세로 고정을 먼저 맞춘 뒤 게임을 만든다(저장된 진행을 동기로 읽기 위해)
-  await initPlatform([...STORAGE_KEYS, SETTINGS_KEY, ACCOUNT_KEY, CLOUD_KEY, ONBOARD_KEY, REMOTE_KEY, FORMATION_KEY]);
+  await initPlatform([...STORAGE_KEYS, SETTINGS_KEY, ACCOUNT_KEY, CLOUD_KEY, ONBOARD_KEY, REMOTE_KEY, FORMATION_KEY, NOTICE_SEEN_KEY]);
+  // 웹 새 버전 안내 ②(ch2-notice): 옛 묶음이 지워진 조각 파일을 못 받으면 오류 대신 로비 띠로 다시 열기를 권함
+  if (PLATFORM === 'web') window.addEventListener('vite:preloadError', (e) => { e.preventDefault(); markStale(); });
   // 1.1.3 원격 설정(신규 드래곤 패스 종료일 늦추기): 지난 값을 바로 적용하고 새 값은 뒤에서 받음(기다리지 않음, 실패해도 시작)
   initRemoteConfig();
   initBigNumNotice(SAVE_KEY); // 1.1.3 숫자 ×10 안내: 진행 저장을 만들기 전에 기존 이용자인지 판단

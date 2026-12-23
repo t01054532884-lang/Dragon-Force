@@ -2,6 +2,7 @@ import { store } from '../platform';
 import { applyRemotePassEnds } from '../data/passes';
 import { VERSION_URL } from '../data/remote';
 import { applyRemoteServerProducts } from '../data/serverProducts';
+import { applyRemoteNotice } from '../data/notice';
 
 /**
  * 원격 설정(1.1.3, 관리자팀 승인 2026-12-17): version.json의 ndPassEnd를 모든 플랫폼에서 읽어 신규 드래곤 패스 기간을 늘린다.
@@ -16,9 +17,10 @@ export function initRemoteConfig(): void {
   try {
     const raw = store.getItem(REMOTE_KEY);
     if (raw) {
-      const j = JSON.parse(raw) as { ndPassEnd?: unknown; passEnds?: unknown; serverProducts?: unknown };
+      const j = JSON.parse(raw) as { ndPassEnd?: unknown; passEnds?: unknown; serverProducts?: unknown; notice?: unknown };
       applyRemotePassEnds(j);
       applyRemoteServerProducts(j); // ch2-release: 서버 배포가 끝난 상품만 상점에
+      applyRemoteNotice(j); // ch2-notice: 게임 안 공지(기본 꺼짐)
     }
   } catch {
     /* 손상된 값은 무시 */
@@ -32,10 +34,11 @@ export async function refreshRemoteConfig(timeoutMs = 4000): Promise<void> {
     const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, { cache: 'no-store', signal: ctl.signal });
     clearTimeout(t);
     if (!res.ok) return;
-    const j = (await res.json()) as { ndPassEnd?: unknown; passEnds?: unknown; serverProducts?: unknown };
+    const j = (await res.json()) as { ndPassEnd?: unknown; passEnds?: unknown; serverProducts?: unknown; notice?: unknown };
     applyRemotePassEnds(j);
     applyRemoteServerProducts(j);
-    const next = JSON.stringify({ ndPassEnd: j.ndPassEnd ?? null, passEnds: j.passEnds ?? null, serverProducts: j.serverProducts ?? null });
+    applyRemoteNotice(j);
+    const next = JSON.stringify({ ndPassEnd: j.ndPassEnd ?? null, passEnds: j.passEnds ?? null, serverProducts: j.serverProducts ?? null, notice: j.notice ?? null });
     if (store.getItem(REMOTE_KEY) !== next) store.setItem(REMOTE_KEY, next);
   } catch {
     /* 못 받으면 그대로 */
