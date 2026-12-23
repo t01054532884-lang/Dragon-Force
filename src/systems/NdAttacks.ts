@@ -326,7 +326,10 @@ export class NdAttack {
     this.ensureArt('nd2c');
     this.syncSwarms(L);
     const range = this.n.range();
-    if (this.rushLeft > 0) this.rushLeft -= delta;
+    if (this.rushLeft > 0) {
+      this.rushLeft -= delta;
+      if (this.rushLeft > 0 && !this.rushTarget?.active) this.startRush(this.rushLeft); // 대상이 쓰러지면 남은 시간 동안 다음으로 체력이 많은 적
+    }
     for (const sw of this.swarms) {
       const taken = new Set(this.swarms.filter((o) => o !== sw && o.prey?.active).map((o) => o.prey!.uid));
       sw.t += delta;
