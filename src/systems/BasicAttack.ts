@@ -15,6 +15,8 @@ import { PALETTE } from '../fx/BattleFx';
 const EXECUTE_HP = 0.3;
 /** 챕터 2 보이드 ② 당기기 최고 속도(px/초) */
 const PULL_MAX_SPEED = 520;
+/** 크로노 멈춘 화살 옆 간격 기본값(px) — 챕터 2 화살 그림(83px 틀, 톱니 지름 약 35px)이 겹치지 않게 */
+export const HOLD_GAP = 52;
 /** 크로노 시계 폭탄 색(크로노 드래곤 색) */
 const DRAGONS_COLOR_CLOCK = 0x9c5b2e;
 
@@ -1379,7 +1381,10 @@ export class BasicAttack {
     const a = bs[0].angle;
     const n = bs.length;
     bs.forEach((b, i) => {
-      const side = (i - (n - 1) / 2) * 22; // 세 발이 옆으로 나란히(겹치지 않게)
+      // 세 발이 옆으로 나란히(12/24 관리자팀: 22px는 화살 그림이 겹쳐 2발로 보임 → 기본 52px). 피해 · 관통 · 멈춤 값과 무관
+      // 첫 화살(시계 폭탄 · 발사 소리 담당)은 가운데 칸: 간격을 벌려도 가운데가 먼저 닿아 같은 묶음 중복 금지로 폭탄이 빠지지 않게
+      const slot = i === 0 ? (n - 1) / 2 : i <= (n - 1) / 2 ? i - 1 : i;
+      const side = (slot - (n - 1) / 2) * (hd.gap ?? HOLD_GAP);
       b.hold = { left: hd.ms, fresh: true, ox: Math.cos(a) * hd.dist - Math.sin(a) * side, oy: Math.sin(a) * hd.dist + Math.cos(a) * side };
       b.coef = Math.max(b.coef, hd.coef);
       b.pierceLeft = Math.max(b.pierceLeft, hd.pierce);
