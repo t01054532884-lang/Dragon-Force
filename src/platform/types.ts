@@ -34,4 +34,6 @@ export interface PlatformImpl {
   exit(): void;
   /** 세로 고정 등 시작 설정 */
   init(): Promise<void>;
+  /** 앱을 연 주소(앱인토스: intoss://dragon-force/...?go= — Environment.initialURL). 없으면 웹 주소를 씀(스토어 이벤트 바로 가기) */
+  startUrl?(): string;
 }

@@ -1,4 +1,4 @@
-import { graniteEvent, SafeArea, Screen, Storage } from '@apps-in-toss/web-framework';
+import { Environment, getSchemeUri, graniteEvent, SafeArea, Screen, Storage } from '@apps-in-toss/web-framework';
 import type { PlatformImpl } from './types';
 
 /**
@@ -11,6 +11,14 @@ const TOSS_BAR = 48; // 닫기 버튼 줄 높이(CSS px). 버튼 위치: safe ar
 
 export const tossPlatform: PlatformImpl = {
   id: 'toss',
+  // 앱 진입 스킴 주소(SDK 3.x Environment.initialURL, 예전 토스앱은 getSchemeUri). 바로 가기 링크 intoss://dragon-force?go=chapter2
+  startUrl() {
+    try {
+      return Environment.initialURL || getSchemeUri() || '';
+    } catch {
+      return '';
+    }
+  },
   async loadStore(keys) {
     const m = new Map<string, string>();
     for (const k of keys) {
