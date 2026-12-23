@@ -13,7 +13,7 @@ import { DefenseStrike, STRIKE_RULES } from '../src/dev/defenseStrike';
 
 // 챕터 2 타격감 소리(관리자팀 12/23): 발사음 없던 8종 · 3타 속성별 · 전설 한 겹 · 기어스 3타 최소 간격
 // 신규 시제품 nd2b · nd2c는 임시 소리라 24종 검사에서 뺌(출시 전 교체 목록)
-const IDS = (Object.keys(DRAGONS) as DragonId[]).filter((id) => !(['nd2b', 'nd2c'] as string[]).includes(id));
+const IDS = (Object.keys(DRAGONS) as DragonId[]).filter((id) => !(['nd2a', 'nd2b', 'nd2c'] as string[]).includes(id));
 const exists = (k: string) => SFX_FILES.includes(k) && fs.existsSync(path.resolve(__dirname, '..', 'public', 'sfx', `${k}.mp3`));
 
 describe('챕터 2 소리 표', () => {

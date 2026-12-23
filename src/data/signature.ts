@@ -105,7 +105,7 @@ const ND_SIGS: Record<'nd2b' | 'nd2c', SignatureDef> = {
   nd2b: { name: '사슬 족쇄', icon: '⛓️', text: '엘리트를 사슬로 묶고 주변 적을 끌어와 충돌', detail: `체력이 가장 많은 엘리트를 묶고 둘레 2.5m 적을 끌어와 충돌, 반경 2m 적마다 초당 피해 ${R.aoePerTargetSec}초치`, kind: 'aoe', cooldownMs: CD, radius: 2 * M, color: 0xd4a640 },
   nd2c: { name: '무리 돌격', icon: '🐉', text: '무리 전부가 가장 강한 적에게 몰려듦', detail: '무리 전부가 체력이 가장 많은 적에게 3초 동안 몰려들고 무는 속도 2배', kind: 'single', cooldownMs: CD, durationMs: 3000, color: 0x4fbf6a },
 };
-export const SIGNATURES: Record<DragonId, SignatureDef> = { ...SIGNATURES0, ...ND_SIGS };
+export const SIGNATURES: Record<DragonId, SignatureDef> = { ...SIGNATURES0, ...ND_SIGS, nd2a: SIGNATURES0.forge }; // A 전용 스킬은 아직 포지 것을 빌림
 
 /**
  * 필살기(2026-11-25 제작자 확정, docs/ULTIMATE.md): 60초 전용 스킬 → 3초 컷신이 나오는 필살기.
@@ -154,7 +154,7 @@ const ULT_NAMES0: Record<BaseDragonId, string> = {
   gears: '전술 포대', silva: '세계수의 각성', forge: '대지 강타', crystal: '수정의 폭발', bahamut: '용왕의 숨결',
 };
 /** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
-export const ULT_NAMES: Record<DragonId, string> = { ...ULT_NAMES0, nd2b: '사슬 올가미', nd2c: '무리 폭풍' }; // 신규 시제품: 임시 이름(공개 저장소)
+export const ULT_NAMES: Record<DragonId, string> = { ...ULT_NAMES0, nd2a: ULT_NAMES0.forge, nd2b: '사슬 올가미', nd2c: '무리 폭풍' }; // 신규 시제품: 임시 이름(공개 저장소)
 
 /** 광역형 한 마리당 피해: 대상당 DPS × 4초, 맞은 적이 많으면 총합 DPS × 24초를 나눈다 */
 export function aoePerTarget(dps: number, targets: number): number {
@@ -210,6 +210,7 @@ export function sigGrowth(id: DragonId, tier: number): SigGrowth {
     case 'silva': return { dmg, radius: 1 + 0.08 * t, count: 4 + 2 * t, lingerMs: 0 }; // 나무 파편 수
     case 'forge': return { dmg, radius: 1 + 0.08 * t, count: t >= 3 ? 3 : t >= 2 ? 2 : 1, lingerMs: 0 }; // 충격파 횟수
     case 'crystal': return { dmg, radius: 1 + 0.08 * t, count: 1 + Math.ceil(t / 2), lingerMs: 0 }; // 수정 기둥 줄 수
+    case 'nd2a': return sigGrowth('forge', tier); // A: 아직 포지 것을 빌림
     case 'nd2b': return { dmg, radius: 1 + 0.08 * t, count: 0, lingerMs: 0 }; // 족쇄 충돌 범위
     case 'nd2c': return { dmg, radius: 1, count: 0, lingerMs: 3000 + 500 * t }; // 몰려드는 시간
     case 'bahamut': return { dmg, radius: 1 + 0.08 * t, count: 1 + Math.ceil(t / 2), lingerMs: 0 }; // 브레스 줄 수

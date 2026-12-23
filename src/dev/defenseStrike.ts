@@ -55,7 +55,7 @@ const STRIKES0: Record<BaseDragonId, StrikeDef> = {
   chrono: { form: 'vines', art: 'fx-reverse-ring', slow: true },
 };
 /** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
-export const STRIKES: Record<DragonId, StrikeDef> = { ...STRIKES0, nd2b: STRIKES0.stone, nd2c: STRIKES0.silva };
+export const STRIKES: Record<DragonId, StrikeDef> = { ...STRIKES0, nd2a: STRIKES0.forge, nd2b: STRIKES0.stone, nd2c: STRIKES0.silva };
 
 export const STRIKE_RULES = {
   every: 3,

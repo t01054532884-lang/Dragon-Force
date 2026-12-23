@@ -20,9 +20,9 @@ const dps = (id: DragonId, lv: number): number => {
 
 describe('출시 스위치', () => {
   it('데이터 19종 모두 첫 출시(2026-11-23 밤 제작자 결정: 미러·전설 3종도 함께)', () => {
-    expect(DRAGON_ORDER).toHaveLength(26); // + 12/24 챕터 2 신규 시제품 2종(꺼짐) // 2026-11-27 신규 5종 — 1.0.4(11/28)에 공개
+    expect(DRAGON_ORDER).toHaveLength(27); // + 12/24 챕터 2 신규 시제품 3종(꺼짐) // 2026-11-27 신규 5종 — 1.0.4(11/28)에 공개
     expect(releasedDragons()).toHaveLength(24);
-    for (const id of ['nd2b', 'nd2c'] as DragonId[]) {
+    for (const id of ['nd2a', 'nd2b', 'nd2c'] as DragonId[]) {
       expect(DRAGON_RELEASED[id]).toBe(false);
       expect(BOX_POOL).not.toContain(id);
     }

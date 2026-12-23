@@ -298,7 +298,7 @@ const PERM_TIERS0: Record<BaseDragonId, Tier[]> = {
   ],
 };
 /** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
-export const PERM_TIERS: Record<DragonId, Tier[]> = { ...PERM_TIERS0, nd2b: PERM_TIERS0.stone, nd2c: PERM_TIERS0.silva };
+export const PERM_TIERS: Record<DragonId, Tier[]> = { ...PERM_TIERS0, nd2a: PERM_TIERS0.forge, nd2b: PERM_TIERS0.stone, nd2c: PERM_TIERS0.silva };
 
 export const PERM_TIER_LEVELS = [5, 10, 15, 20, 25, 30, 35, 40];
 

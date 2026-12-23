@@ -23,7 +23,7 @@ const FAMILY0: Record<BaseDragonId, Family> = {
   white: 'mystic', black: 'mystic', arcane: 'mystic', mirror: 'mystic', chrono: 'mystic', void: 'mystic', crimson: 'mystic',
 };
 /** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
-export const FAMILY: Record<DragonId, Family> = { ...FAMILY0, nd2b: FAMILY0.stone, nd2c: FAMILY0.silva };
+export const FAMILY: Record<DragonId, Family> = { ...FAMILY0, nd2a: FAMILY0.forge, nd2b: FAMILY0.stone, nd2c: FAMILY0.silva };
 export const FAMILY_COLOR: Record<Family, number> = { fire: 0xff4632, ice: 0x6ec8ff, storm: 0xffdc3c, earth: 0xb07a40, life: 0x5adc5a, mystic: 0xaa5aff };
 export const SYN_NAME: Record<SynId, string> = { resonance: '공명', steam: '증기 폭발', conduct: '전도', wildfire: '들불', quake: '지진대', runebond: '룬 결속' };
 const SYN_ICON: Record<SynId, string> = { resonance: 'ch2-syn-resonance', steam: 'ch2-syn-steam', conduct: 'ch2-syn-conduct', wildfire: 'ch2-syn-wildfire', quake: 'ch2-syn-quake', runebond: 'ch2-syn-runebond' };

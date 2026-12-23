@@ -286,6 +286,9 @@ export class BasicAttack {
       }
     } else if (L.swarm) {
       this.timer = 0; // 신규 C: 날개 무리가 스스로 사냥(updateNd)
+    } else if (this.timer <= 0 && L.lava) {
+      if (!this.ndAtk().fireLava(L)) this.timer = 0; // 신규 A: 덩어리 → 웅덩이 → 분화(NdAttacks)
+      else this.timer += L.interval * this.traits.intervalMult * this.hasteMult;
     } else if (this.timer <= 0 && L.snag) {
       if (!this.ndAtk().fireSnag(L)) this.timer = 0;
       else this.timer += L.interval * this.traits.intervalMult * this.hasteMult;
@@ -329,7 +332,7 @@ export class BasicAttack {
     this.updateRings(delta);
     this.updateTurrets(delta);
     this.updatePlants(delta);
-    if (L.snag || L.swarm || this.nd) this.ndAtk().update(delta, L);
+    if (L.lava || L.snag || L.swarm || this.nd) this.ndAtk().update(delta, L);
     this.drainClock += delta;
     if (this.drainClock >= 1000) {
       this.drainClock -= 1000;
@@ -1446,7 +1449,7 @@ export class BasicAttack {
       huntRank: (e) => BasicAttack.huntRank?.(e) ?? 0,
       blastBonus: () => this.traits.ndBlast ?? 0,
       texture: this.spec.texture,
-      color: this.L.snag ? 0xc79a5a : 0x8fe07a, // 임시 색(B 대지 갈색 · C 생명 연두)
+      color: this.L.lava ? 0xff7a2a : this.L.snag ? 0xc79a5a : 0x8fe07a, // 임시 색(A 용암 주황 · B 대지 갈색 · C 생명 연두)
     }));
   }
 

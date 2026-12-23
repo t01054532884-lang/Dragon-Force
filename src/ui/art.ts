@@ -117,7 +117,7 @@ const obstacleArtKey = (k: 'pillar' | 'rock' | 'zone', s: number | string) => (k
 
 /** 신규 시제품 그림: 파일이 있으면 그것, 없으면 빌린 그림(B ← 스톤, C ← 실바). 출시 전 빌린 쪽을 지움 */
 const ND_ART_HAVE = new Set<string>(typeof __ND_ART__ !== 'undefined' ? __ND_ART__ : []);
-export const ND_BORROW: Record<string, string> = { nd2b: 'stone', nd2c: 'silva' };
+export const ND_BORROW: Record<string, string> = { nd2a: 'forge', nd2b: 'stone', nd2c: 'silva' };
 export const ndArtFile = (file: string): string => {
   if (ND_ART_HAVE.has(file)) return file;
   const id = /nd2[a-e]/.exec(file)?.[0];
@@ -160,7 +160,7 @@ export const ART_FILES: Record<string, string> = {
   // 신규 4묶음(2026-11-27, 1.0.4): 제작자 ChatGPT 확정 초상·필살기 아이콘(scripts/process_art_newdragons.py). 스틸 아이콘도 둥근 사각형 금테로 교체
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`portrait-${id}`, `portrait-${id}.webp`])),
   // 챕터 2 신규 시제품 그림(관리자팀 12/24 — 저장소에는 아직 안 올림). 파일이 없으면 ndArtFile()이 빌린 그림 경로로, 메뉴에서는 미리 안 읽음(LAZY_ART)
-  ...Object.fromEntries((['nd2b', 'nd2c'] as const).flatMap((id) => ([[`portrait-${id}`, `portrait-${id}.webp`], [`top-${id}`, `top/top-${id}.webp`], [`sig-${id}`, `sig/sig-${id}.webp`], [`basic-${id}`, `skill/basic-${id}.webp`], [`sigart-${id}`, `sigfx/sigart-${id}.webp`], [`sigil-${id}`, `sigil/sigil-${id}.webp`]] as const).map(([k, f]) => [k, ndArtFile(f)]))),
+  ...Object.fromEntries((['nd2a', 'nd2b', 'nd2c'] as const).flatMap((id) => ([[`portrait-${id}`, `portrait-${id}.webp`], [`top-${id}`, `top/top-${id}.webp`], [`sig-${id}`, `sig/sig-${id}.webp`], [`basic-${id}`, `skill/basic-${id}.webp`], [`sigart-${id}`, `sigfx/sigart-${id}.webp`], [`sigil-${id}`, `sigil/sigil-${id}.webp`]] as const).map(([k, f]) => [k, ndArtFile(f)]))),
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`sig-${id}`, `sig/sig-${id}.webp`])),
   // 게임용 세트(2026-11-28 Higgsfield, scripts/process_art_newdragons_hf.py): 전투 탑다운·기본 공격 아이콘·전용 스킬 효과·해금 마법진(속성 이름)
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`top-${id}`, `top/top-${id}.webp`])),

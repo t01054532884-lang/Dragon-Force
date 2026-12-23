@@ -64,6 +64,7 @@ export const PALETTE: Record<string, readonly number[]> = {
   black: [0xd1b3ff, 0x9e7bc8, 0x7e57c2],
   stone: [0xe0c9a6, 0xb08d57, 0x8d6e63],
   // 챕터 2 신규 시제품(임시 색): B 대지 · 쇠사슬, C 생명 · 갑각
+  nd2a: [0xffcc80, 0xff7a2a, 0x5a2a1c],
   nd2b: [0xd7c3a3, 0xa58a62, 0x8d8d8d],
   nd2c: [0xdcedc8, 0xa5d66a, 0x5a8f3c],
   wind: [0xd7fff4, 0xb2fff0, 0x63d9cd],

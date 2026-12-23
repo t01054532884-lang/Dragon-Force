@@ -25,6 +25,7 @@ export const CH2_FIRE_EXTRA: Partial<Record<DragonId, SfxLayer[]>> = {
   gears: [{ key: 'sfx-steel-disc', rate: 1.6, maxMs: 140 }], // 기계: 높은 금속 철컥(스틸 원반보다 짧고 높게)
   silva: [{ key: 'sfx-wind-blade', rate: 1.45, maxMs: 180 }], // 숲: 잎이 스치는 휙
   // 신규 시제품(임시 소리, 출시 전 교체): B 사슬 던짐 · C 날개 펼침
+  nd2a: [{ key: 'sfx-explode', rate: 0.8, maxMs: 220 }], // 신규 A 임시: 쿵
   nd2b: [{ key: 'sfx-fault-crack', rate: 1.2, maxMs: 200 }],
   nd2c: [{ key: 'sfx-wind-blade', rate: 1.25, maxMs: 180 }],
   forge: [{ key: 'sfx-steel-swords', rate: 0.7, maxMs: 220 }], // 대장간: 낮은 쇠망치 쾅
@@ -100,7 +101,7 @@ const CH2_STRIKE_SFX0: Record<BaseDragonId, SfxLayer> = {
   chrono: { key: 'sfx-chrono-boom', rate: 1.25, maxMs: 420 },
 };
 /** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
-export const CH2_STRIKE_SFX: Record<DragonId, SfxLayer> = { ...CH2_STRIKE_SFX0, nd2b: { ...CH2_STRIKE_SFX0.stone, rate: 0.85 }, nd2c: { ...CH2_STRIKE_SFX0.silva, rate: 1.1 } };
+export const CH2_STRIKE_SFX: Record<DragonId, SfxLayer> = { ...CH2_STRIKE_SFX0, nd2a: { ...CH2_STRIKE_SFX0.forge, rate: 0.9 }, nd2b: { ...CH2_STRIKE_SFX0.stone, rate: 0.85 }, nd2c: { ...CH2_STRIKE_SFX0.silva, rate: 1.1 } };
 
 /** 전설 3타에 얹는 낮고 묵직한 층(폭발음을 반 빠르기로) */
 export const LEGEND_STRIKE_LAYER: SfxLayer = { key: 'sfx-explode', rate: 0.52, maxMs: 520, vol: 0.75 };

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ndArtReady } from '../ui/art';
 import { M } from '../data/stats';
-import type { BasicLevel } from '../data/dragons';
+import { ND_LAVA_CAP, type BasicLevel } from '../data/dragons';
 import type { Enemy } from '../objects/Enemy';
 import type { CombatHost } from './CombatHost';
 import type { HitSpec } from './Damage';
@@ -34,6 +34,8 @@ export interface NdHost {
 export interface NdStat {
   throws: number; caught: number; singles: number; blasts: number; blastHits: number;
   cycles: number; cycleMs: number; bites: number; preyChanges: number; firstPrey: number; firstPreyRanked: number;
+  /** A: 던진 덩어리 · 깔린 웅덩이 · 분화 횟수 · 분화 1번당 맞은 적 · 분화 전에 사라진 웅덩이 · 동시에 깔린 웅덩이 최대 */
+  lumps?: number; pools?: number; erupts?: number; eruptHits?: number; expired?: number; poolPeak?: number;
 }
 
 interface Caught { e: Enemy; fx: number; fy: number }
@@ -49,7 +51,8 @@ interface Swarm {
  * 전투 그림(관리자팀 12/24 62장, 저장소에는 아직 없음 — 없으면 선 · 원으로 그림).
  * 판에 나온 드래곤 것만 그 자리에서 읽고 destroy()에서 내림(메모리, 관리자팀 12/24).
  */
-export const ND_FX_FILES: Record<'nd2b' | 'nd2c', Record<string, string>> = {
+export const ND_FX_FILES: Record<'nd2a' | 'nd2b' | 'nd2c', Record<string, string>> = {
+  nd2a: { 'proj-nd2a': 'proj/proj-nd2a.webp', 'fx-nd2a-pool': 'fx/fx-nd2a-pool.webp', 'fx-nd2a-erupt': 'fx/fx-nd2a-erupt.webp', 'fx-nd2a-shard': 'fx/fx-nd2a-shard.webp', 'fx-nd2a-scorch': 'fx/fx-nd2a-scorch.webp', 'fx-nd2a-path': 'fx/fx-nd2a-path.webp' },
   nd2b: { 'proj-nd2b': 'proj/proj-nd2b.webp', 'fx-nd2b-chain': 'fx/fx-nd2b-chain.webp', 'fx-nd2b-spark': 'fx/fx-nd2b-spark.webp', 'fx-nd2b-impact': 'fx/fx-nd2b-impact.webp' },
   nd2c: { 'proj-nd2c': 'proj/proj-nd2c.webp', 'fx-nd2c-bite': 'fx/fx-nd2c-bite.webp', 'fx-nd2c-burst': 'fx/fx-nd2c-burst.webp' },
 };
@@ -59,11 +62,13 @@ const ND_WING_PX = 40; // 날개 한 마리 그림 크기(px, 폰 화면에서 �
  * 로비로 돌아가면 artMemory LOBBY_UNUSED(fx- · sigart- · ult-fx- · proj-nd2*)가 내림
  */
 export function preloadNdArt(scene: Phaser.Scene, id: string): void {
-  if (id !== 'nd2b' && id !== 'nd2c') return;
+  if (id !== 'nd2a' && id !== 'nd2b' && id !== 'nd2c') return;
   const files: Record<string, string> = { ...ND_FX_FILES[id], [`sigart-${id}`]: `sigfx/sigart-${id}.webp` };
   for (const [k, f] of Object.entries(files)) if (ndArtReady(f) && !scene.textures.exists(k)) scene.load.image(k, `art/${f}`);
 }
-const CHAIN_H = 20; // 사슬 굵기(px). 그림 1024×128을 늘이지 않고 같은 배율로 반복
+const CHAIN_H = 20;
+const A_TIME = { start: 150, fly: 450, tick: 500, scorch: 500 } as const;
+interface Pool { x: number; y: number; r: number; left: number; acc: number; img: Phaser.GameObjects.Image | null; path: boolean; rot: number; len: number; erupting: boolean } // 사슬 굵기(px). 그림 1024×128을 늘이지 않고 같은 배율로 반복
 const B_TIME = { latch: 300, pull: 200 } as const; // 0.3초에 걸림, 0.2초 당김 → 0.5초에 충돌
 const C_TIME = { launch: 250, slam: 150, rest: 400, retarget: 300 } as const;
 const C_SPEED = 12 * M; // 날개 무리 비행 속도(px/초)
@@ -72,7 +77,7 @@ const B_BOSS = 1.5;
 const C_WING_MAX = 7;
 
 export class NdAttack {
-  readonly stat: NdStat = { throws: 0, caught: 0, singles: 0, blasts: 0, blastHits: 0, cycles: 0, cycleMs: 0, bites: 0, preyChanges: 0, firstPrey: 0, firstPreyRanked: 0 };
+  readonly stat: NdStat = { throws: 0, caught: 0, singles: 0, blasts: 0, blastHits: 0, cycles: 0, cycleMs: 0, bites: 0, preyChanges: 0, firstPrey: 0, firstPreyRanked: 0, lumps: 0, pools: 0, erupts: 0, eruptHits: 0, expired: 0, poolPeak: 0 };
   private snags: Snag[] = [];
   private busy = new Map<number, number>(); // 끌려가는 적 uid → 남은 ms
   private swarms: Swarm[] = [];
@@ -80,7 +85,15 @@ export class NdAttack {
 
   /** 이 공격이 읽어 온 그림 키(destroy에서 내림) */
   private loaded: string[] = [];
-  private fxId: 'nd2b' | 'nd2c' | null = null;
+  private fxId: 'nd2a' | 'nd2b' | 'nd2c' | null = null;
+
+  /** A 웅덩이 · 길 조각(오래된 것부터). 분화 차례를 기다리는 것은 erupting */
+  private pools: Pool[] = [];
+  private lumps: { img: Phaser.GameObjects.Image | null; t: number; fx: number; fy: number; tx: number; ty: number; L: BasicLevel }[] = [];
+  private eruptQ: { at: number; p: Pool; L: BasicLevel }[] = [];
+  private eruptClock = 0;
+  /** 그림 재사용(웅덩이 · 분화 · 굳은 자국 · 파편 · 덩어리): 키마다 쉬는 그림 묶음 */
+  private spare = new Map<string, Phaser.GameObjects.Image[]>();
 
   /** C 전용 스킬 포식 돌격: 남은 ms · 모든 무리가 노리는 적(체력이 가장 많은 적), 그동안 물기 속도 ×2 */
   private rushLeft = 0;
@@ -116,7 +129,7 @@ export class NdAttack {
   }
 
   /** 판에 나온 드래곤 그림만 지금 읽기(이미 있으면 그대로). 실패하면 조용히 선 · 원으로 */
-  private ensureArt(id: 'nd2b' | 'nd2c'): void {
+  private ensureArt(id: 'nd2a' | 'nd2b' | 'nd2c'): void {
     if (this.fxId) return;
     this.fxId = id;
     const sc = this.n.h.scene;
@@ -467,7 +480,204 @@ export class NdAttack {
     });
   }
 
+  // ───────── A: 깔고 터뜨린다 ─────────
+  /** 그림 하나 빌리기(쉬는 것이 있으면 다시 씀). 그림이 없으면 null */
+  private take(key: string, depth: number): Phaser.GameObjects.Image | null {
+    if (!this.has(key)) return null;
+    const list = this.spare.get(key);
+    const im = list?.pop() ?? this.n.h.scene.add.image(0, 0, key);
+    this.n.h.scene.tweens.killTweensOf(im);
+    return im.setVisible(true).setActive(true).setAlpha(1).setScale(1).setRotation(0).setDepth(depth);
+  }
+
+  private give(im: Phaser.GameObjects.Image | null): void {
+    if (!im) return;
+    this.n.h.scene.tweens.killTweensOf(im);
+    const list = this.spare.get(im.texture.key) ?? [];
+    if (list.length >= ND_LAVA_CAP.spare) { im.destroy(); return; }
+    im.setVisible(false).setActive(false);
+    list.push(im);
+    this.spare.set(im.texture.key, list);
+  }
+
+  /** 잠깐 보였다 사라지는 그림(다 쓰면 쉬는 묶음으로) */
+  private pop(key: string, x: number, y: number, size: number, ms: number, depth: number, rot = 0): void {
+    const im = this.take(key, depth);
+    if (!im) return;
+    im.setPosition(x, y).setDisplaySize(size, size).setRotation(rot);
+    this.n.h.scene.tweens.add({ targets: im, alpha: 0, scaleX: im.scaleX * 1.15, scaleY: im.scaleY * 1.15, duration: ms, ease: 'Quad.Out', onComplete: () => this.give(im) });
+  }
+
+  /** 던질 곳: 챕터 1 가장 가까운 적, 챕터 2 앞에서 5마리 중 둘레 2m 안 적이 가장 많은 적(기획 v1.0 3-4절) */
+  private lavaTarget(): Enemy | undefined {
+    const list = this.alive();
+    if (!list.length) return undefined;
+    if (!this.n.ch2()) return this.first(list);
+    const front = [...list].sort((a, b) => b.y - a.y).slice(0, 5);
+    const all = this.n.h.enemies().filter((e) => e.active);
+    const near = (e: Enemy) => all.filter((o) => Phaser.Math.Distance.Between(e.x, e.y, o.x, o.y) < 2 * M).length;
+    return front.reduce((b, e) => (near(e) > near(b) ? e : b));
+  }
+
+  /** 덩어리 던지기(L.shots개, 두 번째부터 1m씩 옆). 적이 없으면 false */
+  fireLava(L: BasicLevel): boolean {
+    const t = this.lavaTarget();
+    if (!t) return false;
+    this.ensureArt('nd2a');
+    for (let k = 0; k < L.shots; k++) {
+      const off = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * M;
+      this.lumps.push({ img: null, t: -A_TIME.start, fx: this.me.x, fy: this.me.y, tx: t.x + off, ty: t.y + (this.n.ch2() ? -Math.abs(off) * 0.3 : 0), L });
+      this.stat.lumps = (this.stat.lumps ?? 0) + 1;
+    }
+    this.n.h.onFire?.(Phaser.Math.Angle.Between(this.me.x, this.me.y, t.x, t.y));
+    return true;
+  }
+
+  private updateLava(delta: number): void {
+    const sc = this.n.h.scene;
+    // 1) 날아가는 덩어리(포물선 0.45초)
+    for (const l of this.lumps) {
+      l.t += delta;
+      if (l.t < 0) continue;
+      if (!l.img) {
+        l.img = this.take('proj-nd2a', 8.3);
+        l.img?.setDisplaySize(34, 34);
+      }
+      const f = Math.min(1, l.t / A_TIME.fly);
+      const x = l.fx + (l.tx - l.fx) * f;
+      const y = l.fy + (l.ty - l.fy) * f - Math.sin(f * Math.PI) * 60; // 위로 솟았다 떨어짐
+      l.img?.setPosition(x, y).setRotation(f * 6).setDisplaySize(34 + Math.sin(f * Math.PI) * 14, 34 + Math.sin(f * Math.PI) * 14);
+    }
+    const landed = this.lumps.filter((l) => l.t >= A_TIME.fly);
+    this.lumps = this.lumps.filter((l) => l.t < A_TIME.fly);
+    for (const l of landed) {
+      this.give(l.img);
+      this.land(l.tx, l.ty, l.fx, l.fy, l.L);
+    }
+    // 2) 웅덩이 지속 피해 · 사라짐
+    const expired: Pool[] = [];
+    for (const p of this.pools) {
+      p.left -= delta;
+      p.acc += delta;
+      if (p.left <= 0 && !p.erupting) { expired.push(p); continue; }
+      while (p.acc >= A_TIME.tick) {
+        p.acc -= A_TIME.tick;
+        const tick = this.lastL?.lava?.tick ?? 0;
+        for (const e of this.inPool(p)) this.n.hit(e, { source: 'basic', coef: tick, levelMod: this.lastL?.levelMod ?? 1, tag: p.path ? 'basic-path' : 'basic-pool' });
+      }
+    }
+    for (const p of expired) { this.stat.expired = (this.stat.expired ?? 0) + 1; this.dropPool(p, true); }
+    // 3) 분화(0.12초 간격, 오래된 것부터)
+    this.eruptClock += delta;
+    while (this.eruptQ.length && this.eruptQ[0].at <= this.eruptClock) {
+      const q = this.eruptQ.shift()!;
+      this.erupt(q.p, q.L);
+    }
+    void sc;
+  }
+
+  private lastL: BasicLevel | null = null;
+
+  /** 떨어진 자리: 폭발 + 웅덩이(+ 고유 ① 길 조각). 웅덩이 수가 need에 닿으면 분화 차례 잡기 */
+  private land(x: number, y: number, fx: number, fy: number, L: BasicLevel): void {
+    const A = L.lava!;
+    this.lastL = L;
+    const r = this.n.area(A.blast);
+    for (const e of this.n.h.enemies()) {
+      if (e.active && Phaser.Math.Distance.Between(x, y, e.x, e.y) < r + e.def.radius) this.n.hit(e, { source: 'basic', coef: L.coef, levelMod: L.levelMod, tag: 'basic-lump' });
+    }
+    this.n.h.fx?.elementBurst(this.n.texture, x, y, r * 0.8, this.n.color); // 떨어짐: 용암 튐(분화 기둥 그림은 분화 때만)
+    this.addPool({ x, y, r: this.n.area(A.pool / 2), path: false, rot: 0, len: 0 }, A.life);
+    if (A.path) {
+      // 고유 ① 용암길: 굴러간 길(떨어진 자리에서 던진 방향으로 2m, 폭 1.2m)도 용암 — 웅덩이 수에는 안 셈
+      const a = Phaser.Math.Angle.Between(fx, fy, x, y);
+      this.addPool({ x, y, r: 0.6 * M, path: true, rot: a, len: 2 * M }, A.life);
+    }
+    const live = this.pools.filter((p) => !p.path && !p.erupting);
+    if (live.length >= A.need) {
+      // 이번 차례: 오래된 웅덩이부터 + 그 사이 깔린 길 조각도 함께
+      const set = this.pools.filter((p) => !p.erupting);
+      set.forEach((p, i) => { p.erupting = true; this.eruptQ.push({ at: this.eruptClock + i * A.gap, p, L }); });
+    }
+  }
+
+  private addPool(o: { x: number; y: number; r: number; path: boolean; rot: number; len: number }, life: number): void {
+    // 상한: 웅덩이 · 길 조각 따로. 넘으면 가장 오래된(분화 차례가 아닌) 것부터 굳어 사라짐
+    const same = this.pools.filter((p) => p.path === o.path && !p.erupting);
+    const cap = o.path ? ND_LAVA_CAP.paths : ND_LAVA_CAP.pools;
+    if (same.length >= cap) this.dropPool(same[0], true);
+    let img: Phaser.GameObjects.Image | null;
+    if (o.path) {
+      img = this.take('fx-nd2a-path', 2.605); // 웅덩이 아래에 깔려 웅덩이를 가리지 않게
+      img?.setPosition(o.x + (Math.cos(o.rot) * o.len) / 2, o.y + (Math.sin(o.rot) * o.len) / 2).setRotation(o.rot).setDisplaySize(o.len, o.r * 2);
+    } else {
+      img = this.take('fx-nd2a-pool', 2.61) ?? this.take('fx-fire-ground', 2.61);
+      img?.setPosition(o.x, o.y).setDisplaySize(o.r * 2.3, o.r * 2.3 * 0.8) // 그림 가장자리 바위까지 맞는 범위보다 조금 크게.setRotation(Math.random() * 6.28);
+    }
+    if (img) { const sx = img.scaleX, sy = img.scaleY; img.setScale(sx * 0.3, sy * 0.3).setAlpha(0.95); this.n.h.scene.tweens.add({ targets: img, scaleX: sx, scaleY: sy, duration: 160, ease: 'Back.Out' }); }
+    this.pools.push({ ...o, left: life, acc: 0, img, erupting: false });
+    if (!o.path) this.stat.pools = (this.stat.pools ?? 0) + 1;
+    this.stat.poolPeak = Math.max(this.stat.poolPeak ?? 0, this.pools.filter((p) => !p.path).length);
+  }
+
+  private inPool(p: Pool): Enemy[] {
+    const out: Enemy[] = [];
+    for (const e of this.n.h.enemies()) {
+      if (!e.active) continue;
+      if (!p.path) { if (Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < p.r + e.def.radius) out.push(e); continue; }
+      // 길 조각: 선분까지 거리
+      const dx = e.x - p.x, dy = e.y - p.y;
+      const along = dx * Math.cos(p.rot) + dy * Math.sin(p.rot);
+      const side = Math.abs(-dx * Math.sin(p.rot) + dy * Math.cos(p.rot));
+      if (along > -e.def.radius && along < p.len + e.def.radius && side < p.r + e.def.radius) out.push(e);
+    }
+    return out;
+  }
+
+  /** 웅덩이 없애기. cool = 굳은 자국 0.5초 */
+  private dropPool(p: Pool, cool: boolean): void {
+    this.pools = this.pools.filter((o) => o !== p);
+    this.eruptQ = this.eruptQ.filter((q) => q.p !== p);
+    if (p.img) {
+      const im = p.img;
+      p.img = null;
+      this.n.h.scene.tweens.add({ targets: im, alpha: 0, duration: 260, onComplete: () => this.give(im) });
+    }
+    if (cool && !p.path) this.pop('fx-nd2a-scorch', p.x, p.y, p.r * 2, A_TIME.scorch, 2.6);
+  }
+
+  /** 분화 한 곳: 용암 기둥 반경 erupt.radius 피해 erupt.coef(고유 특성 · 폭발 카드 반영), Lv.7 파편 */
+  private erupt(p: Pool, L: BasicLevel): void {
+    const A = L.lava!;
+    const r = this.n.area(A.erupt.radius) * (p.path ? 0.7 : 1);
+    const coef = A.erupt.coef * (1 + (this.n.blastBonus?.() ?? 0));
+    const cx = p.path ? p.x + (Math.cos(p.rot) * p.len) / 2 : p.x;
+    const cy = p.path ? p.y + (Math.sin(p.rot) * p.len) / 2 : p.y;
+    let hits = 0;
+    const hit: Enemy[] = [];
+    for (const e of this.n.h.enemies()) {
+      if (!e.active || Phaser.Math.Distance.Between(cx, cy, e.x, e.y) >= r + e.def.radius) continue;
+      this.n.hit(e, { source: 'basic', coef, levelMod: L.levelMod, tag: 'basic-erupt' });
+      hit.push(e);
+      hits++;
+    }
+    if (!p.path) { this.stat.erupts = (this.stat.erupts ?? 0) + 1; this.stat.eruptHits = (this.stat.eruptHits ?? 0) + hits; }
+    if (this.has('fx-nd2a-erupt')) this.pop('fx-nd2a-erupt', cx, cy - r * 0.6, r * 2.4, 420, 8.4);
+    else this.n.h.fx?.explode(cx, cy, r, this.n.color);
+    this.n.h.fx?.elementBurst(this.n.texture, cx, cy, r * 0.5, this.n.color);
+    if (A.shards && !p.path) {
+      // 진화: 분화마다 옆 적에게 용암 파편(맞은 적 말고 가까운 적부터)
+      const others = this.n.h.enemies().filter((e) => e.active && !hit.includes(e)).sort((a, b) => Phaser.Math.Distance.Squared(cx, cy, a.x, a.y) - Phaser.Math.Distance.Squared(cx, cy, b.x, b.y)).slice(0, A.shards.count);
+      for (const e of others) {
+        this.n.hit(e, { source: 'basic', coef: A.shards.coef, levelMod: L.levelMod, tag: 'basic-shard' });
+        this.pop('fx-nd2a-shard', e.x, e.y, 30, 220, 8.5, Phaser.Math.Angle.Between(cx, cy, e.x, e.y));
+      }
+    }
+    this.dropPool(p, true);
+  }
+
   update(delta: number, L: BasicLevel): void {
+    if (L.lava || this.pools.length || this.lumps.length) this.updateLava(delta);
     if (L.snag || this.snags.length) this.updateSnags(delta, L);
     if (L.swarm) this.updateSwarms(delta, L);
   }
@@ -477,6 +687,13 @@ export class NdAttack {
     this.snags = [];
     this.swarms.forEach((sw) => sw.imgs.forEach((i) => i.destroy()));
     this.swarms = [];
+    this.lumps.forEach((l) => l.img?.destroy());
+    this.pools.forEach((p) => p.img?.destroy());
+    this.lumps = [];
+    this.pools = [];
+    this.eruptQ = [];
+    this.spare.forEach((list) => list.forEach((i) => i.destroy()));
+    this.spare.clear();
     const tx = this.n.h.scene.textures;
     for (const k of this.loaded) if (tx.exists(k)) tx.remove(k); // 이 판에만 읽은 그림 내리기
     this.loaded = [];

@@ -115,7 +115,7 @@ export function buildRunStats(
     focusBonus: def.trait.id === 'focus' ? t : 0,
     splashBonus: def.trait.id === 'splashBonus' ? t : 0,
     pierceRamp: def.trait.id === 'pierceRamp' ? t : 0,
-    ndBlast: def.trait.id === 'snagBlast' || def.trait.id === 'swarmBlast' ? t : 0,
+    ndBlast: def.trait.id === 'snagBlast' || def.trait.id === 'swarmBlast' || def.trait.id === 'eruptBlast' ? t : 0,
   };
   // 35% 한 방 상한 기준 HP = 드래곤 기본 HP(종별). 연구소·영구 레벨·승급·장비로 오른 HP는 뺀다(v1.2 12장).
   return { stats, permHpBonus: stats.maxHp - baseHp, traitMult, traits, perm };

@@ -67,7 +67,7 @@ const AWAKEN_STYLE0: Record<BaseDragonId, { art: AwakenArt; motion: AwakenMotion
   crystal: { art: S, motion: 'cross' }, aurora: { art: S, motion: 'sweep' }, silva: { art: S, motion: 'spin' }, green: { art: S, motion: 'dash' },
 };
 /** 신규 시제품 칸은 비슷한 드래곤 값을 임시로(출시 전 교체 — docs/plan/신규드래곤_임시그림_목록.md) */
-export const AWAKEN_STYLE: Record<DragonId, { art: AwakenArt; motion: AwakenMotion }> = { ...AWAKEN_STYLE0, nd2b: AWAKEN_STYLE0.stone, nd2c: AWAKEN_STYLE0.silva };
+export const AWAKEN_STYLE: Record<DragonId, { art: AwakenArt; motion: AwakenMotion }> = { ...AWAKEN_STYLE0, nd2a: AWAKEN_STYLE0.forge, nd2b: AWAKEN_STYLE0.stone, nd2c: AWAKEN_STYLE0.silva };
 
 export function awakenArt(id: DragonId): AwakenArt {
   return AWAKEN_STYLE[id]?.art ?? S;

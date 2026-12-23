@@ -16,9 +16,9 @@ export type DragonId = 'red' | 'blue' | 'yellow' | 'green' | 'white' | 'black' |
   // 신규 4묶음(2026-11-27, 제작자 기획 — docs/NEW_DRAGONS_24.md)
   | 'gears' | 'silva' | 'forge' | 'crystal' | 'bahamut'
   // 챕터 2 신규 5종 시제품(2026-12-24, 코드 id만 — 이름은 출시 전 비공개). DRAGON_RELEASED 꺼짐
-  | 'nd2b' | 'nd2c';
+  | 'nd2a' | 'nd2b' | 'nd2c';
 /** 신규 시제품 id · 그 밖의 드래곤 id(표에서 신규 칸을 임시로 빌려 채울 때) */
-export type NdId = 'nd2b' | 'nd2c';
+export type NdId = 'nd2a' | 'nd2b' | 'nd2c';
 export type BaseDragonId = Exclude<DragonId, NdId>;
 export type DragonRarity = 'starter' | 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export type DragonElement = 'fire' | 'ice' | 'lightning' | 'poison' | 'light' | 'dark' | 'earth' | 'wind' | 'water' | 'arcane' | 'sand' | 'steel' | 'bloom' | 'sound' | 'blood' | 'mirror' | 'time' | 'gravity' | 'aurora'
@@ -83,6 +83,8 @@ export interface BasicLevel {
   pulse?: { radius: number; layers: number; stunEvery?: number; stunMs?: number }; // 음파 고리: 드래곤 둘레로 퍼지는 고리(적마다 고리당 1회), layers겹, stunEvery번째 고리마다 일반 적 기절
   // ── 챕터 2 신규 5종(시제품, 코드 id nd2a~nd2e — systems/NdAttacks.ts) ──
   /** B 낚아채 부딪치기: 앞선 적 + 둘레 radius 안 count-1마리를 끌어 blast 반경 coef 폭발(낚은 수마다 +bonusPer, 최대 5). chains 2 = 두 갈래(각 chainCoef) */
+  /** A 깔고 터뜨린다: 덩어리 폭발 blast 반경(계수 = coef) + 지름 pool 웅덩이(tick ms마다 tick 계수, life ms). 웅덩이 need개면 gap ms 간격으로 분화(erupt). shards = 진화 파편, path = 고유 ① 용암길 */
+  lava?: { blast: number; pool: number; tick: number; life: number; need: number; gap: number; erupt: { radius: number; coef: number }; shards?: { count: number; coef: number }; path?: boolean };
   snag?: { count: number; radius: number; blast: number; bonusPer: number; chains?: number; chainCoef?: number }; // 폭발 계수 = coef
   /** C 날개 무리: wings개(+ 추가 탄)가 사냥감을 날개마다 bite ms로 coef 물기, 무리 전체 need번이면 blast 반경 blastCoef 폭발. groups 2 = 두 무리, nest = 폭발마다 5초 날개 +1 */
   swarm?: { wings: number; need: number; blast: number; blastCoef: number; groups?: number; nest?: boolean }; // 물기 계수 = coef, 날개마다 물기 간격 = interval
@@ -479,6 +481,22 @@ const GEARS = common('소형 포탑', '⚙️', 'bolt-gear', build(
     { shots: 2, text: '진화 — 포탑이 2발씩 쏨' },
   ],
 ), { range: 9 * M });
+// 챕터 2 신규 A(희귀 · 불, 기획 v1.0 3절) [임시]: 덩어리를 던져 웅덩이를 깔고, 웅덩이 4개가 차면 오래된 것부터 차례로 분화
+/** A 웅덩이: 화면에 동시에 남는 최대 개수(분화 차례 기다리는 것 포함, 넘으면 가장 오래된 것이 굳어 사라짐) · 길 조각 최대 · 쉬는 그림 최대 */
+export const ND_LAVA_CAP = { pools: 8, paths: 6, spare: 12 } as const;
+const ND2A_LAVA = { blast: 1.0 * M, pool: 2 * M, tick: 0.12, life: 8000, need: 4, gap: 120, erupt: { radius: 1.4 * M, coef: 0.75 } };
+const ND2A = common('용암 덩어리', '🌋', 'bolt-fire', build(
+  { ...STRAIGHT, shots: 1, coef: 0.8, levelMod: 1, interval: 1700, lava: ND2A_LAVA },
+  [
+    { text: '용암 덩어리로 웅덩이를 깔고 4개가 차면 모두 분화' },
+    { levelMod: 1.15, text: '피해 +15%' },
+    { lava: { ...ND2A_LAVA, pool: 2.4 * M }, text: '웅덩이 지름 2.4m' },
+    { shots: 2, coef: 0.65, lava: { ...ND2A_LAVA, pool: 2.4 * M }, text: '덩어리 2개(각 65%)' },
+    { levelMod: 1.45, text: '피해 +30%' },
+    { interval: 1500, text: '간격 1.7 → 1.5초' },
+    { lava: { ...ND2A_LAVA, pool: 2.4 * M, shards: { count: 3, coef: 0.35 } }, text: '진화 — 분화 파편' },
+  ],
+), { range: 8 * M });
 // 챕터 2 신규 B(영웅 · 대지, 기획 v1.0 1절) [임시]: 사슬로 앞선 적 + 둘레 적을 낚아 한 점에서 부딪쳐 폭발
 const ND2B = common('사슬 낚기', '⛓️', 'bolt-rock', build(
   { ...STRAIGHT, shots: 1, coef: 1.2, levelMod: 1, interval: 1300, snag: { count: 3, radius: 3.5 * M, blast: 1.6 * M, bonusPer: 0.1 } },
@@ -586,11 +604,12 @@ export const DRAGONS: Record<DragonId, DragonDef> = {
   crystal: { id: 'crystal', name: '크리스탈 드래곤', short: '크리스탈', element: 'crystal', rarity: 'epic', role: '관통 수정 창', color: 0xeceff1, accent: 0xffd54f, belly: 0xffffff, ...B(12.5, 110, 270), trait: { id: 'pierceRamp', text: '수정 창이 관통할 때마다 피해 +15%', value: 0.15 }, basic: CRYSTAL },
   bahamut: { id: 'bahamut', name: '바하무트 드래곤', short: '바하무트', element: 'dragonking', rarity: 'legendary', role: '전방 광역 브레스', color: 0x263238, accent: 0xffd54f, belly: 0x90a4ae, ...B(14.5, 125, 270), trait: { id: 'focus', text: '브레스가 같은 적을 연속으로 맞힐 때마다 피해 +5%(최대 5번)', value: 0.05 }, basic: BAHAMUT },
   // 챕터 2 신규 5종 시제품(이름 · 색 · 특성은 임시, 출시 전 기획팀 표로 교체)
+  nd2a: { id: 'nd2a', name: '신규 A', short: '신규 A', element: 'fire', rarity: 'rare', role: '웅덩이 깔고 분화', color: 0x8a2d1c, accent: 0xff8a3d, belly: 0x3a2a26, ...B(11, 115, 260), trait: { id: 'eruptBlast', text: '분화 피해 +20%', value: 0.2 }, basic: ND2A },
   nd2b: { id: 'nd2b', name: '신규 B', short: '신규 B', element: 'earth', rarity: 'epic', role: '낚아채 부딪치기', color: 0x6d5a45, accent: 0xb0b0b0, belly: 0xc9b79c, ...B(12, 120, 255), trait: { id: 'snagBlast', text: '충돌 폭발 피해 +20%', value: 0.2 }, basic: ND2B },
   nd2c: { id: 'nd2c', name: '신규 C', short: '신규 C', element: 'forest', rarity: 'epic', role: '날개 무리 물기', color: 0x3f7d3a, accent: 0xc6e86a, belly: 0xdcedc8, ...B(12.5, 105, 275), trait: { id: 'swarmBlast', text: '무리 폭발 피해 +25%', value: 0.25 }, basic: ND2C },
 };
 
-export const DRAGON_ORDER: DragonId[] = ['red', 'blue', 'yellow', 'green', 'white', 'black', 'stone', 'wind', 'water', 'arcane', 'sand', 'steel', 'bloom', 'howl', 'crimson', 'mirror', 'chrono', 'void', 'aurora', 'gears', 'silva', 'forge', 'crystal', 'bahamut', 'nd2b', 'nd2c'];
+export const DRAGON_ORDER: DragonId[] = ['red', 'blue', 'yellow', 'green', 'white', 'black', 'stone', 'wind', 'water', 'arcane', 'sand', 'steel', 'bloom', 'howl', 'crimson', 'mirror', 'chrono', 'void', 'aurora', 'gears', 'silva', 'forge', 'crystal', 'bahamut', 'nd2a', 'nd2b', 'nd2c'];
 
 /**
  * 출시 스위치(2026-11-22): 켜진 드래곤만 상점 뽑기·도감·로비·미션 고르기에 나온다. 저장 데이터는 모든 드래곤 칸을 갖는다.
@@ -605,7 +624,7 @@ export const DRAGON_RELEASED: Record<DragonId, boolean> = {
   // 신규 5종(2026-11-27 기획, 11/28 그림·영상·이펙트가 모두 와서 1.0.4에 공개)
   gears: true, silva: true, forge: true, crystal: true, bahamut: true,
   // 챕터 2 신규 5종 시제품: 출시 전까지 꺼 둠(?newdragons=1 시험 주소에서만)
-  nd2b: false, nd2c: false,
+  nd2a: false, nd2b: false, nd2c: false,
 };
 /**
  * 신화 드래곤 등급(챕터 2 신규 5종 기획 v1.0 · 관리자팀 확정안 12/24) [임시]

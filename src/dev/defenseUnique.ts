@@ -51,6 +51,7 @@ export const UNIQUE_TUNE = {
   silva: { root: 600 },
   gears: { twinBoom: 1.3 },
   // 챕터 2 신규 B · C 시제품(기획 v1.0 1-7 · 2-7절) [임시]
+  nd2a: { lumpCut: 0.8, chainNeed: 3, chainRadius: 1.25 },
   nd2b: { chainCoef: 0.75, crashRadius: 1.3, crashDmg: 1.25 },
   nd2c: { hungerNeed: 8 },
 };
@@ -136,6 +137,11 @@ export const UNIQUE: UniqueDef[] = [
     apply: (L, _t, n) => { if (L.turret) L.turret.max = Math.min(GEARS_FIELD.maxTurrets, L.turret.max + n); } },
   { id: 'gears-twin', only: 'gears', slot: 2, branch: 3, max: 1, name: '쌍포', short: '포탑 2발씩', text: '포탑이 2발씩 쏘고 포탄 폭발이 30% 커져요',
     apply: (L) => { L.shots = Math.max(L.shots, lv7('gears').shots); if (L.turret) L.turret.boom = (L.turret.boom ?? 1) * T.gears.twinBoom; } },
+  // 신규 A(시제품): ① 용암길 · ② 연쇄 분화
+  { id: 'nd2a-path', only: 'nd2a', slot: 1, branch: 3, max: 1, name: '용암길', short: '굴러간 길도 용암', text: '덩어리가 굴러간 길도 용암이 되어 분화 때 함께 터져요. 덩어리 피해는 20% 줄어요',
+    apply: (L) => { if (L.lava) L.lava = { ...L.lava, path: true }; L.coef *= T.nd2a.lumpCut; } },
+  { id: 'nd2a-chain', only: 'nd2a', slot: 2, branch: 2, max: 1, name: '연쇄 분화', short: '웅덩이 3개면 분화', text: '웅덩이가 3개만 차도 분화하고 분화 범위가 25% 넓어져요',
+    apply: (L) => { if (L.lava) L.lava = { ...L.lava, need: T.nd2a.chainNeed, erupt: { ...L.lava.erupt, radius: L.lava.erupt.radius * T.nd2a.chainRadius } }; } },
   // 신규 B(시제품): ① 두 갈래 · ② 대충돌
   { id: 'nd2b-twin', only: 'nd2b', slot: 1, branch: 3, max: 1, name: '두 갈래', short: '사슬 2줄', text: '사슬 2줄로 두 무리를 따로 낚아요. 폭발 피해는 각 75%예요',
     apply: (L) => { if (L.snag) L.snag = { ...L.snag, chains: 2, chainCoef: T.nd2b.chainCoef }; } },
