@@ -6,6 +6,9 @@ import type { DragonId } from '../data/dragons';
 import type { CombatHost } from './CombatHost';
 import { playSfx } from './Sfx';
 import { ART_FILES } from '../ui/art';
+import { M } from '../data/stats';
+import { BasicAttack } from './BasicAttack';
+import { NdAttack } from './NdAttacks';
 
 /** 기획자 그림이 들어온 효과인지(그림은 비스듬한 시점이라 돌리지 않음) */
 const isArt = (key: string): boolean => !!ART_FILES[key];
@@ -424,6 +427,19 @@ export class Signature {
         this.chainOut(t, g.count, each * 0.5);
         break;
       }
+      case 'nd2b': { // 신규 B 족쇄(기획 v1.0 6절): 체력이 가장 많은 엘리트(없으면 가장 큰 무리 가운데)를 묶고 둘레 2.5m 적을 끌어와 충돌
+        this.shackle(dps, g.radius);
+        break;
+      }
+      case 'nd2c': { // 신규 C 무리 돌격: 무리 전부가 체력이 가장 많은 적에게 몰려들고 무는 속도 2배(NdAttack)
+        if (!NdAttack.rush(this.h, g.lingerMs)) {
+          // 무리가 아직 한 번도 안 나갔으면(판 시작 직후) 가까운 큰 무리에 같은 예산으로 한 번
+          const t = this.inCircle(x, y, 4 * M);
+          this.strike(t, aoePerTarget(dps, t.length));
+        }
+        this.ndFlash('sigart-nd2c', x, y - 30, 200, 600);
+        break;
+      }
       case 'forge': { // 대지 강타: 바닥을 내리쳐 충격파(성장하면 여러 번)
         for (let k = 0; k < g.count; k++) {
           const wave = () => {
@@ -758,6 +774,67 @@ export class Signature {
   // ───────── 연출 ─────────
   /** 광역 폭발: 퍼지는 고리 + (있으면) 속성 그림이 잠깐 번쩍 */
   /** 시전 연출(15차분 그림이 있는 드래곤만): 드래곤 머리 모양 기운이 커지며 사라짐 */
+  /** 신규 그림 한 장 잠깐(그림이 없으면 아무것도 안 함 — 도형 대신) */
+  private ndFlash(key: string, x: number, y: number, size: number, ms: number, depth = DEPTH_FLASH, rot = 0): void {
+    if (!this.scene.textures.exists(key)) return;
+    const im = this.scene.add.image(x, y, key).setDepth(depth).setDisplaySize(size, size).setRotation(rot);
+    const s0 = im.scale;
+    im.setScale(s0 * 0.7);
+    this.scene.tweens.add({ targets: im, scale: s0 * 1.15, duration: ms * 0.35, ease: 'Back.Out' });
+    this.scene.tweens.add({ targets: im, alpha: 0, delay: ms * 0.55, duration: ms * 0.45, onComplete: () => im.destroy() });
+  }
+
+  /**
+   * 신규 B 족쇄: 큰 갈고리가 대상에 박히고(0~0.15초) 사슬이 둘레 적에게 걸려 0.3초 동안 끌어당긴 뒤 한 점에서 충돌 폭발.
+   * 보스는 끌려오지 않음. 챕터 2는 적이 아래(방어선 쪽)로는 안 움직임.
+   */
+  private shackle(dps: number, rMult: number): void {
+    const sc = this.scene;
+    const live = this.live();
+    if (!live.length) return;
+    const ranked = live.filter((e) => e.rank !== 'normal');
+    const view = sc.cameras.main.worldView;
+    const anchor = ranked.length ? ranked.reduce((b, e) => (e.hp > b.hp ? e : b)) : this.densest(view.centerX, view.centerY, 2000);
+    if (!anchor) return;
+    const px = anchor.x;
+    const py = anchor.y;
+    const ch2 = !!BasicAttack.style;
+    const pulled = this.inCircle(px, py, 2.5 * M, false).filter((e) => e !== anchor && e.rank !== 'boss');
+    this.ndFlash('sigart-nd2b', px, py, 170, 700, DEPTH_GROUND + 0.2);
+    const H = 22;
+    const art = sc.textures.exists('fx-nd2b-chain');
+    const links = pulled.map((e) => {
+      const ty = ch2 ? Math.min(e.y, py) : py; // 챕터 2: 아래로는 안 끌림
+      const chain = art ? sc.add.tileSprite(px, py, 1, H, 'fx-nd2b-chain').setOrigin(0, 0.5).setDepth(DEPTH_FLASH - 0.2).setTileScale(H / 128, H / 128) : null;
+      const hook = sc.textures.exists('proj-nd2b') ? sc.add.image(e.x, e.y, 'proj-nd2b').setDepth(DEPTH_FLASH - 0.1).setDisplaySize(H * 2, H * 2) : null;
+      return { e, fx: e.x, fy: e.y, tx: px, ty, chain, hook };
+    });
+    if (sc.textures.exists('fx-nd2b-spark')) for (const l of links) this.ndFlash('fx-nd2b-spark', l.e.x, l.e.y, 52, 240);
+    sc.tweens.addCounter({
+      from: 0, to: 1, duration: 300, delay: 120, ease: 'Quad.In',
+      onUpdate: (tw) => {
+        const f = tw.getValue() ?? 0;
+        for (const l of links) {
+          const nx = l.fx + (l.tx - l.fx) * f;
+          const ny = l.fy + (l.ty - l.fy) * f;
+          if (l.e.active) l.e.setPosition(nx, ny);
+          const a = Phaser.Math.Angle.Between(px, py, nx, ny);
+          l.chain?.setRotation(a).setSize(Math.max(1, Phaser.Math.Distance.Between(px, py, nx, ny)), H);
+          l.hook?.setPosition(nx, ny).setRotation(a);
+        }
+      },
+      onComplete: () => {
+        for (const l of links) { l.chain?.destroy(); l.hook?.destroy(); }
+        const r = 2 * M * rMult;
+        const t = this.inCircle(px, py, r);
+        this.strike(t, aoePerTarget(dps, t.length));
+        if (sc.textures.exists('fx-nd2b-impact')) this.ndFlash('fx-nd2b-impact', px, py, r * 2.4, 520, DEPTH_GROUND + 0.3);
+        this.h.fx?.burst(px, py, [this.def.color, 0xffffff], 14, r, 18);
+        sc.cameras.main.shake(200, 0.006);
+      },
+    });
+  }
+
   private castFlash(x: number, y: number): void {
     const key = `sigfx-${this.dragonId}`;
     if (!this.scene.textures.exists(key)) return;

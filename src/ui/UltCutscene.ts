@@ -5,6 +5,8 @@ import { ULT_RULES } from '../data/signature';
 import { soundOn, ultCutMode, voiceLang } from '../systems/Settings';
 import { text } from './kit';
 import { COLOR } from './theme';
+import { preloadNdArt } from '../systems/NdAttacks';
+import { ndArtReady } from './art';
 
 /**
  * 필살기 컷신(2026-11-25, docs/ULTIMATE.md): 영상 없으면 3초, 영상이 있으면 영상 구간만큼(레드 약 4.25초). 화면을 누르면 바로 섬광(넘기기).
@@ -66,7 +68,7 @@ const ultSfxKey = (id: DragonId) => `ult-${id}-sfx`;
  * motion(2026-11-25 제작자 결정 — 비슷한 4쌍을 움직임부터 다르게): 없으면 위→아래 쓸기(sweep).
  * vortex 가운데 소용돌이(워터) · rift 가운데서 바깥으로 갈라짐(샌드) · circle 마법진 + 빛기둥(아케인) · enclose 양옆에서 조여 옴(블랙)
  */
-type FxMotion = 'sweep' | 'vortex' | 'rift' | 'circle' | 'enclose' | 'flame' | 'erupt' | 'barrage' | 'grow' | 'quake' | 'beam' | Motion14;
+type FxMotion = 'tether' | 'flock' | 'sweep' | 'vortex' | 'rift' | 'circle' | 'enclose' | 'flame' | 'erupt' | 'barrage' | 'grow' | 'quake' | 'beam' | Motion14;
 const ULT_FX: Partial<Record<DragonId, { add: boolean; motion?: FxMotion }>> = {
   // 1.0.5(2026-11-28 제작자 승인, docs/ULT_FX_PLAN.md): 예전엔 14종이 모두 위→아래 띠(sweep) — 드래곤마다 다른 움직임으로(src/ui/ultFx14.ts)
   red: { add: true, motion: 'flame' }, blue: { add: true, motion: 'freeze' }, yellow: { add: true, motion: 'net' }, green: { add: false, motion: 'rain' }, sand: { add: true, motion: 'rift' }, steel: { add: false, motion: 'swords' },
@@ -74,6 +76,9 @@ const ULT_FX: Partial<Record<DragonId, { add: boolean; motion?: FxMotion }>> = {
   water: { add: false, motion: 'vortex' }, crimson: { add: true, motion: 'xslash' }, mirror: { add: true, motion: 'mirror' }, chrono: { add: true, motion: 'timestop' }, void: { add: false, motion: 'collapse' }, aurora: { add: true, motion: 'curtain' }, arcane: { add: true, motion: 'circle' },
   // 신규 5종: 포격·충격파·다이아몬드는 빛(더하기), 나무뿌리·흑요석은 어두운 색이 중요(보통 섞기)
   // 2026-11-28 제작자: "신규도 기존과 달리 개성 있게, 모두 광역" — 크리스탈은 노틸러스 E처럼 드래곤에서 바깥으로 수정이 줄지어 솟음
+  // 챕터 2 신규 시제품(기획 v1.0 7절): B tether 네 구석 사슬 → 한 점 충돌 · C flock 떼가 8자로 화면을 휩쓸고 곳곳에서 터짐. 그림이 있을 때만(없으면 기본 띠)
+  ...(ndArtReady('ult/ult-fx-nd2b.webp') ? { nd2b: { add: false, motion: 'tether' as const } } : {}),
+  ...(ndArtReady('ult/ult-fx-nd2c.webp') ? { nd2c: { add: false, motion: 'flock' as const } } : {}),
   gears: { add: true, motion: 'barrage' }, silva: { add: false, motion: 'grow' }, forge: { add: true, motion: 'quake' }, crystal: { add: true, motion: 'erupt' }, bahamut: { add: false, motion: 'beam' },
 };
 export const ULT_FX_READY = Object.keys(ULT_FX) as DragonId[];
@@ -96,7 +101,9 @@ export function playUltSweep(scene: Phaser.Scene, id: DragonId, color: number, d
   const key = ultFxKey(id);
   if (motion !== 'sweep' && scene.textures.exists(key)) {
     const add = !!ULT_FX[id]?.add;
-    if (motion === 'vortex') fxVortex(scene, key, color, add, W, H, fix);
+    if (motion === 'tether') fxTether(scene, key, W, H, fix);
+    else if (motion === 'flock') fxFlock(scene, key, W, H, fix, center);
+    else if (motion === 'vortex') fxVortex(scene, key, color, add, W, H, fix);
     else if (motion === 'rift') fxRift(scene, key, color, add, W, H, fix);
     else if (motion === 'circle') fxCircle(scene, key, color, add, W, H, fix);
     else if (motion === 'flame') fxFlameWave(scene, key, color, add, W, H, fix);
@@ -291,6 +298,109 @@ function fxEnclose(scene: Phaser.Scene, key: string, color: number, add: boolean
   }
 }
 
+// ───────── 챕터 2 신규 시제품 전장 연출(12/24, 기획 v1.0 7절) — 준비된 그림만(도형 · 부채꼴 없음) ─────────
+const ndImg = (scene: Phaser.Scene, fix: Fix, x: number, y: number, key: string) => fix(scene.add.image(x, y, key));
+
+/**
+ * B tether(2.0초): 0~0.4 네 구석에서 사슬 4줄(갈고리 끝)이 가운데로 뻗음 → 0.4~1.2 가운데로 끌어모으며 조여 듦 → 1.2 한 점에서 큰 충돌 폭발 → 2.0 흙먼지.
+ * 블랙 enclose(양옆) · 워터 vortex(소용돌이)와 다르게 직선 4줄이 한 점으로.
+ */
+function fxTether(scene: Phaser.Scene, key: string, W: number, H: number, fix: Fix): void {
+  const cx = W / 2, cy = H * 0.45;
+  const CH = Math.max(28, W * 0.06);
+  const corners = [[0, 0], [W, 0], [0, H], [W, H]];
+  const hasChain = scene.textures.exists('fx-nd2b-chain'), hasHook = scene.textures.exists('proj-nd2b');
+  const parts: Phaser.GameObjects.GameObject[] = [];
+  corners.forEach(([x0, y0], i) => {
+    const a = Math.atan2(cy - y0, cx - x0);
+    const full = Math.hypot(cx - x0, cy - y0);
+    const chain = hasChain ? fix(scene.add.tileSprite(x0, y0, 1, CH, 'fx-nd2b-chain').setOrigin(0, 0.5).setRotation(a).setTileScale(CH / 128, CH / 128)) : null;
+    const hook = hasHook ? ndImg(scene, fix, x0, y0, 'proj-nd2b').setRotation(a).setDisplaySize(CH * 2.4, CH * 2.4) : null;
+    if (chain) parts.push(chain);
+    if (hook) parts.push(hook);
+    const st = { d: 0 };
+    const put = () => {
+      chain?.setSize(Math.max(1, st.d), CH);
+      hook?.setPosition(x0 + Math.cos(a) * st.d, y0 + Math.sin(a) * st.d);
+    };
+    // 뻗기(0~0.4) → 조이기(0.4~1.2, 사슬이 가운데까지) — 구석마다 0.05초씩 엇갈림
+    scene.tweens.add({ targets: st, d: full * 0.62, duration: 380, delay: i * 50, ease: 'Cubic.Out', onUpdate: put });
+    scene.tweens.add({ targets: st, d: full * 0.97, duration: 760, delay: 420 + i * 20, ease: 'Quad.In', onUpdate: put });
+    if (chain) scene.tweens.add({ targets: chain, tilePositionX: -260, duration: 760, delay: 420 }); // 감기는 느낌: 사슬 고리가 가운데로 흐름
+  });
+  scene.time.delayedCall(420, () => scene.cameras.main.shake(700, 0.003));
+  scene.time.delayedCall(1200, () => {
+    parts.forEach((o) => scene.tweens.add({ targets: o, alpha: 0, duration: 220, onComplete: () => o.destroy() }));
+    // 충돌: 전장 그림(네 사슬 + 충돌) 크게 튀어나왔다 사라짐 + 충돌 폭발 그림
+    const big = ndImg(scene, fix, cx, cy, key);
+    const s0 = (W * 1.15) / big.width;
+    big.setScale(s0 * 0.6).setAlpha(0.95);
+    scene.tweens.add({ targets: big, scale: s0, duration: 260, ease: 'Back.Out' });
+    scene.tweens.add({ targets: big, alpha: 0, delay: 420, duration: 380, onComplete: () => big.destroy() });
+    if (scene.textures.exists('fx-nd2b-impact')) {
+      const im = ndImg(scene, fix, cx, cy, 'fx-nd2b-impact');
+      const k = (W * 0.9) / im.width;
+      im.setScale(k * 0.3);
+      scene.tweens.add({ targets: im, scale: k * 1.3, alpha: 0, duration: 800, ease: 'Quad.Out', onComplete: () => im.destroy() });
+      // 끝: 흙먼지(옅게 넓게 남았다 걷힘)
+      const dust = ndImg(scene, fix, cx, cy + H * 0.05, 'fx-nd2b-impact').setAlpha(0);
+      dust.setScale((W * 1.4) / dust.width).setTint(0xb39b7d);
+      scene.tweens.add({ targets: dust, alpha: { from: 0.35, to: 0 }, delay: 500, duration: 700, onComplete: () => dust.destroy() });
+    }
+    scene.cameras.main.shake(320, 0.012);
+  });
+}
+
+/**
+ * C flock(2.0초): 0~0.4 드래곤 자리에서 새끼 용 떼가 쏟아져 나옴 → 0.4~1.2 화면을 8자로 두 번 휩쓺 → 1.2 흩어져 곳곳에서 함께 터짐 → 몇 마리 돌아옴.
+ * 윈드 · 워터의 제자리 회전과 다르게 화면을 가로지르는 곡선.
+ */
+function fxFlock(scene: Phaser.Scene, key: string, W: number, H: number, fix: Fix, c?: { x: number; y: number }): void {
+  const ox = c?.x ?? W / 2, oy = c?.y ?? H * 0.8;
+  const cx = W / 2, cy = H * 0.42;
+  const N = 18;
+  const wing = scene.textures.exists('proj-nd2c') ? 'proj-nd2c' : null;
+  if (!wing) return;
+  const size = Math.max(34, W * 0.075);
+  const flock = Array.from({ length: N }, () => ndImg(scene, fix, ox, oy, wing).setDisplaySize(size, size).setAlpha(0));
+  const fig8 = (t: number) => ({ x: cx + Math.sin(t) * W * 0.4, y: cy + Math.sin(t) * Math.cos(t) * H * 0.32 }); // 8자(누운 8)
+  const st = { t: 0 };
+  flock.forEach((im, i) => {
+    const lag = i * 0.12; // 꼬리처럼 따라옴
+    const p0 = fig8(-lag);
+    scene.tweens.add({ targets: im, alpha: 1, x: p0.x, y: p0.y, duration: 380, delay: i * 14, ease: 'Quad.Out' });
+  });
+  scene.tweens.add({
+    targets: st, t: Math.PI * 4, duration: 800, delay: 400, ease: 'Sine.InOut',
+    onUpdate: () => flock.forEach((im, i) => {
+      const lag = i * 0.12;
+      const p = fig8(st.t - lag), q = fig8(st.t - lag + 0.05);
+      im.setPosition(p.x, p.y).setRotation(Math.atan2(q.y - p.y, q.x - p.x)); // 그림은 오른쪽을 봄 → 나는 방향으로
+    }),
+  });
+  scene.time.delayedCall(1200, () => {
+    // 흩어져 곳곳에서 터짐(8곳) + 전장 그림이 화면 가운데에서 번짐
+    const spots = Array.from({ length: 8 }, (_, k) => ({ x: W * (0.15 + 0.7 * ((k * 0.618) % 1)), y: H * (0.15 + 0.6 * ((k * 0.382 + 0.2) % 1)) }));
+    flock.forEach((im, i) => {
+      const sp = spots[i % spots.length];
+      scene.tweens.add({ targets: im, x: sp.x, y: sp.y, duration: 180, ease: 'Quad.In', onComplete: () => {
+        if (i >= 4) im.destroy();
+        else scene.tweens.add({ targets: im, x: ox, y: oy, alpha: 0, delay: 350, duration: 450, onComplete: () => im.destroy() }); // 몇 마리는 돌아옴
+      } });
+    });
+    if (scene.textures.exists('fx-nd2c-burst')) spots.forEach((sp, k) => scene.time.delayedCall(180 + k * 25, () => {
+      const b = ndImg(scene, fix, sp.x, sp.y, 'fx-nd2c-burst');
+      const k0 = (W * 0.34) / b.width;
+      b.setScale(k0 * 0.4);
+      scene.tweens.add({ targets: b, scale: k0, alpha: 0, duration: 520, ease: 'Quad.Out', onComplete: () => b.destroy() });
+    }));
+    const big = ndImg(scene, fix, cx, cy, key).setAlpha(0);
+    big.setScale((W * 1.1) / big.width);
+    scene.tweens.add({ targets: big, alpha: { from: 0.9, to: 0 }, delay: 180, duration: 700, onComplete: () => big.destroy() });
+    scene.time.delayedCall(180, () => scene.cameras.main.shake(260, 0.009));
+  });
+}
+
 // ───────── 신규 5종 전장 연출(2026-11-28) — 기존 19종과 겹치지 않는 움직임, 모두 화면 전체(광역) ─────────
 const sigartKey = (id: DragonId) => `sigart-${id}`;
 const centerOf = (W: number, H: number, c?: { x: number; y: number }) => ({ cx: c?.x ?? W / 2, cy: c?.y ?? H / 2 });
@@ -480,6 +590,7 @@ export function ultCutsceneMs(id: DragonId, hasVideo: boolean): number {
 
 /** 전투 장면 preload에서: 출격한 드래곤 영상·배경만 읽는다(아이폰 메모리) */
 export function preloadUlt(scene: Phaser.Scene, id: DragonId): void {
+  preloadNdArt(scene, id); // 신규 시제품: 전투 · 전용 스킬 · 필살기 그림(파일이 있을 때만)
   if (ULT_BG_READY && !scene.textures.exists('ult-bg')) scene.load.image('ult-bg', 'art/ult/ult-bg.webp');
   if (ULT_VIDEO_READY.includes(id) && !scene.cache.video.exists(ultVideoKey(id))) scene.load.video(ultVideoKey(id), `art/ult/ult-${id}.mp4`, true);
   if (ULT_VIDEO_READY.includes(id) && !scene.cache.audio.exists(ultSfxKey(id))) scene.load.audio(ultSfxKey(id), [{ type: 'm4a', url: `art/ult/ult-${id}.mp4` }]);

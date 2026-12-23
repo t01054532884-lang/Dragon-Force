@@ -16,6 +16,7 @@ import { sigTier } from '../data/signature';
 import { hitsObstacle, outsideArena } from '../data/arenas';
 import { BasicAttack, NO_TRAITS } from '../systems/BasicAttack';
 import { Signature } from '../systems/Signature';
+import { preloadNdArt } from '../systems/NdAttacks';
 import { loadout } from '../systems/Loadout';
 import { Progress } from '../systems/Progress';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
@@ -540,7 +541,7 @@ export class Defense implements DefenseMode, CardOwner {
     if (CH2_MOB_ART_RULES.onlyUsed && this.opts.stage) for (const k of ch2MobArtKeys(this.plan)) keys.add(k);
     else for (const id of this.plan.stageIds) for (const e of STAGE_ART_READY.enemy[id] ?? []) keys.add(`art-e-${e}`);
     for (const id of this.opts.ids) keys.add(`top-${id}`).add(basicArtKey(id));
-    for (const id of this.opts.ids) if (/^nd2[a-e]$/.test(id)) keys.add(`sig-${id}`); // 신규 시제품: 메뉴에서 미리 안 읽어서 판 그림으로(끝나면 내림) // basic: 레벨업 카드 큰 그림(출격 드래곤 것만 남기므로 옆 칸 것도 읽음)
+    for (const id of this.opts.ids) if (/^nd2[a-e]$/.test(id)) (keys.add(`sig-${id}`), preloadNdArt(scene, id)); // 신규 시제품: 메뉴에서 미리 안 읽어서 판 그림으로(끝나면 내림) // basic: 레벨업 카드 큰 그림(출격 드래곤 것만 남기므로 옆 칸 것도 읽음)
     for (const k of ['passive-clock', 'skill-meteor', 'fx-fire-ground', 'ui-bar-frame', 'ui-bar-fill', ...DefenseMobs.preloadKeys(this.opts.stage ?? 1)]) keys.add(k);
     preloadSfx(scene, ['sfx-roulette-tick', 'sfx-explode']); // 자폭형 삐 소리·폭발
     this.extraArt = [...keys].filter((k) => ART_FILES[k] && !scene.textures.exists(k));

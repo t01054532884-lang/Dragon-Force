@@ -54,6 +54,15 @@ export const ND_FX_FILES: Record<'nd2b' | 'nd2c', Record<string, string>> = {
   nd2c: { 'proj-nd2c': 'proj/proj-nd2c.webp', 'fx-nd2c-bite': 'fx/fx-nd2c-bite.webp', 'fx-nd2c-burst': 'fx/fx-nd2c-burst.webp' },
 };
 const ND_WING_PX = 40; // 날개 한 마리 그림 크기(px, 폰 화면에서 알아보게)
+/**
+ * 판 시작 때(장면 preload) 출격 드래곤의 신규 그림을 미리: 전투 그림 · 전용 스킬 그림(필살기 그림은 preloadUlt). 파일이 없으면 안 읽음.
+ * 로비로 돌아가면 artMemory LOBBY_UNUSED(fx- · sigart- · ult-fx- · proj-nd2*)가 내림
+ */
+export function preloadNdArt(scene: Phaser.Scene, id: string): void {
+  if (id !== 'nd2b' && id !== 'nd2c') return;
+  const files: Record<string, string> = { ...ND_FX_FILES[id], [`sigart-${id}`]: `sigfx/sigart-${id}.webp` };
+  for (const [k, f] of Object.entries(files)) if (ndArtReady(f) && !scene.textures.exists(k)) scene.load.image(k, `art/${f}`);
+}
 const CHAIN_H = 20; // 사슬 굵기(px). 그림 1024×128을 늘이지 않고 같은 배율로 반복
 const B_TIME = { latch: 300, pull: 200 } as const; // 0.3초에 걸림, 0.2초 당김 → 0.5초에 충돌
 const C_TIME = { launch: 250, slam: 150, rest: 400, retarget: 300 } as const;
@@ -73,7 +82,38 @@ export class NdAttack {
   private loaded: string[] = [];
   private fxId: 'nd2b' | 'nd2c' | null = null;
 
-  constructor(private readonly n: NdHost) {}
+  /** C 전용 스킬 포식 돌격: 남은 ms · 모든 무리가 노리는 적(체력이 가장 많은 적), 그동안 물기 속도 ×2 */
+  private rushLeft = 0;
+  private rushTarget: Enemy | null = null;
+  /** 전용 스킬(Signature)이 같은 전투 주체의 공격을 찾는 표(챕터 2 보조 드래곤도 저마다 host가 달라 따로 잡힘) */
+  private static byHost = new WeakMap<object, NdAttack>();
+
+  constructor(private readonly n: NdHost) {
+    NdAttack.byHost.set(n.h, this);
+  }
+
+  /** 포식 돌격 시작(기획 v1.0 6절 C: 무리 전부가 체력이 가장 많은 적에게 ms 동안, 물기 속도 ×2). 공격이 아직 없거나 적이 없으면 false */
+  static rush(h: object, ms: number): boolean {
+    const a = NdAttack.byHost.get(h);
+    return !!a && a.startRush(ms);
+  }
+
+  private startRush(ms: number): boolean {
+    const list = this.alive();
+    if (!list.length) return false;
+    const t = list.reduce((b, e) => (e.hp > b.hp ? e : b));
+    this.rushTarget = t;
+    this.rushLeft = ms;
+    for (const sw of this.swarms) {
+      if (sw.phase === 'slam') continue; // 내리치는 중인 무리는 폭발 뒤에 따라감
+      if (sw.prey !== t) { sw.prey = t; if (sw.phase === 'bite' || sw.phase === 'return') { sw.phase = 'fly'; sw.t = 0; } }
+    }
+    return true;
+  }
+
+  private get rushing(): boolean {
+    return this.rushLeft > 0 && !!this.rushTarget?.active;
+  }
 
   /** 판에 나온 드래곤 그림만 지금 읽기(이미 있으면 그대로). 실패하면 조용히 선 · 원으로 */
   private ensureArt(id: 'nd2b' | 'nd2c'): void {
@@ -255,6 +295,7 @@ export class NdAttack {
   // ───────── C: 떼로 물어뜯는다 ─────────
   /** 사냥감 고르기. skip = 다른 무리가 무는 적(두 무리는 서로 다른 사냥감, 없으면 같은 적도 됨) */
   private prey(from: { x: number; y: number } | null, skip?: Set<number>): Enemy | undefined {
+    if (this.rushing) return this.rushTarget!; // 포식 돌격: 두 무리도 같은 적
     const all = this.alive();
     const free = skip ? all.filter((e) => !skip.has(e.uid)) : all;
     const list = free.length ? free : all;
@@ -285,6 +326,7 @@ export class NdAttack {
     this.ensureArt('nd2c');
     this.syncSwarms(L);
     const range = this.n.range();
+    if (this.rushLeft > 0) this.rushLeft -= delta;
     for (const sw of this.swarms) {
       const taken = new Set(this.swarms.filter((o) => o !== sw && o.prey?.active).map((o) => o.prey!.uid));
       sw.t += delta;
@@ -346,11 +388,11 @@ export class NdAttack {
           sw.born += delta;
           const p = sw.prey;
           if (!p) { sw.phase = 'return'; break; }
-          if (Phaser.Math.Distance.Between(this.me.x, this.me.y, p.x, p.y) > range + p.def.radius) { sw.phase = 'return'; sw.prey = null; break; } // 사거리 밖으로
+          if (!(this.rushing && p === this.rushTarget) && Phaser.Math.Distance.Between(this.me.x, this.me.y, p.x, p.y) > range + p.def.radius) { sw.phase = 'return'; sw.prey = null; break; } // 사거리 밖으로
           sw.x = p.x;
           sw.y = p.y;
           const wings = sw.wings + sw.temp.length;
-          const gap = this.n.interval() / Math.max(1, wings); // 날개마다 bite ms, 날개끼리 엇갈림
+          const gap = this.n.interval() / Math.max(1, wings) / (this.rushing && p === this.rushTarget ? 2 : 1); // 날개마다 bite ms, 날개끼리 엇갈림(포식 돌격 중 ×2)
           sw.biteT += delta;
           while (sw.biteT >= gap && sw.bites < C.need && p.active) {
             sw.biteT -= gap;

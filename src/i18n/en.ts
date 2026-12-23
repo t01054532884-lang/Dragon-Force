@@ -3502,4 +3502,13 @@ export const EN: Record<string, string> = {
  "챕터 2 판은 점수 100%  챕터 1 판은 50%": "Chapter 2 runs 100%  Chapter 1 runs 50%",
  "남은 {0}일  30레벨  새 드래곤 5종": "{0} days left  30 levels  5 new dragons",
  "신규 드래곤 패스 기간이 끝났어요 — 로비 \"패스\"에서 드래곤 패스를 볼 수 있어요": "The New Dragon Pass has ended — find the Dragon Pass under \"Pass\" in the lobby",
+ // 챕터 2 신규 B · C 전용 스킬 · 필살기 임시 이름(12/24)
+ "사슬 족쇄": "Chain Shackle",
+ "사슬 올가미": "Chain Snare",
+ "무리 돌격": "Pack Rush",
+ "무리 폭풍": "Pack Storm",
+ "엘리트를 사슬로 묶고 주변 적을 끌어와 충돌": "Chains an elite and crashes nearby enemies into it",
+ "체력이 가장 많은 엘리트를 묶고 둘레 2.5m 적을 끌어와 충돌, 반경 2m 적마다 초당 피해 {0}초치": "Binds the toughest elite and drags enemies within 2.5m into it: {0}s of DPS to each enemy within 2m",
+ "무리 전부가 가장 강한 적에게 몰려듦": "The whole pack swarms the toughest enemy",
+ "무리 전부가 체력이 가장 많은 적에게 3초 동안 몰려들고 무는 속도 2배": "The whole pack swarms the toughest enemy for 3s, biting 2x faster",
 };
