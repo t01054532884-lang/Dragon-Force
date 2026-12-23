@@ -3303,4 +3303,7 @@ export const EN: Record<string, string> = {
   "약한 적이 떼로 몰려와요": "Swarms of weak enemies",
   "단단한 적이 와요": "Tough enemies incoming",
   "여러 적이 번갈아 와요": "Mixed enemies take turns",
+  // 챕터 2(2팀 12/24 번역 점검)
+  "시험 맵": "Test Map",
+  "대군": "Horde",
 };
