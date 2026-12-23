@@ -16,12 +16,15 @@ import { preloadDungeonArt } from '../ui/dungeonUi';
 import { preloadUi2, upgradeFx } from '../ui/upgradeFx';
 import type { SpecialId } from '../data/specials';
 import { labGain } from '../systems/Loadout';
+import { hasDeep, LAB_DEEP_FROM, labDeepSeenKey, labTier } from '../ui/labTier';
 
 type Tab = 'stats' | 'runes';
 
 /**
  * 드래곤 성장 연구소(5단계 6장 → v1.2 시스템 개편 2026-11-21):
  * - "능력치 강화" 탭: 영구 능력치 4종, 최대 Lv.60(1.0.8, 기존 구간 효과·비용 그대로, 뒤를 이어 붙임)
+ *   12/23: 공격·생명은 61~100 "심화 연구"(가칭) — 60을 채우면 그 칸이 어두운 흑요석 판(ui-panel-deep)으로 바뀌고 막대는 61~100 기준.
+ *   60→61 비용(7,446G)이 59→60(34,703G)보다 싸서, 새 구간이 열렸다는 것을 판 · 표지 · 열림 연출(한 번)로 보여 준다. 비행·흡수는 60에서 최대.
  * - "룬" 탭: 옛 장착형 특수 스킬 15종 → 룬. 조각으로 해금, 조각 + 골드로 강화(최대 Lv.10), 해금한 룬은 모든 드래곤에 항상 적용
  */
 export class LabScene extends Phaser.Scene {
@@ -56,6 +59,7 @@ export class LabScene extends Phaser.Scene {
     preloadArt(this);
     preloadUi2(this);
     preloadDungeonArt(this, ['dg-rune-table']); // 룬 강화 무대(탁자를 받침으로)
+    if (!this.textures.exists('ui-panel-deep')) this.load.image('ui-panel-deep', 'art/ui/ui-panel-deep.webp'); // 심화 연구 판(12/23 Higgsfield, 연구소에서만)
   }
 
   create(): void {
@@ -89,7 +93,10 @@ export class LabScene extends Phaser.Scene {
       this.stageOpen = false;
       this.refresh();
     }));
-    if (this.tab === 'stats') this.drawStats(p);
+    if (this.tab === 'stats') {
+      this.drawStats(p);
+      this.deepOpenOnce(p);
+    }
     else this.drawRunes(p);
     if (this.tab === 'runes' && this.stageOpen) this.drawRuneStage(p);
   }
@@ -107,14 +114,18 @@ export class LabScene extends Phaser.Scene {
       const def = PERMANENT_UPGRADES[type];
       const lv = p.upgrades[type];
       const max = lv >= def.maxLevel;
+      const tier = labTier(type, lv);
       const pct = (l: number) => `+${Math.round(labBonus(type, l) * 10000) / 100}%`; // 비행 +0.15%/레벨 구간(1.0.5)까지 보이게 소수 둘째 자리
-      const box = this.A(matPlate(this, 360, y, 664, 156, 'stone')); // 1.1.0 돌 재질
+      const box = this.A(tier.deep ? this.deepPlate(360, y, 664, 156) : matPlate(this, 360, y, 664, 156, 'stone')); // 1.1.0 돌 재질 / 12/23 심화 = 흑요석 판
+      this.boxes[type] = box;
       const g = this.add.graphics();
-      g.fillStyle(COLOR.ember, 0.18).fillCircle(-262, 0, 52);
+      g.fillStyle(COLOR.ember, tier.deep ? 0.3 : 0.18).fillCircle(-262, 0, 52);
       box.add(g);
       box.add(text(this, -262, 0, def.icon, 54).setOrigin(0.5));
-      box.add(text(this, -192, -44, def.name, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
-      box.add(text(this, -192, -4, `Lv.${lv} / ${def.maxLevel}`, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
+      const name = box.add(text(this, -192, -44, def.name, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5)).last as Phaser.GameObjects.Text;
+      // 심화 표지: 이름 오른쪽 금색 글자(판 자체가 그림이라 표지는 글자만)
+      if (tier.deep) box.add(this.nameSide(-192 + name.displayWidth + 14, '심화 연구', TYPE.caption, COLOR.gold));
+      box.add(text(this, -192, -4, `Lv.${lv} / ${tier.to}`, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
       // 1.1.3 표기 ×10: 다음 레벨이 실제로 올려 주는 양(출격 드래곤 기준). 공격력·HP만, 비행·흡수는 %만
       if (!max && (type === 'attack' || type === 'hp')) {
         const g = labGain(p, type);
@@ -122,8 +133,12 @@ export class LabScene extends Phaser.Scene {
         if (v > 0) box.add(text(this, 0, -4, type === 'attack' ? `공격력 +${v.toLocaleString('en-US')}` : `HP +${v.toLocaleString('en-US')}`, 18, COLOR.ok, true, true).setOrigin(0, 0.5));
       }
       box.add(text(this, -192, 34, max ? `${def.effect} ${pct(lv)} (최대)` : `${def.effect} ${pct(lv)} → ${pct(lv + 1)}`, 18, COLOR.textSub, true).setOrigin(0, 0.5));
-      // 진행 막대(최대 레벨 기준)
-      box.add(progressBar(this, -192 + 125, 56, 250, 14, lv / def.maxLevel, COLOR.gold).root); // 1.1.0 그림 막대
+      // 진행 막대: 기본 구간은 0~60, 심화는 61~100 기준(60에서 비어 있다가 다시 참)
+      box.add(progressBar(this, -192 + 125, 56, 250, 14, tier.ratio, COLOR.gold).root); // 1.1.0 그림 막대
+      // 60이 가까우면 이름 오른쪽 빈자리에 다음 구간 예고(강화 버튼 왼쪽 끝까지 들어가게 줄임 — 영어·일본어도)
+      if (!tier.deep && hasDeep(type) && lv >= LAB_DEEP_FROM - 10) {
+        box.add(this.nameSide(-192 + name.displayWidth + 16, `Lv.${LAB_DEEP_FROM} → 심화 연구`, 17, COLOR.textSub));
+      }
       if (max) {
         const b = this.B(button(this, 580, y, 170, 108, 'MAX', () => {}, { kind: 'secondary', size: TYPE.body }));
         b.setEnabled(false);
@@ -134,6 +149,48 @@ export class LabScene extends Phaser.Scene {
       }
     });
     this.B(button(this, 360, 1100, 420, 72, '바로 전투', () => enterBattle(this, { stageId: this.lastStage() }), { kind: 'cta', size: TYPE.heading, icon: 'ic-swords' }));
+  }
+
+  /** 이름 오른쪽 빈자리(강화 버튼 왼쪽 끝 x=128까지)에 짧은 글자: 길면 두 줄로 접고, 그래도 넘치면 줄임(영어·일본어) */
+  private nameSide(x0: number, s: string, size: number, color: number): Phaser.GameObjects.Text {
+    const room = Math.max(60, 128 - x0);
+    const t = text(this, x0, -44, s, size, color, true, true).setOrigin(0, 0.5);
+    if (t.displayWidth > room) t.setFontSize(14).setWordWrapWidth(room, true).setLineSpacing(-6);
+    const k = Math.min(1, room / t.displayWidth);
+    if (k < 1) t.setScale(k);
+    return t;
+  }
+
+  /** 종목별 판(열림 연출 위치) */
+  private boxes: Partial<Record<UpgradeType, Phaser.GameObjects.Container>> = {};
+
+  /** 심화 연구 판: 흑요석 · 호박색 룬 그림(9칸 늘이기), 그림이 없으면 돌 판 + 금테 */
+  private deepPlate(x: number, y: number, w: number, h: number): Phaser.GameObjects.Container {
+    if (!this.textures.exists('ui-panel-deep')) return matPlate(this, x, y, w, h, 'stone', { gold: true });
+    const slice = 92;
+    const sc = Math.min(0.5, (Math.min(w, h) / 2 - 1) / slice);
+    const shadow = this.add.rectangle(3, 8, w - 6, h - 4, 0x000000, 0.32);
+    const art = this.add.nineslice(0, 0, 'ui-panel-deep', undefined, w / sc, h / sc, slice, slice, slice, slice).setScale(sc);
+    return this.add.container(x, y, [shadow, art]).setSize(w, h);
+  }
+
+  /** 60을 채운 공격·생명 종목이 있고 아직 안 봤으면 한 번: 빛살 그림 + "심화 연구 개방!" + 안내 */
+  private deepOpenOnce(p: PlayerProgress): void {
+    const fresh = UPGRADE_TYPES.filter((t) => hasDeep(t) && p.upgrades[t] >= LAB_DEEP_FROM && !p.mailbox.granted.includes(labDeepSeenKey(t)));
+    if (!fresh.length) return;
+    Progress.save({ ...p, mailbox: { ...p.mailbox, granted: [...p.mailbox.granted, ...fresh.map(labDeepSeenKey)] } });
+    const t = fresh[0];
+    const box = this.boxes[t];
+    if (!box) return;
+    if (this.textures.exists('fx-unlock-rays')) {
+      const rays = this.add.image(box.x, box.y, 'fx-unlock-rays').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(900);
+      rays.setDisplaySize(520, 520);
+      this.tweens.add({ targets: rays, alpha: { from: 0, to: 0.85 }, angle: 40, duration: 450, yoyo: true, hold: 300, onComplete: () => rays.destroy() });
+    }
+    this.tweens.add({ targets: box, scale: { from: 0.94, to: 1 }, duration: 320, ease: 'Back.Out' });
+    popWord(this, '심화 연구 개방!', box.y - 40);
+    const names = fresh.map((k) => PERMANENT_UPGRADES[k].name).join(' · ');
+    this.time.delayedCall(700, () => toast(this, `${names} Lv.${LAB_DEEP_FROM + 1}~${PERMANENT_UPGRADES[t].maxLevel} 심화 연구가 열렸어요\n새 구간이라 비용이 다시 낮게 시작해요`, COLOR.gold, 1010));
   }
 
   private buy(type: UpgradeType, box: Phaser.GameObjects.Container): void {
