@@ -30,12 +30,15 @@ describe('신화 강림 패스 가격 · 상품', () => {
 });
 
 describe('4개 언어 이름', () => {
-  const keys = ['신화 강림 패스', '신화 강림 패스 신화', '일반 패스', '챕터 2: 성벽 방어전', '챕터 2: 성벽 방어전  {0} {1}/{2}', '신화 강림 패스 보상'];
+  const keys = ['신화 강림 패스', '영웅 패스', '신화 패스', '영웅 드래곤 1종 선택', '영웅 패스 보상 모두 포함 + 신화 드래곤', '챕터 2: 성벽 방어전', '챕터 2: 성벽 방어전  {0} {1}/{2}', '신화 강림 패스 보상'];
   it('영어 · 일본어 · 번체 사전에 모두 있음', () => {
     for (const d of [EN, JA, ZH_TW]) for (const k of keys) expect(d[k], k).toBeTruthy();
     expect(EN['신화 강림 패스']).toBe('Mythic Advent Pass');
     expect(JA['신화 강림 패스']).toBe('神話降臨パス');
     expect(ZH_TW['신화 강림 패스']).toBe('神話降臨通行證');
+    // 상품 이름(제작자 12/24 ch2-pass-pts): 11,000원 영웅 패스 · 49,000원 신화 패스
+    expect([EN['영웅 패스'], JA['영웅 패스'], ZH_TW['영웅 패스']]).toEqual(['Epic Pass', 'エピックパス', '史詩通行證']);
+    expect([EN['신화 패스'], JA['신화 패스'], ZH_TW['신화 패스']]).toEqual(['Mythic Pass', '神話パス', '神話通行證']);
     expect(EN['챕터 2: 성벽 방어전']).toBe('Chapter 2: Defend the Wall');
     // 사전의 기존 챕터 표기 방식을 따름(일본어 チャプター2, 번체 第 2 章)
     expect(JA['챕터 2: 성벽 방어전'].startsWith(JA['챕터 2'])).toBe(true);

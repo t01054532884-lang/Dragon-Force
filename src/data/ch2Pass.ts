@@ -32,6 +32,8 @@ export const CH2_PASS = {
   levelCost: (n: number) => 250 + 25 * (n - 1),
   /** 판 종류별 점수 비율 */
   rate: { ch2: 1, ch1: 0.5 },
+  /** 챕터 2 판의 일반 처치 점수: 이 수만큼 잡을 때마다 1점(관리자팀 12/24 ch2-pass-pts — 챕터 1 판 · 계정 경험치는 10마리당 1 그대로). 신규 드래곤 패스 nd1에 더하는 챕터 2 점수도 같은 값 */
+  normalPer: 60,
   /** 새 드래곤(slots에 정해진 5종) 중 한 마리라도 넣은 판의 추가 비율 — 설정값(관리자팀 12/24: 0.2) */
   newDragonBonus: 0.2,
   /** 새 드래곤 칸 → 드래곤 id 직접 지정(시험용, 보통은 null — 칸 A~E = nd2a~nd2e가 공개되면 src/data/ch2PassSlots.ts가 이음). A 희귀 · B · C 영웅 · D 전설 · E 신화 */
@@ -45,11 +47,17 @@ export const CH2_PASS = {
   mythSlot: 'E' as C2Slot,
   /** 상품 번호: 스토어 · 토스 등록 전이라 비워 둠 — 비어 있으면 상품표(src/data/iap.ts)에 안 들어가고 구매 버튼 꺼짐 */
   productId: { pass: '', myth: '' },
-  /** 가격(원, 제작자 확정 12/24): 신화 강림 패스 11,000 · 신화 강림 패스 신화 49,000. 토스 판매가는 공급가(10원 단위) × 1.1이라 49,000은 그대로 못 씀(docs/CH2_PASS.md 9절) */
+  /** 가격(원, 제작자 확정 12/24): 영웅 패스 11,000 · 신화 패스 49,000(App Store · Google Play). 토스는 tossPrice(docs/CH2_PASS.md 9절) */
   price: { pass: 11_000, myth: 49_000 },
+  /** 토스 판매가(제작자 확정 12/24): 공급가 × 1.1 규칙 → 영웅 11,000(공급가 10,000) · 신화 48,400(44,000). App Store · Google Play는 price 그대로 */
+  tossPrice: { pass: 11_000, myth: 48_400 },
   maxExtraDays: 62,
   popupHideDays: 3,
 } as const;
+
+/** 토스 판매가 표(iap.ts TOSS_KRW에 합침) — 상품 번호가 비어 있으면 빈 표 */
+export const c2TossKrw = (pid: Record<'pass' | 'myth', string> = CH2_PASS.productId): Record<string, number> =>
+  Object.fromEntries((['pass', 'myth'] as const).filter((k) => pid[k]).map((k) => [pid[k], CH2_PASS.tossPrice[k]]));
 
 export const C2_WINDOW: PassWindow = { id: CH2_PASS.id, start: CH2_PASS.start, days: CH2_PASS.days, maxExtraDays: CH2_PASS.maxExtraDays, remoteStart: true }; // 챕터 2 출시일 = version.json passEnds 줄의 start(없으면 위 상수)
 

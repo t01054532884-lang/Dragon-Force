@@ -14,6 +14,7 @@ import { computeRunGold } from '../data/progression';
 import { addGift, type GiftKind } from './Mailbox';
 import { addEventBattle, addFragments, addMissionProgress, c2AfterRun, ndAfterCh2, type PlayerProgress } from './Progress';
 import { runXp } from './AccountLevel';
+import { CH2_PASS } from '../data/ch2Pass';
 import { ch2Save, withCh2Save } from './chapter2Unlock';
 
 /** 최초 클리어 선물[임시 — 제작자 확인 뒤 바뀔 수 있음]. 루비 추가안은 넣지 않음(기획팀 12/21) */
@@ -143,7 +144,8 @@ export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): 
   // 패스 점수(2팀 ch2-pass 12/24) — 계정 경험치와 같은 셈: 클리어 100 / 진 판 30(30초 이상) + 처치 점수(관리자팀 12/24 확정, 웨이브 수는 안 씀)
   // 챕터 2 패스 100%(새 드래곤 +20%) + 신규 드래곤 패스 nd1 100%(신규 드래곤 +50%). 포기 골드 미리 보기(quit-preview)는 쌓지 않음
   if (r.runId !== 'quit-preview') {
-    const xp = runXp({ cleared: r.clear, counted: (r.ms ?? r.sec * 1000) >= 30_000, eliteKills: r.eliteKills, normalKills: r.normalKills });
+    // 일반 처치는 60마리당 1(CH2_PASS.normalPer, 관리자팀 12/24 ch2-pass-pts: 챕터 2는 판당 약 2,900마리라 10마리당 1이면 12일 만에 30레벨) — nd1에 더하는 점수도 같은 값
+    const xp = runXp({ cleared: r.clear, counted: (r.ms ?? r.sec * 1000) >= 30_000, eliteKills: r.eliteKills, normalKills: r.normalKills }, CH2_PASS.normalPer);
     next = c2AfterRun(next, xp, 2, r.ids, now);
     next = ndAfterCh2(next, xp, r.ids, now);
   }

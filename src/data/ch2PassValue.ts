@@ -21,6 +21,8 @@ export function c2PassRubies(kind: 'pass' | 'myth'): number {
   const line = c2TrackRubies('pass') + c2HeroUnlockRubies();
   return kind === 'pass' ? line : line + c2TrackRubies('myth') + legendaryUnlockRubies();
 }
+/** 화면 · 가치 계산용 가격(원): 토스는 토스 판매가(신화 48,400), 그 밖은 기획 가격(App Store · Google Play 49,000) */
+export const c2PriceKrw = (kind: 'pass' | 'myth', toss: boolean): number => (toss ? CH2_PASS.tossPrice : CH2_PASS.price)[kind];
 export function c2ValuePct(kind: 'pass' | 'myth', price: number = CH2_PASS.price[kind]): number {
   return Math.round(((c2PassRubies(kind) * RUBY_KRW) / price) * 100 / 10) * 10;
 }

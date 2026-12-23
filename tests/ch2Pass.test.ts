@@ -140,13 +140,13 @@ describe('보이는 사람 · 점수', () => {
     const twoDragons = { ...p, dragons: { ...p.dragons, [DRAGON_ORDER[2]]: { ...p.dragons[DRAGON_ORDER[2]], unlocked: false } } };
     for (const q of [lock, p, twoDragons]) expect(ch2PassEligible(q)).toBe(ch2Unlocked(q));
   });
-  it('챕터 2 판 100%(클리어 100 + 엘리트 2 × 10 + 일반 50 ÷ 10 = 125점)', () => {
+  it('챕터 2 판 100%(클리어 100 + 엘리트 2 × 10 + 일반 50 ÷ 60 = 0, 관리자팀 12/24 ch2-pass-pts = 120점)', () => {
     const r = settleCh2(opened(), ch2Run('c1', DRAGON_ORDER.slice(0, 3)), T);
-    expect(c2Level(r.progress).points).toBe(125);
+    expect(c2Level(r.progress).points).toBe(120);
     expect(c2Rec(r.progress).runs).toBe(1);
-    // 진 판(30초 이상): 30 + 처치
+    // 진 판(30초 이상): 30 + 처치(일반 20마리는 60마리가 안 돼 0)
     const f = settleCh2(opened(), ch2Run('c2', DRAGON_ORDER.slice(0, 3), { clear: false, sec: 90, eliteKills: 1, normalKills: 20 }), T);
-    expect(c2Level(f.progress).points).toBe(30 + 10 + 2);
+    expect(c2Level(f.progress).points).toBe(30 + 10 + 0);
   });
   it('챕터 1 판 50%(클리어 100 → 50점), nd1은 자기 규칙 그대로', () => {
     const r = settleRun(opened(), 'r1', 0, undefined, ch1Run('red'), T).progress;
@@ -155,7 +155,7 @@ describe('보이는 사람 · 점수', () => {
   it('새 드래곤을 한 마리라도 넣은 판 +20%(설정값)', () => {
     CH2_PASS.slots.A = DRAGON_ORDER[1]; // 시험용으로 A 칸에 기존 드래곤을 넣어 봄
     const r = settleCh2(opened(), ch2Run('c3', DRAGON_ORDER.slice(0, 3)), T);
-    expect(c2Level(r.progress).points).toBe(Math.floor(125 * 1.2));
+    expect(c2Level(r.progress).points).toBe(Math.floor(120 * 1.2));
     const c1 = settleRun(opened(), 'r2', 0, undefined, ch1Run(DRAGON_ORDER[1]), T).progress;
     expect(c2Level(c1).points).toBe(Math.floor(100 * 0.5 * 1.2));
   });
@@ -171,14 +171,14 @@ describe('보이는 사람 · 점수', () => {
     expect(c2Rec(a).id).toBe(''); // 챕터 2 패스는 아직 시작 전
     // 챕터 2 판도 nd1에 100%(관리자팀 12/24 (a)): 계정 경험치는 그대로, nd1 bonusXp에 runXp를 더함
     const s = settleCh2(p, ch2Run('c5', DRAGON_ORDER.slice(0, 3)), ND_T).progress;
-    expect(ndLevel(s).points).toBe(125);
+    expect(ndLevel(s).points).toBe(120);
     expect(accountXp(s)).toBe(accountXp(p));
     // 신규 드래곤(nd1 대상)을 넣은 판은 챕터 1과 같이 +50%
     const g = settleCh2(p, ch2Run('c6', [DRAGON_ORDER[0], 'gears', DRAGON_ORDER[1]]), ND_T).progress;
-    expect(ndLevel(g).points).toBe(125 + Math.floor(125 * 0.5));
+    expect(ndLevel(g).points).toBe(120 + Math.floor(120 * 0.5));
     // 진 판 = 30 + 처치(웨이브 수는 안 씀, (b))
     const l = settleCh2(p, ch2Run('c7', DRAGON_ORDER.slice(0, 3), { clear: false, sec: 90, eliteKills: 1, normalKills: 20 }), ND_T).progress;
-    expect(ndLevel(l).points).toBe(30 + 10 + 2);
+    expect(ndLevel(l).points).toBe(30 + 10 + 0);
     // nd1 기간 밖이면 nd1 그대로
     const out = settleCh2(opened(), ch2Run('c8', DRAGON_ORDER.slice(0, 3)), T).progress;
     expect(ndRec(out).bonusXp).toBe(ndRec(opened()).bonusXp);
@@ -387,7 +387,7 @@ describe('새 드래곤 칸 A~E ↔ nd2a~nd2e(공개 전 "준비 중")', () => {
     expect(c2SlotDragon('A')).toBe('nd2a');
     expect(c2NewDragons()).toEqual(['nd2a']);
     const r = settleCh2(opened(), ch2Run('slot1', [DRAGON_ORDER[0], 'nd2a' as DragonId, DRAGON_ORDER[1]]), T);
-    expect(c2Level(r.progress).points).toBe(Math.floor(125 * 1.2));
+    expect(c2Level(r.progress).points).toBe(Math.floor(120 * 1.2));
   });
   it('직접 지정(CH2_PASS.slots)이 있으면 그것이 먼저', () => {
     CH2_PASS.slots.B = DRAGON_ORDER[2];
