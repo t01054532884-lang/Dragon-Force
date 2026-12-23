@@ -11,7 +11,8 @@ import { passRunStats, Progress, type PlayerProgress } from '../systems/Progress
 import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceText, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
-import { button, progressBar, text, glyph } from '../ui/kit';
+import { badge, button, fitTexts, progressBar, text, glyph } from '../ui/kit';
+import { c2PriceKrw, c2ValuePct } from '../data/ch2PassValue';
 import { plate } from '../ui/kit2';
 import { offY } from '../ui/layout';
 import { CONTENT, payLayoutSame, redrawOnPay, screenFrame, toast } from '../ui/screen';
@@ -29,7 +30,7 @@ const DEV_ALL = import.meta.env.DEV && typeof location !== 'undefined' && new UR
 type Col = Record<C2Track, { x: number; w: number; fill: number; head: string; headFill: number }>;
 const COL_PAID: Col = {
   free: { x: 196, w: 196, fill: 0x22305a, head: '무료', headFill: 0x3a4a7a },
-  pass: { x: 408, w: 216, fill: 0x3a2a12, head: '일반 패스', headFill: 0xb8860b },
+  pass: { x: 408, w: 216, fill: 0x3a2a12, head: '영웅 패스', headFill: 0xb8860b },
   myth: { x: 604, w: 164, fill: 0x2e1a40, head: '신화 패스', headFill: 0x7a1a9a },
 };
 const COL_FREE: Col = {
@@ -41,6 +42,8 @@ const LV_X = 48;
 const CELL_H = 104;
 const ROW_GAP = 120;
 const BAR_H = 150;
+/** 유료 줄이 보일 때 단추 위 구성 · 가치 줄 높이(2팀 ch2-pass-pts 12/24) */
+const PICK_H = 40;
 
 export class Ch2PassScene extends Phaser.Scene {
   private scroll: Scroller | null = null;
@@ -48,6 +51,10 @@ export class Ch2PassScene extends Phaser.Scene {
   private keepY: number | null = null;
   private buying = false;
   private paid = false;
+  /** 아래 고정 줄 높이(유료 줄이 보이면 구성 · 가치 줄만큼 더 큼) */
+  private get barH(): number {
+    return this.paid ? BAR_H + PICK_H : BAR_H;
+  }
   private col: Col = COL_FREE;
   private tracks: C2Track[] = ['free'];
 
@@ -121,10 +128,10 @@ export class Ch2PassScene extends Phaser.Scene {
     }
     let y = row0 + CH2_PASS.levels * ROW_GAP + 10;
     const note = this.paid
-      ? `신화 강림 패스와 신화 강림 패스 신화는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.\n${PAY_NOTICE.replace(/\n/g, ' ')}`
+      ? `영웅 패스와 신화 패스는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.\n${PAY_NOTICE.replace(/\n/g, ' ')}`
       : '기간 안에 레벨을 올려 무료 보상을 받으세요. 기간이 끝나면 받지 않은 보상은 사라져요.';
     text(this, 360, y + 20, note, 13, COLOR.textSub, true).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(660).setLineSpacing(4);
-    y += 130 + BAR_H;
+    y += 130 + this.barH;
 
     this.scroll = makeScroll(this, before, y, () => this.popup);
     if (this.keepY !== null) this.scroll.box.y = this.keepY;
@@ -137,7 +144,7 @@ export class Ch2PassScene extends Phaser.Scene {
     const rec = c2Rec(p);
     const locked = c2PickLocked(p);
     const box = plate(this, 360, y + 110, 680, 210, { r: 22, fill: 0x231a33 });
-    box.add(text(this, 0, -80, locked ? '고른 영웅은 바꿀 수 없어요' : '신화 강림 패스로 바로 해금할 영웅을 골라요', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
+    box.add(text(this, 0, -80, locked ? '고른 영웅은 바꿀 수 없어요' : '영웅 패스로 바로 해금할 영웅을 골라요', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
     CH2_PASS.heroSlots.forEach((slot, i) => {
       const x = -150 + i * 300;
       const on = rec.pick === slot;
@@ -168,7 +175,7 @@ export class Ch2PassScene extends Phaser.Scene {
   }
 
   private cellNote(msg: string): void {
-    toast(this, msg, COLOR.textSub, CONTENT.bottom + offY(this) - BAR_H - 40);
+    toast(this, msg, COLOR.textSub, CONTENT.bottom + offY(this) - this.barH - 40);
   }
 
   /** 칸: 첫 보상 그림 + 이름 · 수량(두 개면 "+1") */
@@ -200,7 +207,7 @@ export class Ch2PassScene extends Phaser.Scene {
     box.setInteractive({ useHandCursor: true, hitArea: new Phaser.Geom.Rectangle(0, 0, c.w, CELL_H + 14), hitAreaCallback: Phaser.Geom.Rectangle.Contains });
     box.on('pointerup', () => {
       if (st === 'ready') this.claim({ t, lv: n });
-      else if (st === 'buy') this.cellNote(t === 'myth' ? '신화 강림 패스 신화를 구매하면 받을 수 있어요' : '신화 강림 패스를 구매하면 받을 수 있어요');
+      else if (st === 'buy') this.cellNote(t === 'myth' ? '신화 패스를 구매하면 받을 수 있어요' : '영웅 패스를 구매하면 받을 수 있어요');
       else if (st === 'pick') this.cellNote('위에서 해금할 영웅을 먼저 골라 주세요');
       else if (st === 'soon') this.cellNote('새 드래곤 공개와 함께 받을 수 있어요');
       else if (st === 'locked') this.cellNote(`패스 레벨 ${n}에 열려요`);
@@ -226,14 +233,16 @@ export class Ch2PassScene extends Phaser.Scene {
     return { icon: PASS_ITEM_ICON[k], label: PASS_ITEM_LABEL[k], amount: (it as PassItem).n.toLocaleString() };
   }
 
-  /** 아래 고정 줄: 일괄 수령 · 신화 강림 패스 · 신화 강림 패스 신화(상품 번호가 정해지기 전에는 꺼짐) */
+  /** 아래 고정 줄: 일괄 수령 · 영웅 패스 · 신화 패스(상품 번호가 정해지기 전에는 꺼짐). 단추 위에 가치 %와 구성(영웅 패스에는 신화 드래곤 없음) */
   private stickyBar(p: PlayerProgress, now: number): void {
-    const cy = CONTENT.bottom + offY(this) - BAR_H / 2 + 6;
-    this.add.rectangle(360, cy, 720, BAR_H, 0x1a1430, 0.96).setDepth(35);
-    this.add.rectangle(360, cy - BAR_H / 2, 720, 4, COLOR.gold, 0.9).setDepth(35);
+    const H = this.barH;
+    const cy = CONTENT.bottom + offY(this) - H / 2 + 6;
+    const by = cy + 10 + (H - BAR_H) / 2; // 단추 줄은 예전 자리 그대로
+    this.add.rectangle(360, cy, 720, H, 0x1a1430, 0.96).setDepth(35);
+    this.add.rectangle(360, cy - H / 2, 720, 4, COLOR.gold, 0.9).setDepth(35);
     const n = this.tracks.reduce((s, t) => s + Array.from({ length: CH2_PASS.levels + 1 }, (_, lv) => lv).filter((lv) => c2CellState(p, t, lv, now) === 'ready').length, 0);
     const allW = this.paid ? 220 : 420;
-    const all = button(this, this.paid ? 124 : 360, cy + 10, allW, 78, n ? `일괄 수령 ${n}` : '받을 보상이 없어요', () => this.claim(), { kind: 'growth', size: this.paid ? TYPE.tiny : TYPE.caption });
+    const all = button(this, this.paid ? 124 : 360, by, allW, 78, n ? `일괄 수령 ${n}` : '받을 보상이 없어요', () => this.claim(), { kind: 'growth', size: this.paid ? TYPE.tiny : TYPE.caption });
     all.setEnabled(n > 0);
     all.root.setDepth(36);
     if (!this.paid) return;
@@ -242,12 +251,17 @@ export class Ch2PassScene extends Phaser.Scene {
     const mk = (x: number, kind: 'pass' | 'myth', name: string, owned: boolean) => {
       const sell = c2Sellable(kind);
       const label = owned ? `${name} ✔` : sell ? `${name}\n${priceText(CH2_PASS.productId[kind], 'won')}` : `${name}\n준비 중`;
-      const b = button(this, x, cy + 10, 230, 78, label, () => this.buy(kind), { kind: 'cta', size: TYPE.tiny });
+      const b = button(this, x, by, 230, 78, label, () => this.buy(kind), { kind: 'cta', size: TYPE.tiny });
       b.setEnabled(open && sell && !owned);
       b.root.setDepth(36);
+      // 구매 전에 차이가 보이게(관리자팀 12/24): 구성 한 줄 + 가치 %(토스는 토스 판매가 기준 — 신화 48,400원 620%)
+      const what = kind === 'pass' ? '영웅 드래곤 1종 선택' : '영웅 패스 보상 모두 포함 + 신화 드래곤';
+      const t = text(this, x, by - 92, what, TYPE.tiny, kind === 'pass' ? 0xffe39a : 0xe0b3ff, true, true).setOrigin(0.5).setDepth(36);
+      fitTexts(t, 228);
+      if (!owned) badge(this, x, by - 58, `${c2ValuePct(kind, c2PriceKrw(kind, PLATFORM === 'toss')).toLocaleString()}% 가치`, kind === 'pass' ? COLOR.ruby : 0x7a1a9a).setDepth(37);
     };
-    mk(360, 'pass', '신화 강림 패스', rec.pass);
-    mk(598, 'myth', '신화 강림 패스 신화', rec.top);
+    mk(360, 'pass', '영웅 패스', rec.pass);
+    mk(598, 'myth', '신화 패스', rec.top);
   }
 
   private claim(only?: { t: C2Track; lv: number }): void {
@@ -275,7 +289,7 @@ export class Ch2PassScene extends Phaser.Scene {
       .then((r) => {
         if (!this.sys.isActive()) return;
         if (r.ok) {
-          toast(this, kind === 'myth' ? '신화 강림 패스 신화가 열렸어요' : '신화 강림 패스가 열렸어요', COLOR.ok);
+          toast(this, kind === 'myth' ? '신화 패스가 열렸어요' : '영웅 패스가 열렸어요', COLOR.ok);
           this.time.delayedCall(1100, () => this.scene.restart({ scrollY: this.scroll?.box.y ?? 0 }));
           return;
         }
