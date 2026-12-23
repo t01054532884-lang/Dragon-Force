@@ -58,5 +58,8 @@ describe('챕터 2 어려움 전투(12/22)', () => {
     // 쉬움 보스에는 변형 없음
     for (let n = 1; n <= 20; n++) for (const w of ch2Stage(n).waves) for (const b of w.bosses) expect(b.hard).toBeUndefined();
     expect(ch2Stage(18, 'hard').waves[14].bosses[0].hard?.linger).toBe(true);
+    // 2-20만 체력 30% 아래 빨라짐을 뺌(12/23)
+    expect(ch2HardMods(20, 'final').lowHaste).toBeUndefined();
+    expect(ch2HardMods(20, 'final').linger).toBe(true);
   });
 });

@@ -441,6 +441,8 @@ export const CH2_HARD = {
   // 2-6~20 체력 0.8에서 2-10 3/5 · 2-13 0/6 · 2-20 0/6 → 피해: 2-13 0.8 1/6 · 0.7 4/6, 2-20 0.7 2/6 · 0.6 3/5 → 사이 값
   bandHp: [1.05, 0.8, 0.8, 0.8] as number[],
   bandDmg: [1, 1, 0.75, 0.65] as number[],
+  /** 어려움 단계 하나만(관리자팀 12/23): 2-1 12판 9/9 → 피해 +10%, 2-20 진 판 8개 중 6개가 웨이브 15(아비소르 성벽 피해 1위) → 체력 30% 아래 +15% 뺌 */
+  stage: { 1: { dmg: 1.1 }, 20: { noLowHaste: true } } as Partial<Record<number, { dmg?: number; noLowHaste?: boolean }>>,
   /** 엘리트 체력 30% 아래 공격 간격 −20%(patternSpeed 1 / 0.8) */
   eliteEnrage: { at: 0.3, speed: 1.25 },
 };
@@ -473,7 +475,10 @@ export function ch2HardMods(n: number, who: 'mid' | 'final' | 'elite'): Ch2HardM
   }
   const m: Ch2HardMods = { halfHaste: 1 / 0.9 };
   if (n >= 11) m.echo = true;
-  if (n >= 16) { m.linger = true; m.lowHaste = { at: 0.3, speed: 1.15 }; }
+  if (n >= 16) {
+    m.linger = true;
+    if (!CH2_HARD.stage[n]?.noLowHaste) m.lowHaste = { at: 0.3, speed: 1.15 };
+  }
   return m;
 }
 

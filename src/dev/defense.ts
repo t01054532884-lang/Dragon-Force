@@ -554,7 +554,7 @@ export class Defense implements DefenseMode, CardOwner {
     const band = this.opts.stage && this.opts.diff === 'hard' ? Math.floor((this.opts.stage - 1) / 5) : -1;
     this.hpMult = s.director.hpMult * DEF_TUNE.defenseHpMult * (this.opts.stage ? CH2_HP_CURVE[this.opts.stage - 1] ?? 1 : 1) * dv.enemyHp * (band >= 0 ? CH2_HARD.bandHp[band] : 1);
     // 14-9: 디펜스 적 피해 = 단계 기본 피해(difficulty) × 방어선 피해 배율. 챕터 1 MID_EASE 피해 보정(30단계 ×2.0 등)은 안 씀
-    this.dmgMult = s.director.damageMult * dv.enemyDmg * (band >= 0 ? CH2_HARD.bandDmg[band] : 1);
+    this.dmgMult = s.director.damageMult * dv.enemyDmg * (band >= 0 ? CH2_HARD.bandDmg[band] * (CH2_HARD.stage[this.opts.stage!]?.dmg ?? 1) : 1);
     let k = this.opts.powerK ?? 1;
     if (this.opts.cp) {
       const cp = this.opts.cp === 'rec' ? (this.opts.stage ? ch2Stage(this.opts.stage, this.opts.diff).recCp / CH2_RULES.formationMult : recommendedCp(SCENE_STAGE, 'easy')) : this.opts.cp;
