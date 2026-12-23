@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { COLOR, tint, TYPE } from './theme';
 import { alertDot, badge, button, text, woodFrame } from './kit';
+import { compactNum } from './compactNum';
+import { getLang } from '../i18n';
 
 // 시안 형식 부품(2026-11-18 기획자 UI 시안 6장 반영): 짙은 보라 판, 아이콘 타일, 날개 금테 배너,
 // 프로필·재화 머리줄, 드래곤 캐러셀, 원형 바로가기, 돌 제단, 횃불.
@@ -106,7 +108,8 @@ export function topBar(scene: Phaser.Scene, opts: { portrait: string; level: num
     g.fillStyle(0x110e1c, 1).fillRoundedRect(cx - w / 2 + 17, 27, w - 20, 36, 18);
     root.add(g);
     root.add(scene.add.image(cx - w / 2 + 14, 45, c.icon).setDisplaySize(60, 60));
-    const v = text(scene, cx + 2, 45, typeof c.value === 'number' ? c.value.toLocaleString() : c.value, TYPE.caption, COLOR.text, true, true).setOrigin(0.5);
+    // 100만부터 줄여 적기(999.9만 · 9.99M, src/ui/compactNum.ts) — 7자리가 + 버튼과 겹치지 않게
+    const v = text(scene, cx + 2, 45, typeof c.value === 'number' ? compactNum(c.value, getLang()) : c.value, TYPE.caption, COLOR.text, true, true).setOrigin(0.5);
     root.add(v);
     // 아래 작은 글씨(행동력 회복 타이머 등)
     const sub = text(scene, cx + 2, 82, c.sub ?? '', TYPE.tiny, COLOR.ok, true, true).setOrigin(0.5);
@@ -122,7 +125,7 @@ export function topBar(scene: Phaser.Scene, opts: { portrait: string; level: num
     root,
     /** i번째 게이지 값·아래 글씨 바꾸기(행동력 타이머를 1초마다 갱신) */
     set(i: number, value: number | string, subText?: string) {
-      values[i]?.setText(typeof value === 'number' ? value.toLocaleString() : value);
+      values[i]?.setText(typeof value === 'number' ? compactNum(value, getLang()) : value);
       if (subText !== undefined) subs[i]?.setText(subText);
     },
   };

@@ -1,16 +1,22 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-/** 스토어 현지 가격(2026-12-20 제작자 결정): iOS·안드로이드는 RevenueCat priceString, 못 받으면 원화, 토스·웹은 원화 그대로 */
-async function load(platform: string) {
-  vi.resetModules();
-  vi.stubEnv('VITE_PLATFORM', platform);
-  return import('../src/systems/Purchases');
-}
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.resetModules();
+/**
+ * 스토어 현지 가격(2026-12-20 제작자 결정): iOS·안드로이드는 RevenueCat priceString, 못 받으면 원화, 토스·웹은 원화 그대로
+ *
+ * 빠르게(2팀 12/23, 관리자팀 요청 — 컴퓨터가 바쁠 때 5초 제한에 걸림): 예전엔 판마다 vi.resetModules()로 저장 · 경제표 · 번역 사전까지
+ * 모두 다시 불러왔다(7번). Purchases는 처음 불러올 때 PLATFORM으로 상태를 정하므로, 플랫폼은 그때그때 읽는 값으로 바꿔 두고
+ * Purchases 파일 하나만 주소 뒤 ?n=으로 새로 불러온다(나머지 모듈은 한 번만 — 검사 내용은 그대로).
+ */
+let platform = 'web';
+vi.mock('../src/platform', async (orig) => {
+  const real = await orig<typeof import('../src/platform')>();
+  return { ...real, get PLATFORM() { return platform; } };
 });
+let seq = 0;
+async function load(pf: string): Promise<typeof import('../src/systems/Purchases')> {
+  platform = pf;
+  return import(/* @vite-ignore */ `../src/systems/Purchases.ts?n=${++seq}`);
+}
 
 describe('게임 안 가격 표시', () => {
   it('iOS: 스토어 가격을 받으면 그 문자열, 못 받은 상품은 원화', async () => {
