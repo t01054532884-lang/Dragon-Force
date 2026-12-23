@@ -144,7 +144,13 @@ function viaTemplate(s: string): string | null {
   return best;
 }
 
-const SEPS = ['\n', ' · ', ' — ', ' / ', ', '];
+/** 한글 글자 수(번역이 덜 된 정도 비교) */
+const koCount = (x: string) => (x.match(/[가-힣]/g) ?? []).length;
+/**
+ * 조각으로 나눠 번역할 구분자. '   '(장비 능력치 줄 "피해 감소 3%   가시 20%") · '  '(결과 화면 "총 획득(단계 ×1.4  실패 50%)") · ' + '(보상 줄 "루비 300 + 랜덤 카드 5장")는
+ * 12/24 녹화팀 전수 검사(tests/i18nRuntime.test.ts)에서 추가 — 통째 · 틀로 못 찾을 때만 쓰임
+ */
+const SEPS = ['\n', ' · ', ' — ', ' / ', '   ', '  ', ' + ', ', '];
 
 /** 숫자 뒤 한국어 단위 → 그 언어(사전에 없는 조합 문장의 마지막 정리) */
 function units(t: string): string {
@@ -214,10 +220,12 @@ function translate(s: string): string {
     out = whole != null && !KO.test(whole) ? whole : s.split('\n').map(translate).join('\n');
   }
   if (out === undefined) out = viaTemplate(s) ?? undefined;
-  if (out === undefined) {
+  // 틀이 맞았어도 한국어가 남으면 구분자로 나눈 쪽과 비교해 한국어가 적은 쪽(12/24: "피해 감소 1%   이동속도 +2%"가 틀 하나에 걸려 반만 번역)
+  if (out === undefined || KO.test(out)) {
     for (const sep of SEPS) {
       if (s.includes(sep)) {
-        out = s.split(sep).map(translate).join(sep);
+        const parts = s.split(sep).map(translate).join(sep);
+        if (out === undefined || koCount(parts) < koCount(out)) out = parts;
         break;
       }
     }
