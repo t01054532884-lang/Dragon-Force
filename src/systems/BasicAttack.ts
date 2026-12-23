@@ -1172,6 +1172,11 @@ export class BasicAttack {
    * - 가운데 · 옆 칸 모두 같은 BasicAttack이라 둘 다 붙음. 고정 피해(flat)와 기본 공격이 아닌 피해에는 안 붙음(장면 규칙과 같음).
    */
   private hitE(e: Enemy, spec: HitSpec): boolean | void {
+    // 챕터 2 개성 보강(CH2_EDGE): 크림슨 엘리트 · 보스, 크로노 느려진 적. 챕터 1은 특성이 없어 그대로
+    if (spec.source === 'basic' && spec.flat == null) {
+      const edge = (e.rank !== 'normal' ? this.traits.ch2Ranked ?? 0 : 0) + (e.slowed ? this.traits.ch2Slowed ?? 0 : 0);
+      if (edge) spec = { ...spec, coef: spec.coef * (1 + edge) };
+    }
     const add = this.traits.executeAdd;
     if (add && spec.source === 'basic' && spec.flat == null && e.hp <= e.maxHp * EXECUTE_HP) {
       const base = this.traits.executeBonus ?? 0;
