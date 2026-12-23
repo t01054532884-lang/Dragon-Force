@@ -47,7 +47,7 @@ import { ch2BattleBgFiles, ch2BattleBgKey } from '../ui/ch2StageBg';
 import { drawCh2HudBand } from '../ui/ch2HudBand';
 import { CH2_MOB_ART_RULES, ch2MobArtKeys } from '../ui/ch2MobArt';
 import { UPGRADES } from '../data/upgrades';
-import { DEFENSE_PASSIVES, LEVEL_RULES, LevelUps, UPS, shapeTable } from './defenseLevelUp';
+import { CARD_RULES2, DEFENSE_PASSIVES, LEVEL_RULES, LevelUps, UNIQUE_ONE, UPS, shapeTable } from './defenseLevelUp';
 import { ATK_RULES, DefenseAttackFx, type AtkDragon } from './defenseAttackFx';
 import { playSfx, preloadSfx } from '../systems/Sfx';
 import { CH2_COUNT_CURVE, CH2_DIFF, CH2_EASY_CNT, CH2_EASY_BHP, CH2_EASY_MIDHP, CH2_EASY_ELHP, CH2_EASY_DMG, CH2_EASY_HASTE, CH2_HARD, CH2_HP_CURVE, CH2_RULES, CH2_WAVE_SEC, CH2_STAGE_COUNT, DEFENSE_STAGE_TUNE, DEFENSE_STAGE_TUNE_EASY, DEFENSE_STAGE_TUNE_HARD, MOB_RULES, ch2Stage, type Ch2Boss, type Ch2Diff, type Ch2Role, type Ch2Wave } from '../data/chapter2';
@@ -345,6 +345,8 @@ export interface DefenseResult {
   wall: { contact: number; ranged: number; elite: number; rangedPct: number; bomber?: number; healPct?: number; healGearPct?: number; pierceBlocked?: number; capWaitSec?: number; tags?: Record<string, number> };
   ult: number;
   levelUps: LevelUps['log'];
+  /** 측정 전용(12/23): 전설 시작 모양 기록 */
+  legend?: Any;
   rerolls?: LevelUps['rerollLog'];
   /** 요새 단계 합(0~28) · 무료 새로고침 쓴 수 · 시작 카드 */
   fort?: { sum: number; freeUsed: number; startCard: string | null };
@@ -772,6 +774,20 @@ export class Defense implements DefenseMode, CardOwner {
     s.basic.chapterFire = (a: number, kind: 'plant' | 'turret') => (kind === 'plant' ? s.onFire(a) : this.turretShot(0, a));
     // 기어스 전장 포탑(기획 개성 3절): 방어선 앞 줄에 판 끝까지(가운데 · 옆 칸 모두 같은 줄)
     s.basic.field = gearsField(() => this.view, () => this.lineY, GEARS_SIZE.main);
+    // 측정 전용(12/23 관리자팀 전설 시작 모양): 가운데 드래곤 기본 공격의 태그별 적중 수 · 크로노 표식(연속 적중 배율) 기록, 값은 안 바꿈
+    if (this.opts.bot) {
+      const ba = s.basic as Any;
+      const ls = this.legStat;
+      const hitE0 = ba.hitE.bind(ba);
+      ba.hitE = (e: Enemy, spec: HitSpec) => { const t = spec.tag ?? spec.source; ls.hits[t] = (ls.hits[t] ?? 0) + 1; return hitE0(e, spec); };
+      const fh0 = ba.focusHit.bind(ba);
+      ba.focusHit = (e: Enemy, ...r: Any[]) => {
+        const m = fh0(e, ...r) as number;
+        ls.fHits++; ls.fMult += m;
+        if (m > 1) { ls.marks++; const k = e.rank === 'normal' ? 'normal' : e.rank === 'boss' ? 'boss' : 'elite'; ls.markBy[k]++; }
+        return m;
+      };
+    }
     const side = gearsField(() => this.view, () => this.lineY, GEARS_SIZE.side);
     for (const b of this.subs) b.basic.field = side;
     const ultCard = DEF_CARDS.find((c) => c.id === 'ult');
@@ -2176,6 +2192,7 @@ export class Defense implements DefenseMode, CardOwner {
   }
 
   private botSwapT = 0;
+  private legStat = { hits: {} as Record<string, number>, fHits: 0, fMult: 0, marks: 0, markBy: { normal: 0, elite: 0, boss: 0 } };
   /**
    * 봇 자리 바꾸기(관리자팀 12/21: 상황에 맞게): 1초마다 세 가지 맞바꿈을 점수로 비교.
    * 점수 = Σ 자리 배율 × 드래곤 원래 화력 × (1 + 그 칸 방어선 가까이 몹 체력 비중) + 시너지 수 × 0.15. 지금보다 10% 넘게 좋을 때만
@@ -2420,6 +2437,15 @@ export class Defense implements DefenseMode, CardOwner {
       wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10, healGearPct: Math.round((this.wallHealedGear / Math.max(1, this.lineMax)) * 1000) / 10, pierceBlocked: this.pierceBlocked, capWaitSec: Math.round(this.capWaitMs / 100) / 10, tags: this.tagShare(log) },
       ult: this.ultUsed,
       levelUps: this.lv.log,
+      legend: this.opts.bot ? (() => {
+        const L = this.s.dmgLog as Record<string, number>;
+        const tot = Object.entries(L).filter(([k]) => k !== 'bomb' && k !== 'syn:bomberBlast').reduce((x, [, v]) => x + v, 0) || 1;
+        const main = Object.entries(L).filter(([k]) => !k.startsWith('sub') && k !== 'bomb' && !k.startsWith('syn:')).reduce((x, [, v]) => x + v, 0) || 1;
+        const sh = (t: string) => ({ team: Math.round(((L[t] ?? 0) / tot) * 1000) / 10, main: Math.round(((L[t] ?? 0) / main) * 1000) / 10 });
+        const f = this.legStat;
+        return { mainPct: Math.round((main / tot) * 1000) / 10, hits: f.hits, explosion: sh('basic-explosion'), split: sh('basic-split'), band: sh('basic-aurora-band'), bands: this.bands ? { ...this.bands.stat } : null,
+          focus: { hits: f.fHits, marks: f.marks, by: f.markBy, bonusPct: f.fHits ? Math.round((1 - f.fHits / f.fMult) * 1000) / 10 : 0 } };
+      })() : undefined,
       rerolls: this.lv.rerollLog,
       fort: { sum: fortSum(this.fortLv), freeUsed: this.lv.freeUsed, startCard: this.startCard },
       mobs: this.mobs?.result(),
@@ -2736,9 +2762,11 @@ function ch2RoleHp(hard: boolean, role: 'final' | 'mid' | 'elite'): number[] {
 }
 const ETUNE0: Record<number, (typeof DEFENSE_STAGE_TUNE_EASY)[number]> = {};
 const ROLE_HP0 = { e: { final: [...CH2_EASY_BHP], mid: [...CH2_EASY_MIDHP], elite: [...CH2_EASY_ELHP] }, h: { final: [...CH2_HARD.bossHp], mid: [...CH2_HARD.midHp], elite: [...CH2_HARD.eliteHp] } };
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; labMax?: number; sdmg?: number; scnt?: number; shaste?: number; sbhp?: number; smid?: number; sel?: number; fixSeat?: number | boolean; etune?: { hp?: Partial<Record<EnemyKind, number>>; dmg?: Partial<Record<EnemyKind, number>> }; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; labMax?: number; sdmg?: number; scnt?: number; shaste?: number; sbhp?: number; smid?: number; sel?: number; fixSeat?: number | boolean; uniq?: number | boolean; uniqFirst?: number | boolean; etune?: { hp?: Partial<Record<EnemyKind, number>>; dmg?: Partial<Record<EnemyKind, number>> }; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   DEF_TUNE.fixSeat = !!o.fixSeat;
+  // 측정 전용(12/23 드래곤 24종): 고유 ① 보장 스위치를 이 판만 켬(기본값은 끔 그대로)
+  CARD_RULES2.unique.on = !!o.uniq;
   // 봇 측정(12/22 관리자팀): 신화 목걸이 · 반지 끼우기. 주면 장비를 이 목록으로 바꿔 저장(빈 목록 = 모두 뺌), 판 시작 때 그대로 읽힘
   // 봇 측정(12/22 관리자팀): 실제 육성 상태로 재기. 연구소 · 드래곤 레벨과 별 · 장비(부위 순서 무기 · 갑옷 · 목걸이 · 반지)를 저장에 넣음. cp를 안 주면 이 능력치 그대로 싸움
   // 측정 전용(12/23 관리자팀): 연구소 최대를 이 판에서만 늘림(레벨당 증가는 지금 그대로 이어서). 게임 최대 레벨 · 비용은 그대로
@@ -2824,6 +2852,9 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
             const pr: Record<string, number> = { shots: 9, 'red-blast': 8, 'yellow-chain': 8, 'bahamut-breath': 8, interval: 7, damage: 6, split: 5, pierce: 5, range: 4 };
             // 14-9(봇만): 메인 기본 공격이 5m에 못 미치면(크림슨 3.6m·하울 3.8m) 사거리를 먼저(사람이 고르듯)
             if (shortMain) pr.range = 10;
+            // 측정 전용(12/23): 가운데 드래곤 고유 ①을 가장 먼저(사람은 대부분 고름)
+            const u1 = o.uniqFirst ? UNIQUE_ONE[o.ids[0] as keyof typeof UNIQUE_ONE] : undefined;
+            if (u1) pr[u1] = 11;
             const sc = (o: Any) => (o.kind === 'basic' ? pr[o.up.id] ?? 3 : 1);
             let ch = d.lv.current;
             let best = Math.max(...ch.map(sc));
@@ -2833,7 +2864,8 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
               best = Math.max(...ch.map(sc));
             }
             // pick 'rec'(12/21 측정·영상): 사람처럼 '추천' 카드가 있으면 그것(진화 재료 포함), 없으면 위 우선순위
-            const rec = o.pick === 'rec' ? d.lv.recommend(ch) : -1;
+            const u1i = u1 ? ch.findIndex((x: Any) => x.kind === 'basic' && x.d === d.lv.ds[0] && x.up.id === u1) : -1;
+            const rec = u1i >= 0 ? u1i : o.pick === 'rec' ? d.lv.recommend(ch) : -1;
             d.lv.pick(rec >= 0 ? rec : ch.findIndex((o) => sc(o) === best));
           }
           if (s.mode === 'choose' && !d.lv?.current) {
