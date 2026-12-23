@@ -43,9 +43,10 @@ export const CH2_PASS = {
   heroSlots: ['B', 'C'] as C2Slot[],
   /** 신화 패스로 즉시 해금 */
   mythSlot: 'E' as C2Slot,
-  /** 제작자 결정 전: 비어 있으면 상품표(src/data/iap.ts)에 안 들어가고 구매 버튼 꺼짐 */
+  /** 상품 번호: 스토어 · 토스 등록 전이라 비워 둠 — 비어 있으면 상품표(src/data/iap.ts)에 안 들어가고 구매 버튼 꺼짐 */
   productId: { pass: '', myth: '' },
-  price: { pass: 0, myth: 0 },
+  /** 가격(원, 제작자 확정 12/24): 신화 강림 패스 11,000 · 신화 강림 패스 신화 49,000. 토스 판매가는 공급가(10원 단위) × 1.1이라 49,000은 그대로 못 씀(docs/CH2_PASS.md 9절) */
+  price: { pass: 11_000, myth: 49_000 },
   maxExtraDays: 62,
   popupHideDays: 3,
 } as const;

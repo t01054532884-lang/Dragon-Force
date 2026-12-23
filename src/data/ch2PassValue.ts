@@ -1,0 +1,34 @@
+import { RUBY_KRW, itemRubyValue, type PassItem } from './pass';
+import { legendaryUnlockRubies } from './ndPass';
+import { C2_REWARDS, CH2_PASS, type C2Item } from './ch2Pass';
+
+/**
+ * 신화 강림 패스 가격 대비 가치(%) — 신규 드래곤 패스 ndValuePct와 같은 방식(루비 환산 × 루비 1개 원화 ÷ 가격, 10% 단위). 2팀 ch2-names 12/24.
+ * - 일반: 일반 줄 보상 + 고른 영웅(B · C, 영웅 등급) 해금. 영웅 해금은 "이미 가졌으면 받는 조각"(unlockFrag 영웅 100개 × 10루비)으로 낮게 잡음
+ * - 신화: 일반 전부 + E(신화) 즉시 해금 + 꾸미기 4. E는 상자에서 안 나오는 등급이라 바하무트 패스처럼 "상자에서 아무 전설 1개를 얻는 기대 비용"(legendaryUnlockRubies)으로 보수적으로
+ * - 값을 매길 수 없는 것(요새 재료 · 깃발 · 꾸미기 · 전술 카드 조각 — 아직 없는 물건)은 0
+ */
+const FRAG_RUBY = 10;
+const itemRubies = (it: C2Item): number => {
+  if (it.kind === 'slotFrag' || it.kind === 'restFrag') return it.n * FRAG_RUBY;
+  if (it.kind === 'soon' || it.kind === 'unlock') return 0;
+  return itemRubyValue(it as PassItem);
+};
+export const c2TrackRubies = (t: 'free' | 'pass' | 'myth'): number => C2_REWARDS[t].flat().reduce((s, it) => s + itemRubies(it), 0);
+export const c2HeroUnlockRubies = (): number => CH2_PASS.unlockFrag.epic * FRAG_RUBY;
+
+export function c2PassRubies(kind: 'pass' | 'myth'): number {
+  const line = c2TrackRubies('pass') + c2HeroUnlockRubies();
+  return kind === 'pass' ? line : line + c2TrackRubies('myth') + legendaryUnlockRubies();
+}
+export function c2ValuePct(kind: 'pass' | 'myth', price: number = CH2_PASS.price[kind]): number {
+  return Math.round(((c2PassRubies(kind) * RUBY_KRW) / price) * 100 / 10) * 10;
+}
+
+/** 토스 판매가 후보: 공급가(10원 단위) × 1.1, 반올림 없음 → 목표 가격 바로 아래 · 위(docs/TOSS_IAP.md) */
+export function tossNearPrices(krw: number): { below: number; above: number } {
+  const supply = Math.floor(krw / 1.1 / 10) * 10;
+  const p = (s: number) => Math.round(s * 11) / 10;
+  const below = p(supply) <= krw ? p(supply) : p(supply - 10);
+  return { below, above: below === krw ? krw : p(supply + 10) };
+}

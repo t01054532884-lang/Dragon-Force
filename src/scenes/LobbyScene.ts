@@ -17,7 +17,7 @@ import { devMode, devQuery, gameNow } from '../ui/widgets';
 import { enterBattle } from '../ui/entry';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
 import { releaseBattleArt } from '../ui/artMemory';
-import { button, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
+import { button, fitTexts, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
 import { applySound, loadSettings, markTip, nextUltCut, saveSettings, tipSeen, ULT_CUT_DESC, ULT_CUT_LABEL } from '../systems/Settings';
 import { LANG_LABEL, nextLang } from '../i18n/langs';
 import { kstDay, runLobbyPopups } from '../data/lobbyPopups';
@@ -212,7 +212,7 @@ export class LobbyScene extends Phaser.Scene {
       const st2 = STAGES.find((x) => x.id === 20 + this.ch2Stage);
       const d2 = this.ch2Diff;
       wingBanner(this, 360, 222, 430, `2-${this.ch2Stage} · ${st2?.name ?? ''}`, {
-        sub: `챕터 2 ${ch2DiffLabel(d2)} ${ch2DiffCleared(p, d2)}/${CH2_STAGE_COUNT}`,
+        sub: `챕터 2: 성벽 방어전  ${ch2DiffLabel(d2)} ${ch2DiffCleared(p, d2)}/${CH2_STAGE_COUNT}`, // 넓은 곳만 전체 이름(제작자 12/24), 폭은 wingBanner가 맞춤
         emblem: d2 === 'hard' && this.textures.exists('badge-hard') ? 'badge-hard' : 'ic-banner',
       });
     } else {
@@ -653,9 +653,11 @@ export class LobbyScene extends Phaser.Scene {
       m.body(im);
       this.tweens.add({ targets: im, scale: im.scale * 1.08, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
-    m.body(text(this, 0, 20, '새 전장이 열렸어요!', TYPE.title, COLOR.gold, true, true).setOrigin(0.5));
-    m.body(text(this, 0, 90, b.tickets ? `세 드래곤으로 성벽을 지켜요
-선물함에 무료 드래곤 개봉권 ${CH2_UNLOCK.tickets}장을 넣어드렸어요!` : '세 드래곤으로 성벽을 지켜요', TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(6));
+    const chName = text(this, 0, 20, '챕터 2: 성벽 방어전', TYPE.title, COLOR.gold, true, true).setOrigin(0.5); // 처음 열릴 때 안내는 전체 이름(제작자 12/24)
+    fitTexts(chName, 600); // 영어 등 긴 이름이 창 밖으로 안 나가게
+    m.body(chName);
+    m.body(text(this, 0, 90, b.tickets ? `새 전장이 열렸어요! 세 드래곤으로 성벽을 지켜요
+선물함에 무료 드래곤 개봉권 ${CH2_UNLOCK.tickets}장을 넣어드렸어요!` : '새 전장이 열렸어요! 세 드래곤으로 성벽을 지켜요', TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setAlign('center').setLineSpacing(6));
     m.body(button(this, -140, 210, 240, 72, '선물함 가기', () => { m.close(); this.scene.start('gifts'); }, { kind: 'secondary', size: TYPE.caption }).root);
     m.body(button(this, 140, 210, 240, 72, '챕터 2로', () => { m.close(); this.ch2 = true; this.scene.restart(); }, { kind: 'growth', size: TYPE.caption }).root);
     m.box.once('destroy', then);
@@ -798,7 +800,7 @@ export class LobbyScene extends Phaser.Scene {
 
   /** 챕터 2 패스 로비 팝업(ch2-pass): 새 드래곤 그림이 정해지기 전이라 글자와 패스 그림만 */
   private showC2PassPopup(then: () => void): void {
-    const m = modal(this, 660, 760, '챕터 2 패스', { closeOnBackdrop: true, ribbonColor: COLOR.gold, depth: 900 });
+    const m = modal(this, 660, 760, '신화 강림 패스', { closeOnBackdrop: true, ribbonColor: COLOR.gold, depth: 900 });
     let leaving = false;
     const go = () => { leaving = true; m.close(); this.scene.start('c2pass'); };
     const icon = this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown';
@@ -858,7 +860,7 @@ export class LobbyScene extends Phaser.Scene {
     if (c2) {
       const cp = syncC2(p, now);
       const ready = claimableC2(cp, now);
-      row(ySet.c2, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '챕터 2 패스', `남은 ${c2DaysLeft(now)}일  30레벨  새 드래곤 5종`, ready.length > 0, ready.filter((c) => c.t === 'free').length, () => this.scene.start('c2pass'));
+      row(ySet.c2, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '신화 강림 패스', `남은 ${c2DaysLeft(now)}일  30레벨  새 드래곤 5종`, ready.length > 0, ready.filter((c) => c.t === 'free').length, () => this.scene.start('c2pass'));
       const tag = text(this, 200, ySet.c2 - 56, 'NEW', 22, 0xff5a5a, true, true).setOrigin(0.5);
       m.body(tag);
       this.tweens.add({ targets: tag, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
