@@ -3,7 +3,7 @@ import { ACCOUNT_KEY, setAccountProvider, wipeLocalData, type AccountProvider, t
 import { AppleCancelled, appleCredential } from './appleAuth';
 import { GoogleCancelled, googleClientId, googleCredential, googleSignOut } from './googleAuth';
 import { CLOUD_KEY, decideSync, ownUploadLanded, paidTxMissing, pickSide, readMeta, saveHash, summarize, type CloudMeta, type SaveSummary } from './cloudSync';
-import { loadProgress, mergeSides, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
+import { downloadPlan, loadProgress, mergeSides, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
 import { retryPay, setPayRetry, setPayState } from './Purchases';
 
 // 클라우드 저장 1단계(2026-11-21, docs/CLOUD.md): Firebase 익명 로그인(= 게스트 UID) + Firestore users/{uid}에 진행 저장.
@@ -511,7 +511,8 @@ function parseSave(text: string) {
 
 function applyRemote(remote: RemoteDoc, mergeWith?: PlayerProgress): void {
   const r = parseSave(remote.save);
-  const p = mergeWith ? mergeSides(r, mergeWith) : r;
+  // 12/23: 같은 계정의 서버 기록을 받을 때도 옛 버전 앱이 60으로 자른 연구소를 살림(다른 계정이면 안 섞음). 살렸으면 dirty로 적어 다음 맞추기 때 서버에 다시 올림
+  const { progress: p, dirty } = downloadPlan(r, loadProgress(store), mergeWith, meta()?.uid === uid);
   applying = true;
   try {
     store.setItem(BEFORE_KEY, store.getItem(SAVE_KEY) ?? '');
@@ -520,7 +521,7 @@ function applyRemote(remote: RemoteDoc, mergeWith?: PlayerProgress): void {
     applying = false;
   }
   cloud.lastSyncAt = Date.now();
-  writeMeta({ uid, rev: remote.rev, dirty: false, syncedAt: cloud.lastSyncAt });
+  writeMeta({ uid, rev: remote.rev, dirty, syncedAt: cloud.lastSyncAt });
 }
 
 const authDomain = () => CONFIG.authDomain || `${CONFIG.projectId}.firebaseapp.com`;

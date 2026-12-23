@@ -1546,11 +1546,35 @@ export function grantXmasCatchup(p: PlayerProgress, now: number, capKst: string 
  * 던전 기록(mergeDungeon) · 크리스마스 출석한 날(합집합) · iOS 출석 보정 지급 여부(OR).
  * 다른 쪽 보정 선물이 아직 안 받은 상태면 표시를 옮기지 않는다 → 이 저장에서 합친 출석 기록으로 다음 접속 때 다시 계산(토스에서 받은 날 중복 없음).
  */
+/** 옛 버전 앱(연구소 최대 60)이 잘라 저장한 값 */
+export const OLD_LAB_MAX = 60;
+/**
+ * 12/23 연구소 61~100: 옛 버전 앱이 61 이상을 60으로 잘라 저장한 쪽을 받아도 높은 레벨을 살림.
+ * 살리는 것은 공격 · 생명에서 "p가 정확히 60이고 other가 61 이상"일 때만(관리자팀 12/23: 그 밖에 큰 쪽을 가져오면 골드를 쓰기 전 기록을 받을 때 골드 · 레벨이 함께 남아 복제됨).
+ * 바뀐 것이 없으면 p를 그대로 돌려줌(같은 객체)
+ */
+export function keepHigherLab(p: PlayerProgress, other: PlayerProgress): PlayerProgress {
+  const upgrades = { ...p.upgrades };
+  let up = false;
+  for (const t of ['attack', 'hp'] as const) {
+    const o = other.upgrades?.[t] ?? 0;
+    if (upgrades[t] === OLD_LAB_MAX && o > OLD_LAB_MAX) { upgrades[t] = Math.min(PERMANENT_UPGRADES[t].maxLevel, o); up = true; }
+  }
+  return up ? { ...p, upgrades } : p;
+}
+
+/**
+ * 서버 기록을 받을 때(Cloud.applyRemote) 쓸 저장과, 살린 것이 있어 서버에 다시 올려야 하는지(dirty).
+ * mergeWith: 둘 다 바뀌어 서버 쪽을 고른 경우의 기기 기록. sameAccount: 기기 기억의 계정 = 지금 계정(아니면 기기 기록과 섞지 않음)
+ */
+export function downloadPlan(remote: PlayerProgress, local: PlayerProgress, mergeWith: PlayerProgress | undefined, sameAccount: boolean): { progress: PlayerProgress; dirty: boolean } {
+  const progress = mergeWith ? mergeSides(remote, mergeWith) : sameAccount ? keepHigherLab(remote, local) : remote;
+  const dirty = (['attack', 'hp'] as const).some((t) => progress.upgrades[t] !== remote.upgrades[t]);
+  return { progress, dirty };
+}
+
 export function mergeSides(chosen: PlayerProgress, other: PlayerProgress): PlayerProgress {
-  // 12/23 연구소 61~100: 옛 버전 앱(최대 60)이 덮어쓴 쪽이 골라져도 높은 레벨을 잃지 않게 종목마다 큰 쪽
-  const upgrades = { ...chosen.upgrades };
-  for (const t of UPGRADE_TYPES) upgrades[t] = Math.max(chosen.upgrades?.[t] ?? 0, other.upgrades?.[t] ?? 0);
-  let r: PlayerProgress = { ...chosen, upgrades, dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: {
+  let r: PlayerProgress = { ...keepHigherLab(chosen, other), dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: {
     ...chosen.ch2, cleared: unionSorted(chosen.ch2?.cleared, other.ch2?.cleared), chests: unionSorted(chosen.ch2?.chests, other.ch2?.chests), reach: unionSorted(chosen.ch2?.reach, other.ch2?.reach),
     hard: { cleared: unionSorted(chosen.ch2?.hard?.cleared, other.ch2?.hard?.cleared), chests: unionSorted(chosen.ch2?.hard?.chests, other.ch2?.hard?.chests), reach: unionSorted(chosen.ch2?.hard?.reach, other.ch2?.hard?.reach) },
   } };

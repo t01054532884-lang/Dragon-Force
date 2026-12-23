@@ -2908,12 +2908,15 @@ export class GameScene extends Phaser.Scene {
       side.fillStyle(kc, 0.35).fillRoundedRect(-315, -83, 150, 166, { tl: 20, bl: 20, tr: 0, br: 0 });
       card.add(side);
       const key = upgradeIcon(u, this.dragon.id);
-      // 기본 공격 카드: 같은 드래곤 그림 반복 대신 이번 레벨 효과(발사 +1·주기 −%·피해 +%·진화) + 왼쪽 위 작은 드래곤(2팀 cardEffect, 기획팀 12/21)
+      // 기본 공격 카드: 이번 레벨 효과(발사 +1·주기 −%·피해 +%·진화)
       const lv = this.dragon.basic.levels;
       const fx = u.kind === 'basic' && lv[next - 1] ? ch1LevelEffect(lv[next - 2], lv[next - 1], next === u.maxLevel) : null;
-      const drew = !!fx && cardEffectIcon(this, card, -240, 0, 124, { effect: fx.effect, dragonId: this.dragon.id, label: fx.label, dragonKey: key ?? undefined });
-      if (!drew && key && this.textures.exists(key)) card.add(this.add.image(-240, 0, key).setDisplaySize(124, 124));
-      else if (!drew) card.add(this.add.text(-240, 0, u.icon, { fontFamily: 'sans-serif', fontSize: '64px' }).setOrigin(0.5));
+      // 12/23 제작자: 챕터 1은 원래의 기본 공격 그림을 그대로 크게 보여 주고, 이번 레벨 효과는 오른쪽 아래 숫자로만(진화 카드만 빛줄기·금테)
+      const drew = fx?.effect === 'evolve' && cardEffectIcon(this, card, -240, 0, 124, { effect: fx.effect, dragonId: this.dragon.id, label: fx.label, dragonKey: key ?? undefined });
+      if (!drew && key && this.textures.exists(key)) {
+        card.add(this.add.image(-240, 0, key).setDisplaySize(124, 124));
+        if (fx?.label) card.add(ktext(this, -180, 48, fx.label, 30, fx.label.startsWith('−') ? COLOR.ok : COLOR.gold, true, true).setOrigin(1, 0.5));
+      } else if (!drew) card.add(this.add.text(-240, 0, u.icon, { fontFamily: 'sans-serif', fontSize: '64px' }).setOrigin(0.5));
       card.add(badge(this, -100, -52, KIND_LABEL[u.kind], kc));
       if (tag) card.add(ktext(this, -20, -52, tag, TYPE.tiny, next === 1 || tag.includes('진화') ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0, 0.5));
       // 조합 태그(화염·빙결·연쇄·범위 …) — 카드 오른쪽 위

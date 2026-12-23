@@ -400,8 +400,35 @@ export const CH2_WAVE_SHIFT = { from: 11, early: 0.85, late: 1.1 };
  * 일반·엘리트·보스 모두에 곱함.
  */
 // 13차(12/22): 구간마다 계단(0.85 → 0.93 → 0.97)이던 것을 완만하게 — 2-1 0.85에서 단계마다 +0.0065(2-20 0.97)
-/** 쉬움 단계별 적 피해 배율(12/23 실제 육성 계정 기준 맞추기용, 어려움은 CH2_HARD.dmg) [임시] */
-export const CH2_EASY_DMG: readonly number[] = Array(20).fill(1);
+/**
+ * 권장 편대 전투력(12/23 관리자팀 승인): 기준 계정 G1~G6의 실제 편대 합(레드 · 옐로 · 바하무트 loadout cp)을 기준 단계 1 · 10 · 20에 두고 단계마다 곧게 이음, 10단위.
+ * G1 9,831 · G2 12,122 · G3 14,756 / G4 15,546 · G5 18,584 · G6 20,665. 화면 표시(편대 화면 권장)와 봇 teamCp:'rec'에만 쓰임(적 능력치는 안 읽음)
+ */
+export const CH2_REC: Record<Ch2Diff, readonly number[]> = {
+  easy: ch2Lerp({ 1: 9831, 10: 12122, 20: 14756 }).map((v) => Math.round(v / 10) * 10),
+  hard: ch2Lerp({ 1: 15546, 10: 18584, 20: 20665 }).map((v) => Math.round(v / 10) * 10),
+};
+
+/** 기준 단계(1 · 10 · 20) 값 사이를 단계마다 곧게 이음(12/23: 구간 계단 대신 매끄럽게) */
+export function ch2Lerp(a: Record<number, number>): number[] {
+  const ks = Object.keys(a).map(Number).sort((x, y) => x - y);
+  return Array.from({ length: 20 }, (_, i) => {
+    const n = i + 1;
+    const hi = ks.find((k) => k >= n) ?? ks[ks.length - 1];
+    const lo = [...ks].reverse().find((k) => k <= n) ?? ks[0];
+    const v = hi === lo ? a[lo] : a[lo] + ((a[hi] - a[lo]) * (n - lo)) / (hi - lo);
+    return Math.round(v * 1000) / 1000;
+  });
+}
+// 12/23 실제 육성 계정(G1 쉬움 2-1 · G2 2-10 · G3 2-20 · G4 어려움 2-1 · G5 2-10 · G6 2-20) 기준 [임시]
+// 적 피해는 성벽 한 방 상한(12% · 1초 17%) 때문에 앞 단계에서 효과가 작아, 엘리트 · 보스 체력(오래 버티며 더 많이 때림)이 주 수단
+/** 쉬움 단계별 적 피해 배율(어려움은 CH2_HARD.dmg) */
+export const CH2_EASY_DMG: readonly number[] = ch2Lerp({ 1: 1.6, 20: 1.6 });
+/** 쉬움 단계별 적 수 배율 · 엘리트 · 보스 공격 간격 배율(1보다 크면 더 자주) [임시, 12/23] */
+export const CH2_EASY_CNT: readonly number[] = ch2Lerp({ 1: 1.3, 20: 1.3 });
+export const CH2_EASY_HASTE: readonly number[] = ch2Lerp({ 1: 1.4, 20: 1.4 });
+/** 쉬움 단계별 엘리트 · 보스 체력 배율 [임시, 12/23] */
+export const CH2_EASY_BHP: readonly number[] = ch2Lerp({ 1: 3.4, 10: 1.48, 20: 1.45 });
 export const CH2_HP_CURVE: readonly number[] = Array.from({ length: 20 }, (_, i) => Math.round((0.85 + 0.0065 * i) * 1000) / 1000);
 
 /**
@@ -443,7 +470,12 @@ export const CH2_HARD = {
   // 2-6~20 체력 0.8에서 2-10 3/5 · 2-13 0/6 · 2-20 0/6 → 피해: 2-13 0.8 1/6 · 0.7 4/6, 2-20 0.7 2/6 · 0.6 3/5 → 사이 값
   // 12/23 실제 육성 계정(G1~G6) 기준으로 다시: 구간 인하(체력 1.05 · 0.8 · 0.8 · 0.8, 피해 1 · 1 · 0.75 · 0.65)를 되돌리고 단계마다 매끄럽게(hp[n-1] · dmg[n-1])
   hp: Array(20).fill(1) as number[],
-  dmg: Array(20).fill(1) as number[],
+  dmg: ch2Lerp({ 1: 1.6, 10: 1.6, 20: 1.1 }),
+  /** 단계별 적 수 · 엘리트 · 보스 공격 간격 배율(12/23) */
+  cnt: ch2Lerp({ 1: 1.3, 10: 1.3, 20: 1 }),
+  haste: ch2Lerp({ 1: 1.4, 10: 1.4, 20: 1 }),
+  /** 단계별 엘리트 · 보스 체력 배율(12/23) */
+  bossHp: ch2Lerp({ 1: 3.8, 10: 1.45, 20: 1.07 }),
   /** 어려움 단계 하나만(관리자팀 12/23): 2-1 12판 9/9 → 피해 +10%, 2-20 진 판 8개 중 6개가 웨이브 15(아비소르 성벽 피해 1위) → 체력 30% 아래 +15% 뺌 */
   stage: { 1: { dmg: 1.1 }, 20: { noLowHaste: true } } as Partial<Record<number, { dmg?: number; noLowHaste?: boolean }>>,
   /** 엘리트 체력 30% 아래 공격 간격 −20%(patternSpeed 1 / 0.8) */
@@ -568,7 +600,7 @@ export function ch2Stage(n: number, diff: Ch2Diff = 'easy'): Ch2Stage {
     label: `2-${n}`,
     kinds,
     waves,
-    recCp: Math.round(recommendedCp(19 + n, 'easy') * CH2_RULES.formationMult * CH2_DIFF[diff].recMult),
+    recCp: CH2_REC[diff][n - 1],
     chestWaves: [CH2_RULES.eliteWave[0], CH2_RULES.midBossWave, CH2_RULES.bossWave],
     saveKey: `ch2:${diff}:${n}`,
     clearGiftKey: `clear:ch2:${diff}:${n}`,

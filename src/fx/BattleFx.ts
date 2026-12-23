@@ -236,6 +236,8 @@ export class BattleFx {
   }
 
   /** 일반 적 처치: 같은 그림이 줄어들며 사라짐 + 잔광 파편 */
+  /** 챕터 2 디펜스가 켬: 묶음 처치 때 고리 그림 */
+  static massRing = false;
   /** 타격감 P0: 같은 프레임 처치 수(묶음 연출) */
   private dieFrame = -1;
   private dieCount = 0;
@@ -260,7 +262,8 @@ export class BattleFx {
       const cx = this.dieSum.x / this.dieCount;
       const cy = this.dieSum.y / this.dieCount;
       this.debris(cx, cy, colors ?? [color], 2.2);
-      this.pop('fx-breath-nova', cx, cy, 30, 150, 360, { tint: (colors ?? [color])[0], add: true, depth: DEPTH_OVER });
+      // 고리 그림은 챕터 2만(12/23 제작자: 챕터 1에서 도넛 모양 도형처럼 보임)
+      if (BattleFx.massRing) this.pop('fx-breath-nova', cx, cy, 30, 150, 360, { tint: (colors ?? [color])[0], add: true, depth: DEPTH_OVER });
       out = 'mass';
     }
     if (this.dieCount > HIT_FEEL.debrisPerFrame) {

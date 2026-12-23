@@ -16,9 +16,8 @@ const run = (o: Partial<Ch2RunInput> = {}): Ch2RunInput => ({
 });
 
 describe('챕터 2 어려움 뼈대', () => {
-  it('권장 = 쉬움 × 1.5, 저장 키 ch2:hard:<n>', () => {
-    expect(ch2Stage(1, 'hard').recCp).toBe(Math.round(ch2Stage(1).recCp * 1.5));
-    expect(ch2Stage(20, 'hard').recCp).toBe(Math.round(ch2Stage(20).recCp * 1.5));
+  it('어려움 2-1 권장 > 쉬움 2-20 권장(12/23), 저장 키 ch2:hard:<n>', () => {
+    expect(ch2Stage(1, 'hard').recCp).toBeGreaterThan(ch2Stage(20).recCp);
     expect(ch2Stage(3, 'hard').saveKey).toBe('ch2:hard:3');
     expect(ch2Stage(3).saveKey).toBe('ch2:easy:3');
     expect(ch2Stage(3).diff).toBe('easy');
