@@ -147,7 +147,8 @@ export function cardEffectIcon(
  * 카드 아래 진화 점: ●●●○○○◆ + "진화까지 n번". have = 지금(이번 카드 포함) 레벨, max = 진화 레벨.
  * extra = 짝 패시브처럼 덧붙일 글(예: "짝 패시브 1/2")
  */
-export function evoDots(scene: Phaser.Scene, card: Phaser.GameObjects.Container, x: number, y: number, have: number, max: number, extra?: string, evolve = false): void {
+/** mk: 글자 만드는 함수(챕터 2 레벨업 창은 글자 모음 — 12/24 출시 막힘). 없으면 kit text */
+export function evoDots(scene: Phaser.Scene, card: Phaser.GameObjects.Container, x: number, y: number, have: number, max: number, extra?: string, evolve = false, mk: typeof text = text): void {
   const n = Math.max(1, max);
   if (evolve) have = n; // 진화 카드 자체: 점을 모두 채우고 "진화!"(기획팀 12/21)
   const gap = 22;
@@ -165,12 +166,12 @@ export function evoDots(scene: Phaser.Scene, card: Phaser.GameObjects.Container,
   const msg = evolve || (left === 0 && !extra) ? '진화!' : left > 0 ? `진화 ${left}` : '';
   const tx = x + n * gap + 6;
   const room = Math.max(60, -x * 2 - n * gap - 10); // 카드가 가운데 기준이라 x(왼쪽 끝)의 두 배가 폭
-  const mt = text(scene, tx, y, msg, 18, left > 0 && !evolve ? COLOR.textSub : COLOR.gold, true, true).setOrigin(0, 0.5);
+  const mt = mk(scene, tx, y, msg, 18, left > 0 && !evolve ? COLOR.textSub : COLOR.gold, true, true).setOrigin(0, 0.5);
   card.add(mt);
   if (!extra) return;
   const short = extra; // 1팀이 "짝 a/b"(키 '짝 {0}/{1}')로 넘김
   const gapX = msg ? mt.width + 14 : 0;
-  const et = text(scene, tx + gapX, y, short, 18, evolve ? COLOR.gold : pairShort ? COLOR.danger : COLOR.textSub, true, true).setOrigin(0, 0.5);
+  const et = mk(scene, tx + gapX, y, short, 18, evolve ? COLOR.gold : pairShort ? COLOR.danger : COLOR.textSub, true, true).setOrigin(0, 0.5);
   if (gapX + et.width > room) et.setPosition(x - 7, y + 24); // 두 줄
   if (et.x + et.width > x + room + n * gap) et.setScale(Math.max(0.7, (room + n * gap - (et.x - x)) / et.width));
   card.add(et);
