@@ -44,7 +44,9 @@ import { goTab, navTabsWithAlerts } from '../ui/screen';
 import { accountLevel } from '../systems/AccountLevel';
 import { claimablePass, syncPass } from '../systems/Pass';
 import { claimableRubyPass } from '../systems/RubyPass';
-import { claimableNd, syncNd } from '../systems/NdPass';
+import { claimableNd, ndOwned, ndRec, syncNd } from '../systems/NdPass';
+import { c2DaysLeft, c2Rec, c2Visible, claimableC2, syncC2 } from '../systems/Ch2Pass';
+import { c2PopupDue, c2PopupHideUntil, pickPassPopup } from '../data/ch2Pass';
 import { ND_PASS, ndEnd, ndMaxValuePct, ndOpen, ndPopupDue, ndPopupHideUntil } from '../data/ndPass';
 import { LOBBY_TUT_TEXT, lobbyTutorialDue } from '../data/tutorial';
 import { RUBY_PASS, rubyPassValuePct } from '../data/rubyPass';
@@ -59,7 +61,7 @@ import { rotationIndex, syncSkinBoard } from '../systems/Skins';
 import { SKIN_ROULETTE } from '../data/skins';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
 import { offY } from '../ui/layout';
-import { deepLinkGate, takeDeepLink } from '../systems/DeepLink';
+import { deepLinkGate, passLinkScene, takeDeepLink } from '../systems/DeepLink';
 import { shownPower } from '../data/shown';
 
 /** 처리방침·약관 공개 주소(GitHub Pages, public/*.html) */
@@ -185,7 +187,7 @@ export class LobbyScene extends Phaser.Scene {
     const bar = topBar(this, {
       portrait: `portrait-${d.id}`,
       level: accountLevel(p).level, // 계정 레벨(2026-11-23, 드래곤 레벨 아님)
-      royalFrame: p.ndPass.bahamut, // 바하무트 패스 프로필 테두리(1.0.5)
+      royalFrame: ndOwned(p).bahamut, // 바하무트 패스 프로필 테두리(1.0.5)
       cp: shownPower(lo.cp), // 1.1.3 표기 ×10
       currencies: [
         { icon: 'ui-energy', value: '', onPlus: () => (this.settingsUi = openStaminaShop(this, () => this.scene.restart())) },
@@ -243,7 +245,11 @@ export class LobbyScene extends Phaser.Scene {
         if (deep === 'chapter2') {
           if (!this.ch2) (this.ch2 = true), this.scene.restart();
         } else if (deep === 'ranking') this.rankingOpener()?.();
-        else this.scene.start(deep);
+        else if (deep === 'pass') {
+          const to = passLinkScene({ c2Visible: c2Visible(p, now), ndOpen: ndOpen(now) });
+          if (to.scene) this.scene.start(to.scene);
+          else if (to.msg) this.lockedBanner(to.msg);
+        } else this.scene.start(deep);
       });
     }
     const evAlert = live && (spinsAvailable(eventState(p)) > 0 || (attendanceActive(now) && !attendedToday(p, now)));
@@ -286,7 +292,7 @@ export class LobbyScene extends Phaser.Scene {
     giftAlert(this, 658, 310, 76, pendingGifts(p.mailbox, now).map((g) => g.id));
     side(658, 1, 'ic-gear', '설정', () => this.openSettings());
     // 드래곤 패스(2026-11-23 제작자 요청: 설정 아래) — 받을 칸이 있으면 !
-    side(658, 2, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '패스', () => this.openPassMenu(), claimablePass(syncPass(p, t0)).length > 0 || claimableRubyPass(p).length > 0 || claimableNd(syncNd(p, t0), t0).length > 0);
+    side(658, 2, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '패스', () => this.openPassMenu(), claimablePass(syncPass(p, t0)).length > 0 || claimableRubyPass(p).length > 0 || claimableNd(syncNd(p, t0), t0).length > 0 || claimableC2(syncC2(p, t0), t0).length > 0);
 
     // ── 횃불 · 제단 · 출격 드래곤(숨쉬기 + 터치하면 살짝 뛰어오름)
     this.brazier(172, 560);
@@ -590,18 +596,18 @@ export class LobbyScene extends Phaser.Scene {
   private maybeNdPassPopup(then: () => void): void {
     const now = gameNow();
     const p = Progress.load();
-    const mine = p.ndPass.id === ND_PASS.id;
-    const due = !DEMO && ndPopupDue({
-      now,
-      purchased: mine && (p.ndPass.pass || p.ndPass.bahamut),
-      // 1.1.3(제작자·관리자팀 2026-12-17 "1레벨부터 보여야"): 토스는 결제 상태와 상관없이 띄움(무료 줄 기어스 해금, 결제 준비 중이면 패스 화면이 안내). 웹은 그대로 안 띄움
-      payments: purchases.available || devMode() || PLATFORM === 'toss',
-      tutorial: lobbyTutorialDue(p), // 로비 튜토리얼 중(쉬움 1단계 클리어·건너뛰기 전)이면 안 띄움(이 함수는 튜토리얼 중엔 불리지도 않음)
-      hideUntil: loadSettings().ndPopHideUntil,
-      shownThisRun: ndPopupShown,
-    });
-    if (!due) return then();
+    const mine = ndRec(p).id === ND_PASS.id;
+    // 1.1.3(제작자·관리자팀 2026-12-17 "1레벨부터 보여야"): 토스는 결제 상태와 상관없이 띄움(무료 줄 기어스 해금, 결제 준비 중이면 패스 화면이 안내). 웹은 그대로 안 띄움
+    const payments = purchases.available || devMode() || PLATFORM === 'toss';
+    const tutorial = lobbyTutorialDue(p); // 로비 튜토리얼 중(쉬움 1단계 클리어·건너뛰기 전)이면 안 띄움(이 함수는 튜토리얼 중엔 불리지도 않음)
+    const due = !DEMO && ndPopupDue({ now, purchased: mine && (ndRec(p).pass || ndRec(p).top), payments, tutorial, hideUntil: loadSettings().ndPopHideUntil, shownThisRun: ndPopupShown });
+    // 챕터 2 패스(ch2-pass, 기획 v0.2 4-3): 한 번 켤 때 하나 — nd1이 7일 이하 남고 안 산 계정이면 nd1, 아니면 챕터 2 패스
+    const c2 = c2Rec(p);
+    const c2Due = !DEMO && c2PopupDue({ now, visible: c2Visible(p, now), purchased: c2.id !== '' && (c2.pass || c2.top), payments, tutorial, hideUntil: loadSettings().c2PopHideUntil ?? 0, shownThisRun: ndPopupShown });
+    const which = pickPassPopup({ nd1Due: due, nd1DaysLeft: Math.max(0, Math.ceil((ndEnd() - now) / 86_400_000)), c2Due });
+    if (!which) return then();
     ndPopupShown = true;
+    if (which === 'c2') return this.showC2PassPopup(then);
     const m = modal(this, 660, 880, '신규 드래곤 패스', { closeOnBackdrop: true, ribbonColor: COLOR.gold, depth: 900 });
     let leaving = false; // 패스 화면으로 가면 다음 로비 팝업은 이번에 띄우지 않음(돌아왔을 때 로비가 다시 확인)
     const go = () => { leaving = true; m.close(); this.scene.start('ndpass'); };
@@ -790,14 +796,39 @@ export class LobbyScene extends Phaser.Scene {
     m.box.once('destroy', () => { if (!leaving) then(); });
   }
 
+  /** 챕터 2 패스 로비 팝업(ch2-pass): 새 드래곤 그림이 정해지기 전이라 글자와 패스 그림만 */
+  private showC2PassPopup(then: () => void): void {
+    const m = modal(this, 660, 760, '챕터 2 패스', { closeOnBackdrop: true, ribbonColor: COLOR.gold, depth: 900 });
+    let leaving = false;
+    const go = () => { leaving = true; m.close(); this.scene.start('c2pass'); };
+    const icon = this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown';
+    if (this.textures.exists(icon)) {
+      const big = this.add.image(0, -170, icon).setDisplaySize(220, 220).setInteractive({ useHandCursor: true });
+      big.on('pointerup', go);
+      m.body(big);
+    }
+    m.body(text(this, 0, 0, `새 드래곤 5종과 함께! 남은 ${c2DaysLeft(gameNow())}일`, TYPE.heading, COLOR.gold, true, true).setOrigin(0.5));
+    m.body(text(this, 0, 50, '챕터 2 판은 점수 100%  챕터 1 판은 50%', TYPE.tiny, COLOR.text, true, true).setOrigin(0.5));
+    m.body(button(this, 0, 170, 360, 80, '보러 가기', go, { kind: 'cta', size: TYPE.caption }).root);
+    m.body(button(this, 0, 270, 300, 60, '3일 동안 보지 않기', () => {
+      saveSettings({ ...loadSettings(), c2PopHideUntil: c2PopupHideUntil(gameNow()) });
+      m.close();
+    }, { kind: 'secondary', size: TYPE.tiny }).root);
+    m.body(button(this, 280, -340, 64, 64, '✕', () => m.close(), { kind: 'secondary', size: TYPE.caption }).root);
+    m.box.once('destroy', () => { if (!leaving) then(); });
+  }
+
   /** 로비 "패스" → 드래곤 패스 / 루비 패스 고르기(2026-11-26 제작자) */
   private openPassMenu(): void {
     const p = Progress.load();
     // 신규 드래곤 패스(1.0.5): 기간 안이면 세 번째 칸 — 창을 키우고 칸을 위로
+    // 챕터 2 패스(ch2-pass, 기획 v0.2 4-3): 챕터 2가 열린 계정이면 맨 앞, 신규 드래곤 패스가 바로 다음(D-n 표시). 안 열린 계정은 예전 그대로
     const now = gameNow();
     const nd = ndOpen(now);
-    const dy = nd ? -95 : 0;
-    const m = modal(this, 640, nd ? 750 : 560, '패스', { closeOnBackdrop: true, ribbonColor: COLOR.gold, depth: 900 });
+    const c2 = c2Visible(p, now);
+    const rows = 2 + (nd ? 1 : 0) + (c2 ? 1 : 0);
+    const dy = -(rows - 2) * 95;
+    const m = modal(this, 640, 180 + rows * 190, '패스', { closeOnBackdrop: true, ribbonColor: COLOR.gold, depth: 900 });
     // free: 지금 받을 수 있는 무료 칸 수 — 있으면 가치 줄 아래에 초록 안내(2026-11-26 제작자: 유료라고 생각해 안 누를 수 있어서)
     const row = (y: number, icon: string, title: string, sub: string, alert: boolean, free: number, go: () => void) => {
       const g = this.add.graphics();
@@ -817,14 +848,29 @@ export class LobbyScene extends Phaser.Scene {
       hit.on('pointerup', () => { m.close(); go(); });
       m.body(hit);
     };
-    row(-100 + dy, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '드래곤 패스', CASH_SHOP ? `28일 시즌 · 최대 ${passValuePct('royal', priceKrw(PASS.productId.royal)).toLocaleString()}% 가치` : '28일 시즌 · 레벨 보상', claimablePass(syncPass(p, gameNow())).length > 0, claimablePass(syncPass(p, gameNow())).filter((c) => c.t === 'free').length, () => this.scene.start('pass'));
-    row(90 + dy, this.textures.exists('ruby-pack-5') ? 'ruby-pack-5' : 'ui-ruby', '루비 패스', CASH_SHOP ? `계정 레벨 보상 · ${rubyPassValuePct(priceKrw(RUBY_PASS.productId)).toLocaleString()}% 가치` : '계정 레벨 보상', claimableRubyPass(p).length > 0, claimableRubyPass(p).filter((c) => c.t === 'free').length, () => this.scene.start('rubypass'));
+    const at = (i: number) => -100 + dy + i * 190;
+    let slot = 0;
+    const ySet = { c2: 0, nd: 0, pass: 0, ruby: 0 };
+    if (c2) { ySet.c2 = at(slot++); if (nd) ySet.nd = at(slot++); }
+    ySet.pass = at(slot++);
+    ySet.ruby = at(slot++);
+    if (nd && !c2) ySet.nd = at(slot++);
+    if (c2) {
+      const cp = syncC2(p, now);
+      const ready = claimableC2(cp, now);
+      row(ySet.c2, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '챕터 2 패스', `남은 ${c2DaysLeft(now)}일  30레벨  새 드래곤 5종`, ready.length > 0, ready.filter((c) => c.t === 'free').length, () => this.scene.start('c2pass'));
+      const tag = text(this, 200, ySet.c2 - 56, 'NEW', 22, 0xff5a5a, true, true).setOrigin(0.5);
+      m.body(tag);
+      this.tweens.add({ targets: tag, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
+    }
+    row(ySet.pass, this.textures.exists('pass-royal') ? 'pass-royal' : 'ic-crown', '드래곤 패스', CASH_SHOP ? `28일 시즌 · 최대 ${passValuePct('royal', priceKrw(PASS.productId.royal)).toLocaleString()}% 가치` : '28일 시즌 · 레벨 보상', claimablePass(syncPass(p, gameNow())).length > 0, claimablePass(syncPass(p, gameNow())).filter((c) => c.t === 'free').length, () => this.scene.start('pass'));
+    row(ySet.ruby, this.textures.exists('ruby-pack-5') ? 'ruby-pack-5' : 'ui-ruby', '루비 패스', CASH_SHOP ? `계정 레벨 보상 · ${rubyPassValuePct(priceKrw(RUBY_PASS.productId)).toLocaleString()}% 가치` : '계정 레벨 보상', claimableRubyPass(p).length > 0, claimableRubyPass(p).filter((c) => c.t === 'free').length, () => this.scene.start('rubypass'));
     if (nd) {
       const np = syncNd(p, now);
       const ready = claimableNd(np, now);
       const left = Math.max(0, Math.ceil((ndEnd() - now) / 86_400_000));
-      row(280 + dy, `portrait-${ND_PASS.legendary}`, '신규 드래곤 패스', `남은 ${left}일 · ${DRAGONS[ND_PASS.freeDragon].short} 무료 해금${CASH_SHOP ? ` · 최대 ${ndMaxValuePct().toLocaleString()}% 가치` : ''}`, ready.length > 0, ready.filter((c) => c.t === 'free').length, () => this.scene.start('ndpass'));
-      const tag = text(this, 200, 280 + dy - 56, 'NEW', 22, 0xff5a5a, true, true).setOrigin(0.5);
+      row(ySet.nd, `portrait-${ND_PASS.legendary}`, '신규 드래곤 패스', `남은 ${left}일 · ${DRAGONS[ND_PASS.freeDragon].short} 무료 해금${CASH_SHOP ? ` · 최대 ${ndMaxValuePct().toLocaleString()}% 가치` : ''}`, ready.length > 0, ready.filter((c) => c.t === 'free').length, () => this.scene.start('ndpass'));
+      const tag = text(this, 200, ySet.nd - 56, c2 ? `D-${left}` : 'NEW', 22, 0xff5a5a, true, true).setOrigin(0.5);
       m.body(tag);
       this.tweens.add({ targets: tag, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
     }

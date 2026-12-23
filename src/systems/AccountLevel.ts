@@ -16,6 +16,11 @@ export function accountXp(p: Pick<PlayerProgress, 'lifetime'>): number {
   return l.clears * ACCOUNT_XP.clear + fails * ACCOUNT_XP.run + l.eliteKills * ACCOUNT_XP.elite + Math.floor(l.normalKills / ACCOUNT_XP.normalPer);
 }
 
+/** 한 판의 경험치(accountXp와 같은 셈: 클리어 100 · 30초 이상 실패 · 포기 30 · 엘리트 10 · 일반 10마리당 1) — 챕터 2 판은 계정 기록에 안 들어가서 패스 점수용으로 따로(ch2-pass) */
+export function runXp(r: { cleared: boolean; counted: boolean; eliteKills: number; normalKills: number }): number {
+  return (r.cleared ? ACCOUNT_XP.clear : r.counted ? ACCOUNT_XP.run : 0) + r.eliteKills * ACCOUNT_XP.elite + Math.floor(r.normalKills / ACCOUNT_XP.normalPer);
+}
+
 /** 계정 레벨 · 이번 레벨에서 모은 경험치 · 다음 레벨까지 필요한 양 */
 export function accountLevel(p: Pick<PlayerProgress, 'lifetime'>): { level: number; xp: number; need: number } {
   let xp = accountXp(p);

@@ -32,6 +32,8 @@ export const SYN_ART: Record<string, string> = {
   'ch2-syn-beam': 'art/ch2/team/ch2-syn-beam.webp',
   'ch2-focus-mark': 'art/ch2/team/ch2-focus-mark.webp',
   'ch2-focus-arrow': 'art/ch2/team/ch2-focus-arrow.webp',
+  // 고른 드래곤 발밑 고리(12/24 관리자팀: 단색 칠한 도형 → 그림. fx-reverse-ring 명암을 얼음빛으로 다시 칠함)
+  'ch2-sel-ring': 'art/ch2/team/ch2-sel-ring.webp',
   'ch2-hint-finger': 'art/ch2/team/ch2-hint-finger.webp',
 };
 

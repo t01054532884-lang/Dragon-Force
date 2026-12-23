@@ -82,6 +82,16 @@ export function deepLinkGate(t: DeepTarget, c: DeepCtx): DeepGate {
   return { go: true }; // pass: 누구나(무료 줄)
 }
 
+/**
+ * 링크 'pass'가 열 패스(관리자팀 12/24): 챕터 2 패스가 보이는 계정(챕터 2 열림 + 기간 안)은 챕터 2 패스,
+ * 아니면 신규 드래곤 패스(nd1), nd1도 끝났으면 로비에 "기간이 끝났어요" 안내만(화면 이동 없음).
+ */
+export function passLinkScene(c: { c2Visible: boolean; ndOpen: boolean }): { scene: 'c2pass' | 'ndpass' | null; msg: string | null } {
+  if (c.c2Visible) return { scene: 'c2pass', msg: null };
+  if (c.ndOpen) return { scene: 'ndpass', msg: null };
+  return { scene: null, msg: '신규 드래곤 패스 기간이 끝났어요 — 로비 "패스"에서 드래곤 패스를 볼 수 있어요' };
+}
+
 /** 웹: 시작 주소의 ?go= 값을 한 번 읽음(앱인토스는 스킴 주소를 먼저 보고, 없으면 이것도) */
 export function readStartLink(search: string): DeepTarget | null {
   try {

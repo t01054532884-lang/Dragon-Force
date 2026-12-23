@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ND_PASS, ND_REMOTE_MAX_DAYS, ND_REWARDS, ndEnd, ndOpen, ndPaidShown, ndValuePct, setNdRemoteEnd } from '../src/data/ndPass';
 import { canBuy, iapPeriodKey, iapProduct } from '../src/data/iap';
-import { choosePick, claimNd, grantVerifiedNdPass, ndCellState, ndLevel, ndPointsTo, pickLocked, syncNd } from '../src/systems/NdPass';
+import { choosePick, claimNd, grantVerifiedNdPass, ndCellState, ndLevel, ndPointsTo, ndRec, pickLocked, syncNd } from '../src/systems/NdPass';
 import { defaultProgress, sanitize, settleRun, type PlayerProgress } from '../src/systems/Progress';
 import { applyServerGrant } from '../src/systems/Purchases';
 
@@ -97,7 +97,7 @@ describe('상품·구매 제한(서버 canBuy)', () => {
 describe('지급', () => {
   it('신규 패스: 줄이 열리고 같은 거래는 한 번만', () => {
     const r = grantVerifiedNdPass(started(), 't1', 'pass', T0);
-    expect(r.ok && r.progress.ndPass.pass).toBe(true);
+    expect(r.ok && ndRec(r.progress).pass).toBe(true);
     if (!r.ok) return;
     expect(grantVerifiedNdPass(r.progress, 't1', 'pass', T0).ok).toBe(false);
   });
@@ -106,7 +106,7 @@ describe('지급', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.progress.dragons.bahamut.unlocked).toBe(true);
-    expect(r.progress.ndPass.pass && r.progress.ndPass.bahamut).toBe(true);
+    expect(ndRec(r.progress).pass && ndRec(r.progress).top).toBe(true);
     const had = started();
     had.dragons.bahamut = { ...had.dragons.bahamut, unlocked: true };
     const r2 = grantVerifiedNdPass(had, 't3', 'bahamut', T0);
@@ -116,7 +116,7 @@ describe('지급', () => {
     const a = grantVerifiedNdPass(started(), 'a', 'pass', T0);
     if (!a.ok) throw new Error();
     const b = grantVerifiedNdPass(a.progress, 'b', 'bahamut', T0);
-    expect(b.ok && b.progress.dragons.bahamut.unlocked && b.progress.ndPass.bahamut).toBe(true);
+    expect(b.ok && b.progress.dragons.bahamut.unlocked && ndRec(b.progress).top).toBe(true);
   });
   it('서버 지급 경로(applyServerGrant)로도 같은 결과', () => {
     const g = { id: 'x', productId: ND_PASS.productId.bahamut, transactionId: 'tx9', purchasedAt: T0, grant: iapProduct(ND_PASS.productId.bahamut)!.grant };
@@ -174,14 +174,14 @@ describe('포인트: 신규 드래곤으로 싸우면 +50%', () => {
   it('기간 밖 판은 패스를 시작하지 않음', () => {
     const p = defaultProgress(T0 - 10 * DAY);
     const a = settleRun(p, 'r3', 0, undefined, run('gears'), ND_PASS.start - DAY).progress;
-    expect(a.ndPass.id).toBe('');
+    expect(ndRec(a).id).toBe('');
   });
 });
 
 describe('저장', () => {
-  it('ndPass 필드 보정(이상한 값은 버림)', () => {
+  it('예전 칸 ndPass 보정(이상한 값은 버림) → passes.nd1로', () => {
     const raw = { ...defaultProgress(T0), ndPass: { id: 'nd1', baseXp: -5, bonusXp: 'x', claimed: ['free-1', 3], pass: 'yes', bahamut: true, pick: 'nope' } };
     const p = sanitize(raw as unknown as Record<string, unknown>);
-    expect(p.ndPass).toEqual({ id: 'nd1', baseXp: 0, bonusXp: 0, claimed: ['free-1'], pass: true, bahamut: true, pick: null });
+    expect(ndRec(p)).toEqual({ id: 'nd1', baseXp: 0, bonusXp: 0, claimed: ['free-1'], pass: true, top: true, pick: null, pts: 0, runs: 0 });
   });
 });

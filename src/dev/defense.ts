@@ -368,6 +368,9 @@ function resultRewards(list?: Ch2RewardLine[]): { icon: string; amount: number; 
   return [...list].sort((a, b) => order(a) - order(b)).slice(0, 8).map((x) => ({ icon: x.icon, amount: x.amount, label: x.label, ...(x.kind === 'gift' ? { mail: true } : {}) }));
 }
 
+/** 결과 화면 방어선 %(소수 첫째 자리, 0 아래는 0). 무너져서 진 판(lineHp ≤ 0)은 늘 0 — tests/ch2WallPct.test.ts */
+export const wallPct = (hp: number, max: number): number => Math.max(0, Math.round((hp / max) * 1000) / 10);
+
 export class Defense implements DefenseMode, CardOwner {
   s!: Any;
   private subs: Sub[] = [];
@@ -2452,7 +2455,7 @@ export class Defense implements DefenseMode, CardOwner {
       cards: this.cards.log,
       lastScale: this.lastScaleUsed,
       defPassive: { ...this.defPassive },
-      linePct: Math.max(0, Math.round((this.lineHp / this.lineMax) * 1000) / 10),
+      linePct: wallPct(this.lineHp, this.lineMax),
       wall: { contact: Math.round(this.wallLog.contact), ranged: Math.round(this.wallLog.ranged), elite: Math.round(this.wallLog.elite), bomber: Math.round(this.wallLog.bomber), rangedPct: Math.round((this.wallLog.ranged / Math.max(1, this.wallLog.contact + this.wallLog.ranged + this.wallLog.elite)) * 1000) / 10, healPct: Math.round((this.wallHealed / Math.max(1, this.lineMax)) * 1000) / 10, healGearPct: Math.round((this.wallHealedGear / Math.max(1, this.lineMax)) * 1000) / 10, pierceBlocked: this.pierceBlocked, capWaitSec: Math.round(this.capWaitMs / 100) / 10, tags: this.tagShare(log) },
       ult: this.ultUsed,
       levelUps: this.lv.log,
@@ -2472,7 +2475,9 @@ export class Defense implements DefenseMode, CardOwner {
             const kt = (b: { n: number; ms: number }) => ({ n: b.n, sec: b.n ? Math.round(b.ms / b.n / 100) / 10 : 0 });
             return { fires: f.fires, emptyPct: f.fires ? Math.round((f.empty / f.fires) * 1000) / 10 : 0, hitPct: f.fires ? Math.round((1 - f.empty / f.fires) * 1000) / 10 : 0, overPct: raw ? Math.round((1 - got / raw) * 1000) / 10 : 0, kill: { normal: kt(f.kill.normal), elite: kt(f.kill.elite), boss: kt(f.kill.boss) } };
           })(),
-          nd: (this.s.basic as Any).ndStat ?? undefined };
+          nd: (this.s.basic as Any).ndStat ?? undefined,
+          // 크림슨 2단계 측정: 베기 중 엘리트 · 보스를 겨눈 비율, 베기 1번당 맞은 적 수
+          melee: (() => { const m = (this.s.basic as Any).meleeStat as { slashes: number; ranked: number; hits: number }; return m?.slashes ? { slashes: m.slashes, rankedPct: Math.round((m.ranked / m.slashes) * 1000) / 10, perSlash: Math.round((m.hits / m.slashes) * 100) / 100 } : undefined; })() };
       })() : undefined,
       rerolls: this.lv.rerollLog,
       fort: { sum: fortSum(this.fortLv), freeUsed: this.lv.freeUsed, startCard: this.startCard },

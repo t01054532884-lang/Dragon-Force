@@ -8,6 +8,7 @@ import { ShopScene } from './scenes/ShopScene';
 import { PassScene } from './scenes/PassScene';
 import { RubyPassScene } from './scenes/RubyPassScene';
 import { NdPassScene } from './scenes/NdPassScene';
+import { Ch2PassScene } from './scenes/Ch2PassScene';
 import { DungeonScene } from './scenes/DungeonScene';
 import { SkyScene } from './scenes/SkyScene';
 import { ForgeScene } from './scenes/ForgeScene';
@@ -101,7 +102,7 @@ async function boot(): Promise<void> {
     // 최적화(2026-11-26): 120Hz 화면(ProMotion 아이폰)에서도 초당 60번만 그린다 — 일이 절반, 발열로 느려지는 것(스로틀링) 예방.
     // Phaser는 시간을 쌓아 넘기므로 60이 아니라 62로(60Hz 화면에서 16.6ms 프레임이 건너뛰어지지 않게).
     fps: { limit: 62, ...(import.meta.env.DEV && new URLSearchParams(location.search).has('timer') ? { forceSetTimeOut: true, target: 30 } : {}) },
-    scene: [TitleScene, LobbyScene, GameScene, LabScene, DragonsScene, ShopScene, EquipScene, MissionScene, EventScene, SkinScene, GiftScene, PassScene, RubyPassScene, NdPassScene, DungeonScene, SkyScene, ForgeScene, RuneHuntScene, FormationScene, FortressScene], // 첫 화면은 시작 화면(로고) → 로비
+    scene: [TitleScene, LobbyScene, GameScene, LabScene, DragonsScene, ShopScene, EquipScene, MissionScene, EventScene, SkinScene, GiftScene, PassScene, RubyPassScene, NdPassScene, Ch2PassScene, DungeonScene, SkyScene, ForgeScene, RuneHuntScene, FormationScene, FortressScene], // 첫 화면은 시작 화면(로고) → 로비
   });
 
   // 메뉴 화면(전투 제외)은 시작할 때마다 기준 화면을 가운데로
@@ -147,6 +148,7 @@ async function boot(): Promise<void> {
   if (import.meta.env.DEV) {
     (window as unknown as { __game: Phaser.Game }).__game = game;
     void import('./dev/bot').then((m) => m.installBot(game)); // 자동 전투 측정 봇(개발 전용)
+    void import('./dev/passLog').then((m) => m.installPassLog()); // 챕터 2 패스 판당 평균 점수 출력(ch2-pass, 개발 전용)
     // 영어 모드 한글 검사(2026-11-26): 콘솔에서 __koScan() → 지금 화면(켜진 장면 전부)에 그려진 글자 중 한글이 남은 것
     (window as unknown as { __koScan: () => string[] }).__koScan = () => {
       const left: string[] = [];

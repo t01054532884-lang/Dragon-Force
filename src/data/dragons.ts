@@ -56,7 +56,7 @@ export interface BasicLevel {
   rootElite?: number; // 챕터 2 블룸 ② 뿌리 감옥: 엘리트도 이 시간(ms) 멈춤(보스는 기존처럼 둔화)
   bounceGrow?: number; // 챕터 2 미러 ② 증폭 거울: 튕길 때마다 탄 크기 +x(판정도 같이)
   /** 챕터 2 크로노 시작 모양 "멈춘 초침": every번째 공격의 화살 shots발이 드래곤 앞 dist에 ms 동안 멈췄다가 한꺼번에 날아감(한 발 coef 이상 · 관통 pierce 이상) */
-  hold?: { every: number; shots: number; coef: number; pierce: number; ms: number; dist: number };
+  hold?: { every: number; shots: number; coef: number; pierce: number; ms: number; dist: number; gap?: number }; // gap: 멈춘 화살 옆 간격(px, 보이는 자리만)
   timeBomb?: { every: number; delay: number; radius: number; coef: number }; // 챕터 2 크로노 ① 시계 폭탄: every번째 공격의 첫 화살이 적에 박혀 delay 뒤 폭발
   splash?: { radius: number; coef: number; knock?: number }; // 적중 지점 주변 다른 적에게 피해(충격파)
   split?: { count: number; coef: number; homing: number }; // 적중 시 분열
@@ -86,7 +86,7 @@ export interface BasicLevel {
   snag?: { count: number; radius: number; blast: number; bonusPer: number; chains?: number; chainCoef?: number }; // 폭발 계수 = coef
   /** C 날개 무리: wings개(+ 추가 탄)가 사냥감을 날개마다 bite ms로 coef 물기, 무리 전체 need번이면 blast 반경 blastCoef 폭발. groups 2 = 두 무리, nest = 폭발마다 5초 날개 +1 */
   swarm?: { wings: number; need: number; blast: number; blastCoef: number; groups?: number; nest?: boolean }; // 물기 계수 = coef, 날개마다 물기 간격 = interval
-  melee?: { range: number; arc: number; back?: boolean; spinEvery?: number }; // 근접 베기: 가장 가까운 적 쪽 부채꼴(arc 라디안) 안 모두, back = 뒤쪽도, spinEvery번째마다 360°(×1.5)
+  melee?: { range: number; arc: number; back?: boolean; spinEvery?: number; artArc?: number }; // artArc = 베기 그림이 그려진 폭(챕터 2 크림슨만, 그림 폭을 arc/artArc 배로) // 근접 베기: 가장 가까운 적 쪽 부채꼴(arc 라디안) 안 모두, back = 뒤쪽도, spinEvery번째마다 360°(×1.5)
   bounceFalloff?: number; // 튕길 때마다 피해 감소율(미러 0.15, Lv.7 0)
   // ── 6단계 v1.2 영구 성장(permGrowth.ts)이 덧붙이는 값. 전투 중 Lv.1~7 데이터에는 없다 ──
   bounce?: number; // 적중 후 근처 다른 적으로 튕기는 횟수

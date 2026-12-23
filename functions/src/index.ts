@@ -38,7 +38,7 @@ import {
   transferTxId,
 } from '../../src/data/iap';
 import { exchangeAnonCode, getOrderStatus, TossApiError, type MtlsCred } from './tossApi';
-import { setNdRemoteEnd } from '../../src/data/ndPass';
+import { applyRemotePassEnds } from '../../src/data/passes';
 import { VERSION_URL } from '../../src/data/remote';
 import { TOSS_LOGIN_GIFT_ID, TOSS_LOGIN_RUBIES, tossLoginRewardDecision, validTossAuthCode } from '../../src/systems/tossLoginGift';
 import { promoById, promoMayGrant, promoReady, promoStatusOf, type PromoStatus } from '../../src/data/promo';
@@ -95,7 +95,7 @@ async function syncRemoteConfig(): Promise<void> {
     const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, { signal: ctl.signal });
     clearTimeout(t);
     if (!res.ok) return;
-    setNdRemoteEnd(((await res.json()) as { ndPassEnd?: unknown }).ndPassEnd);
+    applyRemotePassEnds((await res.json()) as { ndPassEnd?: unknown; passEnds?: unknown }); // 패스 id마다(ch2-pass)
     remoteAt = Date.now();
   } catch {
     /* 지난 값 유지 */
@@ -143,7 +143,7 @@ export const iapSync = onCall({ secrets: [RC_SECRET] }, async (req): Promise<Ser
       store: t.store,
       sandbox: t.sandbox,
       purchasedAt: t.purchasedAt,
-      periodKey: iapPeriodKey(def.period, t.purchasedAt),
+      periodKey: iapPeriodKey(def.period, t.purchasedAt, def.passId),
       ...(def.kind === 'pass' ? { season: passSeasonOf(t.purchasedAt) } : {}),
       grant: def.grant,
       paidRubies: def.grant.rubies,
@@ -366,7 +366,7 @@ export const tossVerify = onCall({ secrets: [TOSS_MTLS_CERT, TOSS_MTLS_KEY] }, a
     store: 'toss',
     sandbox: false,
     purchasedAt: d.purchasedAt,
-    periodKey: iapPeriodKey(def.period, d.purchasedAt),
+    periodKey: iapPeriodKey(def.period, d.purchasedAt, def.passId),
     ...(def.kind === 'pass' ? { season: passSeasonOf(d.purchasedAt) } : {}),
     grant: def.grant,
     paidRubies: def.grant.rubies,

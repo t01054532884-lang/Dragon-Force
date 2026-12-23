@@ -18,7 +18,7 @@ describe('저장 이어받기 1.0.3 → 1.0.5', () => {
   });
   it('1.0.4·1.0.5 새 칸은 기본값(신규 5종 잠김, 신규 드래곤 패스 기록 없음)', () => {
     for (const id of ['gears', 'silva', 'forge', 'crystal', 'bahamut'] as const) expect(p.dragons[id].unlocked).toBe(false);
-    expect(p.ndPass).toEqual({ id: '', baseXp: 0, bonusXp: 0, claimed: [], pass: false, bahamut: false, pick: null });
+    expect(p.passes).toEqual({});
   });
   it('연구소 레벨은 유지, 효과만 새 수치(비행 Lv.10 +3% · 흡수 Lv.10 +20%)', () => {
     const s = applyPermanent(BASE_STATS, p.upgrades);

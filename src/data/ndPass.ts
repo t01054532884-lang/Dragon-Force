@@ -1,6 +1,7 @@
 import type { DragonId } from './dragons';
 import { itemRubyValue, RUBY_KRW, type PassItem } from './pass';
 import { BOXES, DRAGON_BOX } from './economy';
+import { passEnd, passOpen, remoteEndFor, setRemoteEnd, type PassWindow } from './passWindow';
 
 /**
  * 신규 드래곤 패스(제작자 확정 2026-11-28, 기획 docs/NEW_DRAGON_PASS.md — 관리자팀 1차안 그대로 시작).
@@ -59,25 +60,14 @@ export const ndPaidShown = (platform: string, cashShop: boolean, devAll = false)
  * - 다른 패스 id(다음 회차)용 값이면 무시. 못 받거나(토스 CSP·네트워크) 값이 이상하면 앱 상수 그대로
  */
 export const ND_REMOTE_MAX_DAYS = 62;
-const baseEnd = () => ND_PASS.start + ND_PASS.days * 86_400_000;
-let remoteEnd = 0;
-export function ndRemoteEnd(value: unknown): number {
-  const base = baseEnd();
-  if (!value || typeof value !== 'object') return base;
-  const v = value as { id?: unknown; end?: unknown };
-  if (v.id !== ND_PASS.id) return base;
-  const t = typeof v.end === 'string' ? Date.parse(v.end) : NaN;
-  if (!Number.isFinite(t) || t <= base) return base;
-  return Math.min(t, base + ND_REMOTE_MAX_DAYS * 86_400_000);
-}
-/** version.json의 ndPassEnd 값을 적용(앱 시작·서버 확인 때). 적용된 종료 시각을 돌려준다 */
-export function setNdRemoteEnd(value: unknown): number {
-  remoteEnd = ndRemoteEnd(value);
-  return ndEnd();
-}
-export const ndEnd = () => Math.max(baseEnd(), remoteEnd);
+/** 기간 · 원격 종료일은 패스 id마다 따로(src/data/passWindow.ts, ch2-pass 2026-12-24) — nd1 규칙은 그대로 */
+export const ND_WINDOW: PassWindow = { id: ND_PASS.id, start: ND_PASS.start, days: ND_PASS.days, maxExtraDays: ND_REMOTE_MAX_DAYS };
+export const ndRemoteEnd = (value: unknown): number => remoteEndFor(ND_WINDOW, value);
+/** version.json의 ndPassEnd 값만 적용(예전 호출 그대로). 새 칸 passEnds까지 읽으려면 src/data/passes.ts applyRemotePassEnds */
+export const setNdRemoteEnd = (value: unknown): number => setRemoteEnd(ND_WINDOW, { ndPassEnd: value });
+export const ndEnd = () => passEnd(ND_WINDOW);
 /** 패스 기간 안인가(판매·보상 받기 모두 이 안에서만) */
-export const ndOpen = (now: number) => now >= ND_PASS.start && now < ndEnd();
+export const ndOpen = (now: number) => passOpen(ND_WINDOW, now);
 
 /** 패스 칸 보상: 드래곤 패스 재화 + 정해진 드래곤 조각(무료 줄 기어스) + 고른 영웅 조각(신규 패스 줄) */
 export type NdItem = Exclude<PassItem, { kind: 'randFrag' | 'redFrag' | 'uniFrag' }> | { kind: 'dragonFrag'; id: DragonId; n: number } | { kind: 'pickFrag'; n: number };

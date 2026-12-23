@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { accountLevel } from '../systems/AccountLevel';
 import { DRAGONS } from '../data/dragons';
 import { Progress } from '../systems/Progress';
+import { passRec } from '../systems/passRecs';
+import { ND_PASS } from '../data/ndPass';
 import { loadout } from '../systems/Loadout';
 import { staminaNow } from '../systems/Mailbox';
 import { STAMINA, formatLeft, nextRegenIn } from '../systems/Stamina';
@@ -110,7 +112,7 @@ export function screenFrame(scene: Phaser.Scene, opts: { title: string; nav: str
     bar = topBar(scene, {
       portrait: `portrait-${d.id}`,
       level: accountLevel(p).level, // 계정 레벨(2026-11-23)
-      royalFrame: p.ndPass.bahamut, // 바하무트 패스 프로필 테두리(1.0.5)
+      royalFrame: passRec(p, ND_PASS.id).top, // 바하무트 패스 프로필 테두리(1.0.5)
       cp: shownPower(loadout(p, d.id).cp), // 1.1.3 표기 ×10
       currencies: [
         // 2026-11-26 제작자: 행동력 + = 행동력 구매 창, 골드·루비 + = 상점의 그 칸으로(상점 안이면 그 칸으로 스크롤)

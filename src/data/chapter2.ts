@@ -666,8 +666,10 @@ export const CH2_STAGES: Ch2Stage[] = Array.from({ length: CH2_STAGE_COUNT }, (_
  * 챕터 2 드래곤 1단계 조절(기획팀 7d5f878, 기획 문서 8-6절, 12/23) [임시]. 챕터 1은 그대로.
  * - CH2_BASIC_MULT: 판 시작 기본 공격 levelMod에 곱함(없는 드래곤은 1)
  * - CH2_UNIQUE1_DMG: 가운데 · 옆 칸 모두, 그 드래곤 고유 ① 카드를 처음 고를 때 levelMod × 이 값(한 번만)
- * - CH2_GEARS_TURRET_COEF: 기어스 포탑 포탄 계수(챕터 1 0.2)
+ * - CH2_GEARS_TURRET_COEF: 기어스 포탑 포탄 계수(챕터 1 0.2). 2단계(기획 8-7절, 12/24) 0.17 → 0.145
+ * - CH2_CRIMSON_ARC: 크림슨 베기 폭(라디안, 챕터 1 2.2). 2단계 2.75 — 베기 그림 폭도 같은 비율로 넓힘(melee.artArc)
  */
 export const CH2_BASIC_MULT: Partial<Record<string, number>> = { white: 1.2, blue: 1.2, forge: 1.3, wind: 1.4, crimson: 1.4, arcane: 1.4, void: 1.2 };
 export const CH2_UNIQUE1_DMG = 1.1;
-export const CH2_GEARS_TURRET_COEF = 0.17;
+export const CH2_GEARS_TURRET_COEF = 0.145;
+export const CH2_CRIMSON_ARC = 2.75;
