@@ -121,6 +121,8 @@ export interface AttackStyle {
   impact(h: CombatHost, x: number, y: number, tex: string, angle: number, big: boolean, e?: Enemy): void;
   melee(h: CombatHost, x: number, y: number, angle: number, range: number, arc: number, tex: string, spin: boolean): void;
   pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void;
+  /** 챕터 2 이펙트 줄이기(기획 개성 4-1절): 하울 고리 불투명도 배율, 블룸 꽃 폭발 · 꽃잎 남는 시간 배율 */
+  trim?: { ringAlpha: number; bloomMs: number; bloomWarn: number };
 }
 
 export class BasicAttack {
@@ -783,7 +785,7 @@ export class BasicAttack {
         ? this.h.scene.add.image(x, y, 'fx-sound-ring').setDepth(8).setBlendMode(Phaser.BlendModes.ADD)
         : this.h.scene.add.circle(x, y, 10).setStrokeStyle(6, 0x8fa8ff, 0.85).setDepth(8);
       rg.r = Math.min(rg.max, rg.r + rg.max * speed * (delta / 1000));
-      rg.g.setPosition(x, y).setAlpha(1 - (rg.r / rg.max) * 0.6);
+      rg.g.setPosition(x, y).setAlpha((1 - (rg.r / rg.max) * 0.6) * (BasicAttack.style?.trim?.ringAlpha ?? 1));
       if (rg.g instanceof Phaser.GameObjects.Image) rg.g.setDisplaySize(Math.max(8, rg.r) / 0.43, Math.max(8, rg.r) / 0.43);
       else rg.g.setRadius(rg.r);
       for (const e of this.h.enemies()) {
@@ -912,25 +914,33 @@ export class BasicAttack {
     // 터질 범위를 미리 보여 주는 분홍 테두리(자라면서 점점 진해짐)
     const r = this.area(this.L.seed!.radius);
     const warn = this.h.scene.add.circle(target.x, target.y, r).setStrokeStyle(3, 0xf48fb1, 0.25).setDepth(3.5);
-    this.h.scene.tweens.add({ targets: warn, alpha: { from: 0.3, to: 1 }, duration: delay });
+    // 챕터 2(기획 개성 4-1절): 터지기 직전 bloomWarn 비율 동안만 보임(씨앗이 여럿이면 테두리가 길목을 덮음)
+    const show = BasicAttack.style?.trim?.bloomWarn ?? 1;
+    if (show < 1) warn.setAlpha(0);
+    this.h.scene.tweens.add({ targets: warn, alpha: { from: 0.3, to: 1 }, duration: delay * show, delay: delay * (1 - show) });
     this.seeds.push({ x: target.x, y: target.y, left: delay, volley, g, warn });
   }
 
   /** 블룸 꽃 폭발 연출: 섬광 + 두 겹 고리 + 사방으로 흩날리는 꽃잎 */
   private bloomBurst(x: number, y: number, r: number): void {
     playSfx(this.h.scene, 'sfx-bloom-pop', { vol: 0.7 });
-    this.flashArt('fx-bloom-burst', x, y, r * 2.3, 420, false);
+    const k = BasicAttack.style?.trim?.bloomMs ?? 1; // 챕터 2: 꽃 폭발 · 꽃잎이 남는 시간을 줄임(적을 덜 가리게)
+    this.flashArt('fx-bloom-burst', x, y, r * 2.3, 420 * k, false);
     const sc = this.h.scene;
-    const flash = sc.add.circle(x, y, r * 0.5, 0xfff0f6, 0.85).setDepth(8.5);
-    sc.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 220, onComplete: () => flash.destroy() });
+    if (k === 1) {
+      // 챕터 1만: 흰 원 섬광(챕터 2는 도형 없이 꽃 폭발 그림만)
+      const flash = sc.add.circle(x, y, r * 0.5, 0xfff0f6, 0.85).setDepth(8.5);
+      sc.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 220, onComplete: () => flash.destroy() });
+    }
     // 1.0.8: 연두 채운 원·흰 고리 없앰(꽃 폭발 그림이 주인공). 꽃잎은 필살기 꽃잎 그림(출격 블룸이면 읽혀 있음)
     const petalKey = sc.textures.exists('ult-bloom-petal') ? 'ult-bloom-petal' : null;
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
+    const np = k === 1 ? 10 : 7; // 챕터 2는 꽃잎 7장
+    for (let i = 0; i < np; i++) {
+      const a = (i / np) * Math.PI * 2 + Math.random() * 0.4;
       const pet = petalKey
         ? sc.add.image(x, y, petalKey).setDisplaySize(18, 18).setRotation(a).setDepth(8.3)
         : sc.add.ellipse(x, y, 16, 9, i % 3 === 0 ? 0x9ccc65 : 0xf48fb1, 0.95).setRotation(a).setDepth(8.3);
-      sc.tweens.add({ targets: pet, x: x + Math.cos(a) * r * 1.1, y: y + Math.sin(a) * r * 1.1, angle: pet.angle + 200, alpha: 0, scale: 0.6, duration: 420 + Math.random() * 120, ease: 'Quad.Out', onComplete: () => pet.destroy() });
+      sc.tweens.add({ targets: pet, x: x + Math.cos(a) * r * 1.1, y: y + Math.sin(a) * r * 1.1, angle: pet.angle + 200, alpha: 0, scale: 0.6, duration: (420 + Math.random() * 120) * k, ease: 'Quad.Out', onComplete: () => pet.destroy() });
     }
   }
 

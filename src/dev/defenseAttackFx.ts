@@ -60,6 +60,21 @@ export const ATK_RULES = {
   tier: { basicNova: 0.5, basicNovaMs: 160, darkPop: 0.45, darkPopPull: 0.8, critFrom: 28, critTo: 84, critMs: 150 },
   /** 같은 몹 히트스톱 최소 간격(ms, 연달아 멈춤 방지) */
   stopGapMs: 300,
+  /**
+   * 이펙트 줄이기(기획 드래곤 개성 4-1절, 적과 예고를 가리지 않게) [임시].
+   * glow: 발사체 둘레 빛 크기 배율 · trail: 잔상 길이(남는 시간) 배율 · dot: 잔상 입자 크기 배율 · impact: 적중 그림 크기 배율 · impactMs: 적중 그림 시간 배율
+   * alpha: 적중 그림 불투명도(적 위에 그려지므로 50% 이하 — 4-1절)
+   */
+  trim: {
+    sand: { glow: 0.4, trail: 0.55, dot: 0.6, impact: 0.55, impactMs: 0.7, alpha: 0.5 },
+    steel: { glow: 0.5, trail: 0.5, dot: 1, impact: 1, impactMs: 1, alpha: 0.5 },
+  } as Partial<Record<DragonId, { glow: number; trail: number; dot: number; impact: number; impactMs: number; alpha: number }>>,
+  /** 하울: 고리 불투명도 30%, 바닥 큰 파도 그림 대신 고리 가장자리 음파 입자 · 블룸: 꽃 폭발 · 꽃잎 시간 60% */
+  ringAlpha: 0.3,
+  ringDots: 16,
+  bloomMs: 0.6,
+  /** 블룸 씨앗 범위 테두리: 터지기 직전 이 비율 동안만 */
+  bloomWarn: 0.5,
 };
 
 /** 기본 공격 탄 그림 → 드래곤 */
@@ -91,6 +106,7 @@ export class DefenseAttackFx implements AttackStyle {
   private charge = new Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image>();
   /** 측정용: 발사체 꾸밈·적중 연출 수 */
   readonly stat = { bullets: 0, impacts: 0, breath: 0 };
+  readonly trim = { ringAlpha: ATK_RULES.ringAlpha, bloomMs: ATK_RULES.bloomMs, bloomWarn: ATK_RULES.bloomWarn };
 
   constructor(private s: Phaser.Scene) {}
 
@@ -114,10 +130,11 @@ export class DefenseAttackFx implements AttackStyle {
     const art = id ? BULLET_ART[id] : undefined;
     if (art && s.textures.exists(art)) img.setTexture(art).setDisplaySize(46, 46);
     img.setScale(img.scale * ATK_RULES.bulletScale * (big ? 1.2 : 1) * (id === 'red' ? ATK_RULES.redBall : 1));
+    const tr = id ? ATK_RULES.trim[id] : undefined;
     this.stat.bullets++;
     let glow: Phaser.GameObjects.Image | null = null;
     if (this.glows.length < ATK_RULES.maxGlows && s.textures.exists('fx-dot')) {
-      const sz = Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize;
+      const sz = Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize * (tr?.glow ?? 1);
       glow = s.add.image(img.x, img.y, 'fx-dot').setTint(col[1] ?? col[0]).setBlendMode(Phaser.BlendModes.ADD).setAlpha(ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
       this.glows.push({ img, glow });
     }
@@ -125,8 +142,8 @@ export class DefenseAttackFx implements AttackStyle {
     if (this.trails < ATK_RULES.maxTrails && s.textures.exists('fx-dot')) {
       this.trails++;
       em = s.add.particles(0, 0, 'fx-dot', {
-        follow: img, lifespan: 240, frequency: 18, quantity: 1, maxAliveParticles: 12,
-        scale: { start: 0.95 * (big ? 1.3 : 1), end: 0 }, alpha: { start: 0.85, end: 0 }, tint: [...col], blendMode: 'ADD',
+        follow: img, lifespan: 240 * (tr?.trail ?? 1), frequency: 18, quantity: 1, maxAliveParticles: 12,
+        scale: { start: 0.95 * (big ? 1.3 : 1) * (tr?.dot ?? 1), end: 0 }, alpha: { start: 0.85, end: 0 }, tint: [...col], blendMode: 'ADD',
       }).setDepth(img.depth - 0.02);
     }
     let done = false;
@@ -156,11 +173,12 @@ export class DefenseAttackFx implements AttackStyle {
     const id = TEX_TO_ID[tex];
     const col = this.colors(tex);
     const key = id ? IMPACT[id] : undefined;
-    const px = ATK_RULES.impactPx * (big ? 1.5 : 1);
+    const tr = id ? ATK_RULES.trim[id] : undefined;
+    const px = ATK_RULES.impactPx * (big ? 1.5 : 1) * (tr?.impact ?? 1);
     this.stat.impacts++;
     if (id === 'red' && big) this.floorFire(h, x, y, col);
     if (key && id === 'silva') this.vines(x, y, key, col);
-    else if (key) h.fx?.pop(key, x, y, px * 0.35, px, 260, { depth: 8, tint: col[0], spin: 0.8 });
+    else if (key) h.fx?.pop(key, x, y, px * 0.35, px, 260 * (tr?.impactMs ?? 1), { depth: 8, tint: col[0], spin: 0.8, alpha: tr?.alpha });
     // 맞은 방향으로 튀는 파편(속성색) + 흰 섬광
     h.fx?.burst(x + Math.cos(angle) * 6, y + Math.sin(angle) * 6, [0xffffff, ...col], big ? 9 : 6, big ? 44 : 30, big ? 15 : 12);
     if (big) this.debris(x, y, col);
@@ -184,9 +202,15 @@ export class DefenseAttackFx implements AttackStyle {
 
   pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void {
     const col = this.colors(tex);
-    // 하울 포효: 바닥 충격파 그림 + 먼지
-    h.fx?.pop('fx-wave', x, y, max * 0.4, max * 2.2, 360, { depth: 7.9, tint: col[1] ?? col[0], alpha: 0.8, spin: 0.4 });
-    h.fx?.burst(x, y, [0xffffff, ...col], 10, max * 0.8, 14);
+    // 하울 포효(기획 개성 4-1절): 바닥을 덮던 큰 파도 그림은 빼고, 고리 가장자리를 따라 퍼지는 음파 입자만(고리는 불투명도 30%)
+    const s = this.s;
+    if (!s.textures.exists('fx-dot')) return;
+    const n = ATK_RULES.ringDots;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+      const p = s.add.image(x + Math.cos(a) * 12, y + Math.sin(a) * 12, 'fx-dot').setTint(col[i % col.length]).setBlendMode(Phaser.BlendModes.ADD).setDepth(7.9).setScale(1.5).setAlpha(1);
+      s.tweens.add({ targets: p, x: x + Math.cos(a) * max, y: y + Math.sin(a) * max, scale: 0.8, alpha: { from: 1, to: 0.15 }, duration: 400, ease: 'Linear', onComplete: () => p.destroy() });
+    }
   }
 
   // ───────── 공격 준비·반동(디펜스가 매 프레임·발사 때 부름) ─────────
