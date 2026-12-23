@@ -1,5 +1,5 @@
 import type { DragonId } from '../data/dragons';
-import { C2_REWARDS, C2_WINDOW, CH2_PASS, type C2Item, type C2Slot, type C2Track } from '../data/ch2Pass';
+import { C2_REWARDS, C2_WINDOW, CH2_PASS, CH2_PASS_RELEASED, type C2Item, type C2Slot, type C2Track } from '../data/ch2Pass';
 import { c2SlotDragon } from '../data/ch2PassSlots';
 import type { PassItem } from '../data/pass';
 import { passEnd, passOpen } from '../data/passWindow';
@@ -18,7 +18,7 @@ export const c2Rec = (p: Pick<PlayerProgress, 'passes'>): PassRec => passRec(p, 
 const setC2 = (p: PlayerProgress, patch: Partial<PassRec>): PlayerProgress => withPassRec(p, { ...c2Rec(p), ...patch, id: CH2_PASS.id });
 
 /** 로비 · 패스 메뉴에 보이나 */
-export const c2Visible = (p: PlayerProgress, now: number): boolean => passOpen(C2_WINDOW, now) && ch2PassEligible(p);
+export const c2Visible = (p: PlayerProgress, now: number): boolean => CH2_PASS_RELEASED && passOpen(C2_WINDOW, now) && ch2PassEligible(p); // 출시 스위치(ch2-release)
 export const c2DaysLeft = (now: number) => Math.max(0, Math.ceil((passEnd(C2_WINDOW) - now) / 86_400_000));
 
 /** 보이는 계정이 처음 열면 기록 시작(0점). 바뀐 게 없으면 같은 객체 */
@@ -79,7 +79,7 @@ export function c2CellState(p: PlayerProgress, t: C2Track, lv: number, now: numb
 
 const TRACKS: C2Track[] = ['free', 'pass', 'myth'];
 export const claimableC2 = (p: PlayerProgress, now: number) =>
-  TRACKS.flatMap((t) => Array.from({ length: CH2_PASS.levels + 1 }, (_, lv) => ({ t, lv }))).filter((c) => c2CellState(p, c.t, c.lv, now) === 'ready');
+  !CH2_PASS_RELEASED ? [] : TRACKS.flatMap((t) => Array.from({ length: CH2_PASS.levels + 1 }, (_, lv) => ({ t, lv }))).filter((c) => c2CellState(p, c.t, c.lv, now) === 'ready');
 
 export type C2Got = C2CellItem & { dragonId?: DragonId; unlocked?: boolean; fragments?: number };
 

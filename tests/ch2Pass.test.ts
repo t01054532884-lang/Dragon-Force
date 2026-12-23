@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+// 12/28 업데이트 규칙을 시험: 출시 스위치(src/data/release.ts, 1.2.0은 false)를 이 파일에서만 켬 — 꺼진 동작은 tests/ch2Release.test.ts
+vi.mock('../src/data/release', () => ({ CH2_PASS_RELEASED: true }));
 import { C2_REWARDS, C2_WINDOW, CH2_PASS, c2PopupDue, pickPassPopup, type C2Item } from '../src/data/ch2Pass';
 import { DRAGON_ORDER, DRAGON_RELEASED, DRAGONS, type DragonId } from '../src/data/dragons';
 import { C2_SLOT_IDS, c2NewDragons, c2SlotDragon } from '../src/data/ch2PassSlots';
