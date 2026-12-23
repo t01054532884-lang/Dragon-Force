@@ -1,6 +1,8 @@
 import { AD_SKIP } from './adSkip';
 import { DEALS, PACKAGES, RUBY_PRODUCTS, STARTER_PACK, type PackageDef } from './economy';
-import { ND_PASS, ndOpen } from './ndPass';
+import { ND_PASS, ND_WINDOW } from './ndPass';
+import { CH2_PASS, C2_WINDOW } from './ch2Pass';
+import { passOpen, type PassWindow } from './passWindow';
 import { PASS } from './pass';
 import { RUBY_PASS } from './rubyPass';
 import { SKIN_ROULETTE } from './skins';
@@ -12,8 +14,8 @@ import { SKIN_ROULETTE } from './skins';
  * - 이 파일은 순수 데이터·함수만(Progress·플랫폼을 불러오지 않음 → 서버 번들에 그대로 들어감).
  */
 
-export type IapKind = 'ruby' | 'package' | 'pass' | 'skinkey' | 'rubypass' | 'ndpass' | 'adskip';
-/** 구매 제한 기간: 일일·주간·월간(KST) · 계정당 1번(once) · 패스 시즌 · 신규 드래곤 패스 회차(ndpass) · 제한 없음(루비) */
+export type IapKind = 'ruby' | 'package' | 'pass' | 'skinkey' | 'rubypass' | 'ndpass' | 'c2pass' | 'adskip';
+/** 구매 제한 기간: 일일·주간·월간(KST) · 계정당 1번(once) · 패스 시즌 · 기간 한정 패스 회차(ndpass — 상품의 passId, 없으면 nd1) · 제한 없음(루비) */
 export type IapPeriod = 'daily' | 'weekly' | 'monthly' | 'once' | 'season' | 'ndpass' | 'none';
 
 /** 한 번 결제로 지급하는 것 */
@@ -30,6 +32,8 @@ export interface IapGrant {
   rubyPass?: boolean;
   /** 신규 드래곤 패스(1.0.5): 신규 패스 줄 · 바하무트 패스(줄 + 바하무트 즉시 해금) */
   ndPass?: 'pass' | 'bahamut';
+  /** 챕터 2 패스(ch2-pass): 신규 패스 줄(고른 영웅 해금) · 신화 패스(줄 + E 해금 + 꾸미기) */
+  c2Pass?: 'pass' | 'myth';
   /** 영구 광고 생략권(2026-12-20) */
   adSkip?: boolean;
 }
@@ -42,6 +46,8 @@ export interface IapProduct {
   grant: IapGrant;
   period: IapPeriod;
   limit: number; // 기간마다 구매 횟수(루비는 제한 없음 = Infinity)
+  /** 기간 한정 패스 상품이면 그 패스 id(구매 확인 · 장부 기간 키가 id별, ch2-pass) */
+  passId?: string;
 }
 
 const emptyGrant: IapGrant = { rubies: 0, gold: 0, dragonTickets: 0, equipTickets: 0, runeTickets: 0 };
@@ -85,8 +91,11 @@ export const IAP_PRODUCTS: IapProduct[] = [
   // (예전 4,900 거래는 periodKey 'none'이라 이번 주 개수에 안 들어감). 구매 제한은 canBuy의 단계 검사
   ...SKIN_ROULETTE.keyTiers.map((t, i): IapProduct => ({ productId: t.productId, kind: 'skinkey', name: SKIN_KEY_NAMES[i], krw: t.krw, grant: { ...emptyGrant, skinKeys: 1 }, period: 'weekly', limit: Infinity })),
   // 신규 드래곤 패스(1.0.5 제작자 확정 2026-11-28): 계정당 1번, 패스 기간(ND_PASS) 안에만. 소모성으로 등록하고 서버 장부로 한 번만
-  { productId: ND_PASS.productId.pass, kind: 'ndpass', name: '신규 드래곤 패스', krw: ND_PASS.price.pass, grant: { ...emptyGrant, ndPass: 'pass' }, period: 'ndpass', limit: 1 },
-  { productId: ND_PASS.productId.bahamut, kind: 'ndpass', name: '바하무트 패스', krw: ND_PASS.price.bahamut, grant: { ...emptyGrant, ndPass: 'bahamut' }, period: 'ndpass', limit: 1 },
+  { productId: ND_PASS.productId.pass, kind: 'ndpass', name: '신규 드래곤 패스', krw: ND_PASS.price.pass, grant: { ...emptyGrant, ndPass: 'pass' }, period: 'ndpass', limit: 1, passId: ND_PASS.id },
+  { productId: ND_PASS.productId.bahamut, kind: 'ndpass', name: '바하무트 패스', krw: ND_PASS.price.bahamut, grant: { ...emptyGrant, ndPass: 'bahamut' }, period: 'ndpass', limit: 1, passId: ND_PASS.id },
+  // 챕터 2 패스(ch2-pass): 상품 id · 가격이 제작자 결정 전이라 비어 있으면 상품표에 넣지 않음(스토어 · 토스 등록 전 결제 창이 열리지 않게)
+  ...(CH2_PASS.productId.pass ? [{ productId: CH2_PASS.productId.pass, kind: 'c2pass', name: '챕터 2 신규 패스', krw: CH2_PASS.price.pass, grant: { ...emptyGrant, c2Pass: 'pass' }, period: 'ndpass', limit: 1, passId: CH2_PASS.id } satisfies IapProduct] : []),
+  ...(CH2_PASS.productId.myth ? [{ productId: CH2_PASS.productId.myth, kind: 'c2pass', name: '챕터 2 신화 패스', krw: CH2_PASS.price.myth, grant: { ...emptyGrant, c2Pass: 'myth' }, period: 'ndpass', limit: 1, passId: CH2_PASS.id } satisfies IapProduct] : []),
   // 영구 광고 생략권(제작자 확정 2026-12-20, 5,900원): 비소모성 · 계정당 1번. 지급은 저장 adSkip 플래그(AdSkip.ts)
   { productId: AD_SKIP.productId, kind: 'adskip', name: AD_SKIP.name, krw: AD_SKIP.krw, grant: { ...emptyGrant, adSkip: true }, period: 'once', limit: 1 },
 ];
@@ -101,9 +110,9 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 export const passSeasonOf = (now: number) => Math.max(1, Math.floor((now - PASS.epoch) / (PASS.seasonDays * DAY_MS)) + 1);
 
 /** 구매 시각이 속한 제한 기간 키: 'YYYY-MM-DD' · 'wYYYY-MM-DD'(그 주 월요일) · 'YYYY-MM' · 'once' · 's<시즌>' · 'none' */
-export function iapPeriodKey(period: IapPeriod, at: number): string {
+export function iapPeriodKey(period: IapPeriod, at: number, passId?: string): string {
   if (period === 'once' || period === 'none') return period;
-  if (period === 'ndpass') return ND_PASS.id;
+  if (period === 'ndpass') return passId || ND_PASS.id;
   if (period === 'season') return `s${passSeasonOf(at)}`;
   const d = new Date(at + KST_MS);
   if (period === 'daily') return ymd(d);
@@ -111,6 +120,12 @@ export function iapPeriodKey(period: IapPeriod, at: number): string {
   const dow = (d.getUTCDay() + 6) % 7; // 월요일 0
   return `w${ymd(new Date(d.getTime() - dow * DAY_MS))}`;
 }
+
+/** 기간 한정 패스 판매(패스 id → 기간 · 신규 패스 상품 · 최상위 상품). 장부 기간 키 = 패스 id라 패스마다 따로 센다 */
+const PASS_SALES: Record<string, { window: PassWindow; line: string; top: string }> = {
+  [ND_PASS.id]: { window: ND_WINDOW, line: ND_PASS.productId.pass, top: ND_PASS.productId.bahamut },
+  [CH2_PASS.id]: { window: C2_WINDOW, line: CH2_PASS.productId.pass, top: CH2_PASS.productId.myth },
+};
 
 /** 서버 장부 한 줄(필요한 것만) */
 export interface LedgerLite {
@@ -137,13 +152,14 @@ export function canBuy(productId: string, ledger: LedgerLite[], now: number): { 
   if (def.kind === 'skinkey' && productId === SKIN_ROULETTE.keyProductId) return { ok: true };
   if (def.kind === 'skinkey') return skinKeyTier(skinKeysBoughtThisWeek(ledger, now)).productId === productId ? { ok: true } : { ok: false, reason: 'tier' };
   if (def.limit === Infinity) return { ok: true };
-  const key = iapPeriodKey(def.period, now);
+  const key = iapPeriodKey(def.period, now, def.passId);
   const live = ledger.filter((e) => !e.refunded && e.periodKey === key);
-  if (def.kind === 'ndpass') {
-    // 신규 드래곤 패스: 기간 밖이면 못 삼. 바하무트 패스를 샀으면 둘 다 막고(신규 패스 줄 포함), 신규 패스만 샀으면 바하무트 패스는 살 수 있음
-    if (!ndOpen(now)) return { ok: false, reason: 'closed' };
-    const owned = (id: string) => live.some((e) => e.productId === id);
-    if (owned(ND_PASS.productId.bahamut) || (def.grant.ndPass === 'pass' && owned(ND_PASS.productId.pass))) return { ok: false, reason: 'owned' };
+  const sale = def.passId ? PASS_SALES[def.passId] : undefined;
+  if (sale) {
+    // 기간 한정 패스(id별, ch2-pass): 그 패스 기간 밖이면 못 삼. 최상위(바하무트 · 신화)를 샀으면 둘 다 막고, 신규 패스만 샀으면 최상위는 살 수 있음
+    if (!passOpen(sale.window, now)) return { ok: false, reason: 'closed' };
+    const owned = (id: string) => !!id && live.some((e) => e.productId === id);
+    if (owned(sale.top) || (productId === sale.line && owned(sale.line))) return { ok: false, reason: 'owned' };
     return { ok: true };
   }
   if (def.kind === 'pass') {

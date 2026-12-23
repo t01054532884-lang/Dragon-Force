@@ -115,6 +115,7 @@ import { grantVerifiedPass } from './Pass';
 import { grantVerifiedRubyPass } from './RubyPass';
 import { grantVerifiedAdSkip, revokeTransferred } from './AdSkip';
 import { grantVerifiedNdPass } from './NdPass';
+import { grantVerifiedC2Pass } from './Ch2Pass';
 import { grantVerifiedSkinKeys } from './Skins';
 import { dealPeriodKey, Progress, withTx, type PlayerProgress, type Result } from './Progress';
 
@@ -266,6 +267,7 @@ export function applyServerGrant(p: PlayerProgress, g: ServerGrant, now: number)
   if (def.kind === 'rubypass') return grantVerifiedRubyPass(p, g.transactionId);
   if (def.kind === 'adskip') return grantVerifiedAdSkip(p, g.transactionId);
   if (def.kind === 'ndpass') return grantVerifiedNdPass(p, g.transactionId, g.grant.ndPass ?? def.grant.ndPass ?? 'pass', now);
+  if (def.kind === 'c2pass') return grantVerifiedC2Pass(p, g.transactionId, g.grant.c2Pass ?? def.grant.c2Pass ?? 'pass', now); // 챕터 2 패스(상품 id 정해지면 동작)
   const season = g.season ?? passSeasonOf(g.purchasedAt);
   if (season !== passSeasonOf(now)) return { ok: false, reason: 'expired' };
   return grantVerifiedPass(p, g.transactionId, g.grant.pass ?? 'premium', now);

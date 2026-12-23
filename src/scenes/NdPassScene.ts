@@ -5,7 +5,7 @@ import { PASS_ITEM_ICON, PASS_ITEM_LABEL, type PassItem } from '../data/pass';
 import { ULT_NAMES } from '../data/signature';
 import { PLATFORM } from '../platform';
 import { gameNow } from '../ui/widgets';
-import { choosePick, claimNd, ndCellState, ndLevel, pickLocked, syncNd, type NdGot } from '../systems/NdPass';
+import { choosePick, claimNd, ndCellState, ndLevel, ndOwned, ndRec, pickLocked, syncNd, type NdGot } from '../systems/NdPass';
 import { Progress, type PlayerProgress } from '../systems/Progress';
 import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, priceKrw, priceLocked, priceText, purchases, rememberStorePrices } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
@@ -166,10 +166,10 @@ export class NdPassScene extends Phaser.Scene {
   private heroPanel(p: PlayerProgress, y: number): number {
     const locked = pickLocked(p);
     const box = plate(this, 360, y + 120, 680, 230, { r: 22, fill: 0x231a33 });
-    box.add(text(this, 0, -94, locked ? `고른 영웅: ${DRAGONS[p.ndPass.pick!].short} (변경 불가)` : '신규 패스로 해금할 영웅을 골라요', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
+    box.add(text(this, 0, -94, locked ? `고른 영웅: ${DRAGONS[ndRec(p).pick as DragonId].short} (변경 불가)` : '신규 패스로 해금할 영웅을 골라요', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
     ND_PASS.heroes.forEach((id, i) => {
       const x = -220 + i * 220;
-      const on = p.ndPass.pick === id;
+      const on = ndRec(p).pick === id;
       const g = this.add.graphics();
       g.fillStyle(on ? 0x4a3a12 : 0x1a1430, 1).fillRoundedRect(x - 100, -70, 200, 180, 18);
       g.lineStyle(on ? 5 : 2, on ? COLOR.gold : RARITY_COLOR[DRAGONS[id].rarity], 1).strokeRoundedRect(x - 100, -70, 200, 180, 18);
@@ -191,7 +191,7 @@ export class NdPassScene extends Phaser.Scene {
     const r = choosePick(p, id, gameNow());
     if (!r.ok) return;
     Progress.save(r.progress);
-    toast(this, r.progress.ndPass.pass ? `${DRAGONS[id].short} 선택 완료 — 이제 바꿀 수 없어요` : `${DRAGONS[id].short} 선택 완료 (구매 전에는 바꿀 수 있어요)`, COLOR.ok);
+    toast(this, ndRec(r.progress).pass ? `${DRAGONS[id].short} 선택 완료 — 이제 바꿀 수 없어요` : `${DRAGONS[id].short} 선택 완료 (구매 전에는 바꿀 수 있어요)`, COLOR.ok);
     this.time.delayedCall(700, () => this.scene.restart({ scrollY: this.scroll?.box.y ?? 0 }));
   }
 
@@ -272,7 +272,7 @@ export class NdPassScene extends Phaser.Scene {
   private look(p: PlayerProgress, it: NdItem): { icon: string; label: string; amount: string } {
     if (it.kind === 'dragonFrag') return { icon: `portrait-${it.id}`, label: `${DRAGONS[it.id].short} 조각`, amount: `×${it.n}` };
     if (it.kind === 'pickFrag') {
-      const id = p.ndPass.pick;
+      const id = ndRec(p).pick as DragonId | null;
       return { icon: id ? `portrait-${id}` : 'ui-fragment', label: id ? `${DRAGONS[id].short} 조각` : '고른 영웅 조각', amount: `×${it.n}` };
     }
     const k = (it as PassItem).kind;
@@ -295,7 +295,7 @@ export class NdPassScene extends Phaser.Scene {
     all.setEnabled(n > 0);
     all.root.setDepth(36);
     const open = ndOpen(now);
-    const nd = p.ndPass;
+    const nd = ndOwned(p);
     const passBtn = button(this, 360, cy + 10, 230, 78, nd.pass ? '신규 패스 ✔' : `신규 패스\n${priceText(ND_PASS.productId.pass, 'won')}`, () => this.buy('pass'), { kind: 'cta', size: TYPE.tiny });
     passBtn.setEnabled(open && !nd.pass && !priceLocked(ND_PASS.productId.pass)); // 해외: 현지 가격 받기 전엔 잠금
     passBtn.root.setDepth(36);
@@ -342,7 +342,7 @@ export class NdPassScene extends Phaser.Scene {
     // 토스는 결제가 준비 전이어도 buyProduct가 토스 안내(준비 중·연결 실패·업데이트)를 돌려주고 다시 연결한다(App Store 문구 금지)
     if (!purchases.available && PLATFORM !== 'toss') return toast(this, PLATFORM === 'android' ? '결제는 Google Play 앱에서 할 수 있어요' : '결제는 App Store 앱에서 할 수 있어요', COLOR.textSub);
     const p = Progress.load();
-    if (kind === 'pass' && !p.ndPass.pick) return toast(this, '먼저 해금할 영웅을 골라 주세요', COLOR.gold);
+    if (kind === 'pass' && !ndRec(p).pick) return toast(this, '먼저 해금할 영웅을 골라 주세요', COLOR.gold);
     this.buying = true;
     void buyProduct(ND_PASS.productId[kind])
       .then((r) => {

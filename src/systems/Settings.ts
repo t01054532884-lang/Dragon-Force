@@ -22,6 +22,8 @@ export interface Settings {
   lang: Lang;
   /** 신규 드래곤 패스 로비 팝업 "3일 동안 보지 않기"를 누른 시각 + 3일(ms, 0 = 없음) — 기기 저장 */
   ndPopHideUntil: number;
+  /** 챕터 2 패스 로비 팝업 "3일 동안 보지 않기"(패스마다 따로, ch2-pass) — 기기 저장 */
+  c2PopHideUntil?: number;
   /** 첫 진입 팝업(출석·패스 권유)을 띄운 날(한국 시간 'YYYY-MM-DD', 1.1.0 하루 하나) — 기기 저장 */
   dailyPopDay?: string;
   /** 1.1.3 "숫자가 커졌어요" 첫 로비 안내: pending = 띄울 차례, done = 봤거나 새 설치(src/data/bigNumNotice.ts) — 기기 저장 */
@@ -85,6 +87,7 @@ function parseSettings(raw: string | null): Settings {
       ...(typeof j.shake === 'boolean' ? { shake: j.shake } : {}),
       ...(j.ultCut === 'first' || j.ultCut === 'always' || j.ultCut === 'off' ? { ultCut: j.ultCut } : {}),
       ...(typeof j.dailyPopDay === 'string' ? { dailyPopDay: j.dailyPopDay } : {}),
+      ...(typeof j.c2PopHideUntil === 'number' && Number.isFinite(j.c2PopHideUntil) ? { c2PopHideUntil: j.c2PopHideUntil } : {}),
       ...(j.bigNum === 'pending' || j.bigNum === 'done' ? { bigNum: j.bigNum } : {}),
     };
   } catch {
