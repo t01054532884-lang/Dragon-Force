@@ -29,7 +29,7 @@ const DEV_ALL = import.meta.env.DEV && typeof location !== 'undefined' && new UR
 type Col = Record<C2Track, { x: number; w: number; fill: number; head: string; headFill: number }>;
 const COL_PAID: Col = {
   free: { x: 196, w: 196, fill: 0x22305a, head: '무료', headFill: 0x3a4a7a },
-  pass: { x: 408, w: 216, fill: 0x3a2a12, head: '신규 패스', headFill: 0xb8860b },
+  pass: { x: 408, w: 216, fill: 0x3a2a12, head: '일반 패스', headFill: 0xb8860b },
   myth: { x: 604, w: 164, fill: 0x2e1a40, head: '신화 패스', headFill: 0x7a1a9a },
 };
 const COL_FREE: Col = {
@@ -77,7 +77,7 @@ export class Ch2PassScene extends Phaser.Scene {
     const p0 = Progress.load();
     const p = syncC2(p0, now);
     if (p !== p0) Progress.save(p);
-    screenFrame(this, { title: '챕터 2 패스', nav: '', ribbonColor: 0x7a1a9a, bg: 'scrbg-pass' });
+    screenFrame(this, { title: '신화 강림 패스', nav: '', ribbonColor: 0x7a1a9a, bg: 'scrbg-pass' });
     const cashAtDraw = CASH_SHOP;
     redrawOnPay(this, undefined, () => this.buying || payLayoutSame(cashAtDraw));
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('lobby'));
@@ -121,7 +121,7 @@ export class Ch2PassScene extends Phaser.Scene {
     }
     let y = row0 + CH2_PASS.levels * ROW_GAP + 10;
     const note = this.paid
-      ? `신규 패스와 신화 패스는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.\n${payNoticeInline(PAY_NOTICE)}`
+      ? `신화 강림 패스와 신화 강림 패스 신화는 계정당 한 번, 패스 기간에만 살 수 있어요. 랜덤 보상은 없어요.\n${payNoticeInline(PAY_NOTICE)}`
       : '기간 안에 레벨을 올려 무료 보상을 받으세요. 기간이 끝나면 받지 않은 보상은 사라져요.';
     text(this, 360, y + 20, note, 13, COLOR.textSub, true).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(660).setLineSpacing(4);
     y += 130 + BAR_H;
@@ -137,7 +137,7 @@ export class Ch2PassScene extends Phaser.Scene {
     const rec = c2Rec(p);
     const locked = c2PickLocked(p);
     const box = plate(this, 360, y + 110, 680, 210, { r: 22, fill: 0x231a33 });
-    box.add(text(this, 0, -80, locked ? '고른 영웅은 바꿀 수 없어요' : '신규 패스로 바로 해금할 영웅을 골라요', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
+    box.add(text(this, 0, -80, locked ? '고른 영웅은 바꿀 수 없어요' : '신화 강림 패스로 바로 해금할 영웅을 골라요', TYPE.caption, COLOR.gold, true, true).setOrigin(0.5));
     CH2_PASS.heroSlots.forEach((slot, i) => {
       const x = -150 + i * 300;
       const on = rec.pick === slot;
@@ -200,7 +200,7 @@ export class Ch2PassScene extends Phaser.Scene {
     box.setInteractive({ useHandCursor: true, hitArea: new Phaser.Geom.Rectangle(0, 0, c.w, CELL_H + 14), hitAreaCallback: Phaser.Geom.Rectangle.Contains });
     box.on('pointerup', () => {
       if (st === 'ready') this.claim({ t, lv: n });
-      else if (st === 'buy') this.cellNote(t === 'myth' ? '신화 패스를 구매하면 받을 수 있어요' : '신규 패스를 구매하면 받을 수 있어요');
+      else if (st === 'buy') this.cellNote(t === 'myth' ? '신화 강림 패스 신화를 구매하면 받을 수 있어요' : '신화 강림 패스를 구매하면 받을 수 있어요');
       else if (st === 'pick') this.cellNote('위에서 해금할 영웅을 먼저 골라 주세요');
       else if (st === 'soon') this.cellNote('새 드래곤 공개와 함께 받을 수 있어요');
       else if (st === 'locked') this.cellNote(`패스 레벨 ${n}에 열려요`);
@@ -226,7 +226,7 @@ export class Ch2PassScene extends Phaser.Scene {
     return { icon: PASS_ITEM_ICON[k], label: PASS_ITEM_LABEL[k], amount: (it as PassItem).n.toLocaleString() };
   }
 
-  /** 아래 고정 줄: 일괄 수령 · 신규 패스 · 신화 패스(상품이 정해지기 전에는 꺼짐) */
+  /** 아래 고정 줄: 일괄 수령 · 신화 강림 패스 · 신화 강림 패스 신화(상품 번호가 정해지기 전에는 꺼짐) */
   private stickyBar(p: PlayerProgress, now: number): void {
     const cy = CONTENT.bottom + offY(this) - BAR_H / 2 + 6;
     this.add.rectangle(360, cy, 720, BAR_H, 0x1a1430, 0.96).setDepth(35);
@@ -246,8 +246,8 @@ export class Ch2PassScene extends Phaser.Scene {
       b.setEnabled(open && sell && !owned);
       b.root.setDepth(36);
     };
-    mk(360, 'pass', '신규 패스', rec.pass);
-    mk(598, 'myth', '신화 패스', rec.top);
+    mk(360, 'pass', '신화 강림 패스', rec.pass);
+    mk(598, 'myth', '신화 강림 패스 신화', rec.top);
   }
 
   private claim(only?: { t: C2Track; lv: number }): void {
@@ -262,7 +262,7 @@ export class Ch2PassScene extends Phaser.Scene {
       const frag = g.kind === 'slotFrag' || g.kind === 'restFrag' || g.kind === 'unlock';
       return { image: lk.icon, label: g.unlocked && g.dragonId ? `${DRAGONS[g.dragonId].short} 해금!` : lk.label, amount: lk.amount, grade: g.unlocked ? 'legendary' : frag ? 'epic' : 'rare' };
     });
-    rewardPopup(this, only ? `챕터 2 패스 Lv.${only.lv}` : '챕터 2 패스 보상', items, () => this.scene.restart({ scrollY: y }));
+    rewardPopup(this, only ? `신화 강림 패스 Lv.${only.lv}` : '신화 강림 패스 보상', items, () => this.scene.restart({ scrollY: y }));
   }
 
   /** 구매(상품 id가 정해진 뒤에만 눌림): 신규 드래곤 패스와 같은 경로 — 서버 확인 → 결제 → 서버 검증 → 반영 */
@@ -275,7 +275,7 @@ export class Ch2PassScene extends Phaser.Scene {
       .then((r) => {
         if (!this.sys.isActive()) return;
         if (r.ok) {
-          toast(this, kind === 'myth' ? '신화 패스가 열렸어요' : '신규 패스가 열렸어요', COLOR.ok);
+          toast(this, kind === 'myth' ? '신화 강림 패스 신화가 열렸어요' : '신화 강림 패스가 열렸어요', COLOR.ok);
           this.time.delayedCall(1100, () => this.scene.restart({ scrollY: this.scroll?.box.y ?? 0 }));
           return;
         }
