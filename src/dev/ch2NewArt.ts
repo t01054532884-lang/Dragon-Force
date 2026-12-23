@@ -18,8 +18,10 @@ export const CH2_NEW_FX = {
   'fx-vine-bind': '실바 덩굴 속박(없으면 없음)',
 } as const;
 
-/** 넣은 그림 이름(효과 그림 또는 up-<드래곤 id>-<1|2>) — 파일을 넣은 뒤 여기에 추가 */
-export const CH2_NEW_ART_READY: string[] = [];
+// 넣은 그림 이름(효과 그림 또는 up-<드래곤 id>-<1|2>) — 파일을 넣은 뒤 CH2_NEW_ART_READY에 추가
+/** 고유 카드 아이콘 24종 × 2(12/24 제작자 GPT card-01~12, scripts/process_art_ch2_48.py) */
+const UP_ICONS_READY: readonly DragonId[] = ['gears', 'arcane', 'aurora', 'chrono', 'void', 'bahamut', 'blue', 'forge', 'crystal', 'crimson', 'wind', 'silva', 'mirror', 'bloom', 'howl', 'sand', 'white', 'black', 'stone', 'water', 'steel', 'green', 'red', 'yellow'];
+export const CH2_NEW_ART_READY: string[] = [...UP_ICONS_READY.flatMap((id) => [`up-${id}-1`, `up-${id}-2`])];
 
 /** 고유 카드 아이콘 키 */
 export const upIconKey = (id: DragonId, slot: 1 | 2): string => `up-${id}-${slot}`;

@@ -20,10 +20,10 @@ export const CH2_BG_RULES = {
   /** 두 겹일 때 지평선 위치 */
   horizonAtTwo: 0.18,
   /** 그림 속 지평선(바닥이 시작하는 줄) — 그림 높이 비율. 원본 그림 번호(STAGE_ART_ALIAS 적용 뒤) 기준, 눈으로 잰 값 */
-  horizon: { 21: 0.5, 22: 0.5, 23: 0.5, 24: 0.5, 25: 0.47, 26: 0.47, 27: 0.45, 28: 0.47, 29: 0.46, 30: 0.46, 31: 0.44, 32: 0.455, 36: 0.47 } as Record<number, number>,
+  horizon: { 21: 0.5, 22: 0.5, 23: 0.5, 24: 0.5, 25: 0.47, 26: 0.47, 27: 0.45, 28: 0.47, 29: 0.46, 30: 0.46, 31: 0.44, 32: 0.455, 33: 0.445, 34: 0.435, 35: 0.43, 36: 0.47, 37: 0.49, 38: 0.475, 39: 0.495, 40: 0.475 } as Record<number, number>,
   defaultHorizon: 0.47,
   /** 바닥 어둡게(곱하는 색). 밝은 사막·붉은 바닥은 더 어둡게, 원래 어두운 바닥은 그대로 */
-  tint: { 25: 0x8e8e8e, 26: 0x969696, 27: 0x8e8e8e, 28: 0x9a9a9a, 31: 0xe6e6e6, 32: 0xffffff, 36: 0xffffff } as Record<number, number>,
+  tint: { 25: 0x8e8e8e, 26: 0x969696, 27: 0x8e8e8e, 28: 0x9a9a9a, 31: 0xe6e6e6, 32: 0xffffff, 33: 0xe6e6e6, 34: 0xffffff, 35: 0xffffff, 36: 0xffffff, 37: 0xb0b0b0, 38: 0xb0b0b0, 39: 0xffffff, 40: 0xffffff } as Record<number, number>,
   defaultTint: 0xb8b8b8,
   /**
    * 바닥 베일(12/22 관리자팀: 2-6 바닥이 여우와 같은 주황·붉은색 → 조금 어둡고 채도 낮게, 2-5·2-7·2-8 같이).
@@ -36,7 +36,7 @@ export const CH2_BG_RULES = {
   floorVeil: { 22: [0x7a8290, 0.22], 25: [0x242834, 0.34], 26: [0x242834, 0.36], 27: [0x242834, 0.28], 28: [0x5a5a60, 0.22] } as Record<number, [number, number]>,
 };
 
-/** 그림 번호(32~35 → 31, 37~40 → 36) — ART_FILES 경로에서 읽음 */
+/** 그림 번호(ART_FILES 경로에서 읽음, 빌려 쓰는 단계가 있으면 그 번호) */
 const artNo = (key: string): number => Number(/lobby-bg-(\d+)\.jpg$/.exec(ART_FILES[key] ?? '')?.[1] ?? 0);
 
 const lobbyKey = (stage?: number): string | null => (stage && ART_FILES[`lobby-bg-${20 + stage}`] ? `lobby-bg-${20 + stage}` : null);
