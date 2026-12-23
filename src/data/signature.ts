@@ -119,7 +119,9 @@ export const SIGNATURES: Record<DragonId, SignatureDef> = { ...SIGNATURES0, ...N
 export const ULT_RULES = {
   cooldownMs: 150_000,
   legendaryCooldownMs: 120_000,
-  mult: { starter: 10, common: 10, rare: 11, epic: 13, legendary: 15 } as Record<string, number>,
+  /** 신화(제작자 12/24): 90초 — 전설 120초 · 나머지 150초보다 짧게 */
+  mythicCooldownMs: 90_000,
+  mult: { starter: 10, common: 10, rare: 11, epic: 13, legendary: 15, mythic: 18 } as Record<string, number>, // 신화 18 [임시, 제작자 12/24 "전설보다 위"]
   bossCapPct: 0.35,
   eliteCapPct: 1,
   cutsceneMs: 3000,
@@ -130,7 +132,17 @@ export const ULT_RULES = {
   bossPct: 0.1,
   bossPctFrom: 1,
 };
-export const ultCooldown = (id: DragonId): number => (DRAGONS[id].rarity === 'legendary' ? ULT_RULES.legendaryCooldownMs : ULT_RULES.cooldownMs);
+export const ultCooldown = (id: DragonId): number => {
+  const r = DRAGONS[id].rarity;
+  return r === 'mythic' ? ULT_RULES.mythicCooldownMs : r === 'legendary' ? ULT_RULES.legendaryCooldownMs : ULT_RULES.cooldownMs;
+};
+/** 재사용 시간 글: 150초 → "2.5분"(예전 글 그대로), 90초 → "1분 30초"(신화, 제작자 12/24 "1.5분이 아니라") */
+export const ultCooldownText = (id: DragonId): string => {
+  const ms = ultCooldown(id);
+  if (DRAGONS[id].rarity !== 'mythic') return `${ms / 60_000}분`;
+  const sec = Math.round(ms / 1000);
+  return sec % 60 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : `${sec / 60}분`;
+};
 export const ultMult = (id: DragonId): number => ULT_RULES.mult[DRAGONS[id].rarity] ?? 10;
 /** 이 단계에서 필살기가 보스에게 보장하는 최소 피해 비율(1.0.9) */
 export const ultBossPct = (stageId: number): number => (stageId >= ULT_RULES.bossPctFrom ? ULT_RULES.bossPct : 0);
@@ -139,6 +151,9 @@ export const ultCap = (rank: 'normal' | 'elite' | 'boss', maxHp: number): number
   rank === 'boss' ? maxHp * ULT_RULES.bossCapPct : rank === 'elite' ? maxHp * ULT_RULES.eliteCapPct : Infinity;
 /** 화면 설명: "필살기: 3초 연출 뒤 …" 한 줄 */
 export function ultSummary(id: DragonId): string {
+  const sec = Math.round(ultCooldown(id) / 1000);
+  // 신화 90초는 "1분 30초"(제작자 12/24), 나머지는 예전 글("2.5분" · "2분") 그대로
+  if (DRAGONS[id].rarity === 'mythic' && sec % 60) return `연출 뒤 화면 속 일반 몬스터는 모두 처치, 엘리트와 보스는 피해 ×${ultMult(id)}, 재사용 ${Math.floor(sec / 60)}분 ${sec % 60}초`;
   return `연출 뒤 화면 속 일반 몬스터는 모두 처치, 엘리트와 보스는 피해 ×${ultMult(id)}, 재사용 ${ultCooldown(id) / 60_000}분`;
 }
 /** 같이 나가는 원래 전용 스킬 효과 설명(전설 3종의 "자동: 기본 공격 N회마다" 표현은 뺌) */

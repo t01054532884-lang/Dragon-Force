@@ -3531,4 +3531,8 @@ export const EN: Record<string, string> = {
  "연쇄 분화": "Chain Eruption",
  "웅덩이 3개면 분화": "Erupts at 3 pools",
  "웅덩이가 3개만 차도 분화하고 분화 범위가 25% 넓어져요": "Erupts with just 3 pools, and eruption area +25%",
+ // 신화 필살기 재사용 90초 "1분 30초"(제작자 12/24)
+ "연출 뒤 화면 속 일반 몬스터는 모두 처치, 엘리트와 보스는 피해 ×{0}, 재사용 {1}분 {2}초": "Defeats all normal monsters on screen, elites and bosses take ×{0} damage, {1} min {2} s cooldown",
+ "연출 뒤 화면 안 일반 몬스터 모두 처치 · 엘리트·보스 피해 ×{0} · 재사용 {1}분 {2}초": "After the cutscene, kills all regular monsters on screen · Elite/Boss DMG ×{0} · Cooldown {1} min {2} s",
+ "필살기{0} {1} · 성장 {2}/3단계 · 재사용 {3}분 {4}초": "Ultimate{0} {1} · Growth {2}/3 · Cooldown {3} min {4} s",
 };
