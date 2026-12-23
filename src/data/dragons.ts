@@ -119,6 +119,8 @@ export interface BasicTraits {
   pierceRamp?: number; // 크리스탈: 관통할 때마다(두 번째 적부터) 피해 +x
   focusMax?: number; // 연속 적중 최대 중첩(없으면 FOCUS_MAX_STACKS) — 챕터 2 크로노 시계 표식 3
   focusRanked?: boolean; // 연속 적중을 엘리트 · 보스에게만(챕터 2 크로노)
+  ch2Ranked?: number; // 챕터 2 크림슨: 엘리트 · 보스 피해 +(data/chapter2 CH2_EDGE)
+  ch2Slowed?: number; // 챕터 2 크로노: 느려진 적 피해 +(CH2_EDGE)
   wallHeal?: { chance: number; pct: number }; // 챕터 2 화이트 ② 성광: 기본 공격 처치 때 chance 확률로 회복 pct(챕터 2는 방어선 회복) — 특성 처치 회복과 따로 굴림
   executeAdd?: number; // 챕터 2 블랙 ② 파편 처형: 체력 30% 이하 적에게 처형 특성 +x만큼(BasicAttack.hitE에서 곱하기로 — 장면은 카드가 바꾼 traits를 안 읽음)
   rootedAdd?: number; // 챕터 2 블룸 ② 뿌리 감옥: 속박된 적에게 씨앗 피해 +x(곱하기)

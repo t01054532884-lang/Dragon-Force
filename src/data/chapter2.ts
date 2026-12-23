@@ -673,3 +673,9 @@ export const CH2_BASIC_MULT: Partial<Record<string, number>> = { white: 1.2, blu
 export const CH2_UNIQUE1_DMG = 1.1;
 export const CH2_GEARS_TURRET_COEF = 0.145;
 export const CH2_CRIMSON_ARC = 2.75;
+/**
+ * 챕터 2 개성 보강(관리자팀 12/24 dcf69fc 재측정: 크림슨 +16.6 · 크로노 +13.7) [임시]. 챕터 1은 그대로, 한 번에 10~15% 안.
+ * - crimson.ranked: 기본 공격이 엘리트 · 보스를 맞힐 때 피해 +12%
+ * - chrono.slowed: 기본 공격이 느려진(둔화 · 멈춤) 적을 맞힐 때 피해 +12%
+ */
+export const CH2_EDGE: Partial<Record<string, { ranked?: number; slowed?: number }>> = { crimson: { ranked: 0.12 }, chrono: { slowed: 0.12 } };
