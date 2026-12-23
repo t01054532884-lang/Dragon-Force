@@ -75,6 +75,12 @@ export const PALETTE: Record<string, readonly number[]> = {
   chrono: [0xf3e5c8, 0xe0a14a, 0x9c5b2e],
   void: [0xbfe9ff, 0x7c4dff, 0x3a3d45],
   aurora: [0x7cf2c4, 0x7ab8ff, 0xff8de8],
+  // 12/23: 빠져 있던 5종 — 레드 색으로 나오고, 챕터 2 '연쇄 폭발'에서 판이 멈췄음
+  gears: [0xe0f2f1, 0x80cbc4, 0x26a69a],
+  silva: [0xdcedc8, 0x9ccc65, 0x558b2f],
+  forge: [0xffe0b2, 0xff8a50, 0xd84315],
+  crystal: [0xffffff, 0x80deea, 0xffd54f],
+  bahamut: [0xffecb3, 0xffb300, 0x7e57c2],
 };
 /** 1.0.8: 기본공격 탄 그림 → 속성 폭발 그림(public/art/fx). 없는 속성은 빛 + 입자 */
 export const ELEMENT_ART: Record<string, string> = {
