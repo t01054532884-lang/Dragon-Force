@@ -620,8 +620,9 @@ export class BasicAttack {
     const s = L.split!;
     if (this.spec.texture === 'bolt-aurora') this.flashArt('fx-aurora-split', x, y, 72);
     BasicAttack.style?.splitFx?.(x, y, this.spec.texture);
-    for (let i = 0; i < s.count; i++) {
-      const angle = b.angle + (i - (s.count - 1) / 2) * 1.0;
+    const count = s.count * (L.splitBoostEvery && b.volley.index % L.splitBoostEvery === 0 ? 2 : 1); // 챕터 2 아케인 마력 범람
+    for (let i = 0; i < count; i++) {
+      const angle = b.angle + (i - (count - 1) / 2) * (count > 4 ? 0.6 : 1.0);
       const others = enemies.filter((e) => e.active && e !== main);
       const target = s.homing > 0 ? this.nearestTo(x, y, this.spec.range, others, new Set([main.uid])) : null;
       const img = this.h.scene.add.image(x, y, this.spec.texture).setDepth(9).setScale(0.6).setRotation(angle);
@@ -799,6 +800,7 @@ export class BasicAttack {
         const bonus = 1 + Math.min(10, rg.n) * (this.traits.ringBonus ?? 0);
         rg.n++;
         if (rg.stun) e.hardCc('stun', L.pulse?.stunMs ?? 500);
+        if (L.shock) e.shock(L.shock.mult, L.shock.ms); // 챕터 2 하울 공명: 고리에 맞은 적이 피해를 더 받음
         // 고리는 보스·엘리트를 한 번만 지나가므로 ×1.6(봇 측정 10단계: 보스를 못 잡고 시간 초과)
         this.h.hit(e, { source: 'basic', coef: L.coef * bonus * (e.rank === 'normal' ? 1 : 1.6 * this.rankedMult), levelMod: L.levelMod, tag: 'basic-ring' });
       }

@@ -24,6 +24,8 @@ export const ATK_RULES = {
   /** 발사체 둘레 빛: 탄 그림 크기의 몇 배 */
   glowSize: 3.2,
   glowAlpha: 0.55,
+  /** 둘레 빛 최대 크기(px): 큰 탄(거대 수정 창 · 거대 원반 등 고유 카드)이 화면 세로줄을 덮지 않게 */
+  glowMax: 120,
   /** 동시에 그리는 빛·잔상 상한(몹이 많을 때 성능) */
   maxGlows: 48,
   maxTrails: 36,
@@ -153,7 +155,7 @@ export class DefenseAttackFx implements AttackStyle {
       glow = s.add.image(img.x, img.y, tr.glowArt).setAlpha(tr.glowAlpha ?? ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
       this.glows.push({ img, glow, spin: true });
     } else if (this.glows.length < ATK_RULES.maxGlows && s.textures.exists('fx-dot')) {
-      const sz = Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize * (tr?.glow ?? 1);
+      const sz = Math.min(ATK_RULES.glowMax, Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize * (tr?.glow ?? 1));
       glow = s.add.image(img.x, img.y, 'fx-dot').setTint(col[1] ?? col[0]).setBlendMode(Phaser.BlendModes.ADD).setAlpha(ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
       this.glows.push({ img, glow });
     }

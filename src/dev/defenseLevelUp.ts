@@ -19,6 +19,7 @@ import { cardEffectIcon, ch2UpEffect, effectLabel, evoDots, kindBorder } from '.
 import { COLOR, TYPE } from '../ui/theme';
 import { GEARS_FIELD } from './defenseGears';
 import { applyLegendStart } from './defenseLegend';
+import { UNIQUE, UNIQUE_BY_ID } from './defenseUnique';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -59,7 +60,7 @@ export function shapeOf(L: BasicLevel): Shape {
   return 'bullet';
 }
 
-export type UpId = 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'damage' | 'boom' | 'strike' | 'chainBoom' | 'red-burn' | 'red-blast' | 'yellow-chain' | 'yellow-shock' | 'bahamut-breath' | 'bahamut-focus';
+export type UpId = 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'damage' | 'boom' | 'strike' | 'chainBoom' | 'red-burn' | 'red-blast' | 'yellow-chain' | 'yellow-shock' | 'bahamut-breath' | 'bahamut-focus' | `${DragonId}-${string}`;
 
 export interface UpDef {
   id: UpId;
@@ -72,6 +73,8 @@ export interface UpDef {
   skip?: Shape[];
   /** 모양별 뜻(대응표·카드 설명) */
   per?: Partial<Record<Shape, string>>;
+  /** 이 강화를 먼저 골라야 나옴(고유 카드: 빙결 → 빙결 폭발) */
+  needs?: UpId;
 }
 
 /**
@@ -95,12 +98,16 @@ export const UPS: UpDef[] = [
   { id: 'yellow-shock', only: 'yellow', name: '감전', short: '맞은 적 피해 증가', max: 2 },
   { id: 'bahamut-breath', only: 'bahamut', name: '브레스 길이', short: '길이 25% 증가', max: 2 },
   { id: 'bahamut-focus', only: 'bahamut', name: '연속 적중', short: '같은 적 연속 피해', max: 3 },
+  // 고유 강화 첫 묶음 37장(기획 드래곤 개성 2절, 표는 defenseUnique.ts)
+  ...UNIQUE.map((u): UpDef => ({ id: u.id as UpId, only: u.only, name: u.name, short: u.short, max: u.max, needs: u.needs as UpId | undefined })),
 ];
 
 /** 카드에 보일 설명(이번에 고르면 몇 번째인지) */
 function describe(u: UpDef, shape: Shape, next: number): string {
   if (u.id === 'shots' && (shape === 'bullet' || shape === 'returning')) return '한 번에 1발 더 쏴요';
   if (u.per?.[shape]) return u.per[shape]!;
+  const uq = UNIQUE_BY_ID[u.id];
+  if (uq) return uq.text;
   switch (u.id) {
     case 'interval': return '공격 주기가 15% 짧아져요';
     case 'range': return '사거리가 20% 늘어요';
@@ -156,6 +163,7 @@ export const BRANCH: Partial<Record<UpId, 1 | 2 | 3>> = {
   pierce: 1, split: 1, range: 1,
   'red-burn': 2, 'red-blast': 2, 'yellow-chain': 2, 'yellow-shock': 2, 'bahamut-focus': 2, boom: 2,
   shots: 3, interval: 3, strike: 3,
+  ...Object.fromEntries(UNIQUE.map((u) => [u.id, u.branch])),
 };
 export const BRANCH_ART: Record<1 | 2 | 3, string> = { 1: 'ch2-branch-pierce', 2: 'ch2-branch-status', 3: 'ch2-branch-volley' };
 
@@ -247,6 +255,8 @@ export class LevelUps {
       if (u.skip?.includes(d.shape)) return false;
       if ((d.n[u.id] ?? 0) >= u.max) return false;
       if (u.id === 'shots' && d.shape === 'turret') return false; // 기어스 포탑 대수는 고유 "포탑 증설"로만(기획 개성 3절)
+      if (u.id === 'split' && d.id === 'arcane') return false; // 아케인 분열은 고유 "분열 추적"으로만(기획 개성 2절)
+      if (u.needs && !(d.n[u.needs] ?? 0)) return false;
       if (u.id === 'shots' && (d.shape === 'bullet' || d.shape === 'returning' || d.shape === 'seed') && this.level(d).shots >= LEVEL_RULES.shotCap) return false;
       return true;
     });
@@ -315,6 +325,10 @@ export class LevelUps {
     if (n('yellow-chain')) L.chain = (L.chain ?? 0) + n('yellow-chain');
     if (n('yellow-shock')) L.shock = { mult: 1 + 0.1 * n('yellow-shock'), ms: 2000 };
     if (n('bahamut-focus')) traits.focusBonus = (traits.focusBonus ?? 0) + 0.05 * n('bahamut-focus');
+    // 고유 강화 첫 묶음(defenseUnique.ts): 그 드래곤 카드만, 표 순서대로
+    for (const u of UNIQUE) if (u.only === d.id && n(u.id as UpId)) u.apply(L, traits, n(u.id as UpId));
+    L.shots = Math.min(LEVEL_RULES.shotCap, L.shots); // 고유 카드(모래 폭풍 +2 등)를 더해도 발사 상한 7
+    if (n('boom') && L.explodeEvery) L.explodeEvery = Math.min(L.explodeEvery, 4 - n('boom')); // 고유 폭발 카드를 골라도 폭발 탄환의 주기 단축은 그대로
     // 에픽(같은 강화 3장째, 카드구조 3절) [임시 근사 — 효과 문구는 EPIC_TEXT]
     if (n('shots') >= 3 && !L.turret && !L.plant && !L.pulse && !L.melee) L.levelMod *= 1 + 0.5 / Math.max(1, L.shots); // 가운데 큰 탄 ×1.5 몫
     if (n('interval') >= 3) {

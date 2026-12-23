@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('phaser', () => ({ default: { BlendModes: { ADD: 1 }, Math: { Distance: { Between: () => 0 } } } }));
+vi.mock('../src/ui/kit', () => ({ ribbon: () => null, text: () => null, badge: () => null, button: () => null }));
+vi.mock('../src/ui/kit2', () => ({ plate: () => null }));
+import { DRAGONS, DRAGON_ORDER, NO_TRAITS, type BasicLevel, type DragonId } from '../src/data/dragons';
+import { LevelUps, UPS, BRANCH, type UpId } from '../src/dev/defenseLevelUp';
+import { UNIQUE } from '../src/dev/defenseUnique';
+import { GEARS_FIELD } from '../src/dev/defenseGears';
+
+/** 가짜 BasicAttack: LevelUps가 읽고 쓰는 값만(L = override ?? Lv.1) */
+function fakeBa(id: DragonId) {
+  const spec = DRAGONS[id].basic as { levels: BasicLevel[]; range: number; life: number };
+  const o: Record<string, unknown> = { spec: { ...spec }, traits: { ...NO_TRAITS }, override: null };
+  Object.defineProperty(o, 'L', { get: () => o.override ?? spec.levels[0] });
+  return o;
+}
+const mkLv = (ids: DragonId[]) => new LevelUps({ upgradeLevels: new Map(), defense: { opts: { stage: 1 } } }, ids.map((id) => ({ id, ba: fakeBa(id) as never })));
+
+// 기획 드래곤 개성 2절: 고유 강화 첫 묶음 37장
+describe('고유 강화 첫 묶음', () => {
+  it('37장, 드래곤마다 ① · ② 표에 맞음, 두 번째 묶음 5장은 아직 없음, 세 갈래 색 있음', () => {
+    expect(UNIQUE.length).toBe(37);
+    const second = [['white', 2], ['bloom', 2], ['mirror', 2], ['chrono', 1], ['void', 2]] as const;
+    for (const [id, slot] of second) expect(UNIQUE.some((u) => u.only === id && u.slot === slot)).toBe(false);
+    for (const u of UNIQUE) {
+      expect(BRANCH[u.id as UpId]).toBe(u.branch);
+      expect(u.text).toMatch(/요(\(.*\))?$/); // 해요체
+      expect(UPS.find((x) => x.id === u.id)?.only).toBe(u.only);
+    }
+    // 레드 · 옐로 · 바하무트는 이 묶음에 없음(1팀 측정 끝까지 그대로)
+    expect(UNIQUE.some((u) => ['red', 'yellow', 'bahamut'].includes(u.only))).toBe(false);
+  });
+
+  it('24마리를 돌아가며 그 드래곤 카드 전부(최대 장수까지) + 공용 카드를 적용해도 오류 없고 값이 망가지지 않음', () => {
+    for (let k = 0; k < DRAGON_ORDER.length; k += 3) {
+      const ids = [0, 1, 2].map((j) => DRAGON_ORDER[(k + j) % DRAGON_ORDER.length]);
+      const lv = mkLv(ids);
+      for (const d of lv.ds) {
+        // 고를 수 있는 동안 계속 골라 최대까지(needs 순서 포함)
+        for (let guard = 0; guard < 60; guard++) {
+          const ops = lv.options(d);
+          if (!ops.length) break;
+          const u = ops[0];
+          d.n[u.id] = (d.n[u.id] ?? 0) + 1;
+          expect(() => lv.apply(d)).not.toThrow();
+        }
+        const L = (d.ba as unknown as { override: BasicLevel }).override;
+        for (const v of [L.interval, L.levelMod, L.coef, L.shots]) expect(Number.isFinite(v) && v > 0).toBe(true);
+        expect(L.shots).toBeLessThanOrEqual(7);
+        if (L.turret) expect(L.turret.max).toBeLessThanOrEqual(GEARS_FIELD.maxTurrets);
+        // 그 드래곤 고유 카드는 모두 골라졌음
+        for (const u of UNIQUE.filter((x) => x.only === d.id)) expect(d.n[u.id as UpId]).toBe(u.max);
+      }
+    }
+  });
+
+  it('남의 고유 카드는 안 나오고, 아케인 공용 분열 · 기어스 공용 발사 개수는 빠짐, 빙결 폭발은 빙결 뒤에', () => {
+    const lv = mkLv(['arcane', 'gears', 'blue']);
+    const [a, g, b] = lv.ds;
+    expect(lv.options(a).map((u) => u.id)).not.toContain('split');
+    expect(lv.options(g).map((u) => u.id)).not.toContain('shots');
+    expect(lv.options(b).map((u) => u.id)).not.toContain('blue-burst');
+    b.n['blue-freeze'] = 1;
+    expect(lv.options(b).map((u) => u.id)).toContain('blue-burst');
+    for (const d of lv.ds) for (const u of lv.options(d)) if (u.only) expect(u.only).toBe(d.id);
+  });
+
+  it('카드 값: 기어스 포탑 4대 · 쌍포, 오로라 넓은 띠, 아케인 5번째 갈래 2배, 크로노 초읽기', () => {
+    const lv = mkLv(['gears', 'aurora', 'arcane']);
+    const [g, au, ar] = lv.ds;
+    g.n['gears-turret'] = 2; g.n['gears-twin'] = 1; lv.apply(g);
+    const gL = (g.ba as unknown as { override: BasicLevel }).override;
+    expect(gL.turret!.max).toBe(4);
+    expect(gL.shots).toBe(2);
+    expect(gL.turret!.boom).toBeCloseTo(1.3);
+    au.n['aurora-sweep'] = 1; lv.apply(au);
+    expect((au.ba as unknown as { override: BasicLevel }).override.band).toMatchObject({ every: 4000, coef: 0.8 });
+    ar.n['arcane-split'] = 1; ar.n['arcane-flood'] = 1; lv.apply(ar);
+    const aL = (ar.ba as unknown as { override: BasicLevel }).override;
+    expect(aL.split!.count).toBe(3);
+    expect(aL.splitBoostEvery).toBe(5);
+    const c = mkLv(['chrono', 'red', 'yellow']).ds[0];
+    expect((c.ba as unknown as { traits: { focusBonus: number } }).traits.focusBonus).toBe(0.03); // 시작 모양
+  });
+});

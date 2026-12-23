@@ -49,6 +49,7 @@ export interface BasicLevel {
   explosion?: { radius: number; coef: number; color: number };
   splash?: { radius: number; coef: number; knock?: number }; // 적중 지점 주변 다른 적에게 피해(충격파)
   split?: { count: number; coef: number; homing: number }; // 적중 시 분열
+  splitBoostEvery?: number; // 챕터 2 아케인 마력 범람: N번째 발사 묶음의 분열은 갈래 2배
   shardsOnKill?: { count: number; coef: number }; // 기본 공격으로 처치 시 파편
   cloud?: { every: number; radius: number; ms: number }; // N번째 묶음마다 독구름(0.5초마다 중독 1중첩)
   poisonBurst?: { radius: number; coef: number }; // 중독된 적이 죽으면 독 폭발
