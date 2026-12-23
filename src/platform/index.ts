@@ -90,4 +90,6 @@ export const platform = {
   onBack: (cb: () => boolean) => impl.onBack(cb),
   onPause: (cb: () => void) => impl.onPause(cb),
   onResume: (cb: () => void) => impl.onResume(cb),
+  /** 앱을 연 주소(앱인토스 스킴 주소). 플랫폼에 없으면 '' */
+  startUrl: (): string => impl.startUrl?.() ?? '',
 };

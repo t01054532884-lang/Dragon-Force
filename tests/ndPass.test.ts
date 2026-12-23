@@ -13,14 +13,15 @@ const started = () => syncNd(defaultProgress(T0 - 10 * DAY), T0);
 const maxed = (p: PlayerProgress) => withXp(p, Math.ceil(ndPointsTo(ND_PASS.levels) / 100) + 1);
 
 describe('신규 드래곤 패스 데이터', () => {
-  it('53일(1.1.3 연장) · 20레벨 · 합계 9,025P', () => {
-    expect(ndEnd() - ND_PASS.start).toBe(53 * DAY);
+  it('63일(1.1.3 53일 → 12/24 63일) · 20레벨 · 합계 9,025P', () => {
+    expect(ndEnd() - ND_PASS.start).toBe(63 * DAY);
     expect(ndPointsTo(20)).toBe(9025);
     expect(ND_REWARDS.free.length).toBe(20);
     expect(ND_REWARDS.pass.length).toBe(20);
   });
-  it('기간 연장(제작자 승인 2026-12-17): 2027-01-22 0시(KST)에 끝남 — 12/22 이후에도 열림, 판매도 그때까지', () => {
-    const end = Date.parse('2027-01-22T00:00:00+09:00');
+  it('기간 연장(제작자 2026-12-17 · 12/24): 2027-02-01 0시(KST)에 끝남(1/31 밤까지) — 1/22 이후에도 열림, 판매도 그때까지', () => {
+    const end = Date.parse('2027-02-01T00:00:00+09:00');
+    expect(ndOpen(Date.parse('2027-01-22T00:00:00+09:00'))).toBe(true);
     expect(ndEnd()).toBe(end);
     expect(ndOpen(Date.parse('2026-12-22T00:00:00+09:00'))).toBe(true);
     expect(ndOpen(end - 1)).toBe(true);
@@ -29,7 +30,7 @@ describe('신규 드래곤 패스 데이터', () => {
     expect(canBuy(ND_PASS.productId.pass, [], end)).toEqual({ ok: false, reason: 'closed' });
   });
   it('원격 종료일(version.json ndPassEnd): 같은 패스 id면 늦추기만, 최대 62일, 이상한 값·다른 id·이른 날짜는 무시 — 앱과 서버 canBuy가 함께 따름', () => {
-    const base = Date.parse('2027-01-22T00:00:00+09:00');
+    const base = Date.parse('2027-02-01T00:00:00+09:00');
     const later = Date.parse('2027-02-22T00:00:00+09:00');
     try {
       expect(setNdRemoteEnd({ id: 'nd1', end: '2027-02-22T00:00:00+09:00' })).toBe(later);

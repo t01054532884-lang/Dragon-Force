@@ -44,6 +44,9 @@ export const Storage = {
 export const SafeArea = { get: () => ({ top: 47, bottom: 34, left: 0, right: 0 }), subscribe: () => () => {} };
 export const Screen = { setOrientation: unsupported(async () => {}), close: async () => {} };
 export const graniteEvent = { addEventListener: () => () => {} };
+// 앱 진입 스킴 주소(바로 가기 링크, src/platform/toss.ts startUrl) — 흉내 빌드는 늘 빈 값
+export const Environment = { initialURL: '' };
+export const getSchemeUri = () => '';
 export const User = {
   getAnonymousKey: unsupported(async () => ({})),
   createAnonymousKeyAuthCode: async (): Promise<{ code: string }> => {
