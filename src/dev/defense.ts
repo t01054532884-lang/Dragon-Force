@@ -27,10 +27,11 @@ import { DefenseStrike } from './defenseStrike';
 import { DefenseControl } from './defenseControl';
 import { DefenseSynergy, FAMILY, pairSyn } from './defenseSynergy';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
+import { basicArtKey } from '../ui/cardEffect';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
 import { COLOR, TYPE } from '../ui/theme';
-import { PALETTE } from '../fx/BattleFx';
+import { BattleFx, PALETTE } from '../fx/BattleFx';
 import { DefenseFx, FX2 } from './defenseFx';
 import { SCALE_FX_ART, SCALE_FX_SFX, ScaleFx } from './defenseScaleFx';
 import { DamageNumbers } from '../fx/DamageNumbers';
@@ -514,7 +515,7 @@ export class Defense implements DefenseMode, CardOwner {
     // 2팀 12/22: 이 판에 실제로 나오는 몬스터 그림만(빌려 오는 단계 전체 → 역할·엘리트·보스·소환물)
     if (CH2_MOB_ART_RULES.onlyUsed && this.opts.stage) for (const k of ch2MobArtKeys(this.plan)) keys.add(k);
     else for (const id of this.plan.stageIds) for (const e of STAGE_ART_READY.enemy[id] ?? []) keys.add(`art-e-${e}`);
-    for (const id of this.opts.ids) keys.add(`top-${id}`);
+    for (const id of this.opts.ids) keys.add(`top-${id}`).add(basicArtKey(id)); // basic: 레벨업 카드 큰 그림(출격 드래곤 것만 남기므로 옆 칸 것도 읽음)
     for (const k of ['passive-clock', 'skill-meteor', 'fx-fire-ground', 'ui-bar-frame', 'ui-bar-fill', ...DefenseMobs.preloadKeys(this.opts.stage ?? 1)]) keys.add(k);
     preloadSfx(scene, ['sfx-roulette-tick', 'sfx-explode']); // 자폭형 삐 소리·폭발
     this.extraArt = [...keys].filter((k) => ART_FILES[k] && !scene.textures.exists(k));
@@ -596,7 +597,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.makeSubs(this.opts.mainCp ? 1 : k);
     s.basic.prefer = (e: Enemy) => this.coverTarget(0, e);
     // 보조 드래곤 그림: GameScene.create의 releaseLobbyArt가 출격 드래곤 말고는 내리므로 여기서 다시 읽어 바꿔 낌
-    const miss = this.subs.filter((b) => !s.textures.exists(`top-${b.id}`)).map((b) => `top-${b.id}`);
+    const miss = this.subs.flatMap((b) => [`top-${b.id}`, basicArtKey(b.id)]).filter((k) => !s.textures.exists(k));
     if (miss.length && (DEF_TUNE as Any).reloadSubArt !== false) {
       preloadKeys(s, miss);
       s.load.once('complete', () => {
@@ -648,11 +649,13 @@ export class Defense implements DefenseMode, CardOwner {
     this.scaleFx = new ScaleFx(s, this.view, this.lineY);
     this.fx2.setup(() => this.applyTime());
     DamageNumbers.abbrev = true;
+    BattleFx.massRing = true;
     DamageNumbers.mergeMs = 120;
     DamageNumbers.liveCap = 15;
     DamageNumbers.burstKey = 'ui-dmg-burst';
     scene.events.once('shutdown', () => {
       DamageNumbers.abbrev = false;
+      BattleFx.massRing = false;
       DamageNumbers.mergeMs = 0;
       DamageNumbers.liveCap = 0;
       DamageNumbers.burstKey = null;

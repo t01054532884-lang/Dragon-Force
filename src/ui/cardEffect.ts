@@ -10,6 +10,9 @@ import { COLOR } from './theme';
 
 export type CardEffect = 'damage' | 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'boom' | 'status' | 'strike' | 'evolve' | 'other';
 
+/** 드래곤 기본 공격 그림(레벨업 카드 큰 칸). 레드만 skill-basic */
+export const basicArtKey = (id: DragonId | string): string => (id === 'red' ? 'skill-basic' : `basic-${id}`);
+
 /** 챕터 2 기본 공격 강화 아이디 → 효과 종류(defenseLevelUp UPS) */
 export function ch2UpEffect(upId: string): CardEffect {
   if (upId === 'damage') return 'damage';
@@ -80,6 +83,7 @@ export function cardEffectIcon(
   const has = (k: string) => scene.textures.exists(k);
   const d = DRAGONS[o.dragonId as DragonId];
   const dragonKey = o.dragonKey ?? (has(`basic-${o.dragonId}`) ? `basic-${o.dragonId}` : `top-${o.dragonId}`);
+  const basicArt = basicArtKey(o.dragonId);
   const shot = (d?.basic as { texture?: string } | undefined)?.texture;
   const objs: Phaser.GameObjects.GameObject[] = [];
   const put = <T extends Phaser.GameObjects.GameObject>(g: T): T => (objs.push(g), g);
@@ -93,6 +97,10 @@ export function cardEffectIcon(
     if (has(dragonKey)) put(fit(scene.add.image(x, y, dragonKey), size));
     put(scene.add.rectangle(x, y, size + 16, size + 16).setStrokeStyle(5, COLOR.gold));
     drawn = has(dragonKey);
+  } else if ((o.effect === 'shots' || o.effect === 'split') && has(basicArt)) {
+    // 12/23 제작자: 전투용 작은 탄을 키워 3개 겹치니 동그라미·흐린 그림으로 보였음 → 원래의 기본 공격 그림 한 장을 크게(효과는 오른쪽 아래 숫자·이름으로)
+    put(fit(scene.add.image(x, y, basicArt), size));
+    drawn = true;
   } else if ((o.effect === 'shots' || o.effect === 'split') && shot && has(shot)) {
     // 발사 +1: 그 드래곤 탄 그림 3개 겹침 / 분열: 큰 탄 1 + 작은 탄 2
     const offs = o.effect === 'shots' ? [[-22, 14, 0.62], [22, 14, 0.62], [0, -12, 0.7]] : [[0, -4, 0.75], [-30, 26, 0.36], [30, 26, 0.36]];

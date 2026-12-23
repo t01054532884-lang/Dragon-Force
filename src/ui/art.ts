@@ -279,7 +279,7 @@ export const ART_FILES: Record<string, string> = {
   // 룰렛판 그림(행운 룰렛 rl-·스킨 룰렛 sk-)·담금질 게이지(dg-): 그 화면에서만 읽음(LAZY_ART)
   ...Object.fromEntries(['rl-wheel-rim', 'rl-slice-ice', 'rl-slice-snow', 'rl-pointer', 'rl-hub', 'sk-board-frame', 'sk-cell', 'sk-cell-main', 'sk-banner', 'dg-gauge-frame', 'dg-needle'].map((k) => [k, `b110/${k}.webp`])),
   // 신규 5종 전투 이펙트(2026-11-28): 포탄·포탑·쌍포·잎·식물·망치·수정 창 + 바하무트 브레스(fx-breath, BasicAttack이 직접 씀)
-  ...Object.fromEntries(['proj-gears', 'proj-turret', 'proj-turret2', 'proj-silva', 'proj-plant', 'proj-forge', 'proj-crystal', 'fx-breath'].map((k) => [k, `proj/${k}.webp`])),
+  ...Object.fromEntries(['proj-red', 'proj-blue', 'proj-arcane', 'proj-gears', 'proj-turret', 'proj-turret2', 'proj-silva', 'proj-plant', 'proj-forge', 'proj-crystal', 'fx-breath'].map((k) => [k, `proj/${k}.webp`])),
 };
 
 /** 필요한 그림만 읽는다(키가 ART_FILES에 없거나 이미 읽었으면 건너뜀). 화면별 preload()에서 쓴다 */
