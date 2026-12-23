@@ -888,13 +888,12 @@ const abyssCleared = (p: PlayerProgress) => p.difficulty.easy.cleared.filter((s)
 
 /** 업적 조건 확인 → 아직 안 받은 업적 지급(루비). 이미 받은 업적(예전 소환권 지급분)은 다시 주지 않는다. */
 export function claimAchievements(p: PlayerProgress): { progress: PlayerProgress; rewards: Reward[] } {
-  const owned = DRAGON_ORDER.filter((id) => p.dragons[id].unlocked).length;
   const done: Record<string, boolean> = {
     'first-run': p.lifetime.runs >= 1,
     'first-elite': p.lifetime.eliteKills >= 1,
     'kills-1000': p.lifetime.normalKills >= 1000,
     'kills-10000': p.lifetime.normalKills >= 10000,
-    'collector-3': owned >= 3,
+    'collector-3': p.difficulty.easy.cleared.includes(5), // 12/24: 드래곤 3종 보유 → 쉬움 5단계 클리어(일본 컴플리트 가챠 규정). Game Center · Play 게임즈 df_collector_3은 그대로 3종 보유(gameCenterReport.ts)
     'rift-easy': riftCleared(p) >= 10,
     'clock-easy': clockCleared(p) >= 5,
     'abyss-easy': abyssCleared(p) >= 5,
@@ -1430,13 +1429,12 @@ export function claimAllMissions(p: PlayerProgress, now: number, rng: () => numb
 
 /** 업적 진행(화면 표시용): 현재 값·목표·완료 여부 */
 export function achievementProgress(p: PlayerProgress): { id: string; cur: number; goal: number; done: boolean }[] {
-  const owned = DRAGON_ORDER.filter((id) => p.dragons[id].unlocked).length;
   const val: Record<string, [number, number]> = {
     'first-run': [p.lifetime.runs, 1],
     'first-elite': [p.lifetime.eliteKills, 1],
     'kills-1000': [p.lifetime.normalKills, 1000],
     'kills-10000': [p.lifetime.normalKills, 10000],
-    'collector-3': [owned, 3],
+    'collector-3': [Math.max(0, ...p.difficulty.easy.cleared.filter((s) => s <= 5)), 5], // 쉬움 1~5단계 중 깬 가장 높은 단계 / 5
     'rift-easy': [riftCleared(p), 10],
     'clock-easy': [clockCleared(p), 5],
     'abyss-easy': [abyssCleared(p), 5],

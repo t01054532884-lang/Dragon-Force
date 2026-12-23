@@ -3488,4 +3488,6 @@ export const EN: Record<string, string> = {
  "새 전장이 열렸어요! 세 드래곤으로 성벽을 지켜요": "A new battlefield is open! Defend the wall with three dragons",
  // 업데이트 안내 · 안드로이드(2팀 ch2-global 12/24)
  "계속하려면 Google Play에서 업데이트해 주세요": "Please update on Google Play to continue",
+ // 업적 collector-3 새 조건(2팀 ch2-global 12/24, 일본 컴플리트 가챠 규정)
+ "쉬움 5단계 클리어": "Clear Easy Stage 5",
 };

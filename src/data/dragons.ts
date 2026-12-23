@@ -645,6 +645,6 @@ export const TICKET_REWARDS = {
     { id: 'first-elite', text: '엘리트 첫 처치', tickets: 2 },
     { id: 'kills-1000', text: '마수 누적 1,000마리 처치', tickets: 2 },
     { id: 'kills-10000', text: '마수 누적 10,000마리 처치', tickets: 5 },
-    { id: 'collector-3', text: '드래곤 3종 보유', tickets: 2 },
+    { id: 'collector-3', text: '쉬움 5단계 클리어', tickets: 2 }, // 12/24 조건 바뀜(economy.ts ACHIEVEMENTS와 같음)
   ],
 };

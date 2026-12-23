@@ -26,6 +26,7 @@ import { openAllCount, poolOf, Progress, ticketsOf, type BoxResult, type Reward 
 import { groupResults } from '../data/boxGroups';
 import { devMode } from '../ui/widgets';
 import { getLang, tr } from '../i18n';
+import { chanceNotice, jpDisclosureUrl, JP_DISCLOSURE_LABEL, shopLegalNotice } from '../data/regionNotice';
 import { ChestOpening } from '../ui/ChestOpening';
 import { dragonUnlock } from '../ui/celebrate';
 import { CHEST_SFX_FILES, playSfx, preloadSfx } from '../systems/Sfx';
@@ -138,6 +139,11 @@ export class ShopScene extends Phaser.Scene {
     }
 
     this.boxButtons('dragon', 600, 300, 88, TYPE.heading);
+    // 12/24 ch2-global(해외 규정): 확률 보기를 구매 단추 가까이에 — 배너 오른쪽 위(맨 아래 "확률과 보장 안내"와 같은 창)
+    button(this, 614, 266, 104, 44, '확률', () => this.showRates(), { kind: 'secondary', size: TYPE.tiny });
+    // 대만(번체 화면): 확률형 상품 정해진 문구를 보장 막대 아래에
+    const chance = chanceNotice(getLang());
+    if (chance) text(this, 360, 832, chance, 14, 0xffe39a, true, true).setOrigin(0.5);
     // 무료 개봉권(기존 소환권) — 드래곤·스킬 상자 전용
     const t1 = button(this, 205, 692, 300, 58, '무료 개봉권 1회', () => this.open('dragon', 1, 'ticket'), { kind: 'secondary', icon: 'ui-ticket', size: TYPE.caption });
     // 1.1.4: 10회 → 모두 열기(가진 개봉권을 한 번에, 대표님 피드백 "5개 있는데 한 개씩 까기 힘들다")
@@ -179,6 +185,9 @@ export class ShopScene extends Phaser.Scene {
       this.buttons.push({ btn: tb, box, count: 1, pay: 'ticket' });
       this.boxTicketButtons.push({ btn: tb, box, desc });
     });
+    // 12/24 ch2-global: 장비 · 룬 상자 확률 보기(카드 바로 아래) + 대만 문구
+    button(this, 360, EQ + 136, 260, 44, '확률과 보장 안내', () => this.showRates(), { kind: 'secondary', size: TYPE.tiny });
+    if (chance) text(this, 360, EQ + 176, chance, 14, 0xffe39a, true, true).setOrigin(0.5);
 
     // ── 아래로 이어지는 상품 칸: 골드(큰 카드 3장) → 루비 구매(5장) → 기간 한정 패키지(3장) → 안내
     let y = this.goldSection(EQ + 56 + 29 + SEC_GAP + 32);
@@ -193,8 +202,18 @@ export class ShopScene extends Phaser.Scene {
       button(this, 360, y + 115, 300, 54, '구매 내역', () => this.showHistory(), { kind: 'secondary', size: TYPE.tiny });
       y += 65;
     }
-    text(this, 360, y + 92, CASH_SHOP ? PAY_NOTICE : '', 15, COLOR.textSub, true) // 1.1.0: 줄바꿈으로 5줄 → 위에서부터
+    const payNote = text(this, 360, y + 92, CASH_SHOP ? PAY_NOTICE : '', 15, COLOR.textSub, true) // 1.1.0: 줄바꿈으로 5줄 → 위에서부터
       .setOrigin(0.5, 0).setAlign('center').setLineSpacing(6);
+    // 12/24 ch2-global 나라별 안내 자리: 대만 미성년자(법정대리인) 안내 · 일본 특정상거래법 표기 단추(주소가 정해지면)
+    let legalY = y + 92 + (CASH_SHOP ? payNote.height : 0) + 18;
+    const legal = shopLegalNotice(getLang());
+    if (legal) legalY += text(this, 360, legalY, legal, 14, COLOR.textSub, true, false, { wordWrap: { width: 620, useAdvancedWrap: true } }).setOrigin(0.5, 0).setLineSpacing(4).height + 14;
+    const jp = jpDisclosureUrl(getLang());
+    if (jp) {
+      button(this, 360, legalY + 28, 360, 50, JP_DISCLOSURE_LABEL, () => window.open(jp, '_system'), { kind: 'secondary', size: TYPE.tiny });
+      legalY += 70;
+    }
+    y += Math.max(0, legalY - (y + 92 + (CASH_SHOP ? payNote.height : 0) + 18));
     // 맨 앞 특가 카드(2026-12-20): 신규 지휘관 특가(계정당 1회) · 해외는 성장 지원 패키지 "출시 기념". 위 내용을 그만큼 아래로 민다
     const top = this.featuredPacks();
     if (top.length) {
@@ -728,6 +747,9 @@ export class ShopScene extends Phaser.Scene {
     const pct = (v: number) => `${(v * 100).toFixed(v * 100 < 1 ? 3 : 2).replace(/\.?0+$/, '')}%`;
     const lines: string[] = [];
     const lang = getLang();
+    // 대만(번체): 정해진 확률형 상품 문구를 확률 안내 맨 위에(12/24 ch2-global, 원문 그대로)
+    const chanceTop = chanceNotice(lang);
+    if (chanceTop) lines.push(chanceTop, '');
     if (lang === 'ja' || lang === 'zh-TW') {
       // 일본어·번체도 확률 안내는 직접 쓴 문장(관리자팀 12/21: 뽑기 확률은 그 나라 말로). 숫자는 영어·한국어와 같은 설정값
       const J = lang === 'ja';
