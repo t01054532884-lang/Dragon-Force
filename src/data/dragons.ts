@@ -62,7 +62,8 @@ export interface BasicLevel {
   returning?: { dist: number; mult: number }; // 되돌아오는 원반: dist만큼 날아간 뒤 드래곤에게 돌아오며 다시 맞힘(돌아올 때 피해 ×mult)
   seed?: { delay: number; radius: number; flower?: boolean }; // 씨앗 폭탄: 적 발밑에 심고 delay 뒤 범위 폭발(flower = 터진 자리 회복 꽃)
   // ── 신규 4묶음(2026-11-27) ──
-  turret?: { max: number; life: number; fire: number; range: number }; // 기어스: 공격 주기마다 발밑에 포탑 설치(최대 max대·life ms), 포탑이 fire ms마다 가까운 적에게 shots발(coef)
+  turret?: { max: number; life: number; fire: number; range: number; boom?: number }; // boom = 챕터 2 전장 포탑 작은 폭발 반경 배율(없으면 1)
+  // 기어스: 공격 주기마다 발밑에 포탑 설치(최대 max대·life ms), 포탑이 fire ms마다 가까운 적에게 shots발(coef)
   focus?: { every: number; coef: number; radius?: number }; // (예전 실바 안) 같은 적을 every번 연속 맞히면 굵은 가지 추가 공격 — 지금은 쓰지 않음, 엔진만 남김
   plant?: { count: number; fire: number; range: number }; // 실바(2026-11-27 제작자 결정): 드래곤 둘레에 식물 count개가 따라다니며 fire ms마다 가까운 적에게 잎 shots장(coef)
   // ── 신규 2묶음(하울·크림슨·미러) ──

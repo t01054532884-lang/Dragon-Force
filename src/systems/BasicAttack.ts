@@ -31,6 +31,7 @@ interface Bullet {
   child: boolean; // 분열·파편으로 생긴 탄(다시 분열하지 않음)
   tag: string;
   first: boolean; // 묶음의 첫 발(독구름 위치)
+  fieldBoom?: boolean; // 챕터 2 전장 포탑 포탄: 맞은 자리 작은 폭발
   stopTrail?: () => void; // 화염탄 꼬리(연출) 끄기
   /** 스틸 강철 원반: 날아간 거리·되돌아오는 중인지 */
   ret?: { dist: number; traveled: number; back: boolean; mult: number };
@@ -66,12 +67,29 @@ interface Flower {
 }
 
 /** 기어스 소형 포탑: 설치한 자리에서 life 동안 가까운 적에게 포탄 */
+/** 챕터 2 전장 포탑 그림 크기(turret-gear 원본 기준) — 작거나 어색하면 관리자팀이 그림을 새로 만듦 */
+export const TURRET_FIELD_SCALE = 1.1;
+
 interface Turret {
   x: number;
   y: number;
   left: number;
   cd: number;
   img: Phaser.GameObjects.Image;
+  /** 챕터 2 전장 포탑: 맡은 세로 칸(x0 ~ x1) */
+  x0?: number;
+  x1?: number;
+}
+
+/** 챕터 2 기어스 전장 포탑(기획 드래곤개성 3절): 디펜스가 넣는 자리 · 작은 폭발. 없으면 챕터 1 방식(발밑 설치) */
+export interface TurretField {
+  /** n대일 때 자리(가로로 고르게)와 맡은 칸 */
+  spots: (n: number) => { x: number; y: number; x0: number; x1: number }[];
+  /** 포탄이 맞은 자리 작은 폭발(반경 px · 계수) — turret.boom 배율을 곱함 */
+  explosion: { radius: number; coef: number; color: number };
+  /** 포탑 · 포탄 그리는 깊이(적보다 아래) */
+  depth: number;
+  bulletDepth: number;
 }
 
 /** 실바 식물: 드래곤 둘레(ang)를 따라다니며 cd마다 잎 */
@@ -134,6 +152,8 @@ export class BasicAttack {
    * 챕터 1은 비워 둬서 지금과 같다(식물은 onFire 없음, 포탑은 설치 때만 onFire).
    */
   chapterFire?: (angle: number, kind: 'plant' | 'turret') => void;
+  /** 챕터 2 기어스: 포탑을 방어선 앞 줄에 판 끝까지 세움(설치 주기 · 수명 없음) */
+  field?: TurretField;
   /** 같은 적 연속 적중(실바·바하무트): 적 uid → 마지막으로 맞힌 공격 주기·연속 횟수 */
   private focusMap = new Map<number, { volley: number; stacks: number }>();
   private drainUsed = 0; // 크림슨 흡수: 이번 1초 동안 회복한 양(최대 HP 비율)
@@ -210,6 +230,8 @@ export class BasicAttack {
     this.timer -= delta;
     if (L.plant) {
       this.timer = 0; // 실바: 드래곤은 쏘지 않고 식물이 쏜다(updatePlants)
+    } else if (L.turret && this.field) {
+      this.syncField(L, this.field); // 챕터 2 전장 포탑: 대수 · 자리만 맞춤(설치 주기 없음)
     } else if (this.timer <= 0 && L.turret) {
       // 기어스: 사거리 안에 적이 있으면 발밑에 포탑 설치(최대 수를 넘으면 가장 오래된 포탑을 걷어 냄)
       if (this.selectDistinctFirst(this.spec.range, 1).length === 0) this.timer = 0;
@@ -415,6 +437,10 @@ export class BasicAttack {
     if (L.turret) this.h.fx?.burst(ex, ey, [0xffcc80, 0xffffff, 0x80cbc4], L.shots > 1 ? 6 : 4, 26, 11); // 기어스 포탄 착탄 불꽃
     else if (L.plant) this.h.fx?.burst(ex, ey, [0xc5e1a5, 0x9ccc65, 0xffffff], 3, 18, 9); // 실바 잎 적중
     if (b.explode && L.explosion) this.explode(ex, ey, L.explosion.radius, L.explosion.coef, L.explosion.color, enemies);
+    if (b.fieldBoom && this.field) {
+      const fe = this.field.explosion;
+      this.explode(ex, ey, fe.radius * (L.turret?.boom ?? 1), fe.coef, fe.color, enemies, 'basic-turret-boom', undefined, undefined, true);
+    }
     if (b.blast && L.blast) {
       b.blast = false;
       this.explode(ex, ey, L.blast.radius, L.blast.coef, L.blast.color, enemies, 'basic-blast', undefined, L.blast.status ? L : undefined);
@@ -446,7 +472,7 @@ export class BasicAttack {
 
   private explode(
     x: number, y: number, radius: number, coef: number, color: number, enemies: Enemy[],
-    tag = 'basic-explosion', slow?: { ratio: number; ms: number }, status?: BasicLevel,
+    tag = 'basic-explosion', slow?: { ratio: number; ms: number }, status?: BasicLevel, quiet = false,
   ): void {
     const r = this.area(radius); // 범위형 기본공격이라 마력 확장 적용
     for (const e of enemies) {
@@ -466,6 +492,7 @@ export class BasicAttack {
       }
     }
     this.h.fx?.explode(x, y, r, color); // 연출: 실제 반지름 r까지만
+    if (quiet) return; // 챕터 2 포탑 작은 폭발: 소리 · 큰 그림 없이 착탄 불꽃 + 고리만(자주 터져서)
     playSfx(this.h.scene, 'sfx-explode');
     // 21차분 그림: 보이드 중력 폭발·샌드 모래 기둥(없으면 색 원만)
     const art = this.spec.texture === 'bolt-void' ? 'fx-void-burst' : this.spec.texture === 'bolt-sand' ? 'fx-sand-pillar' : null;
@@ -1041,12 +1068,54 @@ export class BasicAttack {
     this.h.onFire?.(0);
   }
 
+  /** 챕터 2 전장 포탑: max대를 자리에 맞춰 세움. 새로 늘어난 포탑만 "철컥" 설치 연출, 진화(2발)면 쌍포 그림 */
+  private syncField(L: BasicLevel, f: TurretField): void {
+    const t = L.turret!;
+    const spots = f.spots(t.max);
+    while (this.turrets.length > spots.length) this.turrets.pop()!.img.destroy();
+    const sc = this.h.scene;
+    const evo = L.shots > 1;
+    const key = evo && sc.textures.exists('turret-gear-2') ? 'turret-gear-2' : sc.textures.exists('turret-gear') ? 'turret-gear' : this.spec.texture;
+    spots.forEach((p, i) => {
+      let tu = this.turrets[i];
+      if (!tu) {
+        const img = sc.add.image(p.x, p.y, key).setDepth(f.depth).setScale(0.2);
+        sc.tweens.add({ targets: img, scale: TURRET_FIELD_SCALE, duration: 200, ease: 'Back.Out' });
+        this.h.fx?.burst(p.x, p.y + 10, [0xcfd8dc, 0x80cbc4, 0xffffff], 8, 34, 11); // 설치 먼지
+        playSfx(sc, 'sfx-steel-disc', { rate: 0.6, maxMs: 260, vol: 0.8, as: 'turret-install' });
+        tu = { x: p.x, y: p.y, left: Infinity, cd: 300 + i * 150, img };
+        this.turrets[i] = tu;
+      }
+      tu.x = p.x;
+      tu.y = p.y;
+      tu.x0 = p.x0;
+      tu.x1 = p.x1;
+      tu.img.setPosition(p.x, p.y);
+      if (tu.img.texture.key !== key) tu.img.setTexture(key);
+      if (evo && key !== 'turret-gear-2') tu.img.setTint(0xfff3c4);
+    });
+  }
+
+  /** 전장 포탑 표적: 사거리 안 자기 칸에서 가장 앞선 적(방어선에 가까운 = y가 큰), 자기 칸에 없으면 사거리 안 다른 칸 */
+  private fieldTarget(tu: Turret, range: number, enemies: Enemy[]): Enemy | null {
+    let own: Enemy | null = null;
+    let any: Enemy | null = null;
+    for (const e of enemies) {
+      if (Phaser.Math.Distance.Between(tu.x, tu.y, e.x, e.y) > range + e.def.radius) continue;
+      if (!any || e.y > any.y) any = e;
+      if (e.x >= (tu.x0 ?? -Infinity) && e.x < (tu.x1 ?? Infinity) && (!own || e.y > own.y)) own = e;
+    }
+    return own ?? any;
+  }
+
   private updateTurrets(delta: number): void {
     if (!this.turrets.length) return;
     const L = this.L;
     const t = L.turret;
     const enemies = this.h.enemies().filter((e) => e.active);
+    const f = this.field;
     this.turrets = this.turrets.filter((tu) => {
+      if (f && t) return this.fieldShoot(tu, L, f, delta, enemies);
       tu.left -= delta;
       if (tu.left <= 0 || !t) {
         tu.img.destroy();
@@ -1071,6 +1140,37 @@ export class BasicAttack {
       this.chapterFire?.(ang, 'turret');
       return true;
     });
+  }
+
+  /** 전장 포탑 한 대: 판 끝까지(수명 없음), 표적은 fieldTarget, 포탄은 적보다 아래 층 + 맞은 자리 작은 폭발 */
+  private fieldShoot(tu: Turret, L: BasicLevel, f: TurretField, delta: number, enemies: Enemy[]): boolean {
+    const t = L.turret!;
+    tu.cd -= delta;
+    if (tu.cd > 0) return true;
+    const target = this.fieldTarget(tu, t.range, enemies);
+    if (!target) {
+      tu.cd = 0;
+      return true;
+    }
+    tu.cd += (t.fire / (1 + (this.traits.turretHaste ?? 0))) * this.hasteMult;
+    this.volleyCount++;
+    const volley: Volley = { hitUids: new Set(), index: this.volleyCount };
+    const shots = Array.from({ length: L.shots }, () => target);
+    const from = this.bullets.length;
+    shots.forEach((s, i) => this.spawnBullet(s, volley, false, i, shots, false, tu));
+    // 빗나간 포탄이 성벽 아래 화면까지 날아가지 않게: 표적까지 거리 + 1.2m만 날아감
+    const reach = ((Phaser.Math.Distance.Between(tu.x, tu.y, target.x, target.y) + 60) / Math.max(1, L.speed)) * 1000;
+    for (let i = from; i < this.bullets.length; i++) {
+      const b = this.bullets[i];
+      b.fieldBoom = true;
+      b.life = Math.min(b.life, reach);
+      b.img.setDepth(f.bulletDepth);
+    }
+    const ang = Phaser.Math.Angle.Between(tu.x, tu.y, target.x, target.y);
+    tu.img.setFlipX(Math.cos(ang) < 0);
+    this.h.fx?.muzzle(tu.x, tu.y, ang, 18 * tu.img.scale);
+    this.chapterFire?.(ang, 'turret');
+    return true;
   }
 
   // ───────── 실바 식물(2026-11-27 제작자 결정: 자이라처럼 주변에 식물 소환) ─────────

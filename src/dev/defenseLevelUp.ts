@@ -17,6 +17,7 @@ import { REROLL_RULES, RerollCounter, rerollFree, rerollRequest, rerollSupported
 import { plate } from '../ui/kit2';
 import { cardEffectIcon, ch2UpEffect, effectLabel, evoDots, kindBorder } from '../ui/cardEffect';
 import { COLOR, TYPE } from '../ui/theme';
+import { GEARS_FIELD } from './defenseGears';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -222,6 +223,11 @@ export class LevelUps {
         b.preferRanked = true;
         b.rankedMult = LEVEL_RULES.shortReachRankedMult;
       }
+      // 기어스 전장 포탑(기획 개성 3절): 포탑 사거리 9m(24종 최고), 수명 없음(BasicAttack.field)
+      if (base.turret) {
+        base.turret = { ...base.turret, range: GEARS_FIELD.range };
+        b.override = base;
+      }
       b.spec = { ...baseSpec };
       return { id, name: DRAGONS[id].short, ba, base, baseSpec, baseTraits: { ...b.traits }, shape: shapeOf(base), n: {} };
     });
@@ -233,6 +239,7 @@ export class LevelUps {
       if (u.only && u.only !== d.id) return false;
       if (u.skip?.includes(d.shape)) return false;
       if ((d.n[u.id] ?? 0) >= u.max) return false;
+      if (u.id === 'shots' && d.shape === 'turret') return false; // 기어스 포탑 대수는 고유 "포탑 증설"로만(기획 개성 3절)
       if (u.id === 'shots' && (d.shape === 'bullet' || d.shape === 'returning' || d.shape === 'seed') && this.level(d).shots >= LEVEL_RULES.shotCap) return false;
       return true;
     });
@@ -297,6 +304,7 @@ export class LevelUps {
       L.explosion = L.explosion ?? { radius: 55 * (1 + 0.3 * (n('boom') - 1)), coef: 0.5, color: PALETTE[d.id]?.[0] ?? 0xffffff };
     }
     if (n('chainBoom')) traits.chainBoom = n('chainBoom');
+    if (L.turret) L.turret.boom = 1 + GEARS_FIELD.boomPerCard * n('boom'); // 전장 포탑: 폭발 탄환 = 작은 폭발 반경 +30%/장
     if (n('yellow-chain')) L.chain = (L.chain ?? 0) + n('yellow-chain');
     if (n('yellow-shock')) L.shock = { mult: 1 + 0.1 * n('yellow-shock'), ms: 2000 };
     if (n('bahamut-focus')) traits.focusBonus = (traits.focusBonus ?? 0) + 0.05 * n('bahamut-focus');
