@@ -50,6 +50,7 @@ The game follows your device language. You can switch anytime in Settings.
 
 Link your Apple account to keep your progress when you change devices.
 ```
+- **For the Google Play description, delete the "Link your Apple account" line** (관리자팀 확인 2026-12-21: 안드로이드에는 계정 연결 기능이 없음 — `Cloud.ts` `canLinkApple`은 iOS만, Google 연결 없음). Keep it in the App Store description.
 - 제작자 확인: 숫자(19종·20단계·엘리트 2마리)와 "필살기"·"보스 2페이즈" 문장은 제출 빌드에 실제로 들어갔을 때만 남긴다. 보스 2페이즈 변신 그림·필살기 영상이 제출 뒤 업데이트면 해당 줄을 빼거나 "더 강한 패턴"으로 바꾼다.
 - 결제를 빼고 먼저 출시하면 그대로 써도 된다(결제 관련 문장 없음).
 

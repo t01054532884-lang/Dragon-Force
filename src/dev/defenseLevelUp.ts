@@ -17,6 +17,10 @@ import { REROLL_RULES, RerollCounter, rerollFree, rerollRequest, rerollSupported
 import { plate } from '../ui/kit2';
 import { cardEffectIcon, ch2UpEffect, effectLabel, evoDots, kindBorder } from '../ui/cardEffect';
 import { COLOR, TYPE } from '../ui/theme';
+import { GEARS_FIELD } from './defenseGears';
+import { applyLegendStart } from './defenseLegend';
+import { UNIQUE, UNIQUE_BY_ID } from './defenseUnique';
+import { upIconKey } from './ch2NewArt';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -57,7 +61,7 @@ export function shapeOf(L: BasicLevel): Shape {
   return 'bullet';
 }
 
-export type UpId = 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'damage' | 'boom' | 'strike' | 'chainBoom' | 'red-burn' | 'red-blast' | 'yellow-chain' | 'yellow-shock' | 'bahamut-breath' | 'bahamut-focus';
+export type UpId = 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'damage' | 'boom' | 'strike' | 'chainBoom' | 'red-burn' | 'red-blast' | 'yellow-chain' | 'yellow-shock' | 'bahamut-breath' | 'bahamut-focus' | `${DragonId}-${string}`;
 
 export interface UpDef {
   id: UpId;
@@ -70,6 +74,8 @@ export interface UpDef {
   skip?: Shape[];
   /** 모양별 뜻(대응표·카드 설명) */
   per?: Partial<Record<Shape, string>>;
+  /** 이 강화를 먼저 골라야 나옴(고유 카드: 빙결 → 빙결 폭발) */
+  needs?: UpId;
 }
 
 /**
@@ -93,12 +99,16 @@ export const UPS: UpDef[] = [
   { id: 'yellow-shock', only: 'yellow', name: '감전', short: '맞은 적 피해 증가', max: 2 },
   { id: 'bahamut-breath', only: 'bahamut', name: '브레스 길이', short: '길이 25% 증가', max: 2 },
   { id: 'bahamut-focus', only: 'bahamut', name: '연속 적중', short: '같은 적 연속 피해', max: 3 },
+  // 고유 강화 첫 묶음 37장(기획 드래곤 개성 2절, 표는 defenseUnique.ts)
+  ...UNIQUE.map((u): UpDef => ({ id: u.id as UpId, only: u.only, name: u.name, short: u.short, max: u.max, needs: u.needs as UpId | undefined })),
 ];
 
 /** 카드에 보일 설명(이번에 고르면 몇 번째인지) */
 function describe(u: UpDef, shape: Shape, next: number): string {
   if (u.id === 'shots' && (shape === 'bullet' || shape === 'returning')) return '한 번에 1발 더 쏴요';
   if (u.per?.[shape]) return u.per[shape]!;
+  const uq = UNIQUE_BY_ID[u.id];
+  if (uq) return uq.text;
   switch (u.id) {
     case 'interval': return '공격 주기가 15% 짧아져요';
     case 'range': return '사거리가 20% 늘어요';
@@ -131,7 +141,7 @@ export interface DragonUp {
 }
 
 /** g = 보장 종류(새로고침 때 같은 종류로 다시), lock = 새로고침해도 그 자리(자물쇠) */
-export type Offer = ({ kind: 'basic'; d: DragonUp; up: UpDef } | { kind: 'passive'; u: Upgrade }) & { g?: 'everyone' | 'strike' | 'shots' | 'pair' | 'ceiling'; lock?: boolean };
+export type Offer = ({ kind: 'basic'; d: DragonUp; up: UpDef } | { kind: 'passive'; u: Upgrade }) & { g?: 'everyone' | 'strike' | 'shots' | 'pair' | 'ceiling' | 'unique'; lock?: boolean };
 
 /** 카드 보장 · 세 갈래 · 짝 패시브(기획 진화상자 카드구조 4·5절, 새로고침 · 진화 상자 확정 2-2절) [임시] */
 export const CARD_RULES2 = {
@@ -147,6 +157,18 @@ export const CARD_RULES2 = {
   easyUntil: 20, // 12/21 첫 측정: 2-6부터 짝 패시브 Lv.2라 진화 0회 판 100% → 전 단계 Lv.1
   /** 진화에 필요한 강화 횟수 상한(12/21 4차: 첫 진화 8.4웨이브·0회 38% → 2번이면 4~7웨이브 목표. 짝 패시브는 그대로 필요) */
   upCap: 2,
+  /**
+   * 고유 ① 보장(기획 드래곤 개성 2-1절 ①) [임시] — 스위치, 기본 꺼짐. 켜는 것은 관리자팀이 1팀 측정 뒤에.
+   * 켜면: 첫 레벨업 uniqueWithin번 중 한 번은 가운데 드래곤 고유 ①이 카드 3장 안에(세 마리 한 번씩 규칙의 가운데 몫을 이것으로),
+   * 옆 칸 드래곤 고유 ①은 레벨 sideUntil까지 가중치 × sideBoost.
+   */
+  unique: { on: false, uniqueWithin: 3, sideBoost: 2, sideUntil: 7 },
+};
+
+/** 드래곤별 고유 ①(모양이 바뀌는 카드). 레드 · 옐로 · 바하무트는 기존 카드, 나머지는 첫 묶음 표. 크로노 ①은 두 번째 묶음이라 없음 */
+export const UNIQUE_ONE: Partial<Record<DragonId, UpId>> = {
+  red: 'red-blast', yellow: 'yellow-chain', bahamut: 'bahamut-breath',
+  ...Object.fromEntries(UNIQUE.filter((u) => u.slot === 1).map((u) => [u.only, u.id as UpId])),
 };
 
 /** 세 갈래: 1 관통·도탄(청록) · 2 상태이상(주황) · 3 연사·멀티샷(보라), 없으면 공용 */
@@ -154,6 +176,7 @@ export const BRANCH: Partial<Record<UpId, 1 | 2 | 3>> = {
   pierce: 1, split: 1, range: 1,
   'red-burn': 2, 'red-blast': 2, 'yellow-chain': 2, 'yellow-shock': 2, 'bahamut-focus': 2, boom: 2,
   shots: 3, interval: 3, strike: 3,
+  ...Object.fromEntries(UNIQUE.map((u) => [u.id, u.branch])),
 };
 export const BRANCH_ART: Record<1 | 2 | 3, string> = { 1: 'ch2-branch-pierce', 2: 'ch2-branch-status', 3: 'ch2-branch-volley' };
 
@@ -222,8 +245,19 @@ export class LevelUps {
         b.preferRanked = true;
         b.rankedMult = LEVEL_RULES.shortReachRankedMult;
       }
+      // 기어스 전장 포탑(기획 개성 3절): 포탑 사거리 9m(24종 최고), 수명 없음(BasicAttack.field)
+      if (base.turret) {
+        base.turret = { ...base.turret, range: GEARS_FIELD.range };
+        b.override = base;
+      }
+      // 전설 시작 모양(기획 개성 2-1절 ②, 챕터 2만): 아케인 분열 · 오로라 극광 띠 · 보이드 중력 폭발 · 크로노 시계 표식
+      const traits0 = { ...b.traits };
+      if (applyLegendStart(id, base, traits0)) {
+        b.override = base;
+        b.traits = traits0;
+      }
       b.spec = { ...baseSpec };
-      return { id, name: DRAGONS[id].short, ba, base, baseSpec, baseTraits: { ...b.traits }, shape: shapeOf(base), n: {} };
+      return { id, name: DRAGONS[id].short, ba, base, baseSpec, baseTraits: { ...traits0 }, shape: shapeOf(base), n: {} };
     });
   }
 
@@ -233,6 +267,9 @@ export class LevelUps {
       if (u.only && u.only !== d.id) return false;
       if (u.skip?.includes(d.shape)) return false;
       if ((d.n[u.id] ?? 0) >= u.max) return false;
+      if (u.id === 'shots' && d.shape === 'turret') return false; // 기어스 포탑 대수는 고유 "포탑 증설"로만(기획 개성 3절)
+      if (u.id === 'split' && d.id === 'arcane') return false; // 아케인 분열은 고유 "분열 추적"으로만(기획 개성 2절)
+      if (u.needs && !(d.n[u.needs] ?? 0)) return false;
       if (u.id === 'shots' && (d.shape === 'bullet' || d.shape === 'returning' || d.shape === 'seed') && this.level(d).shots >= LEVEL_RULES.shotCap) return false;
       return true;
     });
@@ -297,9 +334,14 @@ export class LevelUps {
       L.explosion = L.explosion ?? { radius: 55 * (1 + 0.3 * (n('boom') - 1)), coef: 0.5, color: PALETTE[d.id]?.[0] ?? 0xffffff };
     }
     if (n('chainBoom')) traits.chainBoom = n('chainBoom');
+    if (L.turret) L.turret.boom = 1 + GEARS_FIELD.boomPerCard * n('boom'); // 전장 포탑: 폭발 탄환 = 작은 폭발 반경 +30%/장
     if (n('yellow-chain')) L.chain = (L.chain ?? 0) + n('yellow-chain');
     if (n('yellow-shock')) L.shock = { mult: 1 + 0.1 * n('yellow-shock'), ms: 2000 };
     if (n('bahamut-focus')) traits.focusBonus = (traits.focusBonus ?? 0) + 0.05 * n('bahamut-focus');
+    // 고유 강화 첫 묶음(defenseUnique.ts): 그 드래곤 카드만, 표 순서대로
+    for (const u of UNIQUE) if (u.only === d.id && n(u.id as UpId)) u.apply(L, traits, n(u.id as UpId));
+    L.shots = Math.min(LEVEL_RULES.shotCap, L.shots); // 고유 카드(모래 폭풍 +2 등)를 더해도 발사 상한 7
+    if (n('boom') && L.explodeEvery) L.explodeEvery = Math.min(L.explodeEvery, 4 - n('boom')); // 고유 폭발 카드를 골라도 폭발 탄환의 주기 단축은 그대로
     // 에픽(같은 강화 3장째, 카드구조 3절) [임시 근사 — 효과 문구는 EPIC_TEXT]
     if (n('shots') >= 3 && !L.turret && !L.plant && !L.pulse && !L.melee) L.levelMod *= 1 + 0.5 / Math.max(1, L.shots); // 가운데 큰 탄 ×1.5 몫
     if (n('interval') >= 3) {
@@ -329,7 +371,7 @@ export class LevelUps {
 
   // ───────── 카드 뽑기: 보장 · 세 갈래 · 짝 패시브(기획 진화상자 카드구조 4·5절, 새로고침 확정 1절) ─────────
   /** 보장 제시 기록: 새로고침 전 화면도 "제시됨"으로 셈 */
-  private readonly shownG = new Set<'strike' | 'shots'>();
+  private readonly shownG = new Set<'strike' | 'shots' | 'unique'>();
   private readonly lastShown = new Map<DragonId, number>();
   private readonly pairDue = new Map<string, number>();
   /** 진화한 드래곤 → 진화 id(진화 상자, defense.ts가 채움) */
@@ -392,7 +434,9 @@ export class LevelUps {
     const ops = this.options(d).filter((u) => !ex.has(`${d.id}:${u.id}`) && !taken.has(`${d.id}:${u.id}`));
     if (!ops.length) return null;
     const bc = this.branchCount();
-    const w = ops.map((u) => (BRANCH[u.id] && bc[BRANCH[u.id]!] >= CARD_RULES2.branchAt ? CARD_RULES2.branchBoost : 1));
+    const U = CARD_RULES2.unique;
+    const side = U.on && d !== this.ds[0] && this.reached <= U.sideUntil ? UNIQUE_ONE[d.id] : undefined;
+    const w = ops.map((u) => (BRANCH[u.id] && bc[BRANCH[u.id]!] >= CARD_RULES2.branchAt ? CARD_RULES2.branchBoost : 1) * (u.id === side ? U.sideBoost : 1));
     return { kind: 'basic', d, up: ops[wpick(w, rnd)] };
   }
 
@@ -406,7 +450,7 @@ export class LevelUps {
 
   /** 보장 칸을 같은 종류 안의 다른 카드로(새로고침 1-3-2). 없으면 null → 고정 */
   private altFor(o: Offer, ex: Set<string>, taken: Set<string>, rnd: () => number): Offer | null {
-    if (o.g === 'everyone' || o.g === 'ceiling') return o.kind === 'basic' ? this.pickBasic(o.d, ex, taken, rnd) : null;
+    if (o.g === 'everyone' || o.g === 'ceiling' || o.g === 'unique') return o.kind === 'basic' ? this.pickBasic(o.d, ex, taken, rnd) : null;
     if (o.g === 'pair') return this.pickPassive(ex, taken, rnd, this.pairWants().map((x) => x.e.passive));
     return null;
   }
@@ -414,7 +458,7 @@ export class LevelUps {
   /** 뽑기를 쓰지 않고 다른 후보가 있는지(자물쇠 표시) */
   private hasAlt(o: Offer, all: Offer[]): boolean {
     const used = new Set(all.map(label));
-    if (o.g === 'everyone' || o.g === 'ceiling') return o.kind === 'basic' && this.options(o.d).some((u) => !used.has(`${o.d.id}:${u.id}`));
+    if (o.g === 'everyone' || o.g === 'ceiling' || o.g === 'unique') return o.kind === 'basic' && this.options(o.d).some((u) => !used.has(`${o.d.id}:${u.id}`));
     if (o.g === 'pair') return this.pairWants().some((x) => !used.has(`passive:${x.e.passive}`) && this.passives().some((u) => u.id === x.e.passive));
     return false;
   }
@@ -450,6 +494,13 @@ export class LevelUps {
       }
     } else {
       const main = this.ds[0];
+      // 고유 ① 보장(스위치): 남은 기회 수로 나눈 확률, 마지막 기회면 반드시 → 첫 uniqueWithin번 안에 한 번
+      const U = R.unique;
+      const one = UNIQUE_ONE[main.id];
+      if (U.on && one && !this.shownG.has('unique') && this.offers <= U.uniqueWithin && rnd() * (U.uniqueWithin - this.offers + 1) < 1) {
+        const up = this.options(main).find((u) => u.id === one);
+        if (up && !ex.has(`${main.id}:${one}`)) push({ kind: 'basic', d: main, up }, 'unique');
+      }
       if (this.offers <= LEVEL_RULES.everyoneWithin) for (const d of this.ds) if (!this.seen.has(d.id) && !has(d)) push(this.pickBasic(d, ex, taken, rnd), 'everyone');
       const mainUp = (id: UpId): Offer | null => {
         const up = this.options(main).find((u) => u.id === id);
@@ -491,6 +542,7 @@ export class LevelUps {
         this.seen.add(o.d.id);
         this.lastShown.set(o.d.id, this.offers);
         if (o.d === main && (o.up.id === 'strike' || o.up.id === 'shots')) this.shownG.add(o.up.id);
+        if (o.d === main && o.up.id === UNIQUE_ONE[main.id]) this.shownG.add('unique'); // 고유 ①을 한 번 봤음(보장으로든 우연이든)
       } else if (this.pairDue.has(o.u.id)) this.pairDue.set(o.u.id, this.offers + CARD_RULES2.pairWithin);
     }
   }
@@ -634,7 +686,12 @@ export class LevelUps {
         const key = `top-${o.d.id}`;
         // 어느 드래곤 것인지: 초상 + 이름
         // 2팀 cardEffect(기획팀 12/21 3절): 큰 칸 = 효과 아이콘, 작은 칸 = 드래곤. 그림이 없으면 예전 초상
-        const ok = cardEffectIcon(s, card, -240, -6, 124, { effect: ch2UpEffect(o.up.id), dragonId: o.d.id, label: effectLabel(o.up.short), dragonKey: key });
+        // 고유 카드 새 아이콘(up-<드래곤>-<1|2>, ch2NewArt.ts)이 있으면 그것
+        const slot = o.up.only ? (UNIQUE_ONE[o.d.id] === o.up.id ? 1 : 2) : 0;
+        const upKey = slot ? upIconKey(o.d.id, slot as 1 | 2) : '';
+        const hasUp = !!upKey && s.textures.exists(upKey);
+        if (hasUp) card.add(s.add.image(-240, -6, upKey).setDisplaySize(124, 124));
+        const ok = hasUp || cardEffectIcon(s, card, -240, -6, 124, { effect: ch2UpEffect(o.up.id), dragonId: o.d.id, label: effectLabel(o.up.short), dragonKey: key, ch2: true });
         if (!ok && s.textures.exists(key)) card.add(s.add.image(-240, -6, key).setDisplaySize(124, 124));
         card.add(ktext(s, -240, 70, o.d.name, 18, COLOR.gold, true, true).setOrigin(0.5));
         const next = (o.d.n[o.up.id] ?? 0) + 1;

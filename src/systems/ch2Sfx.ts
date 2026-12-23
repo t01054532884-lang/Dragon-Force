@@ -40,6 +40,26 @@ export function ch2FireLayers(id: DragonId): SfxLayer[] {
   return CH2_FIRE_EXTRA[id] ?? [];
 }
 
+/**
+ * 가운데 드래곤 발사 + 발사음. 보통은 GameScene이 챕터 1 발사음을 내고 여기선 없던 8종만 더함.
+ * CH2_FIRE_RATE가 있는 드래곤(아케인)은 GameScene 소리를 그 한 번만 빼고 여기서 낮춘 음으로 냄(가운데에서도 블랙과 다르게, 관리자팀 12/23).
+ */
+export function fireMainCh2(scene: Phaser.Scene, id: DragonId, fire: () => void): void {
+  const key = BASIC_FIRE_SFX[id];
+  if (!key || CH2_FIRE_RATE[id] === undefined) {
+    fire();
+    playCh2Fire(scene, id, 1, true);
+    return;
+  }
+  BASIC_FIRE_SFX[id] = undefined;
+  try {
+    fire();
+  } finally {
+    BASIC_FIRE_SFX[id] = key;
+  }
+  playCh2Fire(scene, id, 1, false);
+}
+
 /** 발사음 재생(GameScene 발사음과 같은 기준: 앞 0.3초 · 음량 60%, 양옆은 거기에 × side) */
 export function playCh2Fire(scene: Phaser.Scene, id: DragonId, side = 1, onlyExtra = false): void {
   // onlyExtra(가운데 드래곤): GameScene이 챕터 1 발사음을 이미 냄 → 챕터 1 소리가 없는 8종만

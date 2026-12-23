@@ -23,6 +23,8 @@ interface StrikeDef {
   wide?: boolean;
   slow?: boolean;
   blast?: boolean;
+  /** 보기만: 그림 크기 · 불투명도 배율(판정 반지름은 그대로). 기획 개성 4-1절 이펙트 줄이기 */
+  look?: { size: number; alpha: number };
 }
 
 /** 드래곤 24종 → 강화 공격(모양 × 그림이 겹치지 않게) */
@@ -38,7 +40,7 @@ export const STRIKES: Record<DragonId, StrikeDef> = {
   crystal: { form: 'blades', art: 'fx-ice-shard', n: 1, wide: true },
   mirror: { form: 'blades', art: 'fx-mirror-bounce', n: 3 },
   arcane: { form: 'blades', art: 'fx-arcane-bolt', n: 2 },
-  sand: { form: 'storm', art: 'fx-sand-pillar', wide: true },
+  sand: { form: 'storm', art: 'fx-sand-pillar', wide: true, look: { size: 0.5, alpha: 0.6 } },
   green: { form: 'storm', art: 'fx-poison-cloud' },
   blue: { form: 'storm', art: 'fx-ice-crystal', slow: true },
   water: { form: 'storm', art: 'fx-wave', slow: true },
@@ -308,8 +310,9 @@ export class DefenseStrike {
     const s = this.s;
     const im = this.art(c.def.art, c.tx, c.ty, c.col[1] ?? c.col[0], r * 0.6);
     if (im) {
-      im.setAlpha(0.9);
-      s.tweens.add({ targets: im, displayWidth: r * 2.2, displayHeight: r * 2.2, duration: 220, ease: 'Back.Out' });
+      const lk = c.def.look;
+      im.setAlpha(0.9 * (lk?.alpha ?? 1));
+      s.tweens.add({ targets: im, displayWidth: r * 2.2 * (lk?.size ?? 1), displayHeight: r * 2.2 * (lk?.size ?? 1), duration: 220, ease: 'Back.Out' });
       s.tweens.add({ targets: im, angle: 360, duration: R.ticks * R.tickMs, repeat: 0 });
     }
     let t = 0;

@@ -46,15 +46,21 @@ export interface BasicLevel {
   knock?: { speed: number; ms: number };
   stun?: { chance: number; ms: number };
   explodeEvery?: number; // N번째 발사 묶음의 첫 발이 적중하면 폭발(1이면 매번)
-  explosion?: { radius: number; coef: number; color: number };
+  /** core: 폭발 가운데 색(없으면 기본 밝은 노랑 — 챕터 1 그대로) */
+  explosion?: { radius: number; coef: number; color: number; core?: number; pull?: number }; // pull = 챕터 2 보이드 ② 사건의 지평선: 폭발이 일반 적을 가운데로 당기는 시간(ms)
+  rootElite?: number; // 챕터 2 블룸 ② 뿌리 감옥: 엘리트도 이 시간(ms) 멈춤(보스는 기존처럼 둔화)
+  bounceGrow?: number; // 챕터 2 미러 ② 증폭 거울: 튕길 때마다 탄 크기 +x(판정도 같이)
+  timeBomb?: { every: number; delay: number; radius: number; coef: number }; // 챕터 2 크로노 ① 시계 폭탄: every번째 공격의 첫 화살이 적에 박혀 delay 뒤 폭발
   splash?: { radius: number; coef: number; knock?: number }; // 적중 지점 주변 다른 적에게 피해(충격파)
   split?: { count: number; coef: number; homing: number }; // 적중 시 분열
+  splitBoostEvery?: number; // 챕터 2 아케인 마력 범람: N번째 발사 묶음의 분열은 갈래 2배
   shardsOnKill?: { count: number; coef: number }; // 기본 공격으로 처치 시 파편
   cloud?: { every: number; radius: number; ms: number }; // N번째 묶음마다 독구름(0.5초마다 중독 1중첩)
   poisonBurst?: { radius: number; coef: number }; // 중독된 적이 죽으면 독 폭발
   healChance?: number; // 처치 회복 확률(화이트 Lv.5 강화)
   spin?: { count: number; radius: number; coef: number; speed: number }; // 회전 칼날
   wave?: { every: number; radius: number; coef: number }; // 주기적 파도
+  band?: { every: number; coef: number; height: number }; // 챕터 2 오로라 극광 띠(가로 띠, ms · 계수 · px) — defenseLegend.AuroraBands
   // ── 신규 1묶음(샌드·스틸·블룸) ──
   spread?: number; // 부채꼴 산탄: 가장 가까운 적 방향으로 shots발을 이 각도(라디안) 안에 고르게(샌드)
   weaken?: { ratio: number; ms: number }; // 약화: 맞은 적의 공격 피해 −ratio(엘리트·보스는 효과 60% 감소)
@@ -62,7 +68,8 @@ export interface BasicLevel {
   returning?: { dist: number; mult: number }; // 되돌아오는 원반: dist만큼 날아간 뒤 드래곤에게 돌아오며 다시 맞힘(돌아올 때 피해 ×mult)
   seed?: { delay: number; radius: number; flower?: boolean }; // 씨앗 폭탄: 적 발밑에 심고 delay 뒤 범위 폭발(flower = 터진 자리 회복 꽃)
   // ── 신규 4묶음(2026-11-27) ──
-  turret?: { max: number; life: number; fire: number; range: number }; // 기어스: 공격 주기마다 발밑에 포탑 설치(최대 max대·life ms), 포탑이 fire ms마다 가까운 적에게 shots발(coef)
+  turret?: { max: number; life: number; fire: number; range: number; boom?: number }; // boom = 챕터 2 전장 포탑 작은 폭발 반경 배율(없으면 1)
+  // 기어스: 공격 주기마다 발밑에 포탑 설치(최대 max대·life ms), 포탑이 fire ms마다 가까운 적에게 shots발(coef)
   focus?: { every: number; coef: number; radius?: number }; // (예전 실바 안) 같은 적을 every번 연속 맞히면 굵은 가지 추가 공격 — 지금은 쓰지 않음, 엔진만 남김
   plant?: { count: number; fire: number; range: number }; // 실바(2026-11-27 제작자 결정): 드래곤 둘레에 식물 count개가 따라다니며 fire ms마다 가까운 적에게 잎 shots장(coef)
   // ── 신규 2묶음(하울·크림슨·미러) ──
@@ -108,6 +115,11 @@ export interface BasicTraits {
   focusBonus?: number; // 실바·바하무트: 같은 적을 연속으로 맞힐 때마다 기본 공격 피해 +x(최대 FOCUS_MAX_STACKS중첩)
   splashBonus?: number; // 포지: 망치 충격파 피해 +x
   pierceRamp?: number; // 크리스탈: 관통할 때마다(두 번째 적부터) 피해 +x
+  focusMax?: number; // 연속 적중 최대 중첩(없으면 FOCUS_MAX_STACKS) — 챕터 2 크로노 시계 표식 3
+  focusRanked?: boolean; // 연속 적중을 엘리트 · 보스에게만(챕터 2 크로노)
+  wallHeal?: { chance: number; pct: number }; // 챕터 2 화이트 ② 성광: 기본 공격 처치 때 chance 확률로 회복 pct(챕터 2는 방어선 회복) — 특성 처치 회복과 따로 굴림
+  executeAdd?: number; // 챕터 2 블랙 ② 파편 처형: 체력 30% 이하 적에게 처형 특성 +x만큼(BasicAttack.hitE에서 곱하기로 — 장면은 카드가 바꾼 traits를 안 읽음)
+  rootedAdd?: number; // 챕터 2 블룸 ② 뿌리 감옥: 속박된 적에게 씨앗 피해 +x(곱하기)
 }
 
 /** 실바·바하무트 연속 적중 보너스 최대 중첩 */

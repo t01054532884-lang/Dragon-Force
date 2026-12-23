@@ -27,10 +27,11 @@ import { DefenseStrike } from './defenseStrike';
 import { DefenseControl } from './defenseControl';
 import { DefenseSynergy, FAMILY, pairSyn } from './defenseSynergy';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
+import { basicArtKey } from '../ui/cardEffect';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
 import { COLOR, TYPE } from '../ui/theme';
-import { PALETTE } from '../fx/BattleFx';
+import { BattleFx, PALETTE } from '../fx/BattleFx';
 import { DefenseFx, FX2 } from './defenseFx';
 import { SCALE_FX_ART, SCALE_FX_SFX, ScaleFx } from './defenseScaleFx';
 import { DamageNumbers } from '../fx/DamageNumbers';
@@ -60,7 +61,10 @@ import { GOLD, PERMANENT_UPGRADES, computeRunGold } from '../data/progression';
 import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, fortSum, type FortEffects, type FortLevels } from '../data/fortress';
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
-import { playCh2Fire } from '../systems/ch2Sfx';
+import { fireMainCh2, playCh2Fire } from '../systems/ch2Sfx';
+import { GEARS_SIZE, gearsField } from './defenseGears';
+import { preloadNewArt } from './ch2NewArt';
+import { AuroraBands } from './defenseLegend';
 /** 양옆 드래곤 발사음 = 가운데의 60%, 포탑 사격음은 그 위에 × 0.7(포탑 여러 대가 쏴도 시끄럽지 않게) — 2팀 12/23 */
 const SIDE_FIRE_VOL = 0.6;
 const TURRET_FIRE_VOL = 0.7;
@@ -447,6 +451,8 @@ export class Defense implements DefenseMode, CardOwner {
   private atkDragons: AtkDragon[] = [];
   /** P0-2 강화 기본기: 3번째 기본 공격마다 드래곤별 고유 공격(예전 각성 공통 베기 대신) */
   strike?: DefenseStrike;
+  /** 오로라 극광 띠(전설 시작 모양, 기획 개성 2-1절 ②) */
+  bands?: AuroraBands;
   /** 세 마리 조작·자리 바꾸기·집중 공격 */
   ctl?: DefenseControl;
   syn?: DefenseSynergy;
@@ -524,13 +530,14 @@ export class Defense implements DefenseMode, CardOwner {
     // 2팀 12/22: 이 판에 실제로 나오는 몬스터 그림만(빌려 오는 단계 전체 → 역할·엘리트·보스·소환물)
     if (CH2_MOB_ART_RULES.onlyUsed && this.opts.stage) for (const k of ch2MobArtKeys(this.plan)) keys.add(k);
     else for (const id of this.plan.stageIds) for (const e of STAGE_ART_READY.enemy[id] ?? []) keys.add(`art-e-${e}`);
-    for (const id of this.opts.ids) keys.add(`top-${id}`);
+    for (const id of this.opts.ids) keys.add(`top-${id}`).add(basicArtKey(id)); // basic: 레벨업 카드 큰 그림(출격 드래곤 것만 남기므로 옆 칸 것도 읽음)
     for (const k of ['passive-clock', 'skill-meteor', 'fx-fire-ground', 'ui-bar-frame', 'ui-bar-fill', ...DefenseMobs.preloadKeys(this.opts.stage ?? 1)]) keys.add(k);
     preloadSfx(scene, ['sfx-roulette-tick', 'sfx-explode']); // 자폭형 삐 소리·폭발
     this.extraArt = [...keys].filter((k) => ART_FILES[k] && !scene.textures.exists(k));
     preloadKeys(scene, [...keys]);
     DefenseFx.preload(scene, this.extraArt); // 타격감 2단계 그림(2팀 a53396c)
     DefenseAttackFx.preload(scene, this.extraArt);
+    preloadNewArt(scene, this.extraArt); // 드래곤 개성 새 그림(넣은 것만, ch2NewArt.ts)
     DefenseStrike.preload(scene, this.extraArt);
     DefenseSynergy.preload(scene, this.extraArt);
     if (!scene.textures.exists('fx-fault-crack')) {
@@ -606,7 +613,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.makeSubs(this.opts.mainCp ? 1 : k);
     s.basic.prefer = (e: Enemy) => this.coverTarget(0, e);
     // 보조 드래곤 그림: GameScene.create의 releaseLobbyArt가 출격 드래곤 말고는 내리므로 여기서 다시 읽어 바꿔 낌
-    const miss = this.subs.filter((b) => !s.textures.exists(`top-${b.id}`)).map((b) => `top-${b.id}`);
+    const miss = this.subs.flatMap((b) => [`top-${b.id}`, basicArtKey(b.id)]).filter((k) => !s.textures.exists(k));
     if (miss.length && (DEF_TUNE as Any).reloadSubArt !== false) {
       preloadKeys(s, miss);
       s.load.once('complete', () => {
@@ -658,11 +665,13 @@ export class Defense implements DefenseMode, CardOwner {
     this.scaleFx = new ScaleFx(s, this.view, this.lineY);
     this.fx2.setup(() => this.applyTime());
     DamageNumbers.abbrev = true;
+    BattleFx.massRing = true;
     DamageNumbers.mergeMs = 120;
     DamageNumbers.liveCap = 15;
     DamageNumbers.burstKey = 'ui-dmg-burst';
     scene.events.once('shutdown', () => {
       DamageNumbers.abbrev = false;
+      BattleFx.massRing = false;
       DamageNumbers.mergeMs = 0;
       DamageNumbers.liveCap = 0;
       DamageNumbers.burstKey = null;
@@ -751,8 +760,7 @@ export class Defense implements DefenseMode, CardOwner {
     scene.events.once('shutdown', () => this.syn?.destroy());
     const mainFire = s.onFire.bind(s);
     s.onFire = (angle: number) => {
-      mainFire(angle);
-      playCh2Fire(s, this.opts.ids[0], 1, true); // 챕터 1 발사음이 없던 8종만(있는 드래곤은 GameScene이 이미 냄) — 2팀 12/23
+      fireMainCh2(s, this.opts.ids[0], () => mainFire(angle)); // 챕터 1 발사음이 없던 8종은 더하고, 아케인은 낮춘 음으로 바꿈 — 2팀 12/23
       this.atk?.fired(mainD, angle, false);
       this.evo?.onFire(0);
       if (this.strike) this.strike.onFire(0, angle);
@@ -760,11 +768,18 @@ export class Defense implements DefenseMode, CardOwner {
     };
     // 실바 식물 사격 = 기본 공격 1회(반동 · 소리 · 3타 세기), 기어스 포탑 사격 = 3타 세기 · 작은 소리(2팀 12/23 관리자팀 타격감 점검)
     s.basic.chapterFire = (a: number, kind: 'plant' | 'turret') => (kind === 'plant' ? s.onFire(a) : this.turretShot(0, a));
+    // 기어스 전장 포탑(기획 개성 3절): 방어선 앞 줄에 판 끝까지(가운데 · 옆 칸 모두 같은 줄)
+    s.basic.field = gearsField(() => this.view, () => this.lineY, GEARS_SIZE.main);
+    const side = gearsField(() => this.view, () => this.lineY, GEARS_SIZE.side);
+    for (const b of this.subs) b.basic.field = side;
     const ultCard = DEF_CARDS.find((c) => c.id === 'ult');
     if (ultCard) ultCard.icon = `sig-${this.opts.ids[0]}`;
     // [변경 4] 레벨업 카드 = 세 마리 기본 공격 강화
     this.lv = new LevelUps(s, [{ id: this.opts.ids[0], ba: s.basic }, ...this.subs.map((b) => ({ id: b.id, ba: b.basic }))]);
     this.lv.freeLeft = this.fort.freeRerolls;
+    const lv = this.lv;
+    this.bands = new AuroraBands(s, () => lv.ds, () => this.view);
+    s.events.once('shutdown', () => this.bands?.destroy());
     this.evo = new DefenseEvo({
       s,
       lv: this.lv,
@@ -1379,6 +1394,7 @@ export class Defense implements DefenseMode, CardOwner {
     this.fx2?.update(delta);
     this.atk?.update(this.atkDragons);
     this.strike?.update();
+    this.bands?.update(delta);
     this.syn?.update();
     if (this.ended) return;
     this.updateBosses();

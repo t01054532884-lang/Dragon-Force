@@ -223,8 +223,8 @@ export class BattleFx {
   }
 
   /** 폭발(Lv.7·최종 고유 공격): 실제 판정 반지름 r까지만 — 크게 부풀리지 않는다 */
-  explode(x: number, y: number, r: number, color: number): void {
-    this.part(x, y, 0xfff3c4, r * 0.9, DEPTH_UNDER, 120);
+  explode(x: number, y: number, r: number, color: number, core = 0xfff3c4): void {
+    this.part(x, y, core, r * 0.9, DEPTH_UNDER, 120);
     this.ring(x, y, r * 0.3, r, color, 6, FX.explodeMs, DEPTH_UNDER);
     this.sparks(x, y, FX.explodeSparks, r * 0.9, FX.explodeMs, [color, ...FIRE], 18, DEPTH_UNDER);
   }
@@ -236,6 +236,8 @@ export class BattleFx {
   }
 
   /** 일반 적 처치: 같은 그림이 줄어들며 사라짐 + 잔광 파편 */
+  /** 챕터 2 디펜스가 켬: 묶음 처치 때 고리 그림 */
+  static massRing = false;
   /** 타격감 P0: 같은 프레임 처치 수(묶음 연출) */
   private dieFrame = -1;
   private dieCount = 0;
@@ -260,7 +262,8 @@ export class BattleFx {
       const cx = this.dieSum.x / this.dieCount;
       const cy = this.dieSum.y / this.dieCount;
       this.debris(cx, cy, colors ?? [color], 2.2);
-      this.pop('fx-breath-nova', cx, cy, 30, 150, 360, { tint: (colors ?? [color])[0], add: true, depth: DEPTH_OVER });
+      // 고리 그림은 챕터 2만(12/23 제작자: 챕터 1에서 도넛 모양 도형처럼 보임)
+      if (BattleFx.massRing) this.pop('fx-breath-nova', cx, cy, 30, 150, 360, { tint: (colors ?? [color])[0], add: true, depth: DEPTH_OVER });
       out = 'mass';
     }
     if (this.dieCount > HIT_FEEL.debrisPerFrame) {

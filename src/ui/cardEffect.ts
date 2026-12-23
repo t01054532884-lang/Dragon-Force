@@ -10,6 +10,9 @@ import { COLOR } from './theme';
 
 export type CardEffect = 'damage' | 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'boom' | 'status' | 'strike' | 'evolve' | 'other';
 
+/** 드래곤 기본 공격 그림(레벨업 카드 큰 칸). 레드만 skill-basic */
+export const basicArtKey = (id: DragonId | string): string => (id === 'red' ? 'skill-basic' : `basic-${id}`);
+
 /** 챕터 2 기본 공격 강화 아이디 → 효과 종류(defenseLevelUp UPS) */
 export function ch2UpEffect(upId: string): CardEffect {
   if (upId === 'damage') return 'damage';
@@ -52,7 +55,13 @@ const ELEMENT_FX: Record<string, string> = {
   dark: 'fx-shadow-orb', earth: 'fx-rock-wave', wind: 'fx-cyclone', water: 'fx-wave', arcane: 'fx-arcane-orb', sand: 'fx-sand-pillar',
   steel: 'fx-impact-star', bloom: 'fx-bloom-burst', blood: 'fx-crescent-slash', mirror: 'fx-mirror-bounce', time: 'fx-reverse-ring',
   gravity: 'fx-void-burst', aurora: 'fx-aurora-split', crystal: 'fx-ice-shard', dragonking: 'fx-breath-nova',
+  // 12/23 시트 확인: 빈 칸이던 5종(챕터 2 카드에서만 씀 — 챕터 1은 진화 카드만 이 함수를 부름)
+  sound: 'fx-sound-ring', machine: 'proj-turret', forest: 'proj-plant', forge: 'proj-forge',
 };
+/** 챕터 2 카드만 바꾸는 속성 그림(관리자팀 12/23, GPT 그림이 올 때까지 임시): 스틸 갈색 별 → 원반, 옐로 가는 번개 → 칸을 채우는 번개 구슬 */
+const CH2_ELEMENT_FX: Record<string, string> = { steel: 'proj-steel', lightning: 'b110-bolt-lightning' };
+/** 색 없는 흰 그림: 챕터 2 카드에서는 그 드래곤 색을 입힌다(스틸 별 · 크림슨 초승달) */
+const WHITE_FX = new Set(['fx-impact-star', 'fx-crescent-slash']);
 /** 효과 → 큰 그림(없으면 다음 후보) */
 const EFFECT_ART: Partial<Record<CardEffect, string[]>> = {
   damage: ['passive-amp'],
@@ -75,11 +84,13 @@ export function cardEffectIcon(
   x: number,
   y: number,
   size: number,
-  o: { effect: CardEffect; dragonId: DragonId | string; label?: string; dragonKey?: string },
+  /** ch2: 챕터 2 카드(색 없는 흰 그림에 그 드래곤 색을 입힘 — 챕터 1 카드는 그대로) */
+  o: { effect: CardEffect; dragonId: DragonId | string; label?: string; dragonKey?: string; ch2?: boolean },
 ): boolean {
   const has = (k: string) => scene.textures.exists(k);
   const d = DRAGONS[o.dragonId as DragonId];
   const dragonKey = o.dragonKey ?? (has(`basic-${o.dragonId}`) ? `basic-${o.dragonId}` : `top-${o.dragonId}`);
+  const basicArt = basicArtKey(o.dragonId);
   const shot = (d?.basic as { texture?: string } | undefined)?.texture;
   const objs: Phaser.GameObjects.GameObject[] = [];
   const put = <T extends Phaser.GameObjects.GameObject>(g: T): T => (objs.push(g), g);
@@ -93,14 +104,24 @@ export function cardEffectIcon(
     if (has(dragonKey)) put(fit(scene.add.image(x, y, dragonKey), size));
     put(scene.add.rectangle(x, y, size + 16, size + 16).setStrokeStyle(5, COLOR.gold));
     drawn = has(dragonKey);
+  } else if ((o.effect === 'shots' || o.effect === 'split') && has(basicArt)) {
+    // 12/23 제작자: 전투용 작은 탄을 키워 3개 겹치니 동그라미·흐린 그림으로 보였음 → 원래의 기본 공격 그림 한 장을 크게(효과는 오른쪽 아래 숫자·이름으로)
+    put(fit(scene.add.image(x, y, basicArt), size));
+    drawn = true;
   } else if ((o.effect === 'shots' || o.effect === 'split') && shot && has(shot)) {
     // 발사 +1: 그 드래곤 탄 그림 3개 겹침 / 분열: 큰 탄 1 + 작은 탄 2
     const offs = o.effect === 'shots' ? [[-22, 14, 0.62], [22, 14, 0.62], [0, -12, 0.7]] : [[0, -4, 0.75], [-30, 26, 0.36], [30, 26, 0.36]];
     for (const [dx, dy, k] of offs) put(fit(scene.add.image(x + dx, y + dy, shot), size * k).setAngle(-90));
     drawn = true;
-  } else if (o.effect === 'status') {
-    const fx = ELEMENT_FX[d?.element ?? ''] ?? 'fx-impact-star';
-    if (has(fx)) (put(fit(scene.add.image(x, y, fx), size)), (drawn = true));
+  } else if (o.effect === 'status' || (o.effect === 'boom' && o.ch2)) {
+    // 상태 · 챕터 2 폭발(연쇄 폭발 · 폭발 탄환): 그 드래곤 속성 그림. 흰 별(fx-impact-star)은 챕터 2에서 드래곤 색을 입힘(관리자팀 12/23: 색 없는 임시 그림처럼 보임)
+    const el = d?.element ?? '';
+    const fx = (o.ch2 && CH2_ELEMENT_FX[el] && has(CH2_ELEMENT_FX[el]) ? CH2_ELEMENT_FX[el] : ELEMENT_FX[el]) ?? 'fx-impact-star';
+    if (has(fx)) {
+      const im = put(fit(scene.add.image(x, y, fx), size));
+      if (o.ch2 && WHITE_FX.has(fx) && d) im.setTint(d.accent, d.accent, d.color, d.color);
+      drawn = true;
+    }
   } else {
     const key = (EFFECT_ART[o.effect] ?? []).find(has);
     if (key) (put(fit(scene.add.image(x, y, key), size)), (drawn = true));

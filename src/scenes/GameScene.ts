@@ -24,6 +24,7 @@ import { matPlate } from '../ui/material';
 import { TUT_ITEM_FALLBACK_MS, TUT_STEPS, TUT_TEXT, tutorialDue, type TutStep } from '../data/tutorial';
 import { ads } from '../systems/Ads';
 import { adRewardReady, hasAdSkip } from '../systems/AdSkip';
+import { RerollCounter, rerollFree, rerollFresh, rerollRequest, rerollTrack } from '../systems/skillReroll';
 import { COLOR, TYPE } from '../ui/theme';
 import { toast } from '../ui/screen';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
@@ -2807,7 +2808,41 @@ export class GameScene extends Phaser.Scene {
     if (this.defense?.levelUp?.(reached)) return; // 챕터 2 디펜스 시험: 세 마리 기본 공격 강화 카드(개발 빌드만)
     const choices = rollOffer({ levels: this.upgradeLevels, playerLevel: reached, basicEverOffered: this.basicEverOffered, count: 3 + this.gear.extraCards }, () => this.rng.frac());
     if (choices.some((u) => u.kind === 'basic')) this.basicEverOffered = true;
-    this.showCards(`레벨 업! Lv.${reached}`, '', choices, false);
+    this.reroll.newScreen();
+    this.rerollLevel = reached;
+    this.showCards(`레벨 업! Lv.${reached}`, '', choices, false, true);
+  }
+
+  // ───── 광고 보고 새로고침(제작자 결정 2026-12-21, 규칙·광고·기록은 systems/skillReroll 공통) ─────
+  private readonly reroll = new RerollCounter();
+  private rerollBusy = false;
+  private rerollLevel = 0;
+
+  private drawReroll<T extends Phaser.GameObjects.GameObject>(add: (o: T) => T, y = 1110): void {
+    const free = rerollFree();
+    const msg = add(ktext(this, 360, y + 58, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 12) as unknown as T);
+    const btn = kitButton(this, 360, y, 420, 76, free ? '새로고침' : '▶ 광고 보고 새로고침', () => this.doReroll((t) => (msg as unknown as Phaser.GameObjects.Text).setText(t)), { kind: 'secondary', size: TYPE.body });
+    add(btn.root.setDepth(UI_DEPTH + 12) as unknown as T);
+    rerollTrack('reroll_shown', { where: 'ch1-levelup' });
+  }
+
+  /** 끝까지 본 경우(또는 영구 광고 생략권)에만 같은 레벨의 선택지를 새로 뽑음(방금 나온 카드는 되도록 뺌, 보장 규칙은 rollOffer 그대로) */
+  private doReroll(note: (t: string) => void): void {
+    if (this.rerollBusy || this.mode !== 'choose' || !this.reroll.canShow()) return;
+    this.rerollBusy = true;
+    void rerollRequest('ch1-levelup').then((r) => {
+      this.rerollBusy = false;
+      if (!this.sys.isActive() || this.mode !== 'choose') return;
+      if (r !== 'ok') return note(r === 'cancelled' ? '광고를 끝까지 봐야 새로고침돼요' : '지금 볼 수 있는 광고가 없어요. 잠시 뒤 다시 눌러 주세요');
+      const reached = this.rerollLevel;
+      const prev = this.currentChoices;
+      const choices = rerollFresh(() => rollOffer({ levels: this.upgradeLevels, playerLevel: reached, basicEverOffered: this.basicEverOffered }, () => this.rng.frac()), prev, (u) => u.id);
+      if (choices.some((u) => u.kind === 'basic')) this.basicEverOffered = true;
+      this.reroll.used();
+      this.choiceLayer.forEach((o) => o.destroy());
+      this.choiceLayer = [];
+      this.showCards(`레벨 업! Lv.${reached}`, '', choices, false, true);
+    });
   }
 
   /**
@@ -2854,7 +2889,7 @@ export class GameScene extends Phaser.Scene {
     this.showCards('스킬 강화 상자', '보유 스킬 중 하나를 골라 레벨을 올리세요', choices, true);
   }
 
-  private showCards(title: string, subtitle: string, choices: Upgrade[], isBox: boolean): void {
+  private showCards(title: string, subtitle: string, choices: Upgrade[], isBox: boolean, rerollable = false): void {
     this.mode = 'choose';
     this.physics.pause();
     this.time.paused = true;
@@ -2878,6 +2913,7 @@ export class GameScene extends Phaser.Scene {
     const tipDy = four ? 50 : 0;
     if (subtitle) add(ktext(this, 360, 372, subtitle, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(UI_DEPTH + 11));
     // 첫 레벨업 안내(기획자 요청 6): 카드 종류 설명 — 고르면 다시 안 나옴
+    const tip = !isBox && (!!this.tut?.left.includes('card') || !tipSeen('first-card')); // 안내가 뜨는 첫 화면은 새로고침 버튼 없음(같은 자리)
     if (!isBox && this.tut?.left.includes('card')) {
       // 첫 전투 튜토리얼: 카드 고르기 안내(기존 첫 카드 안내 대신, 카드 창이 이미 멈춰 있음)
       this.tut.left = this.tut.left.filter((s) => s !== 'card');
@@ -2908,12 +2944,15 @@ export class GameScene extends Phaser.Scene {
       side.fillStyle(kc, 0.35).fillRoundedRect(-315, -83, 150, 166, { tl: 20, bl: 20, tr: 0, br: 0 });
       card.add(side);
       const key = upgradeIcon(u, this.dragon.id);
-      // 기본 공격 카드: 같은 드래곤 그림 반복 대신 이번 레벨 효과(발사 +1·주기 −%·피해 +%·진화) + 왼쪽 위 작은 드래곤(2팀 cardEffect, 기획팀 12/21)
+      // 기본 공격 카드: 이번 레벨 효과(발사 +1·주기 −%·피해 +%·진화)
       const lv = this.dragon.basic.levels;
       const fx = u.kind === 'basic' && lv[next - 1] ? ch1LevelEffect(lv[next - 2], lv[next - 1], next === u.maxLevel) : null;
-      const drew = !!fx && cardEffectIcon(this, card, -240, 0, 124, { effect: fx.effect, dragonId: this.dragon.id, label: fx.label, dragonKey: key ?? undefined });
-      if (!drew && key && this.textures.exists(key)) card.add(this.add.image(-240, 0, key).setDisplaySize(124, 124));
-      else if (!drew) card.add(this.add.text(-240, 0, u.icon, { fontFamily: 'sans-serif', fontSize: '64px' }).setOrigin(0.5));
+      // 12/23 제작자: 챕터 1은 원래의 기본 공격 그림을 그대로 크게 보여 주고, 이번 레벨 효과는 오른쪽 아래 숫자로만(진화 카드만 빛줄기·금테)
+      const drew = fx?.effect === 'evolve' && cardEffectIcon(this, card, -240, 0, 124, { effect: fx.effect, dragonId: this.dragon.id, label: fx.label, dragonKey: key ?? undefined });
+      if (!drew && key && this.textures.exists(key)) {
+        card.add(this.add.image(-240, 0, key).setDisplaySize(124, 124));
+        if (fx?.label) card.add(ktext(this, -180, 48, fx.label, 30, fx.label.startsWith('−') ? COLOR.ok : COLOR.gold, true, true).setOrigin(1, 0.5));
+      } else if (!drew) card.add(this.add.text(-240, 0, u.icon, { fontFamily: 'sans-serif', fontSize: '64px' }).setOrigin(0.5));
       card.add(badge(this, -100, -52, KIND_LABEL[u.kind], kc));
       if (tag) card.add(ktext(this, -20, -52, tag, TYPE.tiny, next === 1 || tag.includes('진화') ? COLOR.gold : COLOR.textSub, true, true).setOrigin(0, 0.5));
       // 조합 태그(화염·빙결·연쇄·범위 …) — 카드 오른쪽 위
@@ -2943,6 +2982,8 @@ export class GameScene extends Phaser.Scene {
     });
     // 비교표 ③: 카드 아래 작은 "내 스킬" 버튼(첫 카드 안내 판 1075~ 위, 카드 3장 배치는 그대로) → 보유 스킬 판을 겹쳐 띄움
     add(kitButton(this, 360, four ? 1094 : 1036, 200, 56, '내 스킬', () => this.openOwnedSkills(), { kind: 'secondary', size: TYPE.caption }).root.setDepth(UI_DEPTH + 12));
+    // 광고 보고 새로고침(dev-1.1.5): "내 스킬" 아래 — 3장이면 1110, 4장이면 "내 스킬"(1094)과 안 겹치게 1166(merge-115)
+    if (rerollable && !tip && this.reroll.canShow()) this.drawReroll(add, four ? 1166 : 1110);
     this.currentChoices = choices;
   }
 

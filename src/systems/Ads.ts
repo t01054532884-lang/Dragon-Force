@@ -4,14 +4,14 @@ import { holdAudio } from './audioHold';
 /**
  * 보상형 광고(2026-11-26 제작자 결정: 토스·App Store·Google Play 모두).
  * 사용자가 스스로 버튼을 눌러 끝까지 본 경우에만 보상 — 전면·배너 광고는 넣지 않는다(docs/TOSS_ADS.md).
- * - 자리: 'revive' 전투에서 쓰러졌을 때 부활(판당 1회) · 'ruby' 루비 상점 루비 100(하루 1회)
+ * - 자리: 'revive' 전투에서 쓰러졌을 때 부활(판당 1회) · 'ruby' 루비 상점 루비 100(하루 1회) · 'reroll' 레벨업 스킬 새로고침(화면당 1회)
  * - 토스: 앱인토스 통합 광고(loadFullScreenAd/showFullScreenAd), 콘솔에서 만든 광고 그룹 ID = VITE_TOSS_AD_REWARDED(없으면 출시본은 광고 끔, 개발·VITE_TOSS_AD_TEST=1은 시험 ID)
  * - iOS·안드로이드: AdMob(@capacitor-community/admob), 광고 단위 = 아래 LIVE_UNIT(환경 변수 VITE_ADMOB_REWARDED_IOS / _ANDROID로 덮어쓰기 가능)
  *   VITE_ADMOB_TEST=1이면 Google 시험 광고 단위로(TestFlight 시험용).
  *   맞춤 광고는 쓰지 않는다(npa: 비개인 맞춤) → 앱 추적 투명성(ATT) 팝업 없음.
  * - 웹: 개발 모드(?dev=1)에서만 가짜 광고(0.8초 뒤 보상)로 시험, 배포 웹은 광고 없음
  */
-export type AdSlot = 'revive' | 'ruby';
+export type AdSlot = 'revive' | 'ruby' | 'reroll';
 export type AdResult = 'rewarded' | 'cancelled' | 'unavailable';
 
 const env = import.meta.env as Record<string, string | undefined>;
@@ -30,10 +30,11 @@ interface AdImpl {
 
 const none: AdImpl = { ready: () => false, show: async () => 'unavailable' };
 /** 자리별 광고 창구(토스는 자리마다 광고 그룹이 다름, 그 밖의 플랫폼은 둘이 같은 창구) */
-const impls: Record<AdSlot, AdImpl> = { ruby: none, revive: none };
+const impls: Record<AdSlot, AdImpl> = { ruby: none, revive: none, reroll: none };
 const setAll = (i: AdImpl) => {
   impls.ruby = i;
   impls.revive = i;
+  impls.reroll = i;
 };
 let showing = false;
 
@@ -84,6 +85,7 @@ async function admobAds(unit: string): Promise<AdImpl> {
  * - 광고 ID(관리자팀 결정 2026-12-02, 2026-12-03 자리별로 나눔): 콘솔 광고 그룹이 자리마다 따로다
  *   (보상 이름·수량이 게임 보상과 같아야 함 — 루비 100 / 부활 1).
  *   루비 = VITE_TOSS_AD_REWARDED_RUBY, 부활 = VITE_TOSS_AD_REWARDED_REVIVE(예전 하나짜리 VITE_TOSS_AD_REWARDED는 둘 다의 대체값).
+ *   스킬 새로고침 = VITE_TOSS_AD_REWARDED_REROLL(제작자 결정 2026-12-21: 부활과 다른 그룹) — 비어 있으면 부활 그룹을 같이 씀(그룹 만들기 전 빌드 대비).
  *   한 자리만 있으면 그 자리만 켠다. 없으면 출시용 빌드는 그 자리 광고를 끈다(시험 광고가 출시본에 나가면 정책 위반).
  *   시험 ID는 개발 빌드나 VITE_TOSS_AD_TEST=1일 때만 — 실제 ID로 시험하면 제재라 개발·QR 시험은 시험 ID로
  */
@@ -91,9 +93,12 @@ const TOSS_TEST_REWARDED = 'ait-ad-test-rewarded-id';
 /** 자리별 토스 보상형 광고 그룹 ID. '' = 그 자리 광고 끔 */
 export function tossAdGroupIds(e: Record<string, string | undefined>, devBuild: boolean): Record<AdSlot, string> {
   const fallback = devBuild || e.VITE_TOSS_AD_TEST === '1' ? TOSS_TEST_REWARDED : '';
+  const revive = e.VITE_TOSS_AD_REWARDED_REVIVE || e.VITE_TOSS_AD_REWARDED || fallback;
   return {
     ruby: e.VITE_TOSS_AD_REWARDED_RUBY || e.VITE_TOSS_AD_REWARDED || fallback,
-    revive: e.VITE_TOSS_AD_REWARDED_REVIVE || e.VITE_TOSS_AD_REWARDED || fallback,
+    revive: revive,
+    // 새로고침 그룹이 아직 없으면 부활 그룹 그대로(12/21 이전 동작)
+    reroll: e.VITE_TOSS_AD_REWARDED_REROLL || revive,
   };
 }
 async function tossAds(adGroupId: string): Promise<AdImpl> {
@@ -157,6 +162,7 @@ export async function initAds(dev: boolean): Promise<void> {
       const ruby = ids.ruby ? await tossAds(ids.ruby) : none;
       impls.ruby = ruby;
       impls.revive = ids.revive ? (ids.revive === ids.ruby ? ruby : await tossAds(ids.revive)) : none;
+      impls.reroll = !ids.reroll ? none : ids.reroll === ids.revive ? impls.revive : ids.reroll === ids.ruby ? ruby : await tossAds(ids.reroll);
     } else if (PLATFORM === 'ios' || PLATFORM === 'android') {
       const unit = TEST ? TEST_UNIT[PLATFORM] : (PLATFORM === 'ios' ? env.VITE_ADMOB_REWARDED_IOS : env.VITE_ADMOB_REWARDED_ANDROID) || LIVE_UNIT[PLATFORM];
       if (unit) setAll(await admobAds(unit));
