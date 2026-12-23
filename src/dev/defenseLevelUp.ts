@@ -21,7 +21,7 @@ import { CARD_LAYOUT, CARD_TEXT, cardLayout, fitCardText } from '../ui/cardWrap'
 import { tr } from '../i18n';
 import { GEARS_FIELD } from './defenseGears';
 import { applyLegendStart } from './defenseLegend';
-import { CH2_BASIC_MULT, CH2_CRIMSON_ARC, CH2_GEARS_TURRET_COEF, CH2_UNIQUE1_DMG } from '../data/chapter2';
+import { CH2_BASIC_MULT, CH2_CRIMSON_ARC, CH2_EDGE, CH2_GEARS_TURRET_COEF, CH2_UNIQUE1_DMG } from '../data/chapter2';
 import { UNIQUE, UNIQUE_BY_ID } from './defenseUnique';
 import { upIconKey } from './ch2NewArt';
 
@@ -292,6 +292,13 @@ export class LevelUps {
       const traits0 = { ...b.traits };
       if (applyLegendStart(id, base, traits0)) {
         b.override = base;
+        b.traits = traits0;
+      }
+      // 챕터 2 개성 보강(관리자팀 12/24): 크림슨 엘리트 · 보스 +12%, 크로노 느려진 적 +12%
+      const edge = CH2_EDGE[id];
+      if (edge) {
+        if (edge.ranked) traits0.ch2Ranked = edge.ranked;
+        if (edge.slowed) traits0.ch2Slowed = edge.slowed;
         b.traits = traits0;
       }
       b.spec = { ...baseSpec };

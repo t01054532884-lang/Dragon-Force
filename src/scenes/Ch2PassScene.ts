@@ -192,18 +192,22 @@ export class Ch2PassScene extends Phaser.Scene {
     const ix = -c.w / 2 + 44;
     if (this.textures.exists(icon)) box.add(this.add.image(ix, -6, icon).setDisplaySize(58, 58));
     else box.add(glyph(this, ix, -6, 'ic-info', 46));
-    box.add(text(this, ix + 38, -16, label, 15, COLOR.text, true, true).setOrigin(0, 0.5).setWordWrapWidth(c.w - 90));
+    const lb = text(this, ix + 38, -16, label, 15, COLOR.text, true, true).setOrigin(0, 0.5).setWordWrapWidth(c.w - 90);
+    box.add(lb);
+    // 12/24 한 낱말이 칸보다 긴 이름(영어 Constellation)은 칸 안에 들어올 때까지 글자만 줄임
+    for (let px = 15; lb.width > c.w - 86 && px > 11; ) lb.setFontSize(--px);
     box.add(text(this, ix + 38, 16, amount + (items.length > 1 ? '  +1' : ''), 20, frag ? 0xffb3ff : COLOR.gold, true, true).setOrigin(0, 0.5));
     if (st === 'claimed') {
       box.setAlpha(0.55);
-      box.add(text(this, c.w / 2 - 20, -CELL_H / 2 + 20, '✔', 26, COLOR.ok, true, true).setOrigin(0.5));
+      box.add(text(this, ix - 22, -CELL_H / 2 + 18, '✔', 24, COLOR.ok, true, true).setOrigin(0.5));
     } else if (st === 'ready') {
       const tag = plate(this, 0, CELL_H / 2 - 4, 100, 32, { r: 12, fill: 0x2e9e4a });
       tag.add(text(this, 0, 0, '받기', 17, COLOR.text, true, true).setOrigin(0.5));
       box.add(tag);
       this.tweens.add({ targets: tag, scale: 1.08, duration: 500, yoyo: true, repeat: -1 });
     } else {
-      box.add(glyph(this, c.w / 2 - 20, -CELL_H / 2 + 20, st === 'pick' || st === 'soon' ? 'ic-info' : 'ic-lock', 26));
+      // 12/24 오른쪽 위 자물쇠가 영어 · 일본어 긴 보상 이름(Constellation Frame)을 덮음 → 보상 그림 왼쪽 위 모서리로
+      box.add(glyph(this, ix - 22, -CELL_H / 2 + 18, st === 'pick' || st === 'soon' ? 'ic-info' : 'ic-lock', 24));
       if (st !== 'buy') box.setAlpha(0.8);
     }
     box.setInteractive({ useHandCursor: true, hitArea: new Phaser.Geom.Rectangle(0, 0, c.w, CELL_H + 14), hitAreaCallback: Phaser.Geom.Rectangle.Contains });

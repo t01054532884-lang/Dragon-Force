@@ -756,7 +756,7 @@ export class ShopScene extends Phaser.Scene {
       // 일본어·번체도 확률 안내는 직접 쓴 문장(관리자팀 12/21: 뽑기 확률은 그 나라 말로). 숫자는 영어·한국어와 같은 설정값
       const J = lang === 'ja';
       const RL: Record<string, string> = J
-        ? { common: 'ノーマル', rare: 'レア', epic: 'エピック', legendary: '伝説' }
+        ? { common: 'コモン', rare: 'レア', epic: 'エピック', legendary: 'レジェンド' }
         : { common: '普通', rare: '稀有', epic: '史詩', legendary: '傳說' };
       const ess = J ? 'エッセンス' : '精華';
       const frag = J ? 'かけら' : '碎片';
@@ -774,24 +774,24 @@ export class ShopScene extends Phaser.Scene {
       }
       const legAll = pct((B.kind.essence / kTotal) * (B.essenceRarity.legendary / rTotal));
       lines.push(J
-        ? `  伝説${ess}の宝箱全体での確率: ${legAll}(${ess} ${B.kind.essence}% × 伝説 ${B.essenceRarity.legendary}%)`
+        ? `  レジェンド${ess}の宝箱全体での確率: ${legAll}(${ess} ${B.kind.essence}% × レジェンド ${B.essenceRarity.legendary}%)`
         : `  傳說${ess}的寶箱整體機率: ${legAll}(${ess} ${B.kind.essence}% × 傳說 ${B.essenceRarity.legendary}%)`);
       const gw = `${B.guaranteeWeights.rare}:${B.guaranteeWeights.epic}:${B.guaranteeWeights.legendary}`;
       lines.push(J
-        ? `  保証: ${B.rareGuarantee}回ごとにレア以上の${ess}(レア:エピック:伝説 = ${gw})、${B.legendaryGuarantee}回目は伝説${ess} — その回の結果と置き換え`
+        ? `  保証: ${B.rareGuarantee}回ごとにレア以上の${ess}(レア:エピック:レジェンド = ${gw})、${B.legendaryGuarantee}回目はレジェンド${ess} — その回の結果と置き換え`
         : `  保底: 每${B.rareGuarantee}次必得稀有以上${ess}(稀有:史詩:傳說 = ${gw}),第${B.legendaryGuarantee}次必得傳說${ess} — 取代該次結果`);
       const bundles = B.fragmentBundles.map(([n, w]) => `${x(n)} ${w}%`).join('、');
       lines.push(J
-        ? `  カード: ノーマル${B.cardCount.common}、レア${B.cardCount.rare}、エピック${B.cardCount.epic}、伝説${B.cardCount.legendary}枚(レッド含む)、${frag}(等級共通): ${bundles}`
+        ? `  カード: コモン${B.cardCount.common}、レア${B.cardCount.rare}、エピック${B.cardCount.epic}、レジェンド${B.cardCount.legendary}枚(レッド含む)、${frag}(等級共通): ${bundles}`
         : `  卡片: 普通${B.cardCount.common}、稀有${B.cardCount.rare}、史詩${B.cardCount.epic}、傳說${B.cardCount.legendary}張(含紅龍)、${frag}(各等級共通): ${bundles}`);
       const e2f = `${ESSENCE.essenceToFragments.common}/${ESSENCE.essenceToFragments.rare}/${ESSENCE.essenceToFragments.epic}/${ESSENCE.essenceToFragments.legendary}`;
       lines.push(J ? `  重複${ess} → ${frag} ${e2f}、レッドは${ess}、${frag}の対象外` : `  重複${ess} → ${frag} ${e2f}、紅龍不在${ess}、${frag}範圍內`);
       lines.push('');
       const er = EQUIPMENT_BOX.rarity;
       lines.push(J
-        ? `[装備宝箱] ノーマル ${er.common}%、レア ${er.rare}%、エピック ${er.epic}%、伝説 ${er.legendary}%、神話 ${EQUIPMENT_BOX.mythic}%、装備${EQUIPS.length}種 同確率`
+        ? `[装備宝箱] コモン ${er.common}%、レア ${er.rare}%、エピック ${er.epic}%、レジェンド ${er.legendary}%、神話 ${EQUIPMENT_BOX.mythic}%、装備${EQUIPS.length}種 同確率`
         : `[裝備寶箱] 普通 ${er.common}%、稀有 ${er.rare}%、史詩 ${er.epic}%、傳說 ${er.legendary}%、神話 ${EQUIPMENT_BOX.mythic}%、裝備${EQUIPS.length}種機率相同`);
-      lines.push(J ? '  神話装備は同じ部位の伝説3つを合成しても手に入ります。神話は合成できません。' : '  神話裝備也可由同部位的傳說3件合成獲得。神話無法再合成。');
+      lines.push(J ? '  神話装備は同じ部位のレジェンド3つを合成しても手に入ります。神話は合成できません。' : '  神話裝備也可由同部位的傳說3件合成獲得。神話無法再合成。');
       const rb = RUNE_BOX.bundles.map(([n, w]) => `${x(n)} ${w}%`).join('、');
       const rg = RUNE_BOX.guaranteeBundles.map(([n, w]) => `${x(n)} ${w}`).join(':');
       lines.push(J
@@ -844,7 +844,9 @@ export class ShopScene extends Phaser.Scene {
       lines.push(!CASH_SHOP ? '루비는 게임 보상으로 얻을 수 있어요.' : PLATFORM === 'toss' ? '루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요.' : PLATFORM === 'android' ? '루비는 게임 보상과 Google Play 구매로 얻을 수 있어요.' : '루비는 게임 보상과 App Store 구매로 얻을 수 있어요.');
     }
     const cjk = lang === 'ja' || lang === 'zh-TW'; // 한자·가나는 줄이 더 많이 꺾여 닫기 버튼에 닿음 → 조금 작게
-    add(this.add.text(48, 230, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: cjk ? '16px' : '18px', color: css(0xe1d5f5), lineSpacing: cjk ? 6 : 9, wordWrap: { width: 624 } }));
+    const body = add(this.add.text(48, 230, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: cjk ? '16px' : '18px', color: css(0xe1d5f5), lineSpacing: cjk ? 6 : 9, wordWrap: { width: 624 } }));
+    // 12/24 영어 화면에서 마지막 줄이 닫기 버튼(위 끝 1042)에 덮임 → 글이 버튼 위에서 끝날 때까지 글자만 줄임(숫자 · 문장은 그대로)
+    for (let px = cjk ? 16 : 18; body.y + body.height > 1030 && px > 12; ) { px--; body.setFontSize(px); body.setLineSpacing(Math.round(px * 0.45)); }
   }
 
   /** 구매 내역(앱인토스, 서버 장부 최근 100건): 날짜 · 상품 · 환불 여부 */
