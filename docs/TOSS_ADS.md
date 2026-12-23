@@ -5,7 +5,7 @@
 - 자리 2곳: ① 전투에서 쓰러지면 **광고 보고 부활(체력 50%, 판당 1회, 부활 뒤 3초 무적)** ② 루비 상점 **광고 보고 루비 100(하루 1번, KST 0시)**. 토스판은 루비 상점이 없어 무료 선물 아래 칸.
 - 코드: `src/systems/Ads.ts`(토스 = 앱인토스 SDK, iOS·안드로이드 = AdMob `@capacitor-community/admob@8.3.0`, 웹 개발 모드 = 가짜 광고), 규칙 `claimAdRuby`(Purchases.ts), 부활 `GameScene.onDown`.
 - 광고 ID가 없으면 광고 칸·부활 창이 나오지 않는다(지금 상태). 넣을 값:
-  - 토스: 콘솔 광고 그룹(보상형) ID → `VITE_TOSS_AD_REWARDED`
+  - 토스: 콘솔 광고 그룹(보상형) ID → `VITE_TOSS_AD_REWARDED`(자리별: `_RUBY`·`_REVIVE`·`_REROLL`. 스킬 새로고침 `VITE_TOSS_AD_REWARDED_REROLL`은 제작자 결정 2026-12-21로 부활과 다른 그룹 — 비어 있으면 부활 그룹을 같이 씀. ID 값은 저장소에 넣지 않고 빌드 환경 변수에만)
   - AdMob: 앱 ID(iOS `Info.plist` GADApplicationIdentifier · 안드로이드 `AndroidManifest` APPLICATION_ID — 지금은 Google 시험용 ID), 보상형 광고 단위 → `VITE_ADMOB_REWARDED_IOS` / `_ANDROID`(Codemagic 환경 변수 그룹 firebase). 시험 빌드는 `VITE_ADMOB_TEST=1`이면 Google 시험 광고.
   - 맞춤 광고 끔(npa) → ATT 팝업 없음.
 - **AdMob 설정 완료(2026-11-26 밤)**: 계정 제작자 구글 계정(주소는 공개 저장소에 적지 않음), 게시자 `pub-1538981463091871`.

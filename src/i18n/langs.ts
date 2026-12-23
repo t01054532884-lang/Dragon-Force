@@ -13,10 +13,11 @@ export const isLang = (v: unknown): v is Lang => typeof v === 'string' && (LANGS
 export const LANG_LABEL: Record<Lang, string> = { ko: '한국어', en: 'English', 'zh-TW': '繁體中文', ja: '日本語' };
 
 /**
- * 아직 초안인 언어(2026-12-20 일본어 시작): 언어 고르기·휴대폰 언어 자동 선택에 나오지 않는다(이용자에게 반쯤 번역된 화면이 안 보이게).
+ * 아직 초안인 언어: 언어 고르기·휴대폰 언어 자동 선택에 나오지 않는다(이용자에게 반쯤 번역된 화면이 안 보이게).
  * 개발 모드(?dev=1)에서만 고를 수 있다. 번역이 끝나면 여기서 빼면 출시.
+ * 2026-12-21 제작자 결정 "일본어도 같이 공개" → ja를 뺌(다음 통합 제출 때 번체와 함께 공개). 새 언어를 시작할 때 다시 여기에 넣는다.
  */
-export const LANG_DRAFT: ReadonlySet<Lang> = new Set<Lang>(['ja']);
+export const LANG_DRAFT: ReadonlySet<Lang> = new Set<Lang>([]);
 
 /** 언어 고르기에 보일 언어(초안은 showDraft일 때만) */
 export const pickableLangs = (showDraft = false): Lang[] => LANGS.filter((l) => showDraft || !LANG_DRAFT.has(l));
@@ -32,7 +33,7 @@ export const LANG_FONT: Partial<Record<Lang, string>> = {
   ja: "'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic', 'Meiryo', sans-serif",
 };
 
-/** 휴대폰 언어(BCP 47, navigator.language) → 게임 언어. 번체 지역(대만·홍콩·마카오·Hant)만 zh-TW, 그 밖의 모르는 언어는 영어 */
+/** 휴대폰 언어(BCP 47, navigator.language) → 게임 언어. 일본어(ja)는 ja, 번체 지역(대만·홍콩·마카오·Hant)만 zh-TW, 그 밖의 모르는 언어는 영어 */
 export function langFromLocale(locale: string | undefined | null, showDraft = false): Lang {
   const l = (locale ?? '').toLowerCase().replace(/_/g, '-');
   if (l.startsWith('ko')) return 'ko';
@@ -47,7 +48,7 @@ export function langFromLocale(locale: string | undefined | null, showDraft = fa
 /** 그림·소리·외부 페이지가 한국어/영어 두 벌뿐일 때 고를 쪽(한국어가 아니면 영어 그림) */
 export const assetLang = (l: Lang): 'ko' | 'en' => (l === 'ko' ? 'ko' : 'en');
 
-/** 설정의 언어 버튼: 누를 때마다 다음 언어로(한국어 → English → 繁體中文 → 한국어) */
+/** 설정의 언어 버튼: 누를 때마다 다음 언어로(한국어 → English → 繁體中文 → 日本語 → 한국어) */
 export const nextLang = (l: Lang, showDraft = false): Lang => {
   const list = pickableLangs(showDraft);
   return list[(list.indexOf(l) + 1) % list.length]; // 목록에 없는 언어(초안)였다면 indexOf −1 → 첫 언어

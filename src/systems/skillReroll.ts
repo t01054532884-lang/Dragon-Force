@@ -19,8 +19,8 @@ export const REROLL_RULES = {
   perScreen: 1,
   /** 판당 상한(0 = 없음, 제작자 12/21: 두지 않음) */
   perRun: 0,
-  /** 광고 자리: 토스 광고 그룹은 부활 자리와 같이 씀(새 그룹 ID를 만들면 Ads.ts에 자리를 늘리고 여기만 바꿈) */
-  slot: 'revive' as AdSlot,
+  /** 광고 자리: 토스는 새로고침 전용 그룹(VITE_TOSS_AD_REWARDED_REROLL, 비어 있으면 Ads.ts가 부활 그룹으로 대체), 그 밖의 플랫폼은 같은 창구 */
+  slot: 'reroll' as AdSlot,
   /** 방금 나온 카드를 빼려고 다시 굴려 보는 횟수 */
   freshTries: 8,
 };
@@ -76,7 +76,7 @@ export class RerollCounter {
     this.run++;
     this.screen++;
   }
-  /** 이 화면에서 남은 횟수(화면 표시 "새로고침 1/1") */
+  /** 이 화면에서 남은 횟수(챕터 2 화면 표시 "새로고침 1/1") */
   left(): number {
     return Math.max(0, REROLL_RULES.perScreen - this.screen);
   }

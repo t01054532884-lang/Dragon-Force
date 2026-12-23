@@ -54,8 +54,7 @@
 3. **같은 낱말은 어디서나 같은 표기.** 이름이 긴 문장 안에 들어갈 때도 이름표와 똑같이 써요(예: 태엽 성채 = 發條城塞, "城寨" 아님).
 4. 번체는 대만식 한자·표현(簡體字 금지). 숫자 단위는 사전 엔진이 바꿔요("3단계" → "第3關").
 5. 결제·스토어·약관 문구는 `src/i18n/zh-TW.ts`의 "검수 전 초안" 아래에 두고, 원어민 검수가 끝나면 그 표시를 지워요. 2차 자체 검수(역번역) 결과는 공유 노트 `zh-tw/BACKTRANSLATION_REVIEW.md`(2026-12-20: 뜻 오류 0건, 표기 통일 2건 반영).
-6. 게임 안 가격 표시(₩ 또는 스토어 현지 가격)는 제작자 결정 전이라 바꾸지 않아요.
-7. 일본어(ja)는 LANG_DRAFT(개발 모드에서만 고름). 결제·약관·통화(ウォン)·환불 버튼 표기는 `src/i18n/ja.ts`의 "검수 전 초안" 아래 초안으로 두고, 일본어 공개 전에 제작자와 정해요(관리자팀 12/22).
+6. **가격(제작자 결정 2026-12-20 "해외에서도 스토어 현지 가격으로")**: 한국어가 아닌 언어의 iOS·안드로이드는 원화 대신 스토어 현지 가격 문자열(RevenueCat priceString)을 보여요. 받기 전에는 "…", 15초가 지나면 "가격 불러오는 중"이고 구매를 잠가요. 그래서 영어·번체·일본어 사전의 가격 문장은 ₩ 없이 `{0}`(현지 가격 문자열)을 받아요. 한국어와 토스는 원화 그대로고, 토스 문장(한국에서만 보임)은 ₩를 둬도 돼요. 테스트 `tests/localPrice.test.ts`가 지켜요.
 
 ## 2026-12-20 정리한 것
 
@@ -64,11 +63,27 @@
 - 유리 풍뎅이: Glass Beetle → Glass Scarab, 玻璃甲蟲 → 玻璃聖甲蟲(풍뎅이 = Scarab · 聖甲蟲에 맞춤).
 - 스킨 룰렛 안내: 轉盤 → 輪盤, 新盤面 → 新一輪(2차 검수 제안).
 
+## 2026-12-20 외부 검수 반영(번체)
+
+- 자세한 기록: `REVIEW_zh-TW_반영_2026-12-20.md`. 문장 부호는 전각(！？（），：), 숫자 사이 쉼표·시간·비율 콜론·{n}·Lv.은 반각 그대로.
+- 신규 패스 = 新巨龍通行證 · 드래곤 패스 로열/프리미엄 = 皇家版/高級版 · 던전 = 地下城 · 시즌 = 賽季 · 경험치 = 經驗值 · 체력 = 生命值 · 열렸어요 = 已開啟
+- 화상 = 燒傷 · 약화 = 虛弱 · 암흑 = 黑暗(블랙 드래곤 暗黑龍은 그대로) · 고유 특성 = 固有特性 · 수정 창 = 水晶長槍 · 천공 균열(지대) = 天穹裂隙(地帶) · 쿠폰 코드 = 兌換碼 · 수호막 = 護盾 · 하트·구슬 = 顆
+
+## 2026-12-20 외부 검수 반영(일본어)
+
+- 관리자팀 결정(검수자 용어 제안 반영 후 확정). 자세한 건 `REVIEW_ja_반영_2026-12-20.md`.
+- 등급: 일반 / 희귀 / 영웅 / 전설 = コモン / レア / エピック / レジェンド
+- 신규 패스(신규 드래곤 패스) = 新ドラゴンパス(번체 新巨龍通行證와 같은 원칙, 관리자팀 2026-12-20)
+- 치명타 = クリティカル · 치명타 확률 = クリティカル率 · 보호막 = シールド · 보주·구슬 = オーブ(ドラゴンオーブ와 같게) · 둔화 = スロー
+- 새 판·이번 판(룰렛) = ラウンド · 해금 = 解放 · 마릿수 = 体 · 특혜 = 特典 · ○% 가치 = ○%お得 · 선물함 = プレゼントボックス
+- 미니게임 "단계"(Tier) = 段階 · 갈래 = 本 · 청약철회 = 購入の撤回を申請 · 표기: Tossアプリ, Appleサポート(띄우지 않음)
+- 원화: 토스 관련 문장은 한국에서만 보여 ₩ 그대로, 토스 포인트는 {1}ポイント(₩ 없음)
+
 <!-- 아래는 npm run i18n:glossary 가 만든다. 직접 고치지 말 것 -->
 
 ## 자동 생성 이름표
 
-만든 날: 2026-12-22 · 언어: en, ja, zh-TW · 사전에 없는 칸은 비어 있음
+만든 날: 2026-12-23 · 언어: en, ja, zh-TW · 사전에 없는 칸은 비어 있음
 
 ### 드래곤 (24)
 
@@ -129,7 +144,7 @@
 | 가시뿔 트렌트 | 보스 | Thornhorn Treant | 棘角トレント | 棘角樹人 |
 | 달그림자 포식자 | 보스 | Moonshadow Devourer | 月影の捕食者 | 月影吞噬者 |
 | 숲의 심장 모르칸 | 보스 | Morkan, Heart of the Forest | 森の心臓 モルカン | 森林之心 莫爾坎 |
-| 마수왕 베르칸 | 보스 | Vercan, King of Beasts | 魔獣王 ベルカン | 獸王貝爾坎 |
+| 마수왕 베르칸 | 보스 | Vercan, King of Beasts | 魔獣王 ベルカン | 魔獸王 貝爾坎 |
 | 철혈 장군 드라반 | 보스 | Ironblood General Draban | 鉄血将軍 ドラバン | 鐵血將軍 德拉班 |
 | 용광로 거인 그라움 | 보스 | Graum, the Furnace Giant | 溶鉱炉の巨人 グラウム | 熔爐巨人 格勞姆 |
 | 불꽃 기사 발테리온 | 보스 | Valterion, the Flame Knight | 炎の騎士 ヴァルテリオン | 烈焰騎士 瓦特里昂 |
@@ -140,7 +155,7 @@
 | 영혼 수확자 모르테 | 보스 | Morte, the Soul Reaper | 魂の収穫者 モルテ | 靈魂收割者 莫爾特 |
 | 타락한 대사제 노크스 | 보스 | Nox, the Fallen High Priest | 堕ちた大司祭 ノクス | 墮落大祭司 諾克斯 |
 | 망령 장군 바르간 | 보스 | Wraith General Bargan | 亡霊将軍 バルガン | 亡靈將軍 巴爾甘 |
-| 저주왕 아르데온 | 보스 | Ardeon, the Cursed King | 呪王 アルデオン | 詛咒王阿爾德翁 |
+| 저주왕 아르데온 | 보스 | Ardeon, the Cursed King | 呪王 アルデオン | 詛咒王 阿爾德翁 |
 | 황금 수호자 아우렌 | 보스 | Auren, the Golden Guardian | 黄金の守護者 アウレン | 黃金守護者 奧倫 |
 | 별의 감시자 루미엘 | 보스 | Lumiel, Watcher of Stars | 星の監視者 ルミエル | 星之守望者 盧米埃爾 |
 | 용의 심판자 세르칸 | 보스 | Serkan, Judge of Dragons | 竜の審判者 セルカン | 龍之審判者 瑟坎 |
@@ -162,7 +177,7 @@
 | 태엽 거룡 브라스벨 | 보스 | Clockwork Wyrm Brassbell | ぜんまい巨竜 ブラスベル | 發條巨龍 布拉斯貝爾 |
 | 사슬 간수장 그림워드 | 보스 | Grimward, Chain Warden | 鎖の看守長 グリムワード | 鎖鏈獄長 格林沃德 |
 | 메아리 군주 레조나르 | 보스 | Resonar, Lord of Echoes | 残響の君主 レゾナール | 回音君主 雷佐納爾 |
-| 납골당 여왕 베스페라 | 보스 | Vespera, Ossuary Queen | 納骨堂の女王 ヴェスペラ | 骸骨堂女王 薇絲佩菈 |
+| 납골당 여왕 베스페라 | 보스 | Vespera, Ossuary Queen | 納骨堂の女王 ヴェスペラ | 納骨堂女王 薇絲佩菈 |
 | 망각의 큰뱀 오블리비아 | 보스 | Oblivia, Serpent of Oblivion | 忘却の大蛇 オブリビア | 遺忘巨蛇 奧布莉維亞 |
 | 봉인의 군주 아비소르 | 보스 | Abyssor, Lord of the Seal | 封印の君主 アビソル | 封印君主 阿比索爾 |
 | 가시 멧돼지 | 엘리트 | Thorn Boar | 棘猪 | 尖刺野豬 |
@@ -370,46 +385,46 @@
 
 | 한국어 | 구분 | en | ja | zh-TW |
 |---|---|---|---|---|
-| 엇갈린 닻(진자 5번) |  | Crossed Anchors (5 swings) | 交差する錨（振り子5回） | 交錯之錨(擺盪 5 次) |
+| 엇갈린 닻(진자 5번) |  | Crossed Anchors (5 swings) | 交差する錨（振り子5回） | 交錯之錨（擺盪 5 次） |
 | 대와류(회전 탄막) |  | Great Maelstrom (spiral barrage) | 大渦潮（回転弾幕） | 大漩渦（旋轉彈幕） |
-| 산란기(새끼 5) |  | Spawning Season (5 hatchlings) | 産卵期（子5体） | 產卵期（幼體5） |
-| 폭풍 회로(8방향 직선) |  | Storm Circuit (8-way lines) | 嵐の回路（8方向直線） | 風暴迴路(8 方向直線) |
-| 독침 폭우(흩어진 원 7) |  | Stinger Downpour (7 scattered circles) | 毒針の豪雨（散らばる円7） | 毒刺暴雨(分散圓圈7) |
+| 산란기(새끼 5) |  | Spawning Season (5 hatchlings) | 産卵期（子5体） | 產卵期（5隻幼體） |
+| 폭풍 회로(8방향 직선) |  | Storm Circuit (8-way lines) | 嵐の回路（8方向直線） | 風暴迴路（8 方向直線） |
+| 독침 폭우(흩어진 원 7) |  | Stinger Downpour (7 scattered circles) | 毒針の豪雨（散らばる円7） | 毒刺暴雨（分散圓圈7） |
 | 거울의 미궁(분신) |  | Mirror Maze (clones) | 鏡の迷宮（分身） | 鏡之迷宮（分身） |
-| 정오의 심판(안전 원) |  | Noon Judgment (safe circle) | 正午の審判（安全円） | 正午審判(安全圈) |
-| 왕릉의 폭풍(이어지는 원 7) |  | Tomb Storm (7 chained circles) | 王陵の嵐（連なる円7） | 王陵風暴(連續圓圈7) |
-| 역류하는 하늘(회전 탄막 4) |  | Reversing Sky (4 spiral waves) | 逆流する空（回転弾幕4） | 逆流之天(旋轉彈幕4) |
-| 꿈의 붕괴(3페이즈) |  | Dream Collapse (3 phases) | 夢の崩壊（フェーズ3） | 夢境崩塌（3 階段） |
-| 톱니 팔방참(8방향 직선) |  | Gear Octaslash (8-way lines) | 歯車八方斬（8方向直線） | 齒輪八方斬(8方向直線) |
-| 증기 분출(회전 탄막 3번) |  | Steam Burst (3 spinning barrages) | 蒸気噴出（回転弾幕3回） | 蒸氣噴發(旋轉彈幕3次) |
-| 포격 행진(이어지는 폭격 6곳) |  | Barrage March (6 chained blasts) | 砲撃行進（連なる爆撃6か所） | 砲擊行進(連續轟炸6處) |
-| 종소리(연속 고리 3번) |  | Toll of Bells (3 rings in a row) | 鐘の音（連続リング3回） | 鐘聲(連續光環 3 次) |
-| 증기 팔방포(8방향 직선) |  | Steam Octacannon (8-way lines) | 蒸気八方砲（8方向直線） | 蒸氣八方砲(8方向直線) |
-| 봉인 말뚝(흩어진 원 5) |  | Seal Stakes (5 scattered circles) | 封印の杭（散らばる円5） | 封印樁(分散圓圈5) |
-| 메아리 소용돌이(회전 탄막 4) |  | Echo Vortex (4 spinning barrages) | 残響の渦（回転弾幕4） | 回音漩渦(旋轉彈幕4) |
-| 뼈 창 행렬(이어지는 직선 3) |  | Bone Spear March (3 chained lines) | 骨槍の行列（連なる直線3） | 骨矛行列(連續直線3) |
-| 대잠행(솟구침 4번) |  | Great Burrow (4 eruptions) | 大潜行（噴き上がり4回） | 大潛行(噴發 4 次) |
-| 봉인 붕괴(3페이즈) |  | Seal Collapse (phase 3) | 封印崩壊（フェーズ3） | 封印崩毀(第 3 階段) |
-| 피의 울부짖음(고리 충격파) |  | Blood Howl (ring shockwave) | 血の咆哮（リング衝撃波） | 血之嚎叫(環形衝擊波) |
-| 가시뿌리 폭발(6방향 직선) |  | Thornroot Burst (6-way lines) | 棘根の爆発（6方向直線） | 荊棘根爆發(6方向直線) |
+| 정오의 심판(안전 원) |  | Noon Judgment (safe circle) | 正午の審判（安全円） | 正午審判（安全圈） |
+| 왕릉의 폭풍(이어지는 원 7) |  | Tomb Storm (7 chained circles) | 王陵の嵐（連なる円7） | 王陵風暴（連續圓圈7） |
+| 역류하는 하늘(회전 탄막 4) |  | Reversing Sky (4 spiral waves) | 逆流する空（回転弾幕4） | 逆流之天（旋轉彈幕4） |
+| 꿈의 붕괴(3페이즈) |  | Dream Collapse (3 phases) | 夢の崩壊（第3形態） | 夢境崩塌（3 階段） |
+| 톱니 팔방참(8방향 직선) |  | Gear Octaslash (8-way lines) | 歯車八方斬（8方向直線） | 齒輪八方斬（8方向直線） |
+| 증기 분출(회전 탄막 3번) |  | Steam Burst (3 spinning barrages) | 蒸気噴出（回転弾幕3回） | 蒸氣噴發（旋轉彈幕3次） |
+| 포격 행진(이어지는 폭격 6곳) |  | Barrage March (6 chained blasts) | 砲撃行進（連なる爆撃6か所） | 砲擊行進（連續轟炸6處） |
+| 종소리(연속 고리 3번) |  | Toll of Bells (3 rings in a row) | 鐘の音（連続リング3回） | 鐘聲（連續光環 3 次） |
+| 증기 팔방포(8방향 직선) |  | Steam Octacannon (8-way lines) | 蒸気八方砲（8方向直線） | 蒸氣八方砲（8方向直線） |
+| 봉인 말뚝(흩어진 원 5) |  | Seal Stakes (5 scattered circles) | 封印の杭（散らばる円5） | 封印樁（分散圓圈5） |
+| 메아리 소용돌이(회전 탄막 4) |  | Echo Vortex (4 spinning barrages) | 残響の渦（回転弾幕4） | 回音漩渦（旋轉彈幕4） |
+| 뼈 창 행렬(이어지는 직선 3) |  | Bone Spear March (3 chained lines) | 骨槍の行列（連なる直線3） | 骨矛行列（連續直線3） |
+| 대잠행(솟구침 4번) |  | Great Burrow (4 eruptions) | 大潜行（噴き上がり4回） | 大潛行（噴發 4 次） |
+| 봉인 붕괴(3페이즈) |  | Seal Collapse (phase 3) | 封印崩壊（第3形態） | 封印崩毀（第 3 階段） |
+| 피의 울부짖음(고리 충격파) |  | Blood Howl (ring shockwave) | 血の咆哮（リング衝撃波） | 血之嚎叫（環形衝擊波） |
+| 가시뿌리 폭발(6방향 직선) |  | Thornroot Burst (6-way lines) | 棘根の爆発（6方向直線） | 荊棘根爆發（6方向直線） |
 | 달그림자 소용돌이(회전 탄막 3번) |  | Moonshadow Vortex (3 spinning barrages) | 月影の渦（回転弾幕3回） | 月影漩渦（旋轉彈幕3次） |
-| 포자 대폭발(주변 6곳·둔화) |  | Spore Burst (6 spots around · Slow) | 胞子大爆発（周囲6か所・スロー） | 孢子大爆發(周圍6處·緩速) |
-| 마수왕의 포효(연속 고리 3번) |  | Beast King's Roar (3 rings in a row) | 魔獣王の咆哮（連続リング3回） | 魔獸王咆哮(連續環形3次) |
-| 전군 돌격(드래곤 쪽으로 이어지는 폭격 6곳) |  | All-Out Charge (6 strikes toward the dragon) | 全軍突撃（ドラゴンへ連なる爆撃6か所） | 全軍突擊(朝巨龍連續轟炸 6 處) |
+| 포자 대폭발(주변 6곳·둔화) |  | Spore Burst (6 spots around · Slow) | 胞子大爆発（周囲6か所・スロー） | 孢子大爆發（周圍6處·緩速） |
+| 마수왕의 포효(연속 고리 3번) |  | Beast King's Roar (3 rings in a row) | 魔獣王の咆哮（連続リング3回） | 魔獸王咆哮（連續環形攻擊3次） |
+| 전군 돌격(드래곤 쪽으로 이어지는 폭격 6곳) |  | All-Out Charge (6 strikes toward the dragon) | 全軍突撃（ドラゴンへ連なる爆撃6か所） | 全軍突擊（朝巨龍連續轟炸 6 處） |
 | 용광로 분출(회전 탄막 3번, 12발) |  | Furnace Eruption (3 spinning barrages, 12 shots) | 溶鉱炉噴出（回転弾幕3回・12発） | 熔爐噴發（旋轉彈幕3次，12發） |
-| 화염 팔방참(8방향 직선) |  | Flame Eightfold Slash (8-way lines) | 炎の八方斬（8方向直線） | 火焰八方斬(8 方向直線) |
-| 빙결 가시길(이어지는 얼음 가시 6곳·둔화) |  | Frost Spike Trail (6 ice spikes in a line · Slow) | 氷結の棘道（連なる氷の棘6か所・スロー） | 冰凍荊棘路(連成一線的 6 根冰刺·緩速) |
-| 수정 공명(연속 고리 3번) |  | Crystal Resonance (3 rings in a row) | 水晶共鳴（連続リング3回） | 水晶共鳴(連續環形3次) |
-| 눈보라 강림(주변 7곳·둔화) |  | Blizzard Descent (7 spots around · Slow) | 吹雪降臨（周囲7か所・スロー） | 暴風雪降臨(周圍7處·緩速) |
-| 서리 팔방검(8방향 직선) |  | Frost Eightfold Blade (8-way lines) | 霜の八方剣（8方向直線） | 冰霜八方劍(8 方向直線) |
-| 영혼 소용돌이(회전 탄막 3번) |  | Soul Vortex (3 spinning barrages) | 魂の渦（回転弾幕3回） | 靈魂漩渦(旋轉彈幕3次) |
+| 화염 팔방참(8방향 직선) |  | Flame Eightfold Slash (8-way lines) | 炎の八方斬（8方向直線） | 火焰八方斬（8 方向直線） |
+| 빙결 가시길(이어지는 얼음 가시 6곳·둔화) |  | Frost Spike Trail (6 ice spikes in a line · Slow) | 氷結の棘道（連なる氷の棘6か所・スロー） | 冰凍荊棘路（連成一線的 6 根冰刺·緩速） |
+| 수정 공명(연속 고리 3번) |  | Crystal Resonance (3 rings in a row) | 水晶共鳴（連続リング3回） | 水晶共鳴（連續環形攻擊3次） |
+| 눈보라 강림(주변 7곳·둔화) |  | Blizzard Descent (7 spots around · Slow) | 吹雪降臨（周囲7か所・スロー） | 暴風雪降臨（周圍7處·緩速） |
+| 서리 팔방검(8방향 직선) |  | Frost Eightfold Blade (8-way lines) | 霜の八方剣（8方向直線） | 冰霜八方劍（8 方向直線） |
+| 영혼 소용돌이(회전 탄막 3번) |  | Soul Vortex (3 spinning barrages) | 魂の渦（回転弾幕3回） | 靈魂漩渦（旋轉彈幕3次） |
 | 저주의 행렬(이어지는 저주 폭발 7곳) |  | Procession of Curses (7 curse blasts in a line) | 呪いの行列（連なる呪い爆発7か所） | 詛咒行列（連續7處詛咒爆炸） |
-| 망령 진군(연속 고리 3번) |  | Wraith March (3 rings in a row) | 亡霊進軍（連続リング3回） | 亡靈進軍(連續環形3次) |
-| 저주왕의 칙령(회전 탄막 3번) |  | Cursed King's Decree (3 spinning barrages) | 呪王の勅令（回転弾幕3回） | 詛咒王敕令(旋轉彈幕3次) |
-| 태양 광휘(8방향 빛줄기) |  | Solar Radiance (8-way light beams) | 太陽の光輝（8方向光線） | 太陽光輝(8 方向光束) |
+| 망령 진군(연속 고리 3번) |  | Wraith March (3 rings in a row) | 亡霊進軍（連続リング3回） | 亡靈進軍（連續環形攻擊3次） |
+| 저주왕의 칙령(회전 탄막 3번) |  | Cursed King's Decree (3 spinning barrages) | 呪王の勅令（回転弾幕3回） | 詛咒王敕令（旋轉彈幕3次） |
+| 태양 광휘(8방향 빛줄기) |  | Solar Radiance (8-way light beams) | 太陽の光輝（8方向光線） | 太陽光輝（8 方向光束） |
 | 유성우(주변 8곳) |  | Meteor Shower (8 spots around) | 流星雨（周囲8か所） | 流星雨（周圍 8 處） |
-| 용염 행진(이어지는 화염 7곳) |  | Dragonflame March (7 flames in a line) | 竜炎行進（連なる炎7か所） | 龍焰行進(連續火焰7處) |
-| 봉인 해방(연속 고리 4번) |  | Seal Release (4 rings in a row) | 封印解放（連続リング4回） | 封印解放(連續環形4次) |
+| 용염 행진(이어지는 화염 7곳) |  | Dragonflame March (7 flames in a line) | 竜炎行進（連なる炎7か所） | 龍焰行進（連續火焰7處） |
+| 봉인 해방(연속 고리 4번) |  | Seal Release (4 rings in a row) | 封印解放（連続リング4回） | 封印解放（連續環形攻擊4次） |
 
 ### 확인 결과
 
