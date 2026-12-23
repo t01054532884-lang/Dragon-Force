@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getUpgradeCost, labBonus, PERMANENT_UPGRADES } from '../src/data/progression';
-import { defaultProgress, keepHigherLab, loadProgress, mergeSides, purchase, saveProgress, SAVE_KEY } from '../src/systems/Progress';
+import { decideSync } from '../src/systems/cloudSync';
+import { defaultProgress, downloadPlan, keepHigherLab, loadProgress, mergeSides, purchase, saveProgress, SAVE_KEY } from '../src/systems/Progress';
 
 const mem = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init));
@@ -45,15 +46,40 @@ describe('연구소 61~100(12/23, 공격 · 생명만)', () => {
     expect(mergeSides(oldSide, newSide).upgrades).toEqual({ attack: 88, hp: 70, speed: 60, pickup: 60 });
     expect(mergeSides(newSide, oldSide).upgrades).toEqual({ attack: 88, hp: 70, speed: 60, pickup: 60 });
   });
-  it('서버 기록 받기(같은 계정): 옛 앱이 60으로 올린 서버 기록을 받아도 기기의 61 이상을 지킴', () => {
+  describe('서버 기록 받기(Cloud.applyRemote → downloadPlan)', () => {
     const d = defaultProgress();
-    const device = { ...d, gold: 100, upgrades: { attack: 85, hp: 72, speed: 60, pickup: 60 } };
-    const fromOldApp = { ...d, gold: 900, upgrades: { attack: 60, hp: 60, speed: 60, pickup: 60 } };
-    const got = keepHigherLab(fromOldApp, device);
-    expect(got.upgrades).toEqual({ attack: 85, hp: 72, speed: 60, pickup: 60 });
-    expect(got.gold).toBe(900); // 연구소 레벨 말고는 서버 기록 그대로
-    expect(keepHigherLab(device, fromOldApp)).toBe(device); // 바뀔 것이 없으면 그대로
-    // 서버 쪽이 더 높으면 서버 값, 최대 레벨을 넘지 않음
-    expect(keepHigherLab({ ...d, upgrades: { attack: 99, hp: 100, speed: 60, pickup: 60 } }, { ...d, upgrades: { attack: 150, hp: 0, speed: 99, pickup: 0 } }).upgrades).toEqual({ attack: 100, hp: 100, speed: 60, pickup: 60 });
+    const lab = (attack: number, hp: number) => ({ attack, hp, speed: 60, pickup: 60 });
+    it('옛 앱이 60으로 자른 서버 기록: 기기의 61 이상을 살리고 다시 올림(dirty)', () => {
+      const r = downloadPlan({ ...d, gold: 900, upgrades: lab(60, 60) }, { ...d, gold: 100, upgrades: lab(85, 72) }, undefined, true);
+      expect(r.progress.upgrades).toEqual(lab(85, 72));
+      expect(r.progress.gold).toBe(900); // 연구소 말고는 서버 기록 그대로
+      expect(r.dirty).toBe(true);
+    });
+    it('정확히 60이 아니면 서버 값 그대로(골드 쓰기 전 기록을 받아 레벨 · 골드가 복제되지 않게)', () => {
+      const r = downloadPlan({ ...d, gold: 5000, upgrades: lab(45, 61) }, { ...d, gold: 0, upgrades: lab(50, 70) }, undefined, true);
+      expect(r.progress.upgrades).toEqual(lab(45, 61));
+      expect(r.dirty).toBe(false);
+    });
+    it('다른 계정 기록이면 섞지 않음', () => {
+      const r = downloadPlan({ ...d, upgrades: lab(60, 60) }, { ...d, upgrades: lab(85, 72) }, undefined, false);
+      expect(r.progress.upgrades).toEqual(lab(60, 60));
+      expect(r.dirty).toBe(false);
+    });
+    it('61 이상이 없는 보통 받기는 예전과 같음(서버 기록 그대로, dirty 아님)', () => {
+      const remote = { ...d, gold: 777, upgrades: lab(60, 40) };
+      const r = downloadPlan(remote, { ...d, upgrades: lab(60, 60) }, undefined, true);
+      expect(r.progress).toBe(remote);
+      expect(r.dirty).toBe(false);
+    });
+    it('살려서 올린 뒤: 서버도 85라 다시 받아도 바뀔 것이 없음(되풀이 없음)', () => {
+      const first = downloadPlan({ ...d, upgrades: lab(60, 60) }, { ...d, upgrades: lab(85, 72) }, undefined, true);
+      expect(decideSync({ uid: 'u', rev: 5, dirty: first.dirty, syncedAt: 0 }, 'u', { rev: 5 }, first.dirty)).toBe('upload');
+      const again = downloadPlan(first.progress, first.progress, undefined, true);
+      expect(again.dirty).toBe(false);
+      expect(decideSync({ uid: 'u', rev: 6, dirty: false, syncedAt: 0 }, 'u', { rev: 6 }, false)).toBe('none');
+    });
+    it('최대 레벨을 넘지 않음', () => {
+      expect(keepHigherLab({ ...d, upgrades: lab(60, 60) }, { ...d, upgrades: lab(150, 99) }).upgrades).toEqual(lab(100, 99));
+    });
   });
 });
