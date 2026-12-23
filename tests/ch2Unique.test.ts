@@ -84,3 +84,41 @@ describe('고유 강화 첫 묶음', () => {
     expect((c.ba as unknown as { traits: { focusBonus: number } }).traits.focusBonus).toBe(0.03); // 시작 모양
   });
 });
+
+// 기획 드래곤 개성 2-1절 ①: 고유 ① 보장(스위치, 기본 꺼짐)
+describe('고유 ① 보장 스위치', () => {
+  const mkRoll = (ids: DragonId[], seed: number) => {
+    let x = seed;
+    const rng = { frac: () => ((x = (x * 16807) % 2147483647) / 2147483647) };
+    const lv = new LevelUps({ upgradeLevels: new Map(), defense: { opts: { stage: 1 } }, rng }, ids.map((id) => ({ id, ba: fakeBa(id) as never })));
+    return lv;
+  };
+  it('기본은 꺼짐, 드래곤별 고유 ① 표(레드 · 옐로 · 바하무트는 기존 카드, 크로노는 아직 없음)', async () => {
+    const { CARD_RULES2, UNIQUE_ONE } = await import('../src/dev/defenseLevelUp');
+    expect(CARD_RULES2.unique.on).toBe(false);
+    expect(UNIQUE_ONE.red).toBe('red-blast');
+    expect(UNIQUE_ONE.yellow).toBe('yellow-chain');
+    expect(UNIQUE_ONE.bahamut).toBe('bahamut-breath');
+    expect(UNIQUE_ONE.chrono).toBeUndefined();
+    expect(UNIQUE_ONE.gears).toBe('gears-turret');
+  });
+  it('켜면 첫 레벨업 3번 안에 가운데 드래곤 고유 ①이 꼭 나옴(시드 40개 × 여러 드래곤)', async () => {
+    const { CARD_RULES2, UNIQUE_ONE } = await import('../src/dev/defenseLevelUp');
+    CARD_RULES2.unique.on = true;
+    try {
+      for (const main of ['red', 'green', 'gears', 'arcane', 'aurora', 'howl'] as DragonId[]) {
+        for (let seed = 1; seed <= 40; seed++) {
+          const lv = mkRoll([main, 'blue', 'stone'], seed);
+          let seen = false;
+          for (let i = 0; i < 3 && !seen; i++) {
+            (lv as unknown as { reached: number }).reached = i + 2;
+            seen = lv.roll().some((o) => o.kind === 'basic' && o.d.id === main && o.up.id === UNIQUE_ONE[main]);
+          }
+          expect(seen, `${main} seed ${seed}`).toBe(true);
+        }
+      }
+    } finally {
+      CARD_RULES2.unique.on = false;
+    }
+  });
+});

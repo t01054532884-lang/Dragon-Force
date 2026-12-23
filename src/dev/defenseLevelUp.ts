@@ -140,7 +140,7 @@ export interface DragonUp {
 }
 
 /** g = 보장 종류(새로고침 때 같은 종류로 다시), lock = 새로고침해도 그 자리(자물쇠) */
-export type Offer = ({ kind: 'basic'; d: DragonUp; up: UpDef } | { kind: 'passive'; u: Upgrade }) & { g?: 'everyone' | 'strike' | 'shots' | 'pair' | 'ceiling'; lock?: boolean };
+export type Offer = ({ kind: 'basic'; d: DragonUp; up: UpDef } | { kind: 'passive'; u: Upgrade }) & { g?: 'everyone' | 'strike' | 'shots' | 'pair' | 'ceiling' | 'unique'; lock?: boolean };
 
 /** 카드 보장 · 세 갈래 · 짝 패시브(기획 진화상자 카드구조 4·5절, 새로고침 · 진화 상자 확정 2-2절) [임시] */
 export const CARD_RULES2 = {
@@ -156,6 +156,18 @@ export const CARD_RULES2 = {
   easyUntil: 20, // 12/21 첫 측정: 2-6부터 짝 패시브 Lv.2라 진화 0회 판 100% → 전 단계 Lv.1
   /** 진화에 필요한 강화 횟수 상한(12/21 4차: 첫 진화 8.4웨이브·0회 38% → 2번이면 4~7웨이브 목표. 짝 패시브는 그대로 필요) */
   upCap: 2,
+  /**
+   * 고유 ① 보장(기획 드래곤 개성 2-1절 ①) [임시] — 스위치, 기본 꺼짐. 켜는 것은 관리자팀이 1팀 측정 뒤에.
+   * 켜면: 첫 레벨업 uniqueWithin번 중 한 번은 가운데 드래곤 고유 ①이 카드 3장 안에(세 마리 한 번씩 규칙의 가운데 몫을 이것으로),
+   * 옆 칸 드래곤 고유 ①은 레벨 sideUntil까지 가중치 × sideBoost.
+   */
+  unique: { on: false, uniqueWithin: 3, sideBoost: 2, sideUntil: 7 },
+};
+
+/** 드래곤별 고유 ①(모양이 바뀌는 카드). 레드 · 옐로 · 바하무트는 기존 카드, 나머지는 첫 묶음 표. 크로노 ①은 두 번째 묶음이라 없음 */
+export const UNIQUE_ONE: Partial<Record<DragonId, UpId>> = {
+  red: 'red-blast', yellow: 'yellow-chain', bahamut: 'bahamut-breath',
+  ...Object.fromEntries(UNIQUE.filter((u) => u.slot === 1).map((u) => [u.only, u.id as UpId])),
 };
 
 /** 세 갈래: 1 관통·도탄(청록) · 2 상태이상(주황) · 3 연사·멀티샷(보라), 없으면 공용 */
@@ -358,7 +370,7 @@ export class LevelUps {
 
   // ───────── 카드 뽑기: 보장 · 세 갈래 · 짝 패시브(기획 진화상자 카드구조 4·5절, 새로고침 확정 1절) ─────────
   /** 보장 제시 기록: 새로고침 전 화면도 "제시됨"으로 셈 */
-  private readonly shownG = new Set<'strike' | 'shots'>();
+  private readonly shownG = new Set<'strike' | 'shots' | 'unique'>();
   private readonly lastShown = new Map<DragonId, number>();
   private readonly pairDue = new Map<string, number>();
   /** 진화한 드래곤 → 진화 id(진화 상자, defense.ts가 채움) */
@@ -421,7 +433,9 @@ export class LevelUps {
     const ops = this.options(d).filter((u) => !ex.has(`${d.id}:${u.id}`) && !taken.has(`${d.id}:${u.id}`));
     if (!ops.length) return null;
     const bc = this.branchCount();
-    const w = ops.map((u) => (BRANCH[u.id] && bc[BRANCH[u.id]!] >= CARD_RULES2.branchAt ? CARD_RULES2.branchBoost : 1));
+    const U = CARD_RULES2.unique;
+    const side = U.on && d !== this.ds[0] && this.reached <= U.sideUntil ? UNIQUE_ONE[d.id] : undefined;
+    const w = ops.map((u) => (BRANCH[u.id] && bc[BRANCH[u.id]!] >= CARD_RULES2.branchAt ? CARD_RULES2.branchBoost : 1) * (u.id === side ? U.sideBoost : 1));
     return { kind: 'basic', d, up: ops[wpick(w, rnd)] };
   }
 
@@ -435,7 +449,7 @@ export class LevelUps {
 
   /** 보장 칸을 같은 종류 안의 다른 카드로(새로고침 1-3-2). 없으면 null → 고정 */
   private altFor(o: Offer, ex: Set<string>, taken: Set<string>, rnd: () => number): Offer | null {
-    if (o.g === 'everyone' || o.g === 'ceiling') return o.kind === 'basic' ? this.pickBasic(o.d, ex, taken, rnd) : null;
+    if (o.g === 'everyone' || o.g === 'ceiling' || o.g === 'unique') return o.kind === 'basic' ? this.pickBasic(o.d, ex, taken, rnd) : null;
     if (o.g === 'pair') return this.pickPassive(ex, taken, rnd, this.pairWants().map((x) => x.e.passive));
     return null;
   }
@@ -443,7 +457,7 @@ export class LevelUps {
   /** 뽑기를 쓰지 않고 다른 후보가 있는지(자물쇠 표시) */
   private hasAlt(o: Offer, all: Offer[]): boolean {
     const used = new Set(all.map(label));
-    if (o.g === 'everyone' || o.g === 'ceiling') return o.kind === 'basic' && this.options(o.d).some((u) => !used.has(`${o.d.id}:${u.id}`));
+    if (o.g === 'everyone' || o.g === 'ceiling' || o.g === 'unique') return o.kind === 'basic' && this.options(o.d).some((u) => !used.has(`${o.d.id}:${u.id}`));
     if (o.g === 'pair') return this.pairWants().some((x) => !used.has(`passive:${x.e.passive}`) && this.passives().some((u) => u.id === x.e.passive));
     return false;
   }
@@ -479,6 +493,13 @@ export class LevelUps {
       }
     } else {
       const main = this.ds[0];
+      // 고유 ① 보장(스위치): 남은 기회 수로 나눈 확률, 마지막 기회면 반드시 → 첫 uniqueWithin번 안에 한 번
+      const U = R.unique;
+      const one = UNIQUE_ONE[main.id];
+      if (U.on && one && !this.shownG.has('unique') && this.offers <= U.uniqueWithin && rnd() * (U.uniqueWithin - this.offers + 1) < 1) {
+        const up = this.options(main).find((u) => u.id === one);
+        if (up && !ex.has(`${main.id}:${one}`)) push({ kind: 'basic', d: main, up }, 'unique');
+      }
       if (this.offers <= LEVEL_RULES.everyoneWithin) for (const d of this.ds) if (!this.seen.has(d.id) && !has(d)) push(this.pickBasic(d, ex, taken, rnd), 'everyone');
       const mainUp = (id: UpId): Offer | null => {
         const up = this.options(main).find((u) => u.id === id);
@@ -520,6 +541,7 @@ export class LevelUps {
         this.seen.add(o.d.id);
         this.lastShown.set(o.d.id, this.offers);
         if (o.d === main && (o.up.id === 'strike' || o.up.id === 'shots')) this.shownG.add(o.up.id);
+        if (o.d === main && o.up.id === UNIQUE_ONE[main.id]) this.shownG.add('unique'); // 고유 ①을 한 번 봤음(보장으로든 우연이든)
       } else if (this.pairDue.has(o.u.id)) this.pairDue.set(o.u.id, this.offers + CARD_RULES2.pairWithin);
     }
   }
