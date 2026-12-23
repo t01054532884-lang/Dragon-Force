@@ -86,7 +86,7 @@ try {
     await sleep(1500);
     const report = {};
     for (const [name, pre, wait] of SHOTS) {
-      try { const r = await ev(pre); if (r?.subtype === 'error') throw new Error(r.description); } catch (e) { report[name] = { error: String(e).slice(0, 300) }; console.log(lang, name, 'ERR', String(e).slice(0, 160)); continue; }
+      try { const r = await ev(`(async () => { ${/;\s*\S/.test(pre) ? pre : `await (${pre})`}; return 0; })()`); /* 장면 객체 같은 큰 값은 돌려받지 않음 */ if (r?.subtype === 'error') throw new Error(r.description); } catch (e) { report[name] = { error: String(e).slice(0, 300) }; console.log(lang, name, 'ERR', String(e).slice(0, 160)); continue; }
       await sleep(wait);
       const img = await send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(OUT, `${lang}-${name}.png`), Buffer.from(img.data, 'base64'));
