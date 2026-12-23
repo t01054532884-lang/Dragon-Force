@@ -19,11 +19,22 @@ const PER_DRAGON = /^(sigart|sigfx|sig|basic)-([a-z]+)$/;
 /** 전투에서 안 쓰는 그림 더(2026-11-27): 룬 아이콘(연구소·상점·보상), 로비 단계 배경(로비가 돌아오면 다시 읽음) */
 const BATTLE_UNUSED_MORE = /^(sp-|lobby-bg-\d+$)/;
 
+/**
+ * 챕터 2 보조 드래곤(2팀 ch2-perf3 12/24): 방어전은 세 마리가 같이 싸우는데 releaseLobbyArt가 출격(메인) 것 말고는 내려서,
+ * 판이 시작된 뒤 보조 2마리 탑다운 · 카드 그림을 다시 받아 올렸다(측정: 전투 첫 몇 초에 130~2,200ms 멈춤).
+ * 방어전 preload가 이번 판 세 마리를 알려 두면 그 판 releaseLobbyArt는 세 마리 것을 모두 남긴다(한 번 쓰면 지움 — 챕터 1 판에는 안 남음).
+ */
+let keepExtra: readonly string[] = [];
+export function keepBattleDragons(ids: readonly string[]): void {
+  keepExtra = [...ids];
+}
+const kept = (id: string, dragonId: string) => id === dragonId || keepExtra.includes(id);
+
 /** 전투에서 안 쓰는 그림인가(탑다운은 출격 드래곤과 블랙 — 다른 드래곤 필살기 연출이 빌려 씀 — 만 씀) */
 function battleUnused(key: string, dragonId: string): boolean {
-  if (key.startsWith('top-')) return key !== `top-${dragonId}` && key !== 'top-black';
+  if (key.startsWith('top-')) return !kept(key.slice(4), dragonId) && key !== 'top-black';
   const per = PER_DRAGON.exec(key);
-  if (per) return per[2] !== dragonId;
+  if (per) return !kept(per[2], dragonId);
   return BATTLE_UNUSED.test(key) || BATTLE_UNUSED_MORE.test(key);
 }
 
@@ -67,6 +78,7 @@ export function releaseLobbyArt(scene: Phaser.Scene, dragonId: string): number {
     tm.remove(key);
     n++;
   }
+  keepExtra = [];
   return n;
 }
 

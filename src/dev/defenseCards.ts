@@ -105,7 +105,7 @@ export class CardBar {
   private normalPend = false;
   /** 예약된 엘리트 카드 수(최대 eliteHold) */
   eliteQ = 0;
-  private slotUi: { frame: Phaser.GameObjects.Image; icon: Phaser.GameObjects.Image; name: Phaser.GameObjects.Text; short: Phaser.GameObjects.Text; x: number; y: number }[] = [];
+  private slotUi: { frame: Phaser.GameObjects.Image; icon: Phaser.GameObjects.Image; name: Phaser.GameObjects.Text; short: Phaser.GameObjects.Text; x: number; y: number; fitKey?: string }[] = [];
   private waitUi!: { frame: Phaser.GameObjects.Image; icon: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Image; num: Phaser.GameObjects.Text; x: number; y: number };
   private aimImg!: Phaser.GameObjects.Image;
   private aimZone!: Phaser.GameObjects.Zone;
@@ -203,13 +203,18 @@ export class CardBar {
       u.icon.setVisible(!!c);
       if (c) u.icon.setTexture(this.s.textures.exists(c.icon) ? c.icon : 'ch2-item-slot').setDisplaySize(u.frame.displayWidth * 0.75, u.frame.displayWidth * 0.75);
       u.icon.setAlpha(this.aiming && this.aiming.which === i ? 0.45 : 1);
-      u.name.setText(c ? c.name : '');
-      u.short.setText(c ? c.short : '');
       // 12/24 영어 화면: 칸 이름(Hourglass of Time)이 옆 칸 이름과 겹침 → 칸 간격 안에 들어올 때까지 글자만 줄임
+      // 2팀 ch2-perf3: draw는 매 프레임 불려서, 이름 · 칸 수가 바뀔 때만 다시 맞춤(매번 기본 크기로 되돌렸다 줄이면 글자를 프레임마다 여러 번 다시 그림)
       const room = (this.slots >= 5 ? 114 : 138) - 8;
-      for (const [t, base] of [[u.name, 17], [u.short, 14]] as const) {
-        t.setFontSize(base);
-        for (let px = base; t.width > room && px > 10; ) t.setFontSize(--px);
+      const fitKey = `${c ? c.name : ''}\u0000${c ? c.short : ''}\u0000${room}`;
+      if (u.fitKey !== fitKey) {
+        u.fitKey = fitKey;
+        u.name.setText(c ? c.name : '');
+        u.short.setText(c ? c.short : '');
+        for (const [t, base] of [[u.name, 17], [u.short, 14]] as const) {
+          t.setFontSize(base);
+          for (let px = base; t.width > room && px > 10; ) t.setFontSize(--px);
+        }
       }
     });
     const w = this.wait;
