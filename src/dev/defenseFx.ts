@@ -171,6 +171,12 @@ export class DefenseFx {
   private comboLow = false;
 
   // ───────── 연속 처치 ─────────
+  private comboDirty = false;
+  private flushCombo(): void {
+    this.comboDirty = false;
+    const u = this.comboUi;
+    if (u?.num.active) u.num.setText(`×${this.combo}`);
+  }
   onKill(): void {
     this.combo++;
     this.comboLeft = FX2.comboGapMs;
@@ -179,7 +185,11 @@ export class DefenseFx {
     if (!u || this.combo < FX2.comboShowAt) return;
     const s = this.s as Phaser.Scene;
     if (!u.badge.visible) for (const o of [u.badge, u.label, u.num]) o.setVisible(true).setAlpha(1);
-    u.num.setText(`×${this.combo}`);
+    // ch2-perf2(12/24): 한 프레임에 여러 마리를 잡으면 마리마다 글자를 다시 그려 GPU에 올리던 것 → 그리기 직전에 한 번만(보이는 숫자는 같음)
+    if (!this.comboDirty) {
+      this.comboDirty = true;
+      s.events.once(Phaser.Scenes.Events.PRE_RENDER, this.flushCombo, this);
+    }
     if (FX2.comboPops.includes(this.combo)) {
       s.tweens.killTweensOf([u.badge, u.num]);
       u.badge.setDisplaySize(FX2.comboSize, FX2.comboSize);

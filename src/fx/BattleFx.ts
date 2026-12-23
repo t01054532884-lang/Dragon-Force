@@ -92,6 +92,24 @@ export const ELEMENT_ART: Record<string, string> = {
 const DEPTH_UNDER = 3.9; // 위험 예고(4)보다 아래
 const DEPTH_OVER = 6.5; // 적(6) 바로 위, 드래곤(10)·적 탄 아래
 
+/** 다시 쓰는 장식 입자 하나 */
+interface LivePart {
+  img: Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
+  /** 0 빛 점 · 1 파편 · 2 고리(s0 = 처음 반지름, dx = 늘어날 반지름) · 3 그림 한 장 pop(x0/y0 = 처음 배율, s0 = 처음 투명도) · 4 처치 잔상 */
+  kind: 0 | 1 | 2 | 3 | 4 | 5;
+  /** kind 5: [처음 배율 x, 늘 배율 x, 처음 배율 y, 늘 배율 y, 투명도 변화] */
+  g?: number[];
+  t: number;
+  ms: number;
+  x0: number;
+  y0: number;
+  dx: number;
+  dy: number;
+  s0: number;
+  a0: number;
+  da: number;
+}
+
 export class BattleFx {
   /**
    * 연출 품질(2026-11-26 최적화): 1 = 보통, 0.4 = 가벼움. 전투 중 실제 프레임이 계속 낮으면 GameScene이 낮춘다.
@@ -122,28 +140,133 @@ export class BattleFx {
   private part(x: number, y: number, color: number, size: number, depth: number, ms: number, dx = 0, dy = 0): void {
     if (this.parts >= FX.maxParts * BattleFx.quality) return; // 넘치면 장식만 생략(판정과 무관)
     this.parts++;
-    const p = this.scene.add.image(x, y, 'fx-dot').setTint(color).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD);
+    // 2026-12-24 ch2-perf2: 입자마다 트윈을 만들던 것(챕터 2 전투 중 초당 150개 넘게) → 그림을 다시 쓰고 한 프레임에 한 번 같이 움직임.
+    // 움직임은 예전 트윈과 같음(Quad.Out · 같은 시간 · 트윈 일시정지 · 느리게 연출 그대로 따름)
+    const p = this.takeImg(this.dotPool, 'fx-dot').setTint(color).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setPosition(x, y).setRotation(0).setAlpha(1);
     p.setDisplaySize(size, size);
-    this.scene.tweens.add({
-      targets: p, x: x + dx, y: y + dy, scale: 0, alpha: 0, duration: ms, ease: 'Quad.Out',
-      onComplete: () => {
-        p.destroy();
+    this.addLive({ img: p, kind: 0, t: 0, ms, x0: x, y0: y, dx, dy, s0: p.scaleX, a0: 0, da: 0 });
+  }
+
+  /**
+   * ch2-perf2: 그림 한 장이 Quad.Out으로 움직이며(위치 · 배율 · 투명도 · 회전) 사라짐 — 장식마다 트윈을 만들던 곳이 대신 부른다.
+   * 장식 상한(maxParts)과 따로 센다(예전 트윈도 상한 없이 만들었음).
+   */
+  drift(key: string, x: number, y: number, o: { depth: number; tint?: number; alpha: number; w0: number; w1: number; tx: number; ty: number; a1?: number; rot1?: number; ms: number }): void {
+    const im = this.takeImg(this.driftPool, key).setPosition(x, y).setDepth(o.depth).setRotation(0).setAlpha(o.alpha).setBlendMode(Phaser.BlendModes.NORMAL);
+    if (o.tint !== undefined) im.setTint(o.tint);
+    else im.clearTint();
+    im.setDisplaySize(o.w0, o.w0);
+    const fw = im.frame.realWidth || im.width, fh = im.frame.realHeight || im.height;
+    this.addLive({ img: im, kind: 5, t: 0, ms: o.ms, x0: x, y0: y, dx: o.tx - x, dy: o.ty - y, s0: o.alpha, a0: 0, da: o.rot1 ?? 0, g: [o.w0 / fw, (o.w1 - o.w0) / fw, o.w0 / fh, (o.w1 - o.w0) / fh, (o.a1 ?? 0) - o.alpha] });
+  }
+
+  /** 다시 쓰는 장식 그림: 쉬던 것을 꺼내 맨 위로(새로 만든 것과 같은 그리기 순서), 없으면 새로 */
+  private dotPool: Phaser.GameObjects.Image[] = [];
+  private debrisPool: Phaser.GameObjects.Image[] = [];
+  private popPool: Phaser.GameObjects.Image[] = [];
+  private ghostPool: Phaser.GameObjects.Image[] = [];
+  private ringPool: Phaser.GameObjects.Arc[] = [];
+  private driftPool: Phaser.GameObjects.Image[] = [];
+  private live: LivePart[] = [];
+  private liveOn = false;
+  private takeImg(pool: Phaser.GameObjects.Image[], key: string): Phaser.GameObjects.Image {
+    let im = pool.pop();
+    while (im && !im.active) im = pool.pop(); // 장면이 다시 시작되며 지워진 것은 버림
+    if (!im) return this.scene.add.image(0, 0, key);
+    if (im.texture.key !== key) im.setTexture(key);
+    this.scene.children.bringToTop(im);
+    return im.setVisible(true);
+  }
+  private addLive(l: LivePart): void {
+    this.live.push(l);
+    if (this.liveOn) return;
+    this.liveOn = true;
+    this.scene.events.on(Phaser.Scenes.Events.UPDATE, this.updateLive, this);
+    this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.stopLive, this);
+  }
+  private stopLive(): void {
+    this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.updateLive, this);
+    this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.stopLive, this);
+    this.liveOn = false;
+  }
+  /** 장식 입자 한꺼번에 갱신: 트윈과 같은 시계(트윈 관리자의 일시정지 · 속도)를 따른다 */
+  private updateLive(_time: number, delta: number): void {
+    const tm = this.scene.tweens as unknown as { paused?: boolean; timeScale: number };
+    if (tm.paused) return;
+    const dt = delta * tm.timeScale;
+    let w = 0;
+    const L = this.live;
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i];
+      const im = l.img;
+      if (!im.active) {
+        if (l.kind === 2) this.rings--;
+        else if (l.kind !== 5) this.parts--;
+        continue;
+      }
+      l.t += dt;
+      const k = Math.min(1, l.t / l.ms);
+      if (l.kind === 0) {
+        const e = k * (2 - k); // Quad.Out
+        im.setPosition(l.x0 + l.dx * e, l.y0 + l.dy * e).setScale(l.s0 * (1 - e)).setAlpha(1 - e);
+      } else if (l.kind === 2) {
+        const e = k * (2 - k);
+        (im as Phaser.GameObjects.Arc).setRadius(l.s0 + l.dx * e).setAlpha(1 - e);
+      } else if (l.kind === 3) {
+        const q = 1 - k;
+        const e = 1 - q * q * q; // Cubic.Out
+        const a = l.t <= l.ms * 0.45 ? 1 : Math.max(0, 1 - (l.t - l.ms * 0.45) / (l.ms * 0.55));
+        im.setScale(l.x0 + l.dx * e, l.y0 + l.dy * e).setRotation(l.a0 + l.da * e).setAlpha(l.s0 * a);
+      } else if (l.kind === 5) {
+        const e = k * (2 - k);
+        const g = l.g as number[];
+        im.setPosition(l.x0 + l.dx * e, l.y0 + l.dy * e).setScale(g[0] + g[1] * e, g[2] + g[3] * e).setAlpha(l.s0 + g[4] * e).setRotation(l.da * e);
+      } else if (l.kind === 4) {
+        const e = k * k; // Quad.In
+        im.setScale(l.x0 * (1 - 0.8 * e), l.y0 * (1 - 0.8 * e)).setAlpha(l.s0 * (1 - e));
+      } else {
+        // 파편: x Quad.Out · y와 회전 Quad.In · 220ms 뒤 160ms 동안 투명해짐(직선)
+        const eo = k * (2 - k);
+        const ei = k * k;
+        im.setPosition(l.x0 + l.dx * eo, l.y0 + l.dy * ei).setRotation(l.a0 + l.da * ei).setAlpha(l.t <= 220 ? 1 : Math.max(0, 1 - (l.t - 220) / 160));
+      }
+      if (k >= 1) {
+        im.setVisible(false);
+        if (l.kind === 2) {
+          this.rings--;
+          if (this.ringPool.length < FX.maxRings) this.ringPool.push(im as Phaser.GameObjects.Arc);
+          else im.destroy();
+          continue;
+        }
+        if (l.kind === 5) {
+          if (this.driftPool.length < FX.maxParts) this.driftPool.push(im as Phaser.GameObjects.Image);
+          else im.destroy();
+          continue;
+        }
         this.parts--;
-      },
-    });
+        const pool = l.kind === 0 ? this.dotPool : l.kind === 1 ? this.debrisPool : l.kind === 3 ? this.popPool : this.ghostPool;
+        if (pool.length < FX.maxParts) pool.push(im as Phaser.GameObjects.Image);
+        else im.destroy();
+        continue;
+      }
+      L[w++] = l;
+    }
+    L.length = w;
+    if (!w) this.stopLive();
   }
 
   private ring(x: number, y: number, r0: number, r1: number, color: number, width: number, ms: number, depth = DEPTH_OVER, alpha = 0.9): void {
     if (this.rings >= FX.maxRings * BattleFx.quality) return;
     this.rings++;
-    const c = this.scene.add.circle(x, y, r0).setStrokeStyle(width, color, alpha).setDepth(depth);
-    this.scene.tweens.add({
-      targets: c, radius: r1, alpha: 0, duration: ms, ease: 'Quad.Out',
-      onComplete: () => {
-        c.destroy();
-        this.rings--;
-      },
-    });
+    // ch2-perf2: 고리도 다시 쓰기 + 한 번에 갱신(반지름 · 투명도 Quad.Out 같음)
+    let c = this.ringPool.pop();
+    while (c && !c.active) c = this.ringPool.pop();
+    if (c) {
+      this.scene.children.bringToTop(c);
+      c.setPosition(x, y).setRadius(r0).setAlpha(1).setVisible(true);
+    } else c = this.scene.add.circle(x, y, r0);
+    c.setStrokeStyle(width, color, alpha).setDepth(depth);
+    this.addLive({ img: c, kind: 2, t: 0, ms, x0: x, y0: y, dx: r1 - r0, dy: 0, s0: r0, a0: 0, da: 0 });
   }
 
   private sparks(x: number, y: number, n: number, dist: number, ms: number, colors: readonly number[] = FIRE, size = 14, depth = DEPTH_OVER): void {
@@ -202,18 +325,15 @@ export class BattleFx {
   pop(key: string, x: number, y: number, from: number, to: number, ms: number, o: { depth?: number; tint?: number; add?: boolean; rot?: number; alpha?: number; spin?: number } = {}): boolean {
     if (!this.scene.textures.exists(key) || this.parts >= FX.maxParts * BattleFx.quality) return false;
     this.parts++;
-    const im = this.scene.add.image(x, y, key).setDepth(o.depth ?? DEPTH_OVER).setRotation(o.rot ?? Math.random() * Math.PI * 2).setAlpha(o.alpha ?? 0.95);
+    // ch2-perf2: 트윈 2개 → 다시 쓰는 그림 + 한 번에 갱신(크기 · 회전 Cubic.Out, 45% 뒤 투명해짐 — 같음)
+    const a0 = o.alpha ?? 0.95;
+    const im = this.takeImg(this.popPool, key).setPosition(x, y).setDepth(o.depth ?? DEPTH_OVER).setRotation(o.rot ?? Math.random() * Math.PI * 2).setAlpha(a0);
     if (o.tint !== undefined) im.setTint(o.tint);
-    if (o.add) im.setBlendMode(Phaser.BlendModes.ADD);
+    else im.clearTint();
+    im.setBlendMode(o.add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
     im.setDisplaySize(from, from);
-    this.scene.tweens.add({ targets: im, displayWidth: to, displayHeight: to, rotation: im.rotation + (o.spin ?? 0), duration: ms, ease: 'Cubic.Out' });
-    this.scene.tweens.add({
-      targets: im, alpha: 0, delay: ms * 0.45, duration: ms * 0.55,
-      onComplete: () => {
-        im.destroy();
-        this.parts--;
-      },
-    });
+    const fw = im.frame.realWidth || im.width, fh = im.frame.realHeight || im.height;
+    this.addLive({ img: im, kind: 3, t: 0, ms, x0: from / fw, y0: from / fh, dx: (to - from) / fw, dy: (to - from) / fh, s0: a0, a0: im.rotation, da: o.spin ?? 0 });
     return true;
   }
 
@@ -292,31 +412,19 @@ export class BattleFx {
       const a = Math.random() * Math.PI * 2;
       const d = (22 + Math.random() * 26) * k;
       const sz = (12 + Math.random() * 10) * Math.min(1.6, k);
-      const im = this.scene.add.image(x, y, pool[i % pool.length]).setDepth(DEPTH_OVER).setRotation(a).setDisplaySize(sz, sz).setTint(colors[i % colors.length]);
-      this.scene.tweens.add({ targets: im, x: x + Math.cos(a) * d, duration: 380, ease: 'Quad.Out' });
-      this.scene.tweens.add({ targets: im, y: y + Math.sin(a) * d * 0.6 + 14, rotation: a + (Math.random() - 0.5) * 6, duration: 380, ease: 'Quad.In' });
-      this.scene.tweens.add({
-        targets: im, alpha: 0, delay: 220, duration: 160,
-        onComplete: () => {
-          im.destroy();
-          this.parts--;
-        },
-      });
+      // ch2-perf2: 조각마다 트윈 3개 → 다시 쓰는 그림 + 한 번에 갱신(같은 움직임)
+      const im = this.takeImg(this.debrisPool, pool[i % pool.length]).setPosition(x, y).setAlpha(1).setDepth(DEPTH_OVER).setRotation(a).setDisplaySize(sz, sz).setTint(colors[i % colors.length]);
+      this.addLive({ img: im, kind: 1, t: 0, ms: 380, x0: x, y0: y, dx: Math.cos(a) * d, dy: Math.sin(a) * d * 0.6 + 14, s0: im.scaleX, a0: a, da: (Math.random() - 0.5) * 6 });
     }
   }
 
   private dieGhost(e: Phaser.GameObjects.Image): void {
     if (this.parts < FX.maxParts * BattleFx.quality) {
       this.parts++;
-      const g = this.scene.add.image(e.x, e.y, e.texture.key).setRotation(e.rotation).setScale(e.scaleX, e.scaleY).setDepth(6).setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+      // ch2-perf2: 다시 쓰는 그림 + 한 번에 갱신(크기 → 20% · 투명 Quad.In 같음)
+      const g = this.takeImg(this.ghostPool, e.texture.key).setPosition(e.x, e.y).setRotation(e.rotation).setScale(e.scaleX, e.scaleY).setDepth(6).setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       g.setAlpha(0.85);
-      this.scene.tweens.add({
-        targets: g, scaleX: e.scaleX * 0.2, scaleY: e.scaleY * 0.2, alpha: 0, duration: FX.dieMs, ease: 'Quad.In',
-        onComplete: () => {
-          g.destroy();
-          this.parts--;
-        },
-      });
+      this.addLive({ img: g, kind: 4, t: 0, ms: FX.dieMs, x0: e.scaleX, y0: e.scaleY, dx: 0, dy: 0, s0: 0.85, a0: 0, da: 0 });
     }
   }
 
