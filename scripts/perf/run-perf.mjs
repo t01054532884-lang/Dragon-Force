@@ -2,6 +2,10 @@
 // CPU 4배 느리게 + 모바일 화면(390×844, DPR 3)을 걸고, 측정 빌드(VITE_PERF=1)의 __perf.run을 부른다.
 //   node scripts/perf/run-perf.mjs --url http://localhost:4180/ --out perf-before.json --stages 18,19,20 --minutes 10
 // 옵션: --profile(CPU 프로파일 저장) --alloc(할당 샘플링 저장) --headful(창 띄움)
+// 챕터 2(2팀 ch2-perf 12/24): --ch2 20 [--diff easy] [--teams red.blue.yellow,gears.red.bahamut] [--flow retry|lobby|mix] [--minutes 12] [--total 30]
+//   쉬움 2-20:   node scripts/perf/run-perf.mjs --url http://localhost:4180/ --out ch2-20.json --ch2 20 --minutes 12
+//   30분 메모리: node scripts/perf/run-perf.mjs --url http://localhost:4180/ --out ch2-30m.json --ch2 18,19,20 --total 30 --flow mix --teams red.blue.yellow,gears.red.bahamut,blue.yellow.red
+//   판정:        node scripts/perf/summarize.mjs ch2-20.json  (평균 57fps 이상 · 33ms 넘는 프레임 1% 이하 · 100ms 넘는 멈춤 0)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -115,13 +119,17 @@ async function main() {
       /* 무시 */
     }
   }, 5000);
+  const ch2 = arg('ch2');
+  const ch2Opt = ch2
+    ? { stages: String(ch2).split(',').map(Number), diff: arg('diff', 'easy'), minutes: MINUTES, totalMinutes: TOTAL, flow: arg('flow', 'retry'), ultEverySec: ULT, ...(arg('teams') ? { teams: String(arg('teams')).split(',').map((t) => t.split('.')) } : {}) }
+    : null;
   const r = await send('Runtime.evaluate', {
-    expression: `__perf.run(${JSON.stringify({ stages: STAGES, difficulty: arg('difficulty', 'extreme'), dragons: DRAGONS, minutes: MINUTES, ultEverySec: ULT, totalMinutes: TOTAL, ...(arg('build') ? { build: String(arg('build')).split(',') } : {}) })})`,
+    expression: ch2Opt ? `__perf.runCh2(${JSON.stringify(ch2Opt)})` : `__perf.run(${JSON.stringify({ stages: STAGES, difficulty: arg('difficulty', 'extreme'), dragons: DRAGONS, minutes: MINUTES, ultEverySec: ULT, totalMinutes: TOTAL, ...(arg('build') ? { build: String(arg('build')).split(',') } : {}) })})`,
     awaitPromise: true,
     returnByValue: true,
   });
   clearInterval(tick);
-  const out = { url: URL, cpu: CPU, stages: STAGES, dragons: DRAGONS, minutes: MINUTES, loadMs, gpu: gl.result.value, metrics, events, ...r.result.value };
+  const out = { url: URL, cpu: CPU, stages: ch2Opt ? ch2Opt.stages.map((n) => `c2-${n}`) : STAGES, ch2: ch2Opt, dragons: DRAGONS, minutes: MINUTES, loadMs, gpu: gl.result.value, metrics, events, ...r.result.value };
   if (arg('profile')) {
     const { profile } = await send('Profiler.stop');
     fs.writeFileSync(OUT.replace(/\.json$/, '.cpuprofile'), JSON.stringify(profile));

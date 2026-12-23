@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DRAGONS } from '../data/dragons';
 import { C2_SOON_LABEL, CH2_PASS, c2Sellable, type C2Slot, type C2Track } from '../data/ch2Pass';
+import { c2SlotDragon } from '../data/ch2PassSlots';
 import { ndPaidShown } from '../data/ndPass';
 import { PASS_ITEM_ICON, PASS_ITEM_LABEL, type PassItem } from '../data/pass';
 import { PLATFORM } from '../platform';
@@ -140,7 +141,7 @@ export class Ch2PassScene extends Phaser.Scene {
     CH2_PASS.heroSlots.forEach((slot, i) => {
       const x = -150 + i * 300;
       const on = rec.pick === slot;
-      const id = CH2_PASS.slots[slot];
+      const id = c2SlotDragon(slot);
       const g = this.add.graphics();
       g.fillStyle(on ? 0x4a3a12 : 0x1a1430, 1).fillRoundedRect(x - 120, -54, 240, 140, 18);
       g.lineStyle(on ? 5 : 2, on ? COLOR.gold : 0x8a6aff, 1).strokeRoundedRect(x - 120, -54, 240, 140, 18);
@@ -211,14 +212,14 @@ export class Ch2PassScene extends Phaser.Scene {
     const rec = c2Rec(p);
     if (it.kind === 'slotFrag' || it.kind === 'restFrag') {
       const slot = it.kind === 'slotFrag' ? it.slot : restSlot(rec.pick);
-      const id = slot ? CH2_PASS.slots[slot] : null;
+      const id = slot ? c2SlotDragon(slot) : null;
       const label = id ? `${DRAGONS[id].short} 조각` : it.kind === 'restFrag' ? '남은 영웅 조각' : '새 드래곤 조각';
       return { icon: id ? `portrait-${id}` : 'ui-fragment', label, amount: `×${it.n}` };
     }
     if (it.kind === 'soon') return { icon: 'ic-info', label: C2_SOON_LABEL[it.what], amount: `×${it.n}` };
     if (it.kind === 'unlock') {
       const slot = it.slot === 'pick' ? (rec.pick as C2Slot | null) : it.slot;
-      const id = slot ? CH2_PASS.slots[slot] : null;
+      const id = slot ? c2SlotDragon(slot) : null;
       return { icon: id ? `portrait-${id}` : 'ui-fragment', label: id ? `${DRAGONS[id].short} 해금` : '새 드래곤 해금', amount: '' };
     }
     const k = (it as PassItem).kind;

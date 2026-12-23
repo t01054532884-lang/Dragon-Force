@@ -24,6 +24,25 @@ interface PerfOpt {
   build?: string[];
 }
 
+/** 챕터 2 실시간 측정(2팀 ch2-perf 12/24): 실제로 그리면서 봇이 방어선을 지킨다 */
+interface Ch2PerfOpt {
+  /** 단계 목록(챕터 2 번호 1~20) — 판마다 차례로 */
+  stages: number[];
+  diff?: 'easy' | 'hard';
+  /** 편성 목록 [메인, 왼쪽, 오른쪽] — 판마다 차례로(메인을 바꿔 가며 필살기 캐시 정리 확인) */
+  teams?: [string, string, string][];
+  /** 판당 최대 분(실제 시간) */
+  minutes?: number;
+  /** 전체 분: 이 시간이 찰 때까지 판을 반복(30분 메모리) */
+  totalMinutes?: number;
+  /** 판 사이 흐름: 'retry' = 결과 → 바로 다음 판(로비 안 거침, 실제 "다시 하기" · "다음 단계"), 'lobby' = 로비를 거침, 'mix' = 3판마다 로비 */
+  flow?: 'retry' | 'lobby' | 'mix';
+  /** 편대 전투력(기본 'rec' = 권장 전투력으로 맞춤 — 판이 끝까지 진행되게) */
+  teamCp?: number | 'rec';
+  /** 필살기 강제 사용 간격(초, 실제 시간) — 기본 40 */
+  ultEverySec?: number;
+}
+
 interface Mark {
   t: number;
   ev: string;
@@ -175,6 +194,65 @@ export function installPerf(game: Phaser.Game): void {
     await sleep(4000);
   }
 
+  /** 판이 끝난 뒤 로비에서 쓰는 것과 같은 메모리 기록(챕터 2는 로비를 안 거칠 때도 결과 화면에서 기록) */
+  const memMark = (ev: string) => lobbyMem.push({ t: Math.round(performance.now()), ev, textures: Object.keys(game.textures.list).length, video: (game.cache.video as Any).entries?.size ?? -1, ...memStats() });
+
+  async function playCh2(stage: number, ids: [string, string, string], opt: Ch2PerfOpt, viaLobby: boolean): Promise<void> {
+    const { startDefense } = await import('./defense');
+    if (viaLobby) {
+      for (const sc of game.scene.getScenes(true)) game.scene.stop(sc.scene.key);
+      game.scene.start('lobby');
+      mark('lobby');
+      for (let i = 0; i < 1200 && !game.scene.isActive('lobby'); i++) await sleep(100);
+      memMark(`lobby:${stage}`);
+      await sleep(3000);
+    }
+    mark(`start:c2-${stage}:${ids[0]}`);
+    let ended = false;
+    const d = startDefense(game, ids as never, { stage, diff: opt.diff ?? 'easy', teamCp: opt.teamCp ?? 'rec', bot: true, onEnd: () => (ended = true) });
+    let s: Any = null;
+    for (let i = 0; i < 1200; i++) {
+      s = game.scene.getScene('game') as Any;
+      if (s?.sys.settings.status === 5 && s.player && s.defense === d) break;
+      await sleep(50);
+    }
+    mark(`ready:c2-${stage}`);
+    const t0 = performance.now();
+    let lastUlt = t0;
+    const dd = d as Any;
+    const onUpdate = () => {
+      if (s.mode === 'choose') {
+        if (dd.lv?.current) {
+          const r = dd.lv.recommend?.(dd.lv.current) ?? -1;
+          dd.lv.pick(r >= 0 ? r : 0);
+        } else if (s.currentChoices?.length) s.pickChoice(0);
+        return;
+      }
+      if (s.mode === 'paused') s.closePause();
+      if (s.mode === 'tut') s.tutDone();
+      if (s.mode !== 'play') return;
+      // 메인: 가장 아래(방어선에 가까운) 적 쪽으로(defenseBot과 같은 규칙)
+      let low: Any = null;
+      for (const e of s.enemies.getChildren() as Any[]) if (e.active && (!low || e.y > low.y)) low = e;
+      const dx = low ? low.x - s.player.x : 0;
+      s.stickVec.set(Math.abs(dx) < 20 ? 0 : Math.sign(dx), 0);
+      if (performance.now() - lastUlt > (opt.ultEverySec ?? 40) * 1000 && s.signature) {
+        (s.signature as Any).cd = 0;
+        lastUlt = performance.now();
+        mark('ult');
+        s.castSignature?.();
+      }
+    };
+    s.events.on('preupdate', onUpdate);
+    const maxMs = (opt.minutes ?? 12) * 60_000;
+    while (!ended && s.mode !== 'result' && performance.now() - t0 < maxMs) await sleep(250);
+    s.events.off('preupdate', onUpdate);
+    if (!ended) dd.end?.(false, 'timeout');
+    mark(`end:c2-${stage}:${ended ? 'done' : 'timeout'}`);
+    await sleep(3000); // 결과 화면
+    memMark(`result:${stage}`);
+  }
+
   /** A/B 실험: 다음 ms 동안 rAF 간격 평균·p95(측정 중이 아니어도 동작) */
   const windowStats = (ms: number) =>
     new Promise<{ avg: number; p95: number; n: number }>((res) => {
@@ -233,6 +311,35 @@ export function installPerf(game: Phaser.Game): void {
       let i = 0;
       do {
         await playStage(opt.stages[i % opt.stages.length], dragons[i % dragons.length], { ...opt, minutes: Math.min(opt.minutes ?? 10, opt.totalMinutes ? Math.max(0.5, (tEnd - performance.now()) / 60_000) : Infinity) });
+        i++;
+      } while (opt.totalMinutes ? performance.now() < tEnd - 30_000 : i < opt.stages.length);
+      recording = false;
+      return (window as Any).__perf.result();
+    },
+    /**
+     * 챕터 2 실시간 측정(2팀 ch2-perf 12/24). 예:
+     *   await __perf.runCh2({ stages: [20], diff: 'easy', minutes: 12 })                          — 쉬움 2-20 한 판
+     *   await __perf.runCh2({ stages: [18, 19, 20], totalMinutes: 30, flow: 'mix', teams: [...] }) — 30분 메모리
+     */
+    async runCh2(opt: Ch2PerfOpt) {
+      frames.length = 0;
+      frameAt.length = 0;
+      probes.length = 0;
+      heap.length = 0;
+      marks.length = 0;
+      loaf.length = 0;
+      lobbyMem.length = 0;
+      recording = true;
+      last = 0;
+      const teams = opt.teams ?? [['red', 'blue', 'yellow']];
+      const tEnd = performance.now() + (opt.totalMinutes ?? 0) * 60_000;
+      memMark('begin');
+      let i = 0;
+      do {
+        const flow = opt.flow ?? 'retry';
+        const viaLobby = flow === 'lobby' || (flow === 'mix' && i % 3 === 2);
+        const left = opt.totalMinutes ? Math.max(0.5, (tEnd - performance.now()) / 60_000) : Infinity;
+        await playCh2(opt.stages[i % opt.stages.length], teams[i % teams.length], { ...opt, minutes: Math.min(opt.minutes ?? 12, left) }, viaLobby);
         i++;
       } while (opt.totalMinutes ? performance.now() < tEnd - 30_000 : i < opt.stages.length);
       recording = false;

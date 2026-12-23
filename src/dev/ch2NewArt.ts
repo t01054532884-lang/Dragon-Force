@@ -48,6 +48,20 @@ export const CH2_ENEMY_SHOT: Partial<Record<EnemyKind, 'ch2-shot-fire' | 'ch2-sh
   lantern_shade: 'ch2-shot-dark', // 36·37·40 유령 등불: 보라 유령불
   skull_caster: 'ch2-shot-dark', // 38 저주 두개골: 저주 구슬
   chain_reel: 'ch2-shot-arrow', // 39 사슬 물레: 사슬 갈고리
+  // 엘리트·보스의 던지기(부메랑·부채꼴) 탄도 같은 규칙(녹화팀 12/24 화면 확인: 22단계 해류 기사가 가시 탄을 던지는 등 예전 테마 탄이 남음)
+  rock_claw: 'ch2-shot-arrow', // 21(화면 확인) 바위집게: 집게 조각
+  bardor: 'ch2-shot-arrow', // 21·22 닻의 선장 바르도르: 닻 갈고리
+  current_knight: 'ch2-shot-wind', // 22 해류 기사: 물살
+  nelrak: 'ch2-shot-wind', // 22·23 와류 해룡 넬라크: 소용돌이
+  pearl_siren: 'ch2-shot-wind', // 23 진주 세이렌: 물보라
+  stormbird_queen: 'ch2-shot-wind', // 24 폭풍새 여왕: 폭풍
+  market_captain: 'ch2-shot-arrow', // 26 시장 경비대장: 창
+  miraz: 'ch2-shot-fire', // 26·27 신기루 왕 미라즈: 사막 열기
+  rift_knight: 'ch2-shot-dark', // 29 균열 기사: 균열 구슬
+  gear_thrower: 'ch2-shot-arrow', // 31 톱니 투척수: 날붙이
+  cogran: 'ch2-shot-arrow', // 31·32 톱니 기사 코그란: 날붙이
+  cave_weaver: 'ch2-shot-dark', // 37 동굴 직조자: 어둠 실
+  oblivia: 'ch2-shot-dark', // 39·40 망각의 큰뱀 오블리비아: 망각 구슬
 };
 export const CH2_NEW_ART_READY: string[] = [
   ...UP_ICONS_READY.flatMap((id) => [`up-${id}-1`, `up-${id}-2`]),
