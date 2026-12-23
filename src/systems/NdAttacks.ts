@@ -34,7 +34,7 @@ export interface NdStat {
 }
 
 interface Caught { e: Enemy; fx: number; fy: number }
-interface Snag { t: number; groups: { caught: Caught[]; px: number; py: number; coef: number; boss: boolean }[]; g: Phaser.GameObjects.Graphics }
+interface Snag { t: number; groups: { caught: Caught[]; px: number; py: number; coef: number; boss: boolean }[]; g: Phaser.GameObjects.Graphics; links: { chain: Phaser.GameObjects.TileSprite; hook: Phaser.GameObjects.Image; sparked: boolean }[] }
 
 type Phase = 'launch' | 'fly' | 'bite' | 'slam' | 'rest' | 'return' | 'orbit';
 interface Swarm {
@@ -42,6 +42,15 @@ interface Swarm {
   imgs: Phaser.GameObjects.Image[]; temp: number[];
 }
 
+/**
+ * 전투 그림(관리자팀 12/24 62장, 저장소에는 아직 없음 — 없으면 선 · 원으로 그림).
+ * 판에 나온 드래곤 것만 그 자리에서 읽고 destroy()에서 내림(메모리, 관리자팀 12/24).
+ */
+export const ND_FX_FILES: Record<'nd2b' | 'nd2c', Record<string, string>> = {
+  nd2b: { 'proj-nd2b': 'proj/proj-nd2b.webp', 'fx-nd2b-chain': 'fx/fx-nd2b-chain.webp', 'fx-nd2b-spark': 'fx/fx-nd2b-spark.webp', 'fx-nd2b-impact': 'fx/fx-nd2b-impact.webp' },
+  nd2c: { 'proj-nd2c': 'proj/proj-nd2c.webp', 'fx-nd2c-bite': 'fx/fx-nd2c-bite.webp', 'fx-nd2c-burst': 'fx/fx-nd2c-burst.webp' },
+};
+const CHAIN_H = 20; // 사슬 굵기(px). 그림 1024×128을 늘이지 않고 같은 배율로 반복
 const B_TIME = { latch: 300, pull: 200 } as const; // 0.3초에 걸림, 0.2초 당김 → 0.5초에 충돌
 const C_TIME = { launch: 250, slam: 150, rest: 400, retarget: 300 } as const;
 const C_SPEED = 12 * M; // 날개 무리 비행 속도(px/초)
@@ -56,7 +65,38 @@ export class NdAttack {
   private swarms: Swarm[] = [];
   private orbitA = 0;
 
+  /** 이 공격이 읽어 온 그림 키(destroy에서 내림) */
+  private loaded: string[] = [];
+  private fxId: 'nd2b' | 'nd2c' | null = null;
+
   constructor(private readonly n: NdHost) {}
+
+  /** 판에 나온 드래곤 그림만 지금 읽기(이미 있으면 그대로). 실패하면 조용히 선 · 원으로 */
+  private ensureArt(id: 'nd2b' | 'nd2c'): void {
+    if (this.fxId) return;
+    this.fxId = id;
+    const sc = this.n.h.scene;
+    let queued = 0;
+    for (const [k, f] of Object.entries(ND_FX_FILES[id])) {
+      if (sc.textures.exists(k)) continue;
+      sc.load.image(k, `art/${f}`);
+      this.loaded.push(k);
+      queued++;
+    }
+    if (queued && !sc.load.isLoading()) sc.load.start();
+    sc.events.once('shutdown', () => this.destroy()); // 판이 끝나면(장면 종료) 그림 내리기 — BasicAttack.destroy는 따로 안 불림
+  }
+
+  private has(k: string): boolean {
+    return this.n.h.scene.textures.exists(k);
+  }
+
+  /** 그림 한 장 잠깐 보였다 사라짐(보기만, 판정과 무관) */
+  private flash(k: string, x: number, y: number, size: number, ms: number, depth = 8.4, rot = 0): void {
+    const sc = this.n.h.scene;
+    const im = sc.add.image(x, y, k).setDepth(depth).setDisplaySize(size, size).setRotation(rot);
+    sc.tweens.add({ targets: im, alpha: 0, scaleX: im.scaleX * 1.25, scaleY: im.scaleY * 1.25, duration: ms, ease: 'Quad.Out', onComplete: () => im.destroy() });
+  }
 
   private get me() { return this.n.h.player; }
 
@@ -114,7 +154,16 @@ export class NdAttack {
       head = this.first(list.filter((e) => !used.has(e.uid) && Phaser.Math.Distance.Between(f0.x, f0.y, e.x, e.y) > radius));
     }
     for (const g of groups) for (const c of g.caught) this.busy.set(c.e.uid, B_TIME.latch + B_TIME.pull + 200);
-    this.snags.push({ t: 0, groups, g: this.n.h.scene.add.graphics().setDepth(8) });
+    this.ensureArt('nd2b');
+    const sc = this.n.h.scene;
+    const art = this.has('fx-nd2b-chain') && this.has('proj-nd2b');
+    const links = art ? groups.flatMap((gr) => gr.caught.map(() => {
+      const chain = sc.add.tileSprite(this.me.x, this.me.y, 1, CHAIN_H, 'fx-nd2b-chain').setOrigin(0, 0.5).setDepth(8.2);
+      chain.setTileScale(CHAIN_H / 128, CHAIN_H / 128);
+      const hook = sc.add.image(this.me.x, this.me.y, 'proj-nd2b').setDepth(8.3).setDisplaySize(CHAIN_H * 2.2, CHAIN_H * 2.2);
+      return { chain, hook, sparked: false };
+    })) : [];
+    this.snags.push({ t: 0, groups, g: sc.add.graphics().setDepth(8), links });
     this.stat.throws++;
     this.n.h.onFire?.(Phaser.Math.Angle.Between(this.me.x, this.me.y, f0.x, f0.y));
     return true;
@@ -130,20 +179,32 @@ export class NdAttack {
       sn.t += delta;
       const g = sn.g.clear();
       const k = Phaser.Math.Clamp((sn.t - B_TIME.latch) / B_TIME.pull, 0, 1);
+      let li = 0;
       for (const gr of sn.groups) {
         for (const c of gr.caught) {
+          const link = sn.links[li++];
           if (sn.t < B_TIME.latch) {
             // 사슬이 날아감(거리와 상관없이 0.2초, 0.1초에 출발)
             const f = Phaser.Math.Clamp((sn.t - 100) / 200, 0, 1);
-            g.lineStyle(4, 0x8d8d8d, 0.95).lineBetween(this.me.x, this.me.y, this.me.x + (c.e.x - this.me.x) * f, this.me.y + (c.e.y - this.me.y) * f);
+            const ex = this.me.x + (c.e.x - this.me.x) * f;
+            const ey = this.me.y + (c.e.y - this.me.y) * f;
+            if (link) this.drawLink(link, ex, ey, f > 0);
+            else g.lineStyle(4, 0x8d8d8d, 0.95).lineBetween(this.me.x, this.me.y, ex, ey);
             continue;
+          }
+          if (link && !link.sparked) {
+            link.sparked = true; // 걸리는 순간 불꽃
+            if (this.has('fx-nd2b-spark')) this.flash('fx-nd2b-spark', c.e.x, c.e.y, 56, 220, 8.5);
           }
           if (c.e.active && c.e.rank !== 'boss') {
             const nx = c.fx + (gr.px - c.fx) * k;
             const ny = this.n.ch2() ? Math.min(c.fy, c.fy + (gr.py - c.fy) * k) : c.fy + (gr.py - c.fy) * k;
             c.e.setPosition(nx, ny);
           }
-          if (sn.t < B_TIME.latch + B_TIME.pull) g.lineStyle(4, 0x8d8d8d, 0.95).lineBetween(this.me.x, this.me.y, c.e.x, c.e.y);
+          if (sn.t < B_TIME.latch + B_TIME.pull) {
+            if (link) this.drawLink(link, c.e.x, c.e.y, true);
+            else g.lineStyle(4, 0x8d8d8d, 0.95).lineBetween(this.me.x, this.me.y, c.e.x, c.e.y);
+          }
         }
       }
       if (sn.t >= B_TIME.latch + B_TIME.pull && S) {
@@ -152,8 +213,16 @@ export class NdAttack {
       }
     }
     const done = this.snags.filter((s) => s.t === Infinity);
-    done.forEach((s) => s.g.destroy());
+    done.forEach((s) => (s.g.destroy(), s.links.forEach((l) => (l.chain.destroy(), l.hook.destroy()))));
     if (done.length) this.snags = this.snags.filter((s) => s.t !== Infinity);
+  }
+
+  /** 사슬 한 줄: 드래곤 → (x, y) 반복 그림 + 끝에 갈고리(그림은 오른쪽을 봄) */
+  private drawLink(l: Snag['links'][number], x: number, y: number, show: boolean): void {
+    const a = Phaser.Math.Angle.Between(this.me.x, this.me.y, x, y);
+    const d = Phaser.Math.Distance.Between(this.me.x, this.me.y, x, y);
+    l.chain.setVisible(show && d > 2).setPosition(this.me.x, this.me.y).setRotation(a).setSize(Math.max(1, d), CHAIN_H);
+    l.hook.setVisible(show).setPosition(x, y).setRotation(a);
   }
 
   private collide(gr: Snag['groups'][number], S: NonNullable<BasicLevel['snag']>, L: BasicLevel): void {
@@ -170,8 +239,13 @@ export class NdAttack {
     if (gr.caught.length === 1) this.stat.singles++;
     this.stat.blasts++;
     this.stat.blastHits += hits;
-    this.n.h.fx?.explode(gr.px, gr.py, r, this.n.color);
-    this.n.h.fx?.elementBurst(this.n.texture, gr.px, gr.py, r, this.n.color);
+    if (this.has('fx-nd2b-impact')) {
+      this.flash('fx-nd2b-impact', gr.px, gr.py, r * 2.2, 360, 4.95); // 적 · 드래곤 아래 층(챕터 2 폭발 규칙과 같음)
+      this.n.h.fx?.elementBurst(this.n.texture, gr.px, gr.py, r * 0.6, this.n.color);
+    } else {
+      this.n.h.fx?.explode(gr.px, gr.py, r, this.n.color);
+      this.n.h.fx?.elementBurst(this.n.texture, gr.px, gr.py, r, this.n.color);
+    }
   }
 
   // ───────── C: 떼로 물어뜯는다 ─────────
@@ -204,6 +278,7 @@ export class NdAttack {
 
   private updateSwarms(delta: number, L: BasicLevel): void {
     const C = L.swarm!;
+    this.ensureArt('nd2c');
     this.syncSwarms(L);
     const range = this.n.range();
     for (const sw of this.swarms) {
@@ -278,6 +353,7 @@ export class NdAttack {
             sw.bites++;
             this.stat.bites++;
             this.n.hit(p, { source: 'basic', coef: L.coef, levelMod: L.levelMod, tag: 'basic-swarm' });
+            if (sw.bites % 2 === 0 && this.has('fx-nd2c-bite')) this.flash('fx-nd2c-bite', p.x + Phaser.Math.Between(-10, 10), p.y + Phaser.Math.Between(-10, 10), 40, 160, 8.5); // 이빨 섬광(두 번에 한 번)
           }
           if (sw.bites >= C.need) { sw.phase = 'slam'; sw.t = 0; this.n.h.onFire?.(Phaser.Math.Angle.Between(this.me.x, this.me.y, sw.x, sw.y)); } // 본체 날개 내리치기
           break;
@@ -309,26 +385,36 @@ export class NdAttack {
     this.stat.blastHits += hits;
     this.stat.cycles++;
     this.stat.cycleMs += sw.born + C_TIME.rest;
+    const art = this.has('fx-nd2c-burst');
     sw.bites = 0;
     sw.prey = null;
     if (C.nest && sw.wings + sw.temp.length < C_WING_MAX) sw.temp.push(5000); // 진화 둥지: 5초짜리 날개 +1(최대 7)
-    this.n.h.fx?.explode(sw.x, sw.y, r, this.n.color);
-    this.n.h.fx?.elementBurst(this.n.texture, sw.x, sw.y, r, this.n.color);
+    if (art) this.flash('fx-nd2c-burst', sw.x, sw.y, r * 2.2, 340, 4.95);
+    else this.n.h.fx?.explode(sw.x, sw.y, r, this.n.color);
+    this.n.h.fx?.elementBurst(this.n.texture, sw.x, sw.y, r * (art ? 0.6 : 1), this.n.color);
   }
 
   /** 무리 하나 = 위치 하나 + 그림 여러 장(판정 물체 없음) */
   private drawSwarm(sw: Swarm): void {
     const want = sw.wings + sw.temp.length;
     const s = this.n.h.scene;
-    const tex = s.textures.exists(this.n.texture) ? this.n.texture : 'fx-dot';
-    while (sw.imgs.length < want) sw.imgs.push(s.add.image(sw.x, sw.y, tex).setDepth(8.3).setDisplaySize(18, 18).setTint(this.n.color));
+    const real = s.textures.exists('proj-nd2c');
+    const tex = real ? 'proj-nd2c' : s.textures.exists(this.n.texture) ? this.n.texture : 'fx-dot';
+    if (real && sw.imgs[0] && sw.imgs[0].texture.key !== 'proj-nd2c') { sw.imgs.forEach((i) => i.destroy()); sw.imgs = []; } // 그림이 늦게 읽히면 바꿔 낌
+    while (sw.imgs.length < want) {
+      const im = s.add.image(sw.x, sw.y, tex).setDepth(8.3).setDisplaySize(real ? 30 : 18, real ? 30 : 18);
+      if (!real) im.setTint(this.n.color);
+      sw.imgs.push(im);
+    }
     while (sw.imgs.length > want) sw.imgs.pop()!.destroy();
     const t = s.time.now / 160;
     sw.imgs.forEach((im, i) => {
       const a = t + (i / Math.max(1, want)) * Math.PI * 2;
       const rr = sw.phase === 'bite' || sw.phase === 'slam' ? 14 : 22;
-      im.setPosition(sw.x + Math.cos(a) * rr, sw.y + Math.sin(a) * rr * 0.7).setRotation(a);
-      im.setAlpha(sw.phase === 'slam' ? 1 : 0.9).setScale(im.scaleX, im.scaleY);
+      // 맴도는 방향(접선)을 보게. 날아갈 때는 무리 전체가 사냥감 쪽
+      const face = sw.phase === 'fly' && sw.prey ? Phaser.Math.Angle.Between(sw.x, sw.y, sw.prey.x, sw.prey.y) : a + Math.PI / 2;
+      im.setPosition(sw.x + Math.cos(a) * rr, sw.y + Math.sin(a) * rr * 0.7).setRotation(face);
+      im.setAlpha(sw.phase === 'slam' ? 1 : 0.92);
     });
   }
 
@@ -338,9 +424,12 @@ export class NdAttack {
   }
 
   destroy(): void {
-    this.snags.forEach((s) => s.g.destroy());
+    this.snags.forEach((s) => (s.g.destroy(), s.links.forEach((l) => (l.chain.destroy(), l.hook.destroy()))));
     this.snags = [];
     this.swarms.forEach((sw) => sw.imgs.forEach((i) => i.destroy()));
     this.swarms = [];
+    const tx = this.n.h.scene.textures;
+    for (const k of this.loaded) if (tx.exists(k)) tx.remove(k); // 이 판에만 읽은 그림 내리기
+    this.loaded = [];
   }
 }

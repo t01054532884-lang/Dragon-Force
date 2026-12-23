@@ -111,7 +111,7 @@ export const OBSTACLE_ART_READY: Record<number, ('pillar' | 'rock' | 'zone')[]> 
 };
 // 보스 2페이즈 그림 목록은 src/data/bossPhase2.ts BOSS_P2_ART(테스트가 Phaser 없이 읽게)
 /** 단계별 그림처럼 그때그때 읽는 키(preloadArt가 건너뜀) */
-export const LAZY_ART = /^(rl-|sk-(board-frame|cell|cell-main|banner)$|dg-(gauge-frame|needle)$|egg-|advent-|att-(path-board|stamp-paw|spot-empty)$|scrbg-|lobby-bg-\d+|floor-s\d+|art-e-|art-graymane-p2|atk-s\d+|shot-(thorn|moon|fire|ice|ghost|gold)$|obstacle-(pillar|rock)-s\d+|zone-s\d+)/;
+export const LAZY_ART = /^([a-z-]+-nd2[a-e]$|rl-|sk-(board-frame|cell|cell-main|banner)$|dg-(gauge-frame|needle)$|egg-|advent-|att-(path-board|stamp-paw|spot-empty)$|scrbg-|lobby-bg-\d+|floor-s\d+|art-e-|art-graymane-p2|atk-s\d+|shot-(thorn|moon|fire|ice|ghost|gold)$|obstacle-(pillar|rock)-s\d+|zone-s\d+)/;
 /** 'zone'은 장애물이 깔아 두는 장판 그림(거미줄·눈더미) `arena/zone-s<단계>.webp` */
 const obstacleArtKey = (k: 'pillar' | 'rock' | 'zone', s: number | string) => (k === 'zone' ? `zone-s${s}` : `obstacle-${k}-s${s}`);
 
@@ -149,8 +149,8 @@ export const ART_FILES: Record<string, string> = {
   ...Object.fromEntries(['sand', 'steel', 'bloom', 'howl', 'crimson', 'mirror', 'chrono', 'void', 'aurora'].map((id) => [`sig-${id}`, `sig/sig-${id}.webp`])), // 전용 스킬 배지(확정)
   // 신규 4묶음(2026-11-27, 1.0.4): 제작자 ChatGPT 확정 초상·필살기 아이콘(scripts/process_art_newdragons.py). 스틸 아이콘도 둥근 사각형 금테로 교체
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`portrait-${id}`, `portrait-${id}.webp`])),
-  // 챕터 2 신규 시제품 임시 그림(nd2b ← 스톤, nd2c ← 실바 그림을 빌림). 출시 전 교체: docs/plan/신규드래곤_임시그림_목록.md
-  ...Object.fromEntries(([['nd2b', 'stone'], ['nd2c', 'silva']] as const).flatMap(([id, from]) => [[`portrait-${id}`, `portrait-${from}.webp`], [`top-${id}`, `top/top-${from}.webp`], [`sig-${id}`, `sig/sig-${from}.webp`]])),
+  // 챕터 2 신규 시제품 그림(관리자팀 12/24 — 저장소에는 아직 안 올림). 파일이 없으면 ART_FALLBACK의 빌린 그림, 메뉴에서는 미리 안 읽음(LAZY_ART)
+  ...Object.fromEntries((['nd2b', 'nd2c'] as const).flatMap((id) => [[`portrait-${id}`, `portrait-${id}.webp`], [`top-${id}`, `top/top-${id}.webp`], [`sig-${id}`, `sig/sig-${id}.webp`], [`basic-${id}`, `skill/basic-${id}.webp`], [`sigart-${id}`, `sigfx/sigart-${id}.webp`], [`sigil-${id}`, `sigil/sigil-${id}.webp`]])),
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`sig-${id}`, `sig/sig-${id}.webp`])),
   // 게임용 세트(2026-11-28 Higgsfield, scripts/process_art_newdragons_hf.py): 전투 탑다운·기본 공격 아이콘·전용 스킬 효과·해금 마법진(속성 이름)
   ...Object.fromEntries(['gears', 'silva', 'forge', 'crystal', 'bahamut'].map((id) => [`top-${id}`, `top/top-${id}.webp`])),
@@ -288,10 +288,28 @@ export const ART_FILES: Record<string, string> = {
 };
 
 /** 필요한 그림만 읽는다(키가 ART_FILES에 없거나 이미 읽었으면 건너뜀). 화면별 preload()에서 쓴다 */
+/** 그림 파일이 아직 없을 수 있는 키 → 대신 읽을 그림(챕터 2 신규 시제품: B ← 스톤, C ← 실바). 출시 전 지움 */
+export const ART_FALLBACK: Record<string, string> = Object.fromEntries(
+  ([['nd2b', 'stone'], ['nd2c', 'silva']] as const).flatMap(([id, from]) => [
+    [`portrait-${id}`, `portrait-${from}.webp`], [`top-${id}`, `top/top-${from}.webp`], [`sig-${id}`, `sig/sig-${from}.webp`],
+    [`basic-${id}`, `skill/basic-${from}.webp`], [`sigart-${id}`, `sigfx/sigart-${from}.webp`], [`sigil-${id}`, `sigil/sigil-${from}.webp`],
+  ]),
+);
+const fallbackHooked = new WeakSet<Phaser.Loader.LoaderPlugin>();
+
 export function preloadKeys(scene: Phaser.Scene, keys: readonly string[]): void {
   for (const key of keys) {
     const file = ART_FILES[key];
-    if (file && !scene.textures.exists(key)) scene.load.image(key, `art/${file}`);
+    if (!file || scene.textures.exists(key)) continue;
+    scene.load.image(key, `art/${file}`);
+    if (ART_FALLBACK[key] && !fallbackHooked.has(scene.load)) {
+      fallbackHooked.add(scene.load);
+      // 파일이 없으면(신규 시제품 그림이 저장소에 없을 때) 같은 키로 빌린 그림을 한 번 더
+      scene.load.on('loaderror', (f: Phaser.Loader.File) => {
+        const fb = ART_FALLBACK[f.key];
+        if (fb && f.src !== `art/${fb}` && !f.url?.toString().endsWith(fb)) scene.load.image(f.key, `art/${fb}`);
+      });
+    }
   }
 }
 
