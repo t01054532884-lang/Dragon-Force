@@ -6,7 +6,7 @@ import Phaser from 'phaser';
  * 파일은 화면 크기의 약 2배로 두고, 여기서 원래 도형과 **같은 캔버스 크기**에 비율을 지켜 가운데 맞춰 그린다
  * → 물리 몸통·setScale·충돌 판정은 예전과 같다. 탄(bolt-)은 꼬리까지 들어 있어 조금 넓게 만든다(투사체 그림과 같은 방식).
  */
-const SHAPE_ART: [key: string, w: number, h: number][] = [
+export const SHAPE_ART: [key: string, w: number, h: number][] = [
   // 전투 아이템 4종(textures.ts, 44×44)
   ['item-box', 44, 44],
   ['item-potion', 44, 44],

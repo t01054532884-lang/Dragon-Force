@@ -62,7 +62,7 @@ import { FORT_CARD_TIER, FORT_FULL, fortCheapest, fortRecommended, fortEffects, 
 import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
 import { fireMainCh2, playCh2Fire } from '../systems/ch2Sfx';
-import { GEARS_SIZE, gearsField, registerGearsArt } from './defenseGears';
+import { GEARS_SIZE, gearsField } from './defenseGears';
 import { preloadNewArt } from './ch2NewArt';
 import { AuroraBands } from './defenseLegend';
 /** 양옆 드래곤 발사음 = 가운데의 60%, 포탑 사격음은 그 위에 × 0.7(포탑 여러 대가 쏴도 시끄럽지 않게) — 2팀 12/23 */
@@ -759,7 +759,6 @@ export class Defense implements DefenseMode, CardOwner {
     // 실바 식물 사격 = 기본 공격 1회(반동 · 소리 · 3타 세기), 기어스 포탑 사격 = 3타 세기 · 작은 소리(2팀 12/23 관리자팀 타격감 점검)
     s.basic.chapterFire = (a: number, kind: 'plant' | 'turret') => (kind === 'plant' ? s.onFire(a) : this.turretShot(0, a));
     // 기어스 전장 포탑(기획 개성 3절): 방어선 앞 줄에 판 끝까지(가운데 · 옆 칸 모두 같은 줄)
-    registerGearsArt(s);
     s.basic.field = gearsField(() => this.view, () => this.lineY, GEARS_SIZE.main);
     const side = gearsField(() => this.view, () => this.lineY, GEARS_SIZE.side);
     for (const b of this.subs) b.basic.field = side;

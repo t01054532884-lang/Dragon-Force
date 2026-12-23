@@ -691,7 +691,7 @@ export class LevelUps {
         const upKey = slot ? upIconKey(o.d.id, slot as 1 | 2) : '';
         const hasUp = !!upKey && s.textures.exists(upKey);
         if (hasUp) card.add(s.add.image(-240, -6, upKey).setDisplaySize(124, 124));
-        const ok = hasUp || cardEffectIcon(s, card, -240, -6, 124, { effect: ch2UpEffect(o.up.id), dragonId: o.d.id, label: effectLabel(o.up.short), dragonKey: key });
+        const ok = hasUp || cardEffectIcon(s, card, -240, -6, 124, { effect: ch2UpEffect(o.up.id), dragonId: o.d.id, label: effectLabel(o.up.short), dragonKey: key, ch2: true });
         if (!ok && s.textures.exists(key)) card.add(s.add.image(-240, -6, key).setDisplaySize(124, 124));
         card.add(ktext(s, -240, 70, o.d.name, 18, COLOR.gold, true, true).setOrigin(0.5));
         const next = (o.d.n[o.up.id] ?? 0) + 1;

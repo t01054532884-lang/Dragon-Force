@@ -121,7 +121,8 @@ interface Cloud {
  */
 /** 챕터 2 디펜스 공격 연출(dev/defenseAttackFx). 보기만 바꾸고 판정·피해는 그대로. 챕터 1은 null */
 export interface AttackStyle {
-  bullet(h: CombatHost, img: Phaser.GameObjects.Image, tex: string, big: boolean): (() => void) | void;
+  /** meta: 같은 묶음에서 이 탄의 옆 칸(lane, 0 = 가운데) · 묶음 발 수 — 챕터 2가 그림만 벌리고 빛 밝기를 나눔 */
+  bullet(h: CombatHost, img: Phaser.GameObjects.Image, tex: string, big: boolean, meta?: { lane: number; total: number }): (() => void) | void;
   impact(h: CombatHost, x: number, y: number, tex: string, angle: number, big: boolean, e?: Enemy): void;
   melee(h: CombatHost, x: number, y: number, angle: number, range: number, arc: number, tex: string, spin: boolean): void;
   pulse(h: CombatHost, x: number, y: number, max: number, tex: string): void;
@@ -326,7 +327,9 @@ export class BasicAttack {
     const { x, y } = from ?? this.h.player;
     const total = all.length;
     let spread: number;
+    let lane = 0; // 챕터 2 보이는 간격(그림만, 판정 그대로)
     if (L.homing > 0) {
+      lane = total > 1 ? index - (total - 1) / 2 : 0;
       // 추적탄: 여러 발이면 살짝 벌려서 쏘고 각자 대상에게 휘어 들어간다(레드 기존 방식)
       spread = total > 1 ? (index - (total - 1) / 2) * 0.35 : 0;
     } else {
@@ -336,11 +339,20 @@ export class BasicAttack {
       const dist = Math.max(40, Phaser.Math.Distance.Between(x, y, target.x, target.y));
       const step = Math.min(0.22, Math.atan((target.def.radius * 0.6) / dist));
       spread = same > 1 ? (k - (same - 1) / 2) * step : 0;
+      // 보이는 간격: 같은 적이거나 거의 같은 방향(0.12rad 안)의 적을 향한 탄끼리 한 줄로 겹치지 않게 칸을 나눔
+      const aim = (e: Enemy) => Phaser.Math.Angle.Between(x, y, e.x, e.y);
+      const mine = aim(target);
+      const peers = all.map((e, i) => ({ i, a: aim(e) })).filter((p) => Math.abs(Phaser.Math.Angle.Wrap(p.a - mine)) < 0.12);
+      peers.sort((p, q) => p.a - q.a || p.i - q.i);
+      lane = peers.length > 1 ? peers.findIndex((p) => p.i === index) - (peers.length - 1) / 2 : 0;
     }
-    if (L.spread && total > 1) spread = (index - (total - 1) / 2) * (L.spread / (total - 1)); // 샌드: 부채꼴로 고르게
+    if (L.spread && total > 1) {
+      spread = (index - (total - 1) / 2) * (L.spread / (total - 1)); // 샌드: 부채꼴로 고르게
+      lane = 0;
+    }
     const angle = Phaser.Math.Angle.Between(x, y, target.x, target.y) + spread;
     const img = this.h.scene.add.image(x, y, this.spec.texture).setDepth(9).setRotation(angle).setScale((explode ? 1.6 : 1) * L.scale);
-    const styled = BasicAttack.style?.bullet(this.h, img, this.spec.texture, explode || blast);
+    const styled = BasicAttack.style?.bullet(this.h, img, this.spec.texture, explode || blast, { lane, total });
     this.bullets.push({
       img, target, angle, speed: L.speed, homing: L.homing, life: this.spec.life, volley, explode, blast, bounceLeft: L.bounce ?? 0,
       pierceLeft: L.pierce, hitSet: new Set(), coef: L.coef, child: false, tag: 'basic', first: index === 0,

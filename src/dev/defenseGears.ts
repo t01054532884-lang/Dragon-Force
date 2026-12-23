@@ -37,23 +37,8 @@ export function gearsSpots(n: number, view: { x: number; width: number }, lineY:
 
 /** 포탑 화면 크기(px): 가운데 기어스 · 옆 칸(관리자팀 12/23) */
 export const GEARS_SIZE = { main: 80, side: 70 };
-/** 챕터 2용 포탑 텍스처: 원본(256px)을 선명하게 160px로(챕터 1 turret-gear는 50px라 키우면 흐림) */
-export const GEARS_ART = { one: 'ch2-turret-gear', two: 'ch2-turret-gear-2', px: 160 };
-
-/** 포탑 그림을 챕터 2 크기로 한 번 등록(원본 proj-turret · proj-turret2가 없으면 아무것도 안 함 → turret-gear 사용) */
-export function registerGearsArt(scene: Phaser.Scene): void {
-  for (const [key, src] of [[GEARS_ART.one, 'proj-turret'], [GEARS_ART.two, 'proj-turret2']] as const) {
-    if (scene.textures.exists(key) || !scene.textures.exists(src)) continue;
-    const img = scene.textures.get(src).getSourceImage() as CanvasImageSource & { width: number; height: number };
-    const k = GEARS_ART.px / Math.max(img.width, img.height);
-    const tex = scene.textures.createCanvas(key, Math.round(img.width * k), Math.round(img.height * k));
-    if (!tex) continue;
-    const ctx = tex.getContext();
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, tex.width, tex.height);
-    tex.refresh();
-  }
-}
+/** 챕터 2 포탑 그림: 원본(proj-turret · proj-turret2, 256px)을 바로 쓰고 화면 크기만 맞춤 — 챕터 1 turret-gear(50px)를 키우면 흐림. 새 텍스처를 만들지 않아 메모리도 그대로 */
+export const GEARS_ART = { one: 'proj-turret', two: 'proj-turret2' };
 
 export function gearsField(view: () => { x: number; width: number }, lineY: () => number, size = GEARS_SIZE.main): TurretField {
   return {

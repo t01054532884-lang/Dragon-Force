@@ -322,7 +322,7 @@ export function makeDragonTextures(scene: Phaser.Scene): void {
  * 크기: 그림에 빛 꼬리·잔광까지 들어 있어 예전 도형보다 크게 만들어야 본체가 비슷하게 보인다(화면 크기·충돌 판정은 그대로).
  * 하울 고리·크림슨 베기는 BasicAttack이 fx-sound-ring·fx-crimson-slash를 직접 쓴다.
  */
-const PROJECTILE_ART: [bolt: string, art: string, size: number, h?: number][] = [
+export const PROJECTILE_ART: [bolt: string, art: string, size: number, h?: number][] = [
   // 12/23 제작자: 도형으로 남아 있던 3종(레드 화염탄·빙하·아케인). 있던 전투 그림(fx-fireball·fx-ice-shard·fx-arcane-bolt)을 탄 크기로 잘라 씀
   ['fireball', 'proj-red', 44, 26],
   ['bolt-ice', 'proj-blue', 44, 30],

@@ -55,7 +55,11 @@ const ELEMENT_FX: Record<string, string> = {
   dark: 'fx-shadow-orb', earth: 'fx-rock-wave', wind: 'fx-cyclone', water: 'fx-wave', arcane: 'fx-arcane-orb', sand: 'fx-sand-pillar',
   steel: 'fx-impact-star', bloom: 'fx-bloom-burst', blood: 'fx-crescent-slash', mirror: 'fx-mirror-bounce', time: 'fx-reverse-ring',
   gravity: 'fx-void-burst', aurora: 'fx-aurora-split', crystal: 'fx-ice-shard', dragonking: 'fx-breath-nova',
+  // 12/23 시트 확인: 빈 칸이던 5종(챕터 2 카드에서만 씀 — 챕터 1은 진화 카드만 이 함수를 부름)
+  sound: 'fx-sound-ring', machine: 'proj-turret', forest: 'proj-plant', forge: 'proj-forge',
 };
+/** 색 없는 흰 그림: 챕터 2 카드에서는 그 드래곤 색을 입힌다(스틸 별 · 크림슨 초승달) */
+const WHITE_FX = new Set(['fx-impact-star', 'fx-crescent-slash']);
 /** 효과 → 큰 그림(없으면 다음 후보) */
 const EFFECT_ART: Partial<Record<CardEffect, string[]>> = {
   damage: ['passive-amp'],
@@ -78,7 +82,8 @@ export function cardEffectIcon(
   x: number,
   y: number,
   size: number,
-  o: { effect: CardEffect; dragonId: DragonId | string; label?: string; dragonKey?: string },
+  /** ch2: 챕터 2 카드(색 없는 흰 그림에 그 드래곤 색을 입힘 — 챕터 1 카드는 그대로) */
+  o: { effect: CardEffect; dragonId: DragonId | string; label?: string; dragonKey?: string; ch2?: boolean },
 ): boolean {
   const has = (k: string) => scene.textures.exists(k);
   const d = DRAGONS[o.dragonId as DragonId];
@@ -106,9 +111,14 @@ export function cardEffectIcon(
     const offs = o.effect === 'shots' ? [[-22, 14, 0.62], [22, 14, 0.62], [0, -12, 0.7]] : [[0, -4, 0.75], [-30, 26, 0.36], [30, 26, 0.36]];
     for (const [dx, dy, k] of offs) put(fit(scene.add.image(x + dx, y + dy, shot), size * k).setAngle(-90));
     drawn = true;
-  } else if (o.effect === 'status') {
+  } else if (o.effect === 'status' || (o.effect === 'boom' && o.ch2)) {
+    // 상태 · 챕터 2 폭발(연쇄 폭발 · 폭발 탄환): 그 드래곤 속성 그림. 흰 별(fx-impact-star)은 챕터 2에서 드래곤 색을 입힘(관리자팀 12/23: 색 없는 임시 그림처럼 보임)
     const fx = ELEMENT_FX[d?.element ?? ''] ?? 'fx-impact-star';
-    if (has(fx)) (put(fit(scene.add.image(x, y, fx), size)), (drawn = true));
+    if (has(fx)) {
+      const im = put(fit(scene.add.image(x, y, fx), size));
+      if (o.ch2 && WHITE_FX.has(fx) && d) im.setTint(d.accent, d.accent, d.color, d.color);
+      drawn = true;
+    }
   } else {
     const key = (EFFECT_ART[o.effect] ?? []).find(has);
     if (key) (put(fit(scene.add.image(x, y, key), size)), (drawn = true));

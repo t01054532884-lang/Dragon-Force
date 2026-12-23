@@ -18,13 +18,30 @@ import { playSfx } from '../systems/Sfx';
 import { text as ktext } from '../ui/kit';
 import { BAND_ART } from './defenseLegend';
 import { pickArt } from './ch2NewArt';
+import { PROJECTILE_ART } from '../dragonArt';
+import { SHAPE_ART } from '../battleArt';
+
+/**
+ * 챕터 2 탄 원본 그림(관리자팀 12/23): 챕터 1은 32~46px로 줄인 bolt-* 캔버스를 쓰는데, 챕터 2는 1.8배 이상 키워 흐리고 계단져 보임.
+ * → 원본(proj-* · b110-bolt-*)으로 바꾸고 화면 크기만 그대로. 원본은 챕터 1 캔버스를 만들 때 이미 읽혀 있어 메모리가 늘지 않음.
+ * stretch: proj-*는 캔버스에 늘려 그렸으므로 같은 화면 크기로 / fit: b110-*는 비율을 지켜 가운데 맞춤
+ */
+const BOLT_HIRES: Record<string, { key: string; fit: boolean }> = {
+  ...Object.fromEntries(PROJECTILE_ART.map(([bolt, art]) => [bolt, { key: art, fit: false }])),
+  ...Object.fromEntries(SHAPE_ART.filter(([k]) => k.startsWith('bolt-')).map(([k]) => [k, { key: `b110-${k}`, fit: true }])),
+};
 
 export const ATK_RULES = {
   /** 발사체 그림 크기 배율(판정 반지름은 그대로) */
   bulletScale: 1.8,
-  /** 발사체 둘레 빛: 탄 그림 크기의 몇 배 */
-  glowSize: 3.2,
-  glowAlpha: 0.55,
+  /**
+   * 발사체 둘레 빛(관리자팀 12/23: 큰 원판처럼 보여 줄임): 탄 긴 쪽의 1.5배 이하, 불투명도 35% 이하,
+   * 한 묶음에 여러 발이면 발 수로 나눠 겹쳐도 한 발일 때 밝기. 그림은 가장자리 없이 사라지는 GLOW_TEX(챕터 2 전용).
+   */
+  glowSize: 1.5,
+  glowAlpha: 0.35,
+  /** 한 묶음 여러 발이 한 덩어리로 보이지 않게: 보이는 간격 = 탄 너비 × lane(그림만 옮김, 판정 위치 그대로) */
+  lane: 0.85,
   /** 둘레 빛 최대 크기(px): 큰 탄(거대 수정 창 · 거대 원반 등 고유 카드)이 화면 세로줄을 덮지 않게 */
   glowMax: 120,
   /** 동시에 그리는 빛·잔상 상한(몹이 많을 때 성능) */
@@ -123,6 +140,8 @@ export const ATK_ART: Record<string, string> = {
 /** 크로노 시계 표식 크기(px): 기본 + 중첩마다 */
 /** 크로노 시계 표식(캡처에서 안 보여 키움, 관리자팀 12/23): 크기 · 중첩당 + · 안 맞히면 사라지는 시간 */
 const MARK = { px: 44, per: 8, ms: 1800 };
+/** 챕터 2 탄 둘레 빛 그림(가장자리 없이 사라지는 원형 그라데이션) */
+export const GLOW_TEX = 'ch2-glow';
 /** 아케인 분열 마법진(적 위 층 · 더 크고 길게) */
 const SIGIL = { from: 64, to: 128, ms: 460, depth: 6.2 };
 
@@ -137,7 +156,25 @@ export class DefenseAttackFx implements AttackStyle {
   readonly stat = { bullets: 0, impacts: 0, breath: 0 };
   readonly trim = { ringAlpha: ATK_RULES.ringAlpha, ringFlash: ATK_RULES.ringFlash, bloomMs: ATK_RULES.bloomMs, bloomWarn: ATK_RULES.bloomWarn };
 
-  constructor(private s: Phaser.Scene) {}
+  constructor(private s: Phaser.Scene) {
+    DefenseAttackFx.glowTexture(s);
+  }
+
+  /** 가장자리가 보이지 않는 부드러운 빛(원형 그라데이션) — fx-dot은 계단진 고리라 크게 키우면 원판 테두리가 보임 */
+  static glowTexture(scene: Phaser.Scene): void {
+    if (scene.textures.exists(GLOW_TEX)) return;
+    const tex = scene.textures.createCanvas(GLOW_TEX, 64, 64);
+    if (!tex) return;
+    const ctx = tex.getContext();
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.3, 'rgba(255,255,255,0.6)');
+    g.addColorStop(0.6, 'rgba(255,255,255,0.18)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    tex.refresh();
+  }
 
   static preload(scene: Phaser.Scene, extra: string[]): void {
     for (const [k, file] of Object.entries(ATK_ART)) {
@@ -152,32 +189,45 @@ export class DefenseAttackFx implements AttackStyle {
   }
 
   // ───────── AttackStyle(BasicAttack이 부름) ─────────
-  bullet(_h: CombatHost, img: Phaser.GameObjects.Image, tex: string, big: boolean): (() => void) | void {
+  bullet(_h: CombatHost, img: Phaser.GameObjects.Image, tex: string, big: boolean, meta?: { lane: number; total: number }): (() => void) | void {
     const s = this.s;
     const id = TEX_TO_ID[tex];
     const col = this.colors(tex);
     const art = id ? BULLET_ART[id] : undefined;
     if (art && s.textures.exists(art)) img.setTexture(art).setDisplaySize(46, 46);
     img.setScale(img.scale * ATK_RULES.bulletScale * (big ? 1.2 : 1) * (id === 'red' ? ATK_RULES.redBall : 1));
+    const hi = BOLT_HIRES[tex];
+    if (hi && img.texture.key === tex && s.textures.exists(hi.key)) {
+      const w = img.displayWidth, h = img.displayHeight, fw = img.width, fh = img.height;
+      img.setTexture(hi.key);
+      const k = hi.fit ? Math.min(fw / img.width, fh / img.height) : 0;
+      img.setDisplaySize(hi.fit ? (w * img.width * k) / fw : w, hi.fit ? (h * img.height * k) / fh : h);
+    }
     const tr = id ? ATK_RULES.trim[id] : undefined;
     this.stat.bullets++;
+    // 같은 묶음 여러 발: 그림만 옆으로 벌림(원점 이동 — 회전해도 진행 방향의 옆, 판정은 img.x · y 그대로)
+    const n = Math.max(1, meta?.total ?? 1);
+    if (meta?.lane) img.setOrigin(0.5, 0.5 - meta.lane * ATK_RULES.lane);
+    const c = img.getCenter();
+    // 둘레 빛: 긴 쪽 1.5배 이하 · 불투명도 35% 이하를 발 수로 나눔(겹쳐도 한 발 밝기)
+    const long = Math.max(img.displayWidth, img.displayHeight);
+    const sz = Math.min(ATK_RULES.glowMax, long * ATK_RULES.glowSize * Math.min(1, tr?.glow ?? 1));
+    const alpha = Math.min(ATK_RULES.glowAlpha, tr?.glowAlpha ?? ATK_RULES.glowAlpha) / n;
     let glow: Phaser.GameObjects.Image | null = null;
     if (tr?.glowArt && s.textures.exists(tr.glowArt) && this.glows.length < ATK_RULES.maxGlows) {
       // 보이드: 구슬 둘레를 도는 일그러짐 고리(그림)
-      const sz = Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize * (tr.glow ?? 1);
-      glow = s.add.image(img.x, img.y, tr.glowArt).setAlpha(tr.glowAlpha ?? ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
+      glow = s.add.image(c.x, c.y, tr.glowArt).setAlpha(alpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
       this.glows.push({ img, glow, spin: true });
-    } else if (this.glows.length < ATK_RULES.maxGlows && s.textures.exists('fx-dot')) {
-      const sz = Math.min(ATK_RULES.glowMax, Math.max(img.displayWidth, img.displayHeight) * ATK_RULES.glowSize * (tr?.glow ?? 1));
-      glow = s.add.image(img.x, img.y, 'fx-dot').setTint(col[1] ?? col[0]).setBlendMode(Phaser.BlendModes.ADD).setAlpha(tr?.glowAlpha ?? ATK_RULES.glowAlpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
+    } else if (this.glows.length < ATK_RULES.maxGlows && s.textures.exists(GLOW_TEX)) {
+      glow = s.add.image(c.x, c.y, GLOW_TEX).setTint(col[1] ?? col[0]).setBlendMode(Phaser.BlendModes.ADD).setAlpha(alpha).setDisplaySize(sz, sz).setDepth(img.depth - 0.01);
       this.glows.push({ img, glow });
     }
     let em: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
     if (this.trails < ATK_RULES.maxTrails && s.textures.exists('fx-dot')) {
       this.trails++;
       em = s.add.particles(0, 0, 'fx-dot', {
-        follow: img, lifespan: 240 * (tr?.trail ?? 1), frequency: 18, quantity: 1, maxAliveParticles: 12,
-        scale: { start: 0.95 * (big ? 1.3 : 1) * (tr?.dot ?? 1), end: 0 }, alpha: { start: 0.85, end: 0 }, tint: [...col], blendMode: 'ADD',
+        follow: img, followOffset: { x: c.x - img.x, y: c.y - img.y }, lifespan: 240 * (tr?.trail ?? 1), frequency: 18, quantity: 1, maxAliveParticles: 12,
+        scale: { start: 0.95 * (big ? 1.3 : 1) * (tr?.dot ?? 1), end: 0 }, alpha: { start: 0.85 / Math.sqrt(n), end: 0 }, tint: [...col], blendMode: 'ADD',
       }).setDepth(img.depth - 0.02);
     }
     let done = false;
@@ -275,7 +325,8 @@ export class DefenseAttackFx implements AttackStyle {
     const s = this.s;
     for (const g of this.glows) {
       if (!g.img.active) continue;
-      g.glow.setPosition(g.img.x, g.img.y);
+      const c = g.img.getCenter(); // 옆으로 벌린 탄이면 그림 가운데를 따라감
+      g.glow.setPosition(c.x, c.y);
       if (g.spin) g.glow.rotation -= 0.12;
     }
     // 크로노 시계 표식: 적을 따라다니고, 한동안 안 맞히면 사라짐
