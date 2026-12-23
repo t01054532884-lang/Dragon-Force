@@ -43,7 +43,8 @@ describe('구매', () => {
     expect(r.ok && r.progress.upgrades.attack).toBe(1);
   });
   it('최대 레벨이면 구매 불가', () => {
-    const p = { ...withGold(1e6), upgrades: { attack: 60, hp: 60, speed: 60, pickup: 60 } }; // 1.0.8: 최대 60
+    // 12/23: 공격 · 생명 최대 100, 비행 · 흡수 60
+    const p = { ...withGold(1e6), upgrades: { attack: 100, hp: 100, speed: 60, pickup: 60 } };
     const at40 = { ...withGold(1e6), upgrades: { attack: 40, hp: 40, speed: 40, pickup: 40 } };
     expect(purchase(at40, 'attack')).toMatchObject({ ok: true }); // 40에서 더 올라감
     for (const t of ['attack', 'hp', 'speed', 'pickup'] as const) expect(purchase(p, t)).toMatchObject({ ok: false, reason: 'max' });
@@ -178,7 +179,7 @@ describe('저장·복원', () => {
     const s = mem({ [SAVE_KEY]: JSON.stringify({ saveVersion: 1, gold: -500, upgrades: { attack: 99, hp: -3 } }) });
     const p = loadProgress(s);
     expect(p.gold).toBe(0);
-    expect(p.upgrades).toEqual({ attack: 60, hp: 0, speed: 0, pickup: 0 }); // 1.0.8: 최대 60
+    expect(p.upgrades).toEqual({ attack: 99, hp: 0, speed: 0, pickup: 0 }); // 12/23: 공격 최대 100 → 99 그대로
   });
   it('손상된 데이터: 원본 백업 후 기본값', () => {
     const s = mem({ [SAVE_KEY]: '{깨진 데이터' });

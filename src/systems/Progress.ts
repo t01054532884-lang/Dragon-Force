@@ -1547,7 +1547,10 @@ export function grantXmasCatchup(p: PlayerProgress, now: number, capKst: string 
  * 다른 쪽 보정 선물이 아직 안 받은 상태면 표시를 옮기지 않는다 → 이 저장에서 합친 출석 기록으로 다음 접속 때 다시 계산(토스에서 받은 날 중복 없음).
  */
 export function mergeSides(chosen: PlayerProgress, other: PlayerProgress): PlayerProgress {
-  let r: PlayerProgress = { ...chosen, dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: {
+  // 12/23 연구소 61~100: 옛 버전 앱(최대 60)이 덮어쓴 쪽이 골라져도 높은 레벨을 잃지 않게 종목마다 큰 쪽
+  const upgrades = { ...chosen.upgrades };
+  for (const t of UPGRADE_TYPES) upgrades[t] = Math.max(chosen.upgrades?.[t] ?? 0, other.upgrades?.[t] ?? 0);
+  let r: PlayerProgress = { ...chosen, upgrades, dungeon: mergeDungeon(chosen.dungeon, other.dungeon), ch2: {
     ...chosen.ch2, cleared: unionSorted(chosen.ch2?.cleared, other.ch2?.cleared), chests: unionSorted(chosen.ch2?.chests, other.ch2?.chests), reach: unionSorted(chosen.ch2?.reach, other.ch2?.reach),
     hard: { cleared: unionSorted(chosen.ch2?.hard?.cleared, other.ch2?.hard?.cleared), chests: unionSorted(chosen.ch2?.hard?.chests, other.ch2?.hard?.chests), reach: unionSorted(chosen.ch2?.hard?.reach, other.ch2?.hard?.reach) },
   } };
