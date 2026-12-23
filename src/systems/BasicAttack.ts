@@ -156,6 +156,11 @@ export interface AttackStyle {
   /** 크로노 멈춘 초침: 멈춘 화살 연출(떨림 · 금빛 · 시계 표식 · 째깍). 돌려준 함수로 끔 */
   hold?(h: CombatHost, imgs: Phaser.GameObjects.Image[]): (() => void) | void;
   mark?(e: Enemy, stacks: number, max: number): void;
+  /**
+   * 챕터 2 크림슨 베기(관리자팀 12/24): 베기 그림을 맞은 적들을 가로지르게 크고 또렷하게. 그렸으면 true(기본 그림은 건너뜀).
+   * hits = 이 방향 베기에 맞은 적 자리(판정이 끝난 뒤 넘김 — 보기만, 판정 · 범위는 그대로)
+   */
+  slash?(key: string, x: number, y: number, angle: number, range: number, hRatio: number, hits: readonly { x: number; y: number }[]): boolean;
 }
 
 export class BasicAttack {
@@ -913,6 +918,7 @@ export class BasicAttack {
       // 2팀 12/24(제작자 규칙 "드래곤 공격에 부채꼴·원뿔 도형 잔상 금지", 관리자팀 2-12 캡처): 그림이 있으면 부채꼴 면을 그리지 않고 그림만.
       // 예전엔 0.06 부채꼴을 그림 밑에 같이 깔았는데, 공격 속도가 빠른 후반(바하무트 브레스 · 크림슨 베기)에 0.2초짜리 면이 여러 장 겹쳐 진한 단색 부채꼴로 남았다. 판정(아래 arc)은 그대로
       if (!art) g.slice(x, y, range, a - m.arc / 2, a + m.arc / 2).fillPath().strokePath();
+      else if (!breath && BasicAttack.style?.slash) continue; // 챕터 2: 판정 뒤에 맞은 적 자리로(아래)
       else {
         const s = this.h.scene.add.image(x + Math.cos(a) * range * 0.55, y + Math.sin(a) * range * 0.55, artKey).setDepth(8).setRotation(a).setDisplaySize(range * 1.1, range * 1.1 * (m.artArc ? m.arc / m.artArc : 1));
         this.h.scene.tweens.add({ targets: s, alpha: 0, scaleX: s.scaleX * 1.15, scaleY: s.scaleY * 1.15, duration: 220, onComplete: () => s.destroy() }); // 가로세로 따로(챕터 2 크림슨 그림 폭이 달라도 비율 유지)
@@ -922,6 +928,8 @@ export class BasicAttack {
     this.meleeStat.slashes++;
     if (target.rank !== 'normal') this.meleeStat.ranked++;
     BasicAttack.style?.melee(this.h, x, y, ang, range, m.arc, this.spec.texture, spin);
+    const slashStyle = art && !breath && !spin ? BasicAttack.style?.slash : undefined;
+    const hitAt: { x: number; y: number; a: number }[] | null = slashStyle ? [] : null;
     for (const e of this.h.enemies()) {
       if (!e.active) continue;
       const d = Phaser.Math.Distance.Between(x, y, e.x, e.y);
@@ -929,10 +937,19 @@ export class BasicAttack {
       const ea = Phaser.Math.Angle.Between(x, y, e.x, e.y);
       if (!spin && !dirs.some((a) => Math.abs(Phaser.Math.Angle.Wrap(ea - a)) <= m.arc / 2 + Math.atan2(e.def.radius, Math.max(1, d)))) continue;
       this.meleeStat.hits++;
+      hitAt?.push({ x: e.x, y: e.y, a: ea });
       const coef = L.coef * (spin ? 1.5 : 1) * this.focusHit(e, this.volleyCount, L, null) * (e.rank === 'normal' ? 1 : this.rankedMult);
       if (L.burn) e.burn(RED_BASIC.burn.perSec * (L.burnMult ?? 1), RED_BASIC.burn.ms, RED_BASIC.burn.maxStacks);
       this.hitE(e, { source: 'basic', coef, levelMod: L.levelMod, tag: 'basic-melee' });
       this.drain(coef * L.levelMod);
+    }
+    if (slashStyle && hitAt) {
+      const st = BasicAttack.style!;
+      for (const a of dirs) {
+        const sub = hitAt.filter((p) => Math.abs(Phaser.Math.Angle.Wrap(p.a - a)) <= m.arc / 2 + 0.35);
+        if (!sub.length) sub.push(a === ang ? { x: target.x, y: target.y, a } : { x: x + Math.cos(a) * range * 0.55, y: y + Math.sin(a) * range * 0.55, a });
+        st.slash!(artKey, x, y, a, range, m.artArc ? m.arc / m.artArc : 1, sub);
+      }
     }
     this.h.onFire?.(ang);
     return true;
