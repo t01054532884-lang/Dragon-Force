@@ -358,24 +358,28 @@ function fxTether(scene: Phaser.Scene, key: string, W: number, H: number, fix: F
 function fxFlock(scene: Phaser.Scene, key: string, W: number, H: number, fix: Fix, c?: { x: number; y: number }): void {
   const ox = c?.x ?? W / 2, oy = c?.y ?? H * 0.8;
   const cx = W / 2, cy = H * 0.42;
-  const N = 18;
+  const N = 22;
   const wing = scene.textures.exists('proj-nd2c') ? 'proj-nd2c' : null;
   if (!wing) return;
-  const size = Math.max(34, W * 0.075);
+  const size = Math.max(44, W * 0.11);
   const flock = Array.from({ length: N }, () => ndImg(scene, fix, ox, oy, wing).setDisplaySize(size, size).setAlpha(0));
+  // 떼처럼 보이게: 마리마다 길에서 옆으로 벗어난 정도 · 뒤처짐을 조금씩 다르게(한 줄로 늘어서지 않게)
+  const jit = flock.map((_, i) => ({ side: (((i * 37) % 11) / 10 - 0.5) * size * 2.2, lag: (i % 8) * 0.07 + Math.floor(i / 8) * 0.05 }));
   const fig8 = (t: number) => ({ x: cx + Math.sin(t) * W * 0.4, y: cy + Math.sin(t) * Math.cos(t) * H * 0.32 }); // 8자(누운 8)
   const st = { t: 0 };
   flock.forEach((im, i) => {
-    const lag = i * 0.12; // 꼬리처럼 따라옴
+    const lag = jit[i].lag;
     const p0 = fig8(-lag);
     scene.tweens.add({ targets: im, alpha: 1, x: p0.x, y: p0.y, duration: 380, delay: i * 14, ease: 'Quad.Out' });
   });
   scene.tweens.add({
     targets: st, t: Math.PI * 4, duration: 800, delay: 400, ease: 'Sine.InOut',
     onUpdate: () => flock.forEach((im, i) => {
-      const lag = i * 0.12;
+      const lag = jit[i].lag;
       const p = fig8(st.t - lag), q = fig8(st.t - lag + 0.05);
-      im.setPosition(p.x, p.y).setRotation(Math.atan2(q.y - p.y, q.x - p.x)); // 그림은 오른쪽을 봄 → 나는 방향으로
+      const a = Math.atan2(q.y - p.y, q.x - p.x);
+      const sd = jit[i].side * (0.8 + 0.2 * Math.sin(st.t * 3 + i)); // 날갯짓처럼 옆으로 살짝 출렁임
+      im.setPosition(p.x - Math.sin(a) * sd, p.y + Math.cos(a) * sd).setRotation(a); // 그림은 오른쪽을 봄 → 나는 방향으로
     }),
   });
   scene.time.delayedCall(1200, () => {
