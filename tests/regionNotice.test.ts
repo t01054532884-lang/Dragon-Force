@@ -14,14 +14,12 @@ describe('나라별 법정 안내 자리', () => {
       expect(shopLegalNotice(l)).toBe('');
       expect(titleLegalLines(l)).toEqual([]);
     }
-    expect(shopLegalNotice('zh-TW')).toContain('法定代理人');
+    // 1.2.0(관리자팀 12/24): 원문 확인 전 미성년자 · 이용 시간 안내는 번체에서도 숨김(대만 첫 출시 제외, 홍콩 · 마카오도 번체)
+    expect(shopLegalNotice('zh-TW')).toBe('');
   });
   it('대만 등급은 제작자 결정 전이라 비어 있고 타이틀에 안 나옴', () => {
     expect(TW_RATING).toBe('');
-    const t = titleLegalLines('zh-TW');
-    expect(t).toHaveLength(2);
-    expect(t.some((s) => s.includes('分級'))).toBe(false);
-    expect(t[0]).toContain('請注意使用時間');
+    expect(titleLegalLines('zh-TW')).toEqual([]); // 1.2.0: 확률 문장만 보임
   });
   it('일본 표기 페이지 주소는 비어 있어 단추가 안 보임', () => {
     expect(JP_DISCLOSURE_URL).toBe('');

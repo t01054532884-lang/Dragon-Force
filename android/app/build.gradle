@@ -8,7 +8,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.1.4"
+        versionName "1.2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Play 게임즈 프로젝트 ID: Codemagic 환경 변수 PGS_PROJECT_ID(값은 저장소에 두지 않음). 없으면 빈 값 → 랭킹 꺼짐
         resValue "string", "game_services_project_id", (System.getenv("PGS_PROJECT_ID") ?: "").trim()
