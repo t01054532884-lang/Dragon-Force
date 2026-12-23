@@ -27,8 +27,10 @@ export const CONTROL_RULES = {
   /** 이웃 드래곤과 최소 간격(px), 손 떼면 발판 중앙으로 돌아가는 빠르기(1초에 남은 거리의 몇 배) */
   minGap: 12,
   snapRate: 10,
-  /** 선택 표시: 청백색 고리 + 머리 위 화살표(공격·보호막의 금색 원과 구분) */
+  /** 선택 표시: 발밑 얼음빛 고리 그림(ch2-sel-ring). 12/24 관리자팀: 머리 위 화살표는 드래곤 앞 공격을 가려서 뺌 */
   selTint: 0x8fe6ff,
+  /** 고리 깊이: 드래곤(10) · 탄(9) 아래, 방어벽(≤4.8) 위 — 드래곤 앞 공격을 가리지 않게 */
+  selDepth: 8.9,
 };
 
 export interface ControlDragon {
@@ -56,7 +58,6 @@ export class DefenseControl {
   /** 받침대 교체 게이지 틀(P2) */
   private cdFrames: Phaser.GameObjects.Image[] = [];
   private wasCd = false;
-  private selArrow?: Phaser.GameObjects.Image;
   private slots: Phaser.GameObjects.Image[] = [];
   private focusLeft = 0;
   /** 집중 대상이 세 드래곤 모두의 사거리 밖 */
@@ -94,11 +95,13 @@ export class DefenseControl {
       d.obj.on('dragend', () => this.drop(i));
     });
     if (s.textures.exists('fx-reverse-ring')) {
-      this.ring = s.add.image(0, 0, 'fx-reverse-ring').setTint(CONTROL_RULES.selTint).setTintMode(Phaser.TintModes.FILL).setAlpha(0.9).setDepth(11.5);
+      // 단색 칠(FILL) 대신 그림 그대로. 그림이 없을 때만 예전 고리를 옅게 물들여 씀
+      this.ring = s.textures.exists('ch2-sel-ring')
+        ? s.add.image(0, 0, 'ch2-sel-ring').setAlpha(0.95).setDepth(CONTROL_RULES.selDepth)
+        : s.add.image(0, 0, 'fx-reverse-ring').setTint(CONTROL_RULES.selTint).setAlpha(0.9).setDepth(CONTROL_RULES.selDepth);
       // 끄는 동안 놓을 수 있는 칸(발판 위 고리): 밝은 칸 = 지금 놓을 곳, 빨강 = 쿨다운
       this.slots = [0, 1, 2].map(() => s.add.image(0, 0, 'fx-reverse-ring').setTintMode(Phaser.TintModes.FILL).setDepth(11.45).setVisible(false));
     }
-    if (s.textures.exists('ch2-focus-arrow')) this.selArrow = s.add.image(0, 0, 'ch2-focus-arrow').setOrigin(0.5, 0.2).setTint(CONTROL_RULES.selTint).setTintMode(Phaser.TintModes.FILL).setDepth(12.1).setDisplaySize(30, 38);
     const markKey = s.textures.exists('ch2-focus-mark') ? 'ch2-focus-mark' : s.textures.exists('fx-reverse-ring') ? 'fx-reverse-ring' : null;
     if (markKey) this.mark = s.add.image(0, 0, markKey).setDepth(5.5).setVisible(false);
     if (s.textures.exists('ch2-focus-arrow')) this.arrows = ds.map(() => s.add.image(0, 0, 'ch2-focus-arrow').setOrigin(0.5, 0.2).setDepth(12).setVisible(false));
@@ -278,7 +281,6 @@ export class DefenseControl {
     if (this.ring && sd) {
       const sz = sd.size * 1.15;
       this.ring.setPosition(sd.getX(), sd.obj.y + sd.size * 0.18).setDisplaySize(sz, sz * 0.45);
-      this.selArrow?.setPosition(sd.getX(), sd.obj.y - sd.size * 0.9 + Math.sin(this.s.time.now / 160) * 5);
     }
     // 놓을 수 있는 칸 표시
     const dd = this.drag >= 0 ? this.ds[this.drag] : null;
@@ -351,6 +353,5 @@ export class DefenseControl {
     this.ring?.destroy();
     this.mark?.destroy();
     for (const o of [...this.arrows, ...this.cdBars, ...this.cdFrames, ...this.slots]) o.destroy();
-    this.selArrow?.destroy();
   }
 }
