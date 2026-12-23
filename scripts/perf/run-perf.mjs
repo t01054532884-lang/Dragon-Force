@@ -80,7 +80,8 @@ async function main() {
       events.push({ ev: j.params.type, d: j.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300) });
   });
   await send('Runtime.enable');
-  await send('Performance.enable');
+  // --ticks(ch2-perf3): 메인 스레드가 실제로 쓴 CPU 시간(다른 프로그램 부하에 덜 흔들림). 1초마다 페이지 시각과 함께 기록
+  await send('Performance.enable', arg('ticks') ? { timeDomain: 'threadTicks' } : {});
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Page.enable');
@@ -119,9 +120,21 @@ async function main() {
       /* 무시 */
     }
   }, 5000);
+  const ticks = [];
+  const tickT = arg('ticks')
+    ? setInterval(async () => {
+        try {
+          const [m, pt] = await Promise.all([send('Performance.getMetrics'), send('Runtime.evaluate', { expression: 'performance.now()', returnByValue: true })]);
+          const o = Object.fromEntries(m.metrics.map((x) => [x.name, x.value]));
+          ticks.push({ pt: pt.result.value, task: o.TaskDuration, script: o.ScriptDuration, layout: o.LayoutDuration, style: o.RecalcStyleDuration });
+        } catch {
+          /* 무시 */
+        }
+      }, 1000)
+    : null;
   const ch2 = arg('ch2');
   const ch2Opt = ch2
-    ? { stages: String(ch2).split(',').map(Number), diff: arg('diff', 'easy'), minutes: MINUTES, totalMinutes: TOTAL, flow: arg('flow', 'retry'), ultEverySec: ULT, ...(arg('teams') ? { teams: String(arg('teams')).split(',').map((t) => t.split('.')) } : {}) }
+    ? { stages: String(ch2).split(',').map(Number), diff: arg('diff', 'easy'), minutes: MINUTES, totalMinutes: TOTAL, flow: arg('flow', 'retry'), ultEverySec: ULT, ...(arg('cpmult') ? { cpMult: Number(arg('cpmult')) } : {}), ...(arg('nofail') ? { noFail: true } : {}), ...(arg('teams') ? { teams: String(arg('teams')).split(',').map((t) => t.split('.')) } : {}) }
     : null;
   const r = await send('Runtime.evaluate', {
     expression: ch2Opt ? `__perf.runCh2(${JSON.stringify(ch2Opt)})` : `__perf.run(${JSON.stringify({ stages: STAGES, difficulty: arg('difficulty', 'extreme'), dragons: DRAGONS, minutes: MINUTES, ultEverySec: ULT, totalMinutes: TOTAL, ...(arg('build') ? { build: String(arg('build')).split(',') } : {}) })})`,
@@ -129,7 +142,8 @@ async function main() {
     returnByValue: true,
   });
   clearInterval(tick);
-  const out = { url: URL, cpu: CPU, stages: ch2Opt ? ch2Opt.stages.map((n) => `c2-${n}`) : STAGES, ch2: ch2Opt, dragons: DRAGONS, minutes: MINUTES, loadMs, gpu: gl.result.value, metrics, events, ...r.result.value };
+  if (tickT) clearInterval(tickT);
+  const out = { url: URL, cpu: CPU, stages: ch2Opt ? ch2Opt.stages.map((n) => `c2-${n}`) : STAGES, ch2: ch2Opt, dragons: DRAGONS, minutes: MINUTES, loadMs, gpu: gl.result.value, metrics, ticks, events, ...r.result.value };
   if (arg('profile')) {
     const { profile } = await send('Profiler.stop');
     fs.writeFileSync(OUT.replace(/\.json$/, '.cpuprofile'), JSON.stringify(profile));
