@@ -5,7 +5,7 @@
 - floor-1~5(2048, 2×2: 왼위·오위·왼아래·오아래) → public/art/stage/floor-s<21~40>.webp 512 이음새 없는 무늬
   칸 경계가 섞이지 않게 칸마다 안쪽 INSET px를 버리고, 반 칸 밀어 겹친 그림과 섞어 이음새를 없앤다.
 - pillar-1~5(투명, 2×2) → public/art/arena/obstacle-pillar-s<N>.webp 512×512(그림만 남기고 정사각형 가운데)
-- wall-1·2(투명, 위→아래 줄) → public/art/arena/obstacle-rock-s<N>.webp 너비 768(가로로 긴 바위 자리)
+- wall-1·2(투명, 위→아래 줄) → public/art/arena/obstacle-rock-s<N>.webp 너비 768(가로로 긴 바위 자리). 22·24·29·36은 wall3()가 판정 비율 그림으로 덮어씀
 - lobby-bg-33·34·35·37~40(1520×2688) → public/art/stage/lobby-bg-<N>.jpg 1080×1920
 - card-01~12(흰 여백 있는 2×2) → public/art/card/up-<드래곤 id>-<1|2>.webp 256×256
 """
@@ -159,8 +159,22 @@ def fx() -> None:
     band.resize((768, round(band.height * 768 / band.width)), Image.LANCZOS).save(out / 'fx-aurora-band.webp', 'WEBP', quality=88, method=6)
 
 
+# wall-3(12/24 관리자팀 새로 생성): 판정 비율에 맞춘 긴 장애물. 22·29 = 위·가운데 줄을 3.5:1로 맞춤, 24·36 = 아래 왼쪽·오른쪽 그대로
+WALL3 = {22: (131, 260, 1787, 391), 29: (117, 816, 1816, 377), 24: (104, 1380, 852, 512), 36: (1037, 1386, 907, 506)}
+WALL3_RATIO = {22: 3.5, 29: 3.5}
+
+
+def wall3() -> None:
+    im = Image.open(SRC / 'wall-3.png').convert('RGBA')
+    for s, (x, y, w, h) in WALL3.items():
+        m = 24  # 알려 준 상자 바깥 그림자·조각까지 조금 넉넉히 → 투명 가장자리 잘라 냄
+        piece = trim_alpha(im.crop((max(0, x - m), max(0, y - m), min(im.width, x + w + m), min(im.height, y + h + m))))
+        r = WALL3_RATIO.get(s, piece.width / piece.height)
+        piece.resize((768, round(768 / r)), Image.LANCZOS).save(ARENA / f'obstacle-rock-s{s}.webp', 'WEBP', quality=88, method=6)
+
+
 if __name__ == '__main__':
-    parts = sys.argv[2:] or ['floors', 'obstacles', 'lobby', 'cards']  # 일부만: ... lobby cards
+    parts = sys.argv[2:] or ['floors', 'obstacles', 'wall3', 'lobby', 'cards', 'fx']  # 일부만: ... lobby cards
     for name in parts:
         globals()[name]()
     print('done')
