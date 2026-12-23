@@ -61,7 +61,7 @@ import { rotationIndex, syncSkinBoard } from '../systems/Skins';
 import { SKIN_ROULETTE } from '../data/skins';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
 import { offY } from '../ui/layout';
-import { deepLinkGate, takeDeepLink } from '../systems/DeepLink';
+import { deepLinkGate, passLinkScene, takeDeepLink } from '../systems/DeepLink';
 import { shownPower } from '../data/shown';
 
 /** 처리방침·약관 공개 주소(GitHub Pages, public/*.html) */
@@ -245,7 +245,11 @@ export class LobbyScene extends Phaser.Scene {
         if (deep === 'chapter2') {
           if (!this.ch2) (this.ch2 = true), this.scene.restart();
         } else if (deep === 'ranking') this.rankingOpener()?.();
-        else this.scene.start(deep);
+        else if (deep === 'pass') {
+          const to = passLinkScene({ c2Visible: c2Visible(p, now), ndOpen: ndOpen(now) });
+          if (to.scene) this.scene.start(to.scene);
+          else if (to.msg) this.lockedBanner(to.msg);
+        } else this.scene.start(deep);
       });
     }
     const evAlert = live && (spinsAvailable(eventState(p)) > 0 || (attendanceActive(now) && !attendedToday(p, now)));

@@ -3455,4 +3455,5 @@ export const EN: Record<string, string> = {
  "새 드래곤 5종과 함께! 남은 {0}일": "With 5 new dragons! {0} days left",
  "챕터 2 판은 점수 100%  챕터 1 판은 50%": "Chapter 2 runs 100%  Chapter 1 runs 50%",
  "남은 {0}일  30레벨  새 드래곤 5종": "{0} days left  30 levels  5 new dragons",
+ "신규 드래곤 패스 기간이 끝났어요 — 로비 \"패스\"에서 드래곤 패스를 볼 수 있어요": "The New Dragon Pass has ended — find the Dragon Pass under \"Pass\" in the lobby",
 };

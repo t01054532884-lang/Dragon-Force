@@ -8,7 +8,7 @@
 | 갈 곳 | iOS · 안드로이드 앱 | 웹 | 앱인토스 |
 |---|---|---|---|
 | 챕터 2 | `dragonforce://chapter2` | `https://t01054532884-lang.github.io/Dragon-Force/?go=chapter2` | `intoss://dragon-force?go=chapter2` 또는 `intoss://dragon-force/chapter2` |
-| 드래곤 패스 | `dragonforce://pass` | `…/Dragon-Force/?go=pass` | `intoss://dragon-force?go=pass` |
+| 패스(아래 6절) | `dragonforce://pass` | `…/Dragon-Force/?go=pass` | `intoss://dragon-force?go=pass` |
 | 랭킹 | `dragonforce://ranking` | `…/Dragon-Force/?go=ranking`(웹은 랭킹 없음 → 안내만) | `intoss://dragon-force?go=ranking` |
 | (기존 1.0.1) 이벤트 · 상점 · 스킨 | `dragonforce://event` · `shop` · `skins` | `?go=event` 등 | `?go=event` 등 |
 
@@ -71,3 +71,20 @@
   - iOS 메모 앱에서 `dragonforce://pass`를 누른다.
   - 안드로이드는 `adb shell am start -a android.intent.action.VIEW -d "dragonforce://pass"`.
   - 토스는 `intoss-private://dragon-force?go=pass&_deploymentId=…`.
+
+## 6. 링크 'pass'가 여는 패스(관리자팀 12/24, ch2-pass)
+- 챕터 2 패스가 보이는 계정(챕터 2 열림 + 패스 기간 안) → 챕터 2 패스 화면(`c2pass`).
+- 아니면 신규 드래곤 패스(nd1) 기간 안 → `ndpass`.
+- 둘 다 아니면 화면을 옮기지 않고 로비에 "기간이 끝났어요 — 로비 '패스'에서 드래곤 패스" 안내(`passLinkScene`, tests/deepLink.test.ts).
+- 범용 링크(https)는 하지 않음(관리자팀 12/24: 커스텀 주소로 충분).
+
+## 7. 챕터 2 시험 빌드(토스 QR) 점검표 — 링크 항목
+토스앱으로 QR을 찍어 시험 번들을 연 뒤, `intoss-private://dragon-force?go=…&_deploymentId=<QR 값>`을 메모 · 메신저 등에서 눌러 본다.
+- [ ] 미니앱이 **꺼진 상태**에서 `?go=chapter2` → 로비가 챕터 2 판으로 열림(잠긴 계정은 잠김 안내).
+- [ ] 꺼진 상태에서 `?go=pass` → 챕터 2가 열린 계정은 챕터 2 패스, 아니면 신규 드래곤 패스(기간이 끝났으면 로비 안내).
+- [ ] 꺼진 상태에서 `?go=ranking` → 랭킹 창(토스 리더보드). 튜토리얼 전 계정은 튜토리얼 안내.
+- [ ] 꺼진 상태에서 `?go=event` · `?go=shop` → 이벤트(기간 중) · 상점.
+- [ ] `/chapter2`처럼 경로로 넣어도 같음(`intoss-private://dragon-force/chapter2?_deploymentId=…`).
+- [ ] **미니앱이 이미 떠 있을 때** 같은 링크를 다시 누름 → 지금 코드는 시작 주소만 한 번 읽어서 이동하지 않을 수 있음(4절). 토스가 미니앱을 새로 여는지, 떠 있던 화면을 앞으로만 가져오는지 적어 두기. 이동이 안 되면 "알려진 제약"으로 기록하고, 필요하면 다음 빌드에서 토스 쪽 이벤트를 찾아 붙인다.
+- [ ] 백그라운드(홈으로 나갔다 오기) 뒤 링크 → 위와 같은 확인.
+- [ ] 이상한 값(`?go=abc`) → 아무 일 없이 로비.

@@ -54,3 +54,14 @@ describe('스토어 이벤트 바로 가기', () => {
     expect(deepLinkGate('shop', { ...ctx, tutorial: true })).toEqual({ go: true });
   });
 });
+
+import { passLinkScene } from '../src/systems/DeepLink';
+describe("링크 'pass'가 여는 패스(관리자팀 12/24)", () => {
+  it('챕터 2 패스가 보이면 챕터 2 패스, 아니면 신규 드래곤 패스, 둘 다 끝났으면 안내만', () => {
+    expect(passLinkScene({ c2Visible: true, ndOpen: true })).toEqual({ scene: 'c2pass', msg: null });
+    expect(passLinkScene({ c2Visible: false, ndOpen: true })).toEqual({ scene: 'ndpass', msg: null });
+    const end = passLinkScene({ c2Visible: false, ndOpen: false });
+    expect(end.scene).toBe(null);
+    expect(end.msg).toMatch(/끝났어요/);
+  });
+});
