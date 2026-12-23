@@ -223,8 +223,8 @@ export class BattleFx {
   }
 
   /** 폭발(Lv.7·최종 고유 공격): 실제 판정 반지름 r까지만 — 크게 부풀리지 않는다 */
-  explode(x: number, y: number, r: number, color: number): void {
-    this.part(x, y, 0xfff3c4, r * 0.9, DEPTH_UNDER, 120);
+  explode(x: number, y: number, r: number, color: number, core = 0xfff3c4): void {
+    this.part(x, y, core, r * 0.9, DEPTH_UNDER, 120);
     this.ring(x, y, r * 0.3, r, color, 6, FX.explodeMs, DEPTH_UNDER);
     this.sparks(x, y, FX.explodeSparks, r * 0.9, FX.explodeMs, [color, ...FIRE], 18, DEPTH_UNDER);
   }

@@ -457,7 +457,7 @@ export class BasicAttack {
     if (!b.child) BasicAttack.style?.impact(this.h, ex, ey, this.spec.texture, b.angle, b.explode || b.blast, e);
     if (L.turret && !this.field) this.h.fx?.burst(ex, ey, [0xffcc80, 0xffffff, 0x80cbc4], L.shots > 1 ? 6 : 4, 26, 11); // 기어스 포탄 착탄 불꽃(챕터 2 전장 포탑은 아래 층 착탄만)
     else if (L.plant) this.h.fx?.burst(ex, ey, [0xc5e1a5, 0x9ccc65, 0xffffff], 3, 18, 9); // 실바 잎 적중
-    if (b.explode && L.explosion) this.explode(ex, ey, L.explosion.radius, L.explosion.coef, L.explosion.color, enemies);
+    if (b.explode && L.explosion) this.explode(ex, ey, L.explosion.radius, L.explosion.coef, L.explosion.color, enemies, undefined, undefined, undefined, false, L.explosion.core);
     if (b.fieldBoom && this.field) {
       const fe = this.field.explosion;
       this.explode(ex, ey, fe.radius * (L.turret?.boom ?? 1), fe.coef, fe.color, enemies, 'basic-turret-boom', undefined, undefined, true);
@@ -493,7 +493,7 @@ export class BasicAttack {
 
   private explode(
     x: number, y: number, radius: number, coef: number, color: number, enemies: Enemy[],
-    tag = 'basic-explosion', slow?: { ratio: number; ms: number }, status?: BasicLevel, quiet = false,
+    tag = 'basic-explosion', slow?: { ratio: number; ms: number }, status?: BasicLevel, quiet = false, core?: number,
   ): void {
     const r = this.area(radius); // 범위형 기본공격이라 마력 확장 적용
     for (const e of enemies) {
@@ -512,7 +512,7 @@ export class BasicAttack {
         this.h.hit(e, { source: 'basic', coef, tag });
       }
     }
-    this.h.fx?.explode(x, y, r, color); // 연출: 실제 반지름 r까지만
+    this.h.fx?.explode(x, y, r, color, core); // 연출: 실제 반지름 r까지만
     if (quiet) return; // 챕터 2 포탑 작은 폭발: 소리 · 큰 그림 없이 착탄 불꽃 + 고리만(자주 터져서)
     playSfx(this.h.scene, 'sfx-explode');
     // 21차분 그림: 보이드 중력 폭발·샌드 모래 기둥(없으면 색 원만)

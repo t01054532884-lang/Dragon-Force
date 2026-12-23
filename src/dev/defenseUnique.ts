@@ -30,7 +30,8 @@ export const UNIQUE_TUNE = {
   white: { blastEvery: 4, blastRadius: 2.0, blastCoef: 1.8, pierce: 1 },
   crystal: { lanceCoef: 0.85, pierce: 8, scale: 1.4, slow: 0.3, slowMs: 1500, shock: 1.1 },
   blue: { freeze: 0.15, freezeMs: 1000, slow: 0.45, burstRadius: 2.2, burstCoef: 1.6 },
-  forge: { interval: 1100, anvilEvery: 4, anvilRadius: 2.2, anvilCoef: 1.6 },
+  // 모루 폭발 색: 포지 팔레트(BattleFx PALETTE.forge) — 가운데 진한 주황 · 가장자리 밝은 주황(기획팀 12/23 확정)
+  forge: { interval: 1100, anvilEvery: 4, anvilRadius: 2.2, anvilCoef: 1.6, anvilCore: 0xd84315, anvilEdge: 0xff8a50 },
   wind: { bladeCoef: 0.55 },
   mirror: { bounce: 4, shotCoef: 1.05 },
   chrono: { countPct: 0.06, countMax: 5, shots: 3 },
@@ -154,7 +155,7 @@ export const UNIQUE: UniqueDef[] = [
   { id: 'forge-wave', only: 'forge', slot: 1, branch: 2, max: 1, name: '큰 충격파', short: '충격파 2.4m', text: '망치 충격파가 2.4m로 넓어지고(90%) 망치를 더 자주 던져요',
     apply: (L) => { L.splash = lv7('forge').splash; L.interval = Math.min(L.interval, T.forge.interval); } },
   { id: 'forge-anvil', only: 'forge', slot: 2, branch: 2, max: 1, name: '모루 낙하', short: '4번째마다 모루', text: '4번째 공격마다 맞은 자리에 2.2m 모루가 떨어져요(160%)',
-    apply: (L) => { L.explodeEvery = T.forge.anvilEvery; L.explosion = { radius: T.forge.anvilRadius * M, coef: T.forge.anvilCoef, color: 0xff8a3d }; } },
+    apply: (L) => { L.explodeEvery = T.forge.anvilEvery; L.explosion = { radius: T.forge.anvilRadius * M, coef: T.forge.anvilCoef, color: T.forge.anvilEdge, core: T.forge.anvilCore }; } },
   // 크리스탈
   { id: 'crystal-lance', only: 'crystal', slot: 1, branch: 1, max: 1, name: '거대 수정 창', short: '8마리 관통', text: '수정 창이 8마리를 뚫고 40% 커지며 한 발 피해가 85%가 돼요',
     apply: (L) => { L.pierce = Math.max(L.pierce ?? 0, T.crystal.pierce); L.scale = T.crystal.scale; coefTo(L, 'crystal', T.crystal.lanceCoef); } },

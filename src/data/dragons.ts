@@ -46,7 +46,8 @@ export interface BasicLevel {
   knock?: { speed: number; ms: number };
   stun?: { chance: number; ms: number };
   explodeEvery?: number; // N번째 발사 묶음의 첫 발이 적중하면 폭발(1이면 매번)
-  explosion?: { radius: number; coef: number; color: number };
+  /** core: 폭발 가운데 색(없으면 기본 밝은 노랑 — 챕터 1 그대로) */
+  explosion?: { radius: number; coef: number; color: number; core?: number };
   splash?: { radius: number; coef: number; knock?: number }; // 적중 지점 주변 다른 적에게 피해(충격파)
   split?: { count: number; coef: number; homing: number }; // 적중 시 분열
   splitBoostEvery?: number; // 챕터 2 아케인 마력 범람: N번째 발사 묶음의 분열은 갈래 2배
