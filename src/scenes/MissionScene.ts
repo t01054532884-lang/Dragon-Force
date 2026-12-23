@@ -240,8 +240,8 @@ export class MissionScene extends Phaser.Scene {
   private drawAchievements(p: PlayerProgress): void {
     const prog = achievementProgress(p);
     const cats: { title: string; ids: string[] }[] = [
-      { title: '전투', ids: ['first-run', 'first-elite', 'kills-1000', 'kills-10000', 'rift-easy', 'clock-easy', 'abyss-easy', 'part1-clear'] },
-      { title: '수집', ids: ['collector-3'] },
+      // collector-3은 12/24 조건이 쉬움 5단계 클리어로 바뀌어 전투 묶음으로(id 그대로)
+      { title: '전투', ids: ['first-run', 'first-elite', 'collector-3', 'kills-1000', 'kills-10000', 'rift-easy', 'clock-easy', 'abyss-easy', 'part1-clear'] },
     ];
     const doneN = prog.filter((a) => a.done).length;
     const start = this.layer.length;

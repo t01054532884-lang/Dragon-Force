@@ -29,7 +29,8 @@ export const GC_ACHIEVEMENTS: GcAchievementDef[] = [
   { id: 'df_first_elite', game: 'first-elite' },
   { id: 'df_kills_1000', game: 'kills-1000' },
   { id: 'df_kills_10000', game: 'kills-10000' },
-  { id: 'df_collector_3', game: 'collector-3' },
+  // 보상 없는 스토어 업적이라 예전 조건(드래곤 3종 보유) 그대로 — 게임 안 업적 collector-3은 12/24부터 쉬움 5단계 클리어
+  { id: 'df_collector_3', progress: (p) => pct(DRAGON_ORDER.filter((id) => p.dragons[id]?.unlocked).length, 3) },
   { id: 'df_rift_easy', game: 'rift-easy' },
   { id: 'df_clock_easy', game: 'clock-easy' },
   // 1.1.3 봉인의 심연(ASC에 먼저 등록해야 함 — docs/GAME_CENTER.md)
