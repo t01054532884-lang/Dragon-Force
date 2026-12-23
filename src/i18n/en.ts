@@ -3306,4 +3306,9 @@ export const EN: Record<string, string> = {
   // 챕터 2(2팀 12/24 번역 점검)
   "시험 맵": "Test Map",
   "대군": "Horde",
+  // 연구소 심화 연구 61~100(2팀 12/23)
+  "심화 연구": "Deep Research",
+  "심화 연구 개방!": "Deep Research Unlocked!",
+  "Lv.{0} → 심화 연구": "Lv.{0} → Deep Research",
+  "{0} Lv.{1}~{2} 심화 연구가 열렸어요\n새 구간이라 비용이 다시 낮게 시작해요": "{0} Deep Research Lv.{1}~{2} is open\nA new tier, so costs start low again",
 };
