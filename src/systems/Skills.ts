@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
 import { SKILL } from '../data/upgrades';
+import { meteorFlash } from '../fx/ch1ShapeArt';
 import { cooldownMult } from '../data/stats';
 import { RED_BASIC } from '../data/basicAttack';
 import type { CombatHost } from './CombatHost';
@@ -358,7 +359,7 @@ export class Skills {
     // 12/20: 섬광·고리·흙 조각은 동시에 4번까지(넘으면 불바닥 상한 안에서만 보임)
     const full = this.meteorImpacts.take();
     if (full) sc.time.delayedCall(640, () => this.meteorImpacts.release());
-    if (full) {
+    if (full && !meteorFlash(sc, mx, my, radius)) {
       const flash = sc.add.circle(mx, my, radius * 0.6, 0xfff3c4, 0.95).setDepth(9).setBlendMode(Phaser.BlendModes.ADD);
       sc.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 200, onComplete: () => flash.destroy() });
     }

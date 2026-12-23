@@ -29,6 +29,7 @@ import { toast } from '../ui/screen';
 import { resolveDamage, type HitSpec } from '../systems/Damage';
 import type { CombatHost } from '../systems/CombatHost';
 import type { DefenseMode } from '../systems/defenseHook';
+import { lineWarnArt, pullChain, slowZoneArt, syncPullChain } from '../fx/ch1ShapeArt';
 import { StageDirector } from '../systems/StageDirector';
 import { shouldPile } from '../systems/revive';
 import { shouldShowPart1Ending, showPart1Ending } from '../ui/part1Ending';
@@ -263,11 +264,12 @@ export class GameScene extends Phaser.Scene {
   private hazards: Hazard[] = [];
   // ── 7단계 공통 패턴 ──
   private enemyShots: EnemyShot[] = [];
-  private slowZones: { x: number; y: number; r: number; left: number; slow: number; g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; src?: Enemy }[] = [];
+  private slowZones: { x: number; y: number; r: number; left: number; slow: number; g: Phaser.GameObjects.Arc | Phaser.GameObjects.Image | Phaser.GameObjects.Container; src?: Enemy }[] = [];
   private followFx: { obj: Phaser.GameObjects.Arc | Phaser.GameObjects.Image; target: Enemy; left: number }[] = [];
   private playerSlow = { until: 0, ratio: 0 };
   /** 21~30 끌어당김(닻·소용돌이)과 낙인(1.0.7) */
-  private pulls: { x: number; y: number; left: number; speed: number; g: Phaser.GameObjects.Graphics; src?: Enemy }[] = [];
+  /** g: 사슬 그림(ch1ShapeArt) 또는 예전 선 · 고리 */
+  private pulls: { x: number; y: number; left: number; speed: number; g: Phaser.GameObjects.Graphics | Phaser.GameObjects.Image; src?: Enemy }[] = [];
   /** 1.0.8: 예고·장판을 낸 적(사라질 때 정리를 한 번만 걸려고) */
   private fxOwners = new WeakSet<Enemy>();
   private marks: { e: Enemy; left: number; r: number; damage: number; ring: Phaser.GameObjects.Arc }[] = [];
@@ -1771,7 +1773,11 @@ export class GameScene extends Phaser.Scene {
         p.g.destroy();
         return false;
       }
-      // 끌리는 줄(점선 대신 가는 선 + 고리) — 프레임마다 다시 그림
+      // 끌리는 줄 — 프레임마다 다시 그림(사슬 그림이면 길이 · 방향만 맞춤)
+      if (p.g instanceof Phaser.GameObjects.Image) {
+        syncPullChain(p.g, p.x, p.y, px, py);
+        return true;
+      }
       p.g.clear().lineStyle(4, 0x80deea, 0.55).lineBetween(p.x, p.y, px, py).lineStyle(5, 0x80deea, 0.9).strokeCircle(p.x, p.y, 26 + 6 * Math.sin(p.left / 90));
       return true;
     });
@@ -2156,6 +2162,12 @@ export class GameScene extends Phaser.Scene {
           this.hazards.push({ left: act.ms, run: () => ownAim.forEach((o) => o.destroy()), objs: ownAim });
           break;
         }
+        // 챕터 1 곧은 선: 단색 굵은 선 대신 빛줄기 그림(ch1ShapeArt, 판정 그대로)
+        const beam = !act.curve ? lineWarnArt(this, act.x, act.y, act.angle, act.length, act.width, act.ms, this.atk.warn) : null;
+        if (beam) {
+          this.hazards.push({ left: act.ms, run: () => beam.destroy(), objs: [beam] });
+          break;
+        }
         const g = this.add.graphics().setDepth(4);
         g.lineStyle(act.width, this.atk.warn, 0.35);
         if (act.curve) {
@@ -2416,12 +2428,12 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'slowZone': {
-        const g = this.add.circle(act.x, act.y, act.r, 0xb3e5fc, 0.22).setStrokeStyle(3, 0xe1f5fe, 0.8).setDepth(3);
+        const g = (slowZoneArt(this, act.x, act.y, act.r, this.atkDecal) as Phaser.GameObjects.Container | null) ?? this.add.circle(act.x, act.y, act.r, 0xb3e5fc, 0.22).setStrokeStyle(3, 0xe1f5fe, 0.8).setDepth(3);
         this.slowZones.push({ x: act.x, y: act.y, r: act.r, left: act.ms, slow: act.slow, g });
         break;
       }
       case 'pull': {
-        this.pulls.push({ x: act.x, y: act.y, left: act.ms, speed: act.speed, g: this.add.graphics().setDepth(4) });
+        this.pulls.push({ x: act.x, y: act.y, left: act.ms, speed: act.speed, g: pullChain(this) ?? this.add.graphics().setDepth(4) });
         break;
       }
       case 'mark': {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ENEMIES, type EnemyKind } from '../data/enemies';
 import type { Enemy } from '../objects/Enemy';
+import { swarmMark } from '../fx/ch1ShapeArt';
 import { BattleFx } from '../fx/BattleFx';
 
 /**
@@ -157,8 +158,10 @@ export class S2Swarms {
     const r = SWARM.ring.radius;
     const kind = this.pickKind();
     const pts = Array.from({ length: n }, (_, i) => ({ x: p.x + Math.cos((i / n) * Math.PI * 2) * r, y: p.y + Math.sin((i / n) * Math.PI * 2) * r }));
-    const marks = pts.map((q) => sc.add.circle(q.x, q.y, 18, 0xff5252, 0.25).setStrokeStyle(3, 0xff8a80, 0.9).setDepth(3));
-    const circle = sc.add.circle(p.x, p.y, r, 0, 0).setStrokeStyle(4, 0xff8a80, 0.6).setDepth(3);
+    // 12/23: 나올 자리에 경고 그림만(ch1ShapeArt, 그림이 없으면 예전 원 + 고리)
+    const art = pts.map((q) => swarmMark(sc, q.x, q.y));
+    const marks: Phaser.GameObjects.GameObject[] = art.every(Boolean) ? (art as Phaser.GameObjects.Image[]) : (art.forEach((a) => a?.destroy()), pts.map((q) => sc.add.circle(q.x, q.y, 18, 0xff5252, 0.25).setStrokeStyle(3, 0xff8a80, 0.9).setDepth(3)));
+    const circle = art.every(Boolean) ? sc.add.container(p.x, p.y) : sc.add.circle(p.x, p.y, r, 0, 0).setStrokeStyle(4, 0xff8a80, 0.6).setDepth(3);
     sc.tweens.add({ targets: [...marks, circle], alpha: { from: 0.3, to: 1 }, duration: 125, yoyo: true, repeat: 1 });
     sc.time.delayedCall(SWARM.ring.warnMs, () => {
       marks.forEach((m) => m.destroy());
