@@ -127,6 +127,16 @@ const PASS_SALES: Record<string, { window: PassWindow; line: string; top: string
   [CH2_PASS.id]: { window: C2_WINDOW, line: CH2_PASS.productId.pass, top: CH2_PASS.productId.myth },
 };
 
+/** 이 상품이 기간 한정 패스 상품이면 { 패스 id, 줄(신규 패스) / 최상위 }(상품 id가 비어 있으면 없음) */
+export function passSaleOf(productId: string): { passId: string; kind: 'line' | 'top' } | null {
+  if (!productId) return null;
+  for (const [passId, s] of Object.entries(PASS_SALES)) {
+    if (s.top && s.top === productId) return { passId, kind: 'top' };
+    if (s.line && s.line === productId) return { passId, kind: 'line' };
+  }
+  return null;
+}
+
 /** 서버 장부 한 줄(필요한 것만) */
 export interface LedgerLite {
   productId: string;

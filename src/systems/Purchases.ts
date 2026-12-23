@@ -110,7 +110,9 @@ export const enableCashShop = (): void => {
   setPayState('ready');
 };
 import { DEALS, FREE_DAILY_GIFT, PACKAGES, RUBY_PRODUCTS, STARTER_PACK, type PackageDef } from '../data/economy';
-import { iapProduct, krwFor, passSeasonOf, type IapGrant, type ServerGrant } from '../data/iap';
+import { iapProduct, krwFor, passSaleOf, passSeasonOf, type IapGrant, type IapHistoryItem, type ServerGrant } from '../data/iap';
+import { accountXp } from './AccountLevel';
+import { restorePassFlags } from './passRecs';
 import { grantVerifiedPass } from './Pass';
 import { grantVerifiedRubyPass } from './RubyPass';
 import { grantVerifiedAdSkip, revokeTransferred } from './AdSkip';
@@ -378,7 +380,27 @@ export async function buyProduct(productId: string): Promise<BuyResult> {
 export async function restoreAll(): Promise<Delivered | null> {
   if (!purchases.available) return null;
   await purchases.restore().catch((e) => console.warn('스토어 복원 실패(서버 장부는 계속 확인)', e));
-  return deliverPending();
+  const d = await deliverPending();
+  await restorePassesFromLedger();
+  return d;
+}
+
+/**
+ * 기간 한정 패스 구매를 서버 장부로 되살림(관리자팀 12/24): 예전 앱이 저장에서 passes를 지웠고 예비 사본(passMarks)도 없을 때.
+ * 이미 받은 지급은 장부가 다시 보내지 않으므로(iapAck 뒤 delivered) 구매 내역(iapHistory)에서 패스 상품을 찾아 산 표시만 켠다.
+ */
+export async function restorePassesFromLedger(): Promise<string[]> {
+  try {
+    const { cloud } = await import('./Cloud');
+    const items = await cloud.call<IapHistoryItem[]>('iapHistory');
+    const p = Progress.load();
+    const r = restorePassFlags(p, Array.isArray(items) ? items : [], passSaleOf, accountXp(p));
+    if (r.restored.length) Progress.save(r.progress);
+    return r.restored;
+  } catch (e) {
+    console.warn('pass ledger restore failed (retry on next restore)', e);
+    return [];
+  }
 }
 
 /** 결제 전 안내(상점·루비 충전·패스 화면 공통, 전자상거래법 청약철회 고지 — 법률 검토 전 초안, docs/legal/) */

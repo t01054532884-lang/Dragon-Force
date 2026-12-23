@@ -70,6 +70,19 @@ function ndAfterRun(before: PlayerProgress, after: PlayerProgress, dragonId: Dra
   return withPassRec(after, { ...nd, bonusXp: nd.bonusXp + Math.max(0, bonus) });
 }
 
+/**
+ * 챕터 2 판 → 신규 드래곤 패스(nd1) 점수(관리자팀 12/24 확정안 "한 판의 경험치가 두 패스 모두에"):
+ * 챕터 2 판은 계정 경험치(accountXp)에 들어가지 않으므로 runXp 100%를 nd1 bonusXp에 더함.
+ * 신규 드래곤(nd1 대상)을 편대에 넣은 판은 챕터 1과 같이 +50%. 기간 밖이면 그대로.
+ */
+export function ndAfterCh2(p: PlayerProgress, xp: number, ids: (DragonId | undefined)[], now: number): PlayerProgress {
+  if (!ndOpen(now) || xp <= 0) return p;
+  const cur = passRec(p, ND_PASS.id);
+  const nd = cur.id === ND_PASS.id ? cur : { ...emptyRec(ND_PASS.id), baseXp: accountXp(p) };
+  const bonus = ids.some((id) => !!id && ND_PASS.newDragons.includes(id)) ? Math.floor(xp * ND_PASS.newDragonBonus) : 0;
+  return withPassRec(p, { ...nd, bonusXp: nd.bonusXp + Math.floor(xp) + bonus });
+}
+
 /** 챕터 2가 열린 계정인가(src/systems/chapter2Unlock.ts ch2Unlocked와 같은 조건 — 실행 순환 import를 피해 여기 둠, tests/ch2Pass.test.ts가 일치 확인) */
 export const ch2PassEligible = (p: PlayerProgress): boolean =>
   DRAGON_ORDER.filter((id) => p.dragons[id]?.unlocked).length >= 3 && p.difficulty.easy.cleared.includes(20);
@@ -489,7 +502,7 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
       return { owned: rr.owned === true, claimed: strs(rr.claimed, 100) };
     })(),
     adSkip: raw.adSkip === true,
-    passes: sanitizePasses(raw.passes, raw.ndPass),
+    passes: sanitizePasses(raw.passes, raw.ndPass, raw.claimed),
     saveVersion: SAVE_VERSION,
     gold: int(raw.gold, 0, 999_999_999, 0),
     rubies: int(raw.rubies, 0, 999_999_999, 0),
@@ -521,7 +534,7 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
       count: int((raw.attendance as Partial<DailyAttendance> | undefined)?.count, 0, 1e6, 0),
       last: typeof (raw.attendance as Partial<DailyAttendance> | undefined)?.last === 'string' ? String((raw.attendance as DailyAttendance).last).slice(0, 10) : '',
     },
-    claimed: strs(raw.claimed),
+    claimed: strs(raw.claimed).filter((s) => !s.startsWith(PASS_MARK)),
     lifetime: {
       runs: int(lt.runs, 0, 1e9, 0),
       normalKills: int(lt.normalKills, 0, 1e12, 0),
@@ -607,7 +620,7 @@ function sanitizeRec(v: unknown, id: string): PassRec {
   };
 }
 /** 패스 기록 보정(id별, 최대 8개). 예전 칸 ndPass(nd1)는 passes로 옮기고, 둘 다 있으면 합친다(예전 앱이 ndPass만 고쳐 올린 경우) */
-function sanitizePasses(rawPasses: unknown, rawNd: unknown): Record<string, PassRec> {
+function sanitizePasses(rawPasses: unknown, rawNd: unknown, rawClaimed?: unknown): Record<string, PassRec> {
   const out: Record<string, PassRec> = {};
   const list = rawPasses && typeof rawPasses === 'object' && !Array.isArray(rawPasses) ? Object.entries(rawPasses as Record<string, unknown>).slice(0, 8) : [];
   for (const [id, v] of list) {
@@ -623,8 +636,37 @@ function sanitizePasses(rawPasses: unknown, rawNd: unknown): Record<string, Pass
     });
     out[ndId] = out[ndId] ? mergeRec(out[ndId], legacy) : legacy;
   }
+  // 예비 사본(claimed 안의 'passrec:' 줄): passes 칸을 모르는 예전 앱이 저장을 다시 써도 남아 있음 → 합쳐서 되살림
+  for (const s of strs(rawClaimed)) {
+    if (!s.startsWith(PASS_MARK) || Object.keys(out).length >= 8) continue;
+    try {
+      const v = JSON.parse(s.slice(PASS_MARK.length)) as { id?: unknown };
+      const id = typeof v?.id === 'string' && v.id.length <= 16 ? v.id : '';
+      if (!id) continue;
+      const rec = sanitizeRec(v, id);
+      out[id] = out[id] ? mergeRec(out[id], rec) : rec;
+    } catch {
+      /* 깨진 줄은 무시 */
+    }
+  }
   return out;
 }
+
+/**
+ * 패스 기록 예비 사본(2팀 ch2-pass, 관리자팀 12/24 "예전 앱이 passes를 지운 저장"):
+ * 이 버전 전 앱은 저장을 읽을 때 모르는 칸(passes)을 버리고 다시 저장한다. 계정의 claimed(문자열 목록)는 그대로 두므로
+ * 패스마다 한 줄 'passrec:{…}'을 저장할 때만 claimed 끝에 붙인다(메모리의 p.claimed에는 없음 — 읽을 때 빼고 passes로 합침).
+ * 구매 · 받은 칸 · 고른 영웅 · 점수가 같이 남아서, 되살릴 때 보상을 두 번 받지 않는다.
+ */
+export const PASS_MARK = 'passrec:';
+export function passMarks(p: PlayerProgress): string[] {
+  return Object.values(p.passes ?? {})
+    .filter((r) => r.id && (r.pass || r.top || r.claimed.length || r.pts || r.bonusXp || r.baseXp))
+    .map((r) => PASS_MARK + JSON.stringify(r));
+}
+/** 저장 · 클라우드에 올리는 모양(예전 칸 ndPass + claimed 예비 사본) */
+export const serializeProgress = (p: PlayerProgress): string =>
+  JSON.stringify({ ...p, ndPass: toLegacyNd(passRec(p, ND_PASS.id)), claimed: [...p.claimed, ...passMarks(p)] });
 
 export function loadProgress(store: Store): PlayerProgress {
   let text: string | null = null;
@@ -654,7 +696,8 @@ export function loadProgress(store: Store): PlayerProgress {
 export function saveProgress(store: Store, p: PlayerProgress): void {
   try {
     // nd1 기록은 예전 칸 ndPass에도 같이(이 버전 전 앱이 같은 저장 · 클라우드 저장을 읽어도 구매 · 받은 칸이 보이게, passRecs.ts)
-    store.setItem(SAVE_KEY, JSON.stringify({ ...p, ndPass: toLegacyNd(passRec(p, ND_PASS.id)) }));
+    // c2p1 등 다른 패스는 claimed 끝의 예비 사본으로(passMarks)
+    store.setItem(SAVE_KEY, serializeProgress(p));
     // 4단계 코드와 호환: 쉬움 난이도에서 가장 높은 해금 단계도 예전 키에 같이 적어 둔다
     store.setItem(LEGACY_UNLOCK_KEY, String(Math.max(...p.difficulty.easy.unlocked)));
   } catch {

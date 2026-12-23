@@ -3,7 +3,7 @@ import { ACCOUNT_KEY, setAccountProvider, wipeLocalData, type AccountProvider, t
 import { AppleCancelled, appleCredential } from './appleAuth';
 import { GoogleCancelled, googleClientId, googleCredential, googleSignOut } from './googleAuth';
 import { CLOUD_KEY, decideSync, ownUploadLanded, paidTxMissing, pickSide, readMeta, saveHash, summarize, type CloudMeta, type SaveSummary } from './cloudSync';
-import { downloadPlan, loadProgress, mergeSides, saveProgress, SAVE_KEY, type PlayerProgress } from './Progress';
+import { downloadPlan, loadProgress, mergeSides, saveProgress, serializeProgress, SAVE_KEY, type PlayerProgress } from './Progress';
 import { retryPay, setPayRetry, setPayState } from './Purchases';
 
 // 클라우드 저장 1단계(2026-11-21, docs/CLOUD.md): Firebase 익명 로그인(= 게스트 UID) + Firestore users/{uid}에 진행 저장.
@@ -426,7 +426,7 @@ async function syncOnce(): Promise<void> {
 async function upload(expectedRev: number): Promise<void> {
   if (!be) return;
   const p = loadProgress(store);
-  const text = store.getItem(SAVE_KEY) ?? JSON.stringify(p);
+  const text = store.getItem(SAVE_KEY) ?? serializeProgress(p);
   const before = meta();
   // 응답을 못 받고 앱이 꺼져도 다음 실행 때 "서버 rev = expectedRev + 1 이고 지문이 같으면 내 업로드"로 알아보게 미리 적어 둠
   writeMeta({ uid, rev: expectedRev, dirty: true, syncedAt: before?.syncedAt ?? 0, pending: saveHash(text) });

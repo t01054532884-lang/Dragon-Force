@@ -14,6 +14,27 @@ export const passRec = (p: Pick<PlayerProgress, 'passes'>, id: string): PassRec 
 export const withPassRec = (p: PlayerProgress, rec: PassRec): PlayerProgress => ({ ...p, passes: { ...p.passes, [rec.id]: rec } });
 
 /**
+ * 서버 장부(iapHistory)로 패스 구매 되살리기(관리자팀 12/24): 저장에서 기록이 사라졌어도 장부에 환불 안 된 패스 상품이 있으면
+ * 산 표시(pass · top)만 켠다. 지급 거래 기록(txIds)과 받은 칸은 건드리지 않음(받은 칸은 저장의 예비 사본 passMarks로 남음).
+ */
+export function restorePassFlags(p: PlayerProgress, items: readonly { productId: string; refunded?: boolean }[], saleOf: (productId: string) => { passId: string; kind: 'line' | 'top' } | null, baseXp: number): { progress: PlayerProgress; restored: string[] } {
+  let next = p;
+  const restored: string[] = [];
+  for (const it of items) {
+    if (it.refunded) continue;
+    const s = saleOf(it.productId);
+    if (!s) continue;
+    const cur = passRec(next, s.passId);
+    const rec = cur.id === s.passId ? cur : { ...emptyRec(s.passId), baseXp }; // 기록이 통째로 없으면 지금부터 셈(nd1 점수가 부풀지 않게)
+    const want = { pass: true, top: rec.top || s.kind === 'top' };
+    if (rec.pass === want.pass && rec.top === want.top) continue;
+    next = withPassRec(next, { ...rec, ...want });
+    restored.push(`${s.passId}:${s.kind}`);
+  }
+  return { progress: next, restored };
+}
+
+/**
  * 같은 패스의 두 기록 합치기(같은 계정의 두 저장 — 예전 앱 · 다른 기기 · 클라우드 선택).
  * 결제한 줄은 어느 쪽이든 살리고(서버가 검증한 구매), 받은 칸은 합집합(두 번 받기 방지), 점수 · 판 수는 큰 쪽.
  * 시작 경험치는 a 쪽(계정 경험치도 a 쪽 기록이라 섞으면 점수가 부풀 수 있음). 고른 영웅은 a 쪽 우선.

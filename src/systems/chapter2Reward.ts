@@ -12,7 +12,7 @@ import { DRAGONS, GROWTH, type DragonId } from '../data/dragons';
 import { CLEAR_CARDS, DIFFICULTY_REWARD, STAGE_BOX_FRAGMENT_EVERY } from '../data/economy';
 import { computeRunGold } from '../data/progression';
 import { addGift, type GiftKind } from './Mailbox';
-import { addEventBattle, addFragments, addMissionProgress, c2AfterRun, type PlayerProgress } from './Progress';
+import { addEventBattle, addFragments, addMissionProgress, c2AfterRun, ndAfterCh2, type PlayerProgress } from './Progress';
 import { runXp } from './AccountLevel';
 import { ch2Save, withCh2Save } from './chapter2Unlock';
 
@@ -140,8 +140,13 @@ export function settleCh2(p: PlayerProgress, r: Ch2RunInput, now = Date.now()): 
   next = addMissionProgress(next, { clears: r.clear ? 1 : 0, normalKills: r.normalKills, eliteKills: r.eliteKills, sorties: r.sec >= 30 ? 1 : 0 }, now);
   // 기간 이벤트 판 수(겨울 축제 룰렛, 2팀 12/23 관리자팀 확인 요청): 챕터 1 settleRun과 같이 — 정상 종료 · 60초 이상, 포기는 제외
   next = addEventBattle(next, { stageId: 20 + r.stage, cleared: r.clear, elapsedMs: r.ms ?? r.sec * 1000, normalKills: r.normalKills, eliteKills: r.eliteKills, outcome: r.clear ? 'clear' : r.quit ? 'quit' : 'dead' }, now);
-  // 챕터 2 패스 점수(2팀 ch2-pass 12/24): 챕터 2 판 100% · 새 드래곤을 넣은 판 +20% — 계정 경험치와 같은 셈(30초 이상이면 판으로 침)
-  next = c2AfterRun(next, runXp({ cleared: r.clear, counted: (r.ms ?? r.sec * 1000) >= 30_000, eliteKills: r.eliteKills, normalKills: r.normalKills }), 2, r.ids, now, r.runId === 'quit-preview');
+  // 패스 점수(2팀 ch2-pass 12/24) — 계정 경험치와 같은 셈: 클리어 100 / 진 판 30(30초 이상) + 처치 점수(관리자팀 12/24 확정, 웨이브 수는 안 씀)
+  // 챕터 2 패스 100%(새 드래곤 +20%) + 신규 드래곤 패스 nd1 100%(신규 드래곤 +50%). 포기 골드 미리 보기(quit-preview)는 쌓지 않음
+  if (r.runId !== 'quit-preview') {
+    const xp = runXp({ cleared: r.clear, counted: (r.ms ?? r.sec * 1000) >= 30_000, eliteKills: r.eliteKills, normalKills: r.normalKills });
+    next = c2AfterRun(next, xp, 2, r.ids, now);
+    next = ndAfterCh2(next, xp, r.ids, now);
+  }
   return { progress: next, paid: true, rewards: lines };
 }
 

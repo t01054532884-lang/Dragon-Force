@@ -50,7 +50,7 @@ export const CH2_PASS = {
   popupHideDays: 3,
 } as const;
 
-export const C2_WINDOW: PassWindow = { id: CH2_PASS.id, start: CH2_PASS.start, days: CH2_PASS.days, maxExtraDays: CH2_PASS.maxExtraDays };
+export const C2_WINDOW: PassWindow = { id: CH2_PASS.id, start: CH2_PASS.start, days: CH2_PASS.days, maxExtraDays: CH2_PASS.maxExtraDays, remoteStart: true }; // 챕터 2 출시일 = version.json passEnds 줄의 start(없으면 위 상수)
 
 /** 정해진 새 드래곤 id 목록(보너스 판정용) */
 export const c2NewDragons = (): DragonId[] => (Object.values(CH2_PASS.slots) as (DragonId | null)[]).filter((x): x is DragonId => !!x);
