@@ -111,7 +111,7 @@ export const UNIQUE: UniqueDef[] = [
   { id: 'black-blast', only: 'black', slot: 1, branch: 2, max: 1, name: '암흑 폭발', short: '5번째마다 암흑 폭발', text: '5번째 공격마다 1.6m 암흑 폭발이 일어나요(55%)',
     apply: (L) => { L.explodeEvery = T.black.blastEvery; L.explosion = { ...lv7('black').explosion!, radius: T.black.blastRadius * M, coef: T.black.blastCoef }; } },
   { id: 'black-shards', only: 'black', slot: 2, branch: 1, max: 1, name: '파편 처형', short: '처치하면 파편 2개', text: '적을 쓰러뜨리면 파편 2개가 튀고(각 35%) 처형 피해가 30%가 돼요',
-    apply: (L, t) => { L.shardsOnKill = { count: T.black.shards, coef: T.black.shardCoef }; t.executeBonus = (t.executeBonus ?? 0) + T.black.executeAdd; } },
+    apply: (L, t) => { L.shardsOnKill = { count: T.black.shards, coef: T.black.shardCoef }; t.executeAdd = T.black.executeAdd; } }, // executeBonus를 올리면 장면이 안 읽어 피해에 안 붙었음(관리자팀 12/23) → BasicAttack.hitE
   // 스톤(7-4)
   { id: 'stone-shock', only: 'stone', slot: 1, branch: 2, max: 1, name: '충격파', short: '맞힌 자리 충격파', text: '맞힌 자리에 1.2m 충격파가 퍼져 적을 밀쳐요(12%)',
     apply: (L) => { L.splash = { radius: T.stone.shockRadius * M, coef: T.stone.shockCoef, knock: T.stone.shockKnock }; } },

@@ -156,3 +156,36 @@ describe('고유 강화 두 번째 묶음', () => {
     expect(L(v).explosion!.pull).toBe(260);
   });
 });
+
+// 관리자팀 12/23: 블랙 ② 처형 +10%가 실제 피해에 붙는지(카드가 바꾼 traits를 장면이 안 읽던 문제)
+describe('블랙 ② 파편 처형이 실제 피해에 붙음', () => {
+  it('고르기 전 · 후: 체력 30% 이하 적만 피해 배율이 (1 + 0.2 + 0.1) ÷ (1 + 0.2)로 늘어남', async () => {
+    const { BasicAttack } = await import('../src/systems/BasicAttack');
+    const lv = mkLv(['black', 'red', 'yellow']);
+    const d = lv.ds[0];
+    const ba = d.ba as unknown as { traits: Record<string, number> };
+    // 블랙 특성 처형 20%(별 등급 배율 1)를 가진 판 시작 traits
+    d.baseTraits = { ...d.baseTraits, executeBonus: 0.2 };
+    lv.apply(d);
+    const hits: number[] = [];
+    const host = { hit: (_e: unknown, s: { coef: number }) => void hits.push(s.coef) };
+    const low = { hp: 20, maxHp: 100 };
+    const high = { hp: 80, maxHp: 100 };
+    const hitE = (BasicAttack.prototype as unknown as { hitE: (e: unknown, s: unknown) => void }).hitE;
+    const fire = () => {
+      hitE.call({ traits: ba.traits, h: host }, low, { source: 'basic', coef: 1 });
+      hitE.call({ traits: ba.traits, h: host }, high, { source: 'basic', coef: 1 });
+      hitE.call({ traits: ba.traits, h: host }, low, { source: 'basic', coef: 1, flat: 50 });
+      hitE.call({ traits: ba.traits, h: host }, low, { source: 'skill', coef: 1 });
+    };
+    fire();
+    expect(hits).toEqual([1, 1, 1, 1]); // 고르기 전: 카드 몫 없음(특성 20%는 장면이 더함)
+    hits.length = 0;
+    d.n['black-shards'] = 1;
+    lv.apply(d);
+    expect(ba.traits.executeBonus).toBe(0.2); // 장면이 읽는 특성 값은 그대로
+    fire();
+    expect(hits[0]).toBeCloseTo(1.3 / 1.2); // 체력 30% 이하: 특성과 합쳐 30%
+    expect(hits.slice(1)).toEqual([1, 1, 1]); // 체력 높은 적 · 고정 피해 · 기본 공격 아닌 피해는 그대로
+  });
+});
