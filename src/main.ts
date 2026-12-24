@@ -21,6 +21,7 @@ import { GiftScene } from './scenes/GiftScene';
 import { TitleScene } from './scenes/TitleScene';
 import { FormationScene, FORMATION_KEY } from './scenes/FormationScene';
 import { FortressScene } from './scenes/FortressScene';
+import { installCh2Loading } from './ui/ch2Loading';
 import { shakeOn } from './systems/Settings';
 
 // 화면 흔들림 끄기(설정): 카메라 흔들림 호출을 한곳에서 막음(호출하는 곳이 50곳 넘음)
@@ -116,6 +117,7 @@ async function boot(): Promise<void> {
     for (const s of game.scene.scenes) {
       if (s.scene.key !== 'game') s.sys.events.on('create', () => centerBase(s));
     }
+    installCh2Loading(game); // 챕터 2 전투 로딩 표시(2팀 12/24) — 전투 장면이 시작될 때마다, 챕터 2만
   });
 
   const active = (): (Phaser.Scene & PlatformAware) | undefined =>
