@@ -39,4 +39,6 @@ export interface CombatHost {
   eraseShot?(x: number, y: number, r: number): boolean;
   /** 챕터 2: 이 적이 관통을 막으면 true(방패병 정면, 방패가 아직 안 깨짐) — 탄은 여기서 멈춤 */
   pierceStop?(e: Enemy): boolean;
+  /** 챕터 2: 기본 공격 탄을 선분으로 판정(느린 기기에서 빠지지 않게, 12/24). 없거나 false면 예전 끝점 판정(챕터 1) */
+  sweep?(): boolean;
 }

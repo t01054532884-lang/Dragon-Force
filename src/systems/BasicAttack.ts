@@ -163,6 +163,48 @@ export interface AttackStyle {
   slash?(key: string, x: number, y: number, angle: number, range: number, hRatio: number, hits: readonly { x: number; y: number }[]): boolean;
 }
 
+/**
+ * 챕터 2 탄 선분 판정(12/24): 선분 A → B를 지나며 (적 반지름 + 탄 반지름) 안에 든 적 중 가장 먼저 닿는 적과 그 자리(t, 0~1). 맞힌 적은 뺌.
+ * 선분 상자로 먼저 걸러 적 140마리에서도 예전 끝점 판정과 비슷한 일. 걸음 0이면 점 판정
+ */
+export function sweepHit(ax: number, ay: number, bx: number, by: number, r: number, enemies: readonly Enemy[], skip: Set<number>): { e: Enemy; t: number } | undefined {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  const minX = Math.min(ax, bx) - r;
+  const maxX = Math.max(ax, bx) + r;
+  const minY = Math.min(ay, by) - r;
+  const maxY = Math.max(ay, by) + r;
+  let best: Enemy | undefined;
+  let bestT = Infinity;
+  for (const e of enemies) {
+    if (!e.active) continue;
+    const er = e.def.radius;
+    if (e.x + er < minX || e.x - er > maxX || e.y + er < minY || e.y - er > maxY) continue;
+    if (skip.has(e.uid)) continue;
+    const rr = er + r;
+    // 선분과 원(적 중심, rr)이 처음 만나는 t: 이미 안에 있으면 0, 아니면 이차방정식의 작은 근
+    const fx = ax - e.x;
+    const fy = ay - e.y;
+    const c = fx * fx + fy * fy - rr * rr;
+    let t: number;
+    if (c < 0) t = 0;
+    else if (len2 === 0) continue;
+    else {
+      const bq = fx * dx + fy * dy;
+      const disc = bq * bq - len2 * c;
+      if (disc < 0) continue;
+      t = (-bq - Math.sqrt(disc)) / len2;
+      if (t < 0 || t > 1) continue;
+    }
+    if (t < bestT) {
+      bestT = t;
+      best = e;
+    }
+  }
+  return best ? { e: best, t: bestT } : undefined;
+}
+
 export class BasicAttack {
   /** 챕터 2 디펜스가 판 시작 때 넣고 끝날 때 null로 */
   static style: AttackStyle | null = null;
@@ -402,6 +444,8 @@ export class BasicAttack {
   private updateBullets(delta: number): void {
     const dt = delta / 1000;
     const enemies = this.h.enemies().filter((e) => e.active);
+    // 챕터 2만 선분 판정(12/24 관리자팀): 챕터 1은 예전 끝점 판정 그대로(결과가 바뀌지 않게, 다음 버전에서 따로)
+    const sweep = !!this.h.sweep?.();
 
     this.bullets = this.bullets.filter((b) => {
       if (b.hold && this.holding(b, delta, enemies)) return true;
@@ -433,6 +477,9 @@ export class BasicAttack {
         }
         b.img.rotation += 14 * dt; // 회전하는 원반
       }
+      // 이번 걸음의 시작점: 움직이기 바로 전 자리라 새 탄은 발사 자리부터, 순간 이동하거나 다시 쓴 탄도 그 자리부터(화면을 가로지르는 선분 없음)
+      const x0 = b.img.x;
+      const y0 = b.img.y;
       b.img.x += Math.cos(b.angle) * b.speed * dt;
       b.img.y += Math.sin(b.angle) * b.speed * dt;
       // 벽·장애물에 닿으면 사라진다(제작자 2026-11-26) — 부딪힌 자리에 작은 먼지
@@ -442,13 +489,26 @@ export class BasicAttack {
       }
 
       const r = 9 * (b.child ? 0.8 : this.L.scale) * (b.grow ?? 1);
-      const hit = enemies.find((e) => e.active && !b.hitSet.has(e.uid) && Phaser.Math.Distance.Between(b.img.x, b.img.y, e.x, e.y) < e.def.radius + r);
-      if (hit) {
+      const x1 = b.img.x;
+      const y1 = b.img.y;
+      // 챕터 2: 지난 자리 → 새 자리 선분에서 먼저 닿는 적부터, 남은 관통 수만큼(같은 적은 hitSet으로 한 번). 맞는 순간은 닿은 자리로 옮겨
+      // 튕김 방향 · 연출이 촘촘한 걸음과 같은 자리에서 나게, 관통해 계속 가면 끝 자리로 되돌림
+      const next = (): Enemy | undefined => {
+        if (!sweep) return enemies.find((e) => e.active && !b.hitSet.has(e.uid) && Phaser.Math.Distance.Between(b.img.x, b.img.y, e.x, e.y) < e.def.radius + r);
+        const h = sweepHit(x0, y0, x1, y1, r, enemies, b.hitSet);
+        if (h) b.img.setPosition(x0 + (x1 - x0) * h.t, y0 + (y1 - y0) * h.t);
+        else b.img.setPosition(x1, y1);
+        return h?.e;
+      };
+      for (let hit = next(); hit; hit = next()) {
         b.hitSet.add(hit.uid);
         this.onHit(b, hit, enemies);
         // 챕터 2 방패병(12/22): 정면 방패에 닿으면 관통 · 튕김 없이 멈춤
         if (b.pierceLeft > 0 && this.h.pierceStop?.(hit)) { b.pierceLeft = 0; b.bounceLeft = 0; }
-        if (b.pierceLeft-- > 0) return true; // 관통: 계속 날아간다
+        if (b.pierceLeft-- > 0) {
+          if (!sweep) return true; // 관통: 계속 날아간다(챕터 1: 예전 그대로)
+          continue; // 챕터 2: 같은 걸음에 지난 다음 적도
+        }
         if (b.bounceLeft > 0) {
           // 튕김(영구 성장): 맞힌 자리에서 3.5m 안의 맞히지 않은 적에게 방향을 바꾼다. 관통 다음, 연쇄(적중 처리 안)보다 뒤.
           const next = this.nearestTo(b.img.x, b.img.y, PERM_RULES.bounceRange, enemies, b.hitSet);

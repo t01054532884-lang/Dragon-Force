@@ -585,6 +585,7 @@ export class GameScene extends Phaser.Scene {
 
     const host: CombatHost = {
       pierceStop: (e) => !!this.defense?.pierceStop?.(e, this.player.x, this.player.y),
+      sweep: () => !!this.defense, // 챕터 2 판에서만 선분 판정(12/24)
       scene: this,
       player: this.player,
       facing: this.facing,
