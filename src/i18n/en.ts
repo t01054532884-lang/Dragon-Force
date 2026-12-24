@@ -3507,4 +3507,10 @@ export const EN: Record<string, string> = {
  "배경": "Background",
  "바하무트 테두리": "Bahamut Frame",
  "사용 중": "In use",
+ "별자리 깃발이 걸린 성벽": "A wall hung with constellation banners",
+ "은빛 용이 그려진 별자리 깃발": "A constellation flag bearing a silver dragon",
+ "성벽 장식 켜짐": "Wall Decor: On",
+ "성벽 장식 꺼짐": "Wall Decor: Off",
+ "요새 깃발 켜짐": "Fort Flag: On",
+ "요새 깃발 꺼짐": "Fort Flag: Off",
 };

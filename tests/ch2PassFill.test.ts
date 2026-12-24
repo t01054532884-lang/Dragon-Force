@@ -24,8 +24,8 @@ describe('챕터 2 패스 빈 보상 대체', () => {
   });
   it('깃발 · 성벽 장식 스위치: 만들면 꾸미기 칸, 못 만들면 루비 100 · 200', () => {
     const on = c2RewardsFor({ fortFlag: true, wallDeco: true });
-    expect(on.pass[29]).toEqual([{ kind: 'restFrag', n: 20 }, { kind: 'soon', what: 'fortFlag', n: 1 }]);
-    expect(on.myth[9]).toEqual([{ kind: 'soon', what: 'wallDeco', n: 1 }]);
+    expect(on.pass[29]).toEqual([{ kind: 'restFrag', n: 20 }, { kind: 'deco', what: 'fortFlag', n: 1 }]);
+    expect(on.myth[9]).toEqual([{ kind: 'deco', what: 'wallDeco', n: 1 }]);
     const off = c2RewardsFor({ fortFlag: false, wallDeco: false });
     expect(off.pass[29]).toEqual([{ kind: 'restFrag', n: 20 }, { kind: 'rubies', n: C2_DECO_FALLBACK.fortFlag }]);
     expect(off.myth[9]).toEqual([{ kind: 'rubies', n: C2_DECO_FALLBACK.wallDeco }]);

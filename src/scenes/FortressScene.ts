@@ -10,6 +10,10 @@ import { preloadFortIcons } from '../ui/fortIcons';
 import { FORT_ITEMS, FORT_MAX_SUM, FORT_RULES, fortItem, fortRecommended, fortSum, type FortId, type FortItem } from '../data/fortress';
 import { buyFort, fortLevel, fortLevels, fortNextCost } from '../systems/fortress';
 import { CH2_STAGEBG_RE, ch2BattleBgFiles, ch2BattleBgKey, ch2BgHorizon } from '../ui/ch2StageBg';
+import { drawFortDeco, fortDecoArt, toggleFortDeco } from '../ui/fortDeco';
+import { C2_DECO_READY } from '../data/ch2Pass';
+import { FORT_DECO_SKIN, type FortDeco } from '../data/passDeco';
+import { button } from '../ui/kit';
 
 export const FORTRESS_KEY = 'fortress';
 
@@ -63,7 +67,7 @@ export class FortressScene extends Phaser.Scene {
     preloadArt(this);
     preloadUi2(this);
     preloadFortIcons(this);
-    for (const [k, f] of Object.entries({ ...ART, ...ch2BattleBgFiles(this.bgStage) })) if (!this.textures.exists(k)) this.load.image(k, f);
+    for (const [k, f] of Object.entries({ ...ART, ...ch2BattleBgFiles(this.bgStage), ...fortDecoArt() })) if (!this.textures.exists(k)) this.load.image(k, f);
   }
 
   private get bgStage(): number {
@@ -123,7 +127,24 @@ export class FortressScene extends Phaser.Scene {
       onBack: () => this.leave(),
     }, this.layer);
     this.stage = stage;
+    // 신화 강림 패스 요새 꾸미기(2팀 12/24): 받침 성벽 위에 겹침 + 가진 것만 켜기 · 끄기 단추(⚠ 자리는 12/25 화면 확인에서 맞춤)
+    for (const o of drawFortDeco(this, p, 360, 470 - 309 / 2, 0)) stage.add(o, 3);
+    this.decoToggles(stage, p);
     this.strip(stage);
+  }
+
+  /** 요새 꾸미기 켜기 · 끄기(가진 것 · 이 빌드에서 켠 것만 보임) */
+  private decoToggles(stage: Stage, p: ReturnType<typeof Progress.load>): void {
+    const list = (['wallDeco', 'fortFlag'] as FortDeco[]).filter((w) => C2_DECO_READY[w] && p.skins.owned.includes(FORT_DECO_SKIN[w]));
+    list.forEach((w, i) => {
+      const on = p.skins[w] === FORT_DECO_SKIN[w];
+      const label = `${w === 'wallDeco' ? '성벽 장식' : '요새 깃발'} ${on ? '켜짐' : '꺼짐'}`;
+      const b = button(this, 600, 250 + i * 60, 220, 48, label, () => {
+        Progress.save(toggleFortDeco(Progress.load(), w));
+        this.refresh();
+      }, { kind: on ? 'growth' : 'secondary', size: TYPE.tiny });
+      stage.add(b.root, 8);
+    });
   }
 
   /** 맨 아래 항목 7칸(아이콘 + 단계). 고른 칸은 밝은 테두리(금테는 화면당 한 곳 규칙이라 흰 테), 올릴 수 있으면 초록 점 */

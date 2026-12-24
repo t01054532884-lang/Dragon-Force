@@ -175,6 +175,8 @@ export function grantPassSkin(p: PlayerProgress, id: string): PlayerProgress {
   if (def.kind === 'cape' && !sk.cape) sk.cape = id;
   if (def.kind === 'frame') sk.frame = id; // 새로 받은 테두리를 바로 보여 줌(바하무트 테두리로 되돌리기는 프로필 창)
   if (def.kind === 'profileBg' && !sk.profileBg) sk.profileBg = id;
+  if (def.kind === 'wallDeco' && sk.wallDeco === undefined) sk.wallDeco = id; // 요새 꾸미기: 받으면 켜짐(요새 화면에서 끄기)
+  if (def.kind === 'fortFlag' && sk.fortFlag === undefined) sk.fortFlag = id;
   return { ...p, skins: sk };
 }
 

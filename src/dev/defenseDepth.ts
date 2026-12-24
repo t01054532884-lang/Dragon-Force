@@ -11,6 +11,8 @@
 import type Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
 import { drawCh2BattleBg } from '../ui/ch2StageBg';
+import { drawFortDeco, fortDecoArt } from '../ui/fortDeco';
+import { Progress } from '../systems/Progress';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -44,6 +46,8 @@ export const DEPTH_ART: Record<string, string> = {
   'ch2-wall-dmg3': 'art/ch2/ch2-wall-dmg3.webp',
   'ch2-wall-danger': 'art/ch2/ch2-wall-danger.webp',
   'ch2-wall-debris': 'art/ch2/ch2-wall-debris.webp',
+  // 신화 강림 패스 요새 꾸미기(2팀 12/24): 이 빌드에서 켠 것만(C2_DECO_READY) — 꺼져 있으면 아무것도 안 더함
+  ...fortDecoArt(),
 };
 
 export function depthFromUrl(): boolean {
@@ -92,6 +96,7 @@ export class Depth {
       // 성벽 그림: 드래곤 받침 중심이 그림 위에서 약 72px → 드래곤 줄(laneY)에 맞춤
       this.wall = s.add.image(viewX + 360, this.laneY - 72, 'ch2-wall').setOrigin(0.5, 0).setDepth(4.6);
       this.wallKey = 'ch2-wall';
+      drawFortDeco(s, Progress.load(), viewX + 360, this.laneY - 72, 4.6); // 패스 요새 꾸미기(가졌고 켰을 때만, 2팀 12/24)
       if (s.textures.exists('ch2-wall-danger')) {
         this.danger = s.add.image(viewX + 360, this.laneY - 72, 'ch2-wall-danger').setOrigin(0.5, 0).setDepth(4.7).setVisible(false);
         s.tweens.add({ targets: this.danger, alpha: { from: 0.4, to: 1 }, duration: 520, yoyo: true, repeat: -1 });

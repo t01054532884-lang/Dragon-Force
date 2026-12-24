@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { PASS_DECO_ART_READY, PASS_DECO_FILES, passDecoShown, profileChoices, profileLook, type FrameChoice, type ProfileLook } from '../data/passDeco';
 import { skinDef } from '../data/skins';
+import { fortDecoArt } from './fortDeco';
 import { setProfileFrame, equipSkin } from '../systems/Skins';
 import { Progress, type PlayerProgress } from '../systems/Progress';
 import { COLOR, TYPE } from './theme';
@@ -12,6 +13,7 @@ import { badge, button, modal, text } from './kit';
  * - 머리줄 프로필(kit2 topBar)이 drawProfileDeco로 배경(얼굴 뒤) · 테두리(얼굴 위)를 그린다. 바하무트 테두리(royal)는 예전 도형 그대로.
  */
 export function preloadPassDeco(scene: Phaser.Scene): void {
+  for (const [key, file] of Object.entries(fortDecoArt())) if (!scene.textures.exists(key)) scene.load.image(key, file); // 요새 꾸미기(이 빌드에서 켠 것만)
   if (!PASS_DECO_ART_READY && !import.meta.env.DEV) return;
   for (const [key, file] of Object.entries(PASS_DECO_FILES)) if (!scene.textures.exists(key)) scene.load.image(key, `art/${file}`);
 }

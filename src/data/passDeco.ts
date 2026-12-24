@@ -11,6 +11,20 @@
 import type { SkinState } from '../systems/Progress';
 
 export type PassDeco = 'trail' | 'frame' | 'profileBg';
+/** 요새 꾸미기(챕터 2 전투 성벽): 성벽 장식(신화 10) · 요새 깃발(영웅 30) — 켜는 스위치는 src/data/ch2Pass.ts C2_DECO_READY(그림을 저장소에 넣는 커밋에서 같이) */
+export type FortDeco = 'wallDeco' | 'fortFlag';
+export type DecoWhat = PassDeco | FortDeco;
+export const FORT_DECO_SKIN: Record<FortDeco, string> = { wallDeco: 'wall-constellation', fortFlag: 'flag-constellation' };
+/** 요새 꾸미기 그림 키 → 파일(public/art/ 아래). 성벽 장식은 ch2-wall(720×309) 위에 같은 자리 · 크기로 겹침 */
+export const FORT_DECO_FILES: Record<string, string> = {
+  'ch2-wall-deco-constellation': 'ch2/ch2-wall-deco-constellation.webp',
+  'ch2-wall-deco-icon': 'ch2/ch2-wall-deco-icon.webp',
+  'ch2-fort-flag': 'ch2/ch2-fort-flag.webp',
+};
+export const FORT_DECO_ICON: Record<FortDeco, string> = { wallDeco: 'ch2-wall-deco-icon', fortFlag: 'ch2-fort-flag' };
+/** 패스 칸 아이콘 · 스킨 id(모든 꾸미기) */
+export const decoSkin = (w: DecoWhat): string => (w === 'wallDeco' || w === 'fortFlag' ? FORT_DECO_SKIN[w] : PASS_DECO_SKIN[w]);
+export const decoIcon = (w: DecoWhat): string => (w === 'wallDeco' || w === 'fortFlag' ? FORT_DECO_ICON[w] : PASS_DECO_ICON[w]);
 /** 패스 칸 → 스킨 아이디(src/data/skins.ts) */
 export const PASS_DECO_SKIN: Record<PassDeco, string> = { trail: 'trail-constellation', frame: 'frame-constellation', profileBg: 'bg-nebula' };
 /** 그림 키 → 파일(public/art/ 아래) */
@@ -32,6 +46,15 @@ export const passDecoShown = (artReady: boolean = PASS_DECO_ART_READY, dev: bool
 /** 이 스킨이 패스 꾸미기인데 보여 줄 수 없는가(장비 화면 · 전투 · 프로필에서 숨김) */
 export const isHiddenPassSkin = (id: string | null | undefined, shown: boolean = passDecoShown()): boolean =>
   !shown && !!id && Object.values(PASS_DECO_SKIN).includes(id);
+
+/**
+ * 요새 꾸미기를 그릴지: 그 빌드에서 켰고(ready = C2_DECO_READY, 그림이 저장소에 있음) · 가졌고 · 켜 둔 것(요새 화면에서 끌 수 있음) · 그림이 실제로 읽혔을 때만.
+ * 하나라도 아니면 그리지 않음(저장 값은 그대로).
+ */
+export function fortLook(sk: Pick<SkinState, 'owned' | 'wallDeco' | 'fortFlag'>, ready: Record<FortDeco, boolean>, hasArt: (key: string) => boolean = () => true): Record<FortDeco, boolean> {
+  const on = (w: FortDeco, cur: string | null | undefined, artKey: string) => ready[w] && cur === FORT_DECO_SKIN[w] && sk.owned.includes(cur) && hasArt(artKey);
+  return { wallDeco: on('wallDeco', sk.wallDeco, 'ch2-wall-deco-constellation'), fortFlag: on('fortFlag', sk.fortFlag, 'ch2-fort-flag') };
+}
 
 /** 프로필 테두리 선택지: 'royal' = 바하무트 패스 테두리 */
 export type FrameChoice = 'royal' | 'frame-constellation';

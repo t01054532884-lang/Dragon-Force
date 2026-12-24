@@ -263,6 +263,9 @@ export interface SkinState {
   /** 프로필 테두리 · 배경(12/28 신화 강림 패스): 'royal'(바하무트 패스) · 'frame-constellation' · null(없음). 없으면(undefined) 고른 적 없음 → 바하무트 테두리(src/data/passDeco.ts profileLook) */
   frame?: string | null;
   profileBg?: string | null;
+  /** 요새 꾸미기(챕터 2 성벽): 켠 것 id · null(끔). 없으면 받은 적 없음 */
+  wallDeco?: string | null;
+  fortFlag?: string | null;
 }
 
 /** 기간 한정 패스 기록 한 개(nd1 · c2p1 공통) */
@@ -484,7 +487,7 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
     skins: (() => {
       const rk = (raw.skins ?? {}) as Partial<SkinState>;
       const owned = strs(rk.owned, 200).filter((id) => !!skinDef(id));
-      const pick = (id: unknown, kind: 'cape' | 'trail' | 'frame' | 'profileBg') => (typeof id === 'string' && owned.includes(id) && skinDef(id)?.kind === kind ? id : null);
+      const pick = (id: unknown, kind: 'cape' | 'trail' | 'frame' | 'profileBg' | 'wallDeco' | 'fortFlag') => (typeof id === 'string' && owned.includes(id) && skinDef(id)?.kind === kind ? id : null);
       const b = (rk.board ?? {}) as Partial<SkinState['board']>;
       const bu = (rk.buys ?? {}) as Partial<NonNullable<SkinState['buys']>>;
       return {
@@ -497,6 +500,8 @@ export function sanitize(raw: Record<string, unknown>): PlayerProgress {
         // 12/28 프로필 꾸미기 — 예전 저장엔 없음(그대로 둠). 'royal'은 바하무트 패스 보유로 그릴 때 판단
         ...(rk.frame !== undefined ? { frame: rk.frame === 'royal' ? 'royal' : pick(rk.frame, 'frame') } : {}),
         ...(rk.profileBg !== undefined ? { profileBg: pick(rk.profileBg, 'profileBg') } : {}),
+        ...(rk.wallDeco !== undefined ? { wallDeco: pick(rk.wallDeco, 'wallDeco') } : {}),
+        ...(rk.fortFlag !== undefined ? { fortFlag: pick(rk.fortFlag, 'fortFlag') } : {}),
       };
     })(),
     pass: (() => {

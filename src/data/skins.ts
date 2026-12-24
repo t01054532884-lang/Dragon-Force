@@ -10,7 +10,7 @@
  */
 
 /** frame · profileBg: 프로필(머리줄 얼굴 칸) 테두리 · 배경(12/28 신화 강림 패스, src/data/passDeco.ts) */
-export type SkinKind = 'cape' | 'trail' | 'frame' | 'profileBg';
+export type SkinKind = 'cape' | 'trail' | 'frame' | 'profileBg' | 'wallDeco' | 'fortFlag';
 export type TrailShape = 'flame' | 'frost' | 'star' | 'petal' | 'spark' | 'shadow' | 'aurora' | 'bell' | 'constellation';
 
 export interface SkinDef {
@@ -45,6 +45,9 @@ export const SKINS: SkinDef[] = [
   { id: 'trail-constellation', kind: 'trail', name: '별빛 꼬리', text: '별자리처럼 이어진 별빛이 뒤따른다', colors: [0x6ec6ff, 0xffffff], trail: 'constellation', pass: 'c2p1' },
   { id: 'frame-constellation', kind: 'frame', name: '별자리 테두리', text: '밤하늘 별자리가 수놓인 프로필 테두리', colors: [0x1a2f7a, 0x8fd3ff], pass: 'c2p1' },
   { id: 'bg-nebula', kind: 'profileBg', name: '성운 배경', text: '보랏빛 성운이 흐르는 프로필 배경', colors: [0x2a1660, 0x7b5cff], pass: 'c2p1' },
+  // 요새 꾸미기(챕터 2 성벽) — C2_DECO_READY가 켜진 빌드에서만 패스 칸에 나옴(꺼지면 루비 200 · 100)
+  { id: 'wall-constellation', kind: 'wallDeco', name: '성벽 장식', text: '별자리 깃발이 걸린 성벽', colors: [0x1a2f7a, 0x8fd3ff], pass: 'c2p1' },
+  { id: 'flag-constellation', kind: 'fortFlag', name: '요새 깃발', text: '은빛 용이 그려진 별자리 깃발', colors: [0x1a2f7a, 0xc9d6ff], pass: 'c2p1' },
 ];
 
 export const skinDef = (id: string | null | undefined): SkinDef | undefined => SKINS.find((s) => s.id === id);

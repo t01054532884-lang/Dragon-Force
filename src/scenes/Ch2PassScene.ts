@@ -11,7 +11,7 @@ import { passRunStats, Progress, type PlayerProgress } from '../systems/Progress
 import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, payNoticeInline, priceText, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
 import { makePassDecoPlaceholders, preloadPassDeco } from '../ui/profileDeco';
-import { PASS_DECO_ICON, PASS_DECO_SKIN } from '../data/passDeco';
+import { decoIcon, decoSkin } from '../data/passDeco';
 import { skinDef } from '../data/skins';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, fitTexts, progressBar, text, glyph } from '../ui/kit';
@@ -235,7 +235,7 @@ export class Ch2PassScene extends Phaser.Scene {
       return { icon: id ? `portrait-${id}` : 'ui-fragment', label, amount: `×${it.n}` };
     }
     if (it.kind === 'soon') return { icon: 'ic-info', label: C2_SOON_LABEL[it.what], amount: `×${it.n}` };
-    if (it.kind === 'deco') return { icon: this.textures.exists(PASS_DECO_ICON[it.what]) ? PASS_DECO_ICON[it.what] : 'ic-info', label: skinDef(PASS_DECO_SKIN[it.what])?.name ?? C2_SOON_LABEL[it.what], amount: '' };
+    if (it.kind === 'deco') return { icon: this.textures.exists(decoIcon(it.what)) ? decoIcon(it.what) : 'ic-info', label: skinDef(decoSkin(it.what))?.name ?? C2_SOON_LABEL[it.what], amount: '' };
     if (it.kind === 'unlock') {
       const slot = it.slot === 'pick' ? (rec.pick as C2Slot | null) : it.slot;
       const id = slot ? c2SlotDragon(slot) : null;

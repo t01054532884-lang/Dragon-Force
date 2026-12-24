@@ -1,6 +1,6 @@
 import type { DragonId } from './dragons';
 import type { PassWindow } from './passWindow';
-import { passDecoShown, type PassDeco } from './passDeco';
+import { passDecoShown, type DecoWhat, type PassDeco } from './passDeco';
 
 /**
  * 챕터 2 패스(id 'c2p1') — 기준: dragon-force-110 docs/plan 챕터2_신규드래곤5종·패스 v0.2 4절, 관리자팀 2026-12-24 요청(ch2-pass).
@@ -24,7 +24,7 @@ export type C2Item =
   | { kind: 'restFrag'; n: number }
   | { kind: 'soon'; what: C2Soon; n: number }
   /** 꾸미기(별빛 꼬리 · 별자리 테두리 · 성운 배경, src/data/passDeco.ts) — 받으면 스킨으로 들어감. 그림이 없으면 출시판에서 칸째 빠짐 */
-  | { kind: 'deco'; what: PassDeco; n: number };
+  | { kind: 'deco'; what: DecoWhat; n: number };
 
 // 출시 스위치는 src/data/release.ts(테스트가 vi.mock으로 켜서 12/28 규칙을 시험할 수 있게 따로 둠)
 import { CH2_PASS_RELEASED } from './release';
@@ -81,7 +81,7 @@ const A = (n: number): C2Item => ({ kind: 'slotFrag', slot: 'A', n });
 const D = (n: number): C2Item => ({ kind: 'slotFrag', slot: 'D', n });
 const rest = (n: number): C2Item => ({ kind: 'restFrag', n });
 const soon = (what: C2Soon, n = 1): C2Item => ({ kind: 'soon', what, n });
-const deco = (what: PassDeco): C2Item => ({ kind: 'deco', what, n: 1 });
+const deco = (what: DecoWhat): C2Item => ({ kind: 'deco', what, n: 1 });
 
 /**
  * 빈 보상 대체(관리자팀 결정 12/24, 기획팀 챕터2패스_빈보상_대체안 7-1절 · 1B — 덜어 내는 칸 없음).
@@ -118,10 +118,10 @@ export function c2RewardsFor(ready: C2DecoReady, decoShown: boolean = passDecoSh
       [r(150)], [et(2)], [dt(1)], [g(5000)], [r(150)], [rt(2)], [dt(1)], [g(8000)], [r(200)], [rest(20)],
       [et(2)], [g(3000)], [dt(1)], [g(10000)], [r(200)], [rt(2)], [rest(20)], [dt(1)], [r(100)], [r(250)],
       [et(2)], [g(12000)], [rest(20)], [dt(2)], [r(300)], [rt(2)], [rest(20)], [g(3000)], [r(400)],
-      [rest(20), ready.fortFlag ? soon('fortFlag') : r(C2_DECO_FALLBACK.fortFlag)],
+      [rest(20), ready.fortFlag ? deco('fortFlag') : r(C2_DECO_FALLBACK.fortFlag)],
     ],
     myth: Array.from({ length: 30 }, (_, i): C2Item[] =>
-      i === 0 ? dc('frame') : i === 9 ? [ready.wallDeco ? soon('wallDeco') : r(C2_DECO_FALLBACK.wallDeco)] : i === 19 ? dc('trail') : i === 29 ? dc('profileBg') : []),
+      i === 0 ? dc('frame') : i === 9 ? [ready.wallDeco ? deco('wallDeco') : r(C2_DECO_FALLBACK.wallDeco)] : i === 19 ? dc('trail') : i === 29 ? dc('profileBg') : []),
   };
 }
 export const C2_REWARDS: Record<C2Track, C2Item[][]> = c2RewardsFor(C2_DECO_READY);

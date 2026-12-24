@@ -10,6 +10,9 @@ import { c2CellState, c2Rec, claimC2, grantVerifiedC2Pass, syncC2 } from '../src
 import { defaultProgress, sanitize, type PlayerProgress } from '../src/systems/Progress';
 import { equipSkin, grantPassSkin, setProfileFrame } from '../src/systems/Skins';
 import { trailKeyIf } from '../src/ui/skinArt';
+import { drawFortDeco, fortDecoArt, toggleFortDeco } from '../src/ui/fortDeco';
+import { FORT_DECO_FILES, PASS_DECO_FILES, fortLook } from '../src/data/passDeco';
+import { existsSync } from 'node:fs';
 
 // 신화 강림 패스 꾸미기 3종(관리자팀 12/24): 별빛 꼬리 · 별자리 테두리 · 성운 배경
 const DAY = 86_400_000;
@@ -184,5 +187,55 @@ describe('머리줄 프로필에 그릴 것(profileLook)', () => {
     expect(raw({ owned: [], frame: 'frame-constellation', profileBg: 'trail-flame' })).toMatchObject({ frame: null, profileBg: null });
     expect('frame' in raw({ owned: [] })).toBe(false);
     expect(C2_REWARDS.myth).toHaveLength(30);
+  });
+});
+
+describe('요새 꾸미기(성벽 장식 · 요새 깃발)', () => {
+  it('스위치를 켠 빌드: 영웅 30 깃발 · 신화 10 성벽 장식이 꾸미기 칸(받을 수 있음), 끄면 루비 100 · 200', () => {
+    const on = c2RewardsFor({ fortFlag: true, wallDeco: true }, true);
+    expect(on.pass[29][1]).toEqual({ kind: 'deco', what: 'fortFlag', n: 1 });
+    expect(on.myth[9]).toEqual([{ kind: 'deco', what: 'wallDeco', n: 1 }]);
+    const off = c2RewardsFor({ fortFlag: false, wallDeco: false }, true);
+    expect(off.pass[29][1]).toEqual({ kind: 'rubies', n: 100 });
+    expect(off.myth[9]).toEqual([{ kind: 'rubies', n: 200 }]);
+  });
+  it('켠 스위치의 그림은 저장소 public/art에 있어야 함(없는 그림으로 켜면 실패) — 패스 꾸미기 그림도 같음', () => {
+    for (const [k, f] of Object.entries(fortDecoArt())) expect(existsSync(`public/${f}`), k).toBe(true);
+    if (PASS_DECO_ART_READY) for (const f of Object.values(PASS_DECO_FILES)) expect(existsSync(`public/art/${f}`), f).toBe(true);
+    expect(fortDecoArt({ wallDeco: false, fortFlag: false })).toEqual({});
+    expect(Object.keys(fortDecoArt({ wallDeco: true, fortFlag: true })).sort()).toEqual(Object.keys(FORT_DECO_FILES).sort());
+  });
+  it('받으면 켜짐 · 요새 화면에서 끄고 다시 켜기(가진 것만)', () => {
+    const p0 = defaultProgress(T);
+    const p = grantPassSkin(grantPassSkin(p0, 'wall-constellation'), 'flag-constellation');
+    expect([p.skins.wallDeco, p.skins.fortFlag]).toEqual(['wall-constellation', 'flag-constellation']);
+    const off = toggleFortDeco(p, 'wallDeco');
+    expect(off.skins.wallDeco).toBe(null);
+    expect(grantPassSkin(off, 'wall-constellation').skins.wallDeco).toBe(null); // 다시 받아도(이미 가짐) 끈 것은 그대로
+    expect(toggleFortDeco(off, 'wallDeco').skins.wallDeco).toBe('wall-constellation');
+    expect(toggleFortDeco(p0, 'wallDeco')).toBe(p0); // 안 가짐
+  });
+  it('그릴지: 켠 빌드 · 가짐 · 켜 둠 · 그림이 실제로 있음 — 하나라도 아니면 안 그림(저장 값은 그대로)', () => {
+    const sk = { owned: ['wall-constellation', 'flag-constellation'], wallDeco: 'wall-constellation', fortFlag: 'flag-constellation' };
+    const ready = { wallDeco: true, fortFlag: true };
+    expect(fortLook(sk, ready)).toEqual({ wallDeco: true, fortFlag: true });
+    expect(fortLook(sk, { wallDeco: false, fortFlag: true })).toEqual({ wallDeco: false, fortFlag: true });
+    expect(fortLook({ ...sk, wallDeco: null }, ready).wallDeco).toBe(false);
+    expect(fortLook({ ...sk, owned: [] }, ready)).toEqual({ wallDeco: false, fortFlag: false });
+    expect(fortLook(sk, ready, () => false)).toEqual({ wallDeco: false, fortFlag: false });
+  });
+  it('지금 빌드(스위치 꺼짐)는 전투 · 요새 화면에 아무것도 그리지 않음', () => {
+    const made: unknown[] = [];
+    const fake = { textures: { exists: () => true }, add: { image: () => (made.push(1), {}) } } as unknown as Parameters<typeof drawFortDeco>[0];
+    const p0 = defaultProgress(T);
+    const p = grantPassSkin(grantPassSkin(p0, 'wall-constellation'), 'flag-constellation');
+    expect(drawFortDeco(fake, p, 360, 0, 4.6)).toEqual([]);
+    expect(made).toHaveLength(0);
+  });
+  it('저장: 켜기 · 끄기 값은 다시 읽어도 그대로, 모르는 값은 버림', () => {
+    const p = defaultProgress(T);
+    const raw = (sk: Record<string, unknown>) => sanitize({ ...p, skins: { ...p.skins, ...sk } } as unknown as Record<string, unknown>).skins;
+    expect(raw({ owned: ['wall-constellation'], wallDeco: 'wall-constellation', fortFlag: null })).toMatchObject({ wallDeco: 'wall-constellation', fortFlag: null });
+    expect(raw({ owned: [], wallDeco: 'wall-constellation' }).wallDeco).toBe(null);
   });
 });
