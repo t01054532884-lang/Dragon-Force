@@ -3509,8 +3509,8 @@ export const EN: Record<string, string> = {
  "사용 중": "In use",
  "별자리 깃발이 걸린 성벽": "A wall hung with constellation banners",
  "은빛 용이 그려진 별자리 깃발": "A constellation flag bearing a silver dragon",
- "성벽 장식 켜짐": "Wall Decor: On",
- "성벽 장식 꺼짐": "Wall Decor: Off",
- "요새 깃발 켜짐": "Fort Flag: On",
- "요새 깃발 꺼짐": "Fort Flag: Off",
+ "성벽 장식 켜짐": "Wall Ornament: On",
+ "성벽 장식 꺼짐": "Wall Ornament: Off",
+ "요새 깃발 켜짐": "Fortress Flag: On",
+ "요새 깃발 꺼짐": "Fortress Flag: Off",
 };
