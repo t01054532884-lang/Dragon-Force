@@ -2,20 +2,17 @@
  * 토스 빌드 용량 줄이기 · 검사(2팀 ch2-size 12/24, docs/CH2_PERF.md 5절):
  * 배경 jpg → webp는 dist 사본에서만, 코드 안 주소를 같이 바꾸며, og/share.png는 토스 묶음에서만 빠진다. 97MB를 넘으면 실패.
  */
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { OG_IMAGE } from '../src/systems/tossGrowth';
 
+// 성공해도 경고(stderr)까지 돌려준다 — 인코더 없는 컴퓨터(빌드 서버 맥)는 경고만 하고 코드 0으로 끝난다
 const run = (script: string, env: Record<string, string>, args: string[] = []) => {
-  try {
-    return { code: 0, out: execFileSync(process.execPath, [script, ...args], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] }).toString() };
-  } catch (e) {
-    const x = e as { status: number; stdout: Buffer; stderr: Buffer };
-    return { code: x.status, out: String(x.stdout) + String(x.stderr) };
-  }
+  const r = spawnSync(process.execPath, [script, ...args], { env: { ...process.env, ...env }, encoding: 'utf8' });
+  return { code: r.status, out: `${r.stdout}${r.stderr}` };
 };
 
 describe('토스 용량 검사(97MB)', () => {
