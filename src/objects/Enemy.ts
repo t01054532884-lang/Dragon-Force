@@ -100,6 +100,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
   }
   /** 같은 그룹 공격 순서 조정(장면이 정함). false면 이번엔 기다림 */
   static attackGate: ((e: Enemy) => boolean) | null = null;
+  /** 순간이동 도착 자리 보정(12/28 챕터 2: 화면 밖 · 멈춤 줄 아래로 가지 않게, 장면이 정함). 없으면 전장 안 그대로(챕터 1) */
+  static tpClamp: ((e: Enemy, x: number, y: number) => { x: number; y: number }) | null = null;
   /** 원거리 일반 몹 발사 간격 배율(1.0.9 어려움·매우 어려움 21+ 보스전만, StageDirector가 매 프레임 설정) */
   static rangedEveryMult = 1;
   /** 곡사 포탄(31~35 일반 몹, 기획서 v1.0 2-1): 드래곤 자리에 1.0초 원 예고(반지름 1.1m) → 폭발. 동시 예고 원 max개까지(넘으면 그 발사는 건너뜀) */
@@ -777,7 +779,8 @@ export class Enemy extends Phaser.Physics.Arcade.Image {
           ms: 500,
           onEnd: () => {
             const a = Enemy.rng() * Math.PI * 2;
-            const p = clampToArena(arena, this.lastTarget.x + Math.cos(a) * 4.5 * M, this.lastTarget.y + Math.sin(a) * 4.5 * M, this.def.radius + 10);
+            const p0 = clampToArena(arena, this.lastTarget.x + Math.cos(a) * 4.5 * M, this.lastTarget.y + Math.sin(a) * 4.5 * M, this.def.radius + 10);
+            const p = Enemy.tpClamp ? Enemy.tpClamp(this, p0.x, p0.y) : p0;
             this.setPosition(p.x, p.y).setAlpha(1);
             return null;
           },
