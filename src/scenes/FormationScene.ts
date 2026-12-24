@@ -70,6 +70,8 @@ const SLOT_LABEL = ['왼쪽', '주력', '오른쪽'] as const;
 export const SUB_DMG_PCT = 60;
 const DEPLOY_LABEL = ['출전 · 왼쪽', '출전 · 주력', '출전 · 오른쪽'] as const;
 const SLOT_X = [150, 360, 570];
+/** 시너지 줄이 옆 칸 두 번째 안내 줄과 겹치지 않는 너비(옆 칸 글자 안쪽 끝 사이) */
+const SYN_CLEAR_W = 276;
 const ROLE_ICON: Record<Ch2Tag, string> = { 광역: 'ch2-role-aoe', 단일: 'ch2-role-single', '방패 깨기': 'ch2-role-break', 제어: 'ch2-role-control' };
 const FORM_ART: Record<string, string> = {
   'ch2-form-pedestal': 'art/ch2/form/ch2-form-pedestal.webp',
@@ -171,14 +173,17 @@ export class FormationScene extends Phaser.Scene {
     // 시너지 미리보기
     const syn = formationSynergies(this.slots);
     const synY = slotY + 150;
+    // 시너지 이름이 길면(영어 등) 옆 칸 '원거리 우선' 글자와 겹쳐 시너지 · 전투력 · 성벽 줄을 아래로(1.2.0 영어 화면 확인)
+    let drop = 0;
     if (syn.length) {
       const items = syn.map((s) => ({ s, t: text(this, 0, 0, SYN_NAME[s], TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5) }));
       const total = items.reduce((w, it) => w + 44 + it.t.width, 0) + (items.length - 1) * 28;
+      if (total > SYN_CLEAR_W) drop = 18;
       let x = 360 - total / 2;
       for (const it of items) {
         const k = `ch2-syn-${it.s}`;
-        if (this.textures.exists(k)) this.A(this.add.image(x + 18, synY, k).setDisplaySize(36, 36));
-        this.A(it.t.setPosition(x + 44, synY));
+        if (this.textures.exists(k)) this.A(this.add.image(x + 18, synY + drop, k).setDisplaySize(36, 36));
+        this.A(it.t.setPosition(x + 44, synY + drop));
         x += 44 + it.t.width + 28;
       }
     } else this.A(text(this, 360, synY, '옆자리 시너지 없음', TYPE.tiny, COLOR.textDim, true, true).setOrigin(0.5));
@@ -188,10 +193,10 @@ export class FormationScene extends Phaser.Scene {
     const low = team < st.recCp;
     // 가운데 = 편대 정보(전투력 · 성벽 효과 한 줄), 단계 정보는 위쪽(관리자팀 12/22). 성벽 줄 자리는 안내가 없어도 비워 둠 →
     // 편대를 바꿔도 거르기 · 카드가 움직이지 않음. 16:9에서 '출전!' 버튼 자리는 그대로(카드 줄 사이 14 → 10)
-    this.A(text(this, 360, synY + 34, `편대 전투력 ${shownPower(team)} / 권장 ${shownPower(st.recCp)}`, TYPE.caption, low ? COLOR.ember : COLOR.text, true, true).setOrigin(0.5));
+    this.A(text(this, 360, synY + (drop ? 48 : 34), `편대 전투력 ${shownPower(team)} / 권장 ${shownPower(st.recCp)}`, TYPE.caption, low ? COLOR.ember : COLOR.text, true, true).setOrigin(0.5));
     const note = ch2WallNote(this.slots);
     if (note) {
-      const y = synY + 70;
+      const y = synY + (drop ? 73 : 70);
       const ic = this.textures.exists('ic-shield') ? this.A(this.add.image(0, y, 'ic-shield').setDisplaySize(26, 26)) : null;
       const t = this.A(text(this, 0, y, note, TYPE.tiny, COLOR.ok, true, true).setOrigin(0, 0.5));
       if (t.width > 620) t.setScale(620 / t.width);
