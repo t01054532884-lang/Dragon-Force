@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { C2_DECO_FALLBACK, C2_DECO_READY, C2_REWARDS, c2RewardsFor, type C2Item } from '../src/data/ch2Pass';
-import { c2PassRubies, c2ValuePct } from '../src/data/ch2PassValue';
+import { c2PassRubies, c2PriceKrw, c2ValuePct, c2ValueRaw } from '../src/data/ch2PassValue';
 import { RUBY_KRW } from '../src/data/pass';
 
 // 관리자팀 결정 12/24(기획팀 챕터2패스_빈보상_대체안 7-1 · 7-2절): 빈 칸 대체 · 가치 %는 코드로 다시 계산
@@ -33,31 +33,41 @@ describe('챕터 2 패스 빈 보상 대체', () => {
     expect(soonIn(off.myth)).toEqual(['frame', 'trail', 'profileBg']);
     expect(C2_REWARDS).toEqual(c2RewardsFor(C2_DECO_READY));
   });
-  // 7-2절 표: [깃발, 성벽 장식] → 영웅 루비 · %, 신화 루비 · %
-  const TABLE: [boolean, boolean, number, number, number, number][] = [
-    [true, true, 9_100, 670, 37_287, 620],
-    [true, false, 9_100, 670, 37_487, 620],
-    [false, true, 9_200, 680, 37_387, 620],
-    [false, false, 9_200, 680, 37_587, 630],
+  // 7-2절 표(관리자팀 12/24: 10% 단위 내림): [깃발, 성벽 장식] → 영웅 루비 · %, 신화 루비 · %(49,000) · 토스 신화 %(48,400)
+  const TABLE: [boolean, boolean, number, number, number, number, number][] = [
+    [true, true, 9_100, 670, 37_287, 620, 620],
+    [true, false, 9_100, 670, 37_487, 620, 630],
+    [false, true, 9_200, 680, 37_387, 620, 620],
+    [false, false, 9_200, 680, 37_587, 620, 630],
   ];
-  for (const [flag, wall, pr, pp, mr, mp] of TABLE) {
-    it(`가치 %: 깃발 ${flag ? '만듦' : '루비'} · 성벽 장식 ${wall ? '만듦' : '루비'} → 영웅 ${pp}% · 신화 ${mp}%`, () => {
+  for (const [flag, wall, pr, pp, mr, mp, mt] of TABLE) {
+    it(`가치 %: 깃발 ${flag ? '만듦' : '루비'} · 성벽 장식 ${wall ? '만듦' : '루비'} → 영웅 ${pp}% · 신화 ${mp}%(토스 ${mt}%)`, () => {
       const rw = c2RewardsFor({ fortFlag: flag, wallDeco: wall });
       expect(c2PassRubies('pass', rw)).toBe(pr);
       expect(c2PassRubies('myth', rw)).toBe(mr);
-      expect(c2ValuePct('pass', undefined, rw)).toBe(pp);
-      expect(c2ValuePct('myth', undefined, rw)).toBe(mp);
+      expect(c2ValuePct('pass', 11_000, rw)).toBe(pp);
+      expect(c2ValuePct('myth', 49_000, rw)).toBe(mp);
+      expect(c2ValuePct('myth', 48_400, rw)).toBe(mt);
     });
   }
-  it('반올림 경계: 둘 다 루비면 신화 625.03% → 630%(10% 단위 Math.round), 루비 2개만 적어도 620%', () => {
+  it('보이는 값 ≤ 실제 값: 네 구성 × 두 가격(앱 · 토스) × 영웅 · 신화 모두, 차이는 10%p 미만', () => {
+    for (const flag of [true, false])
+      for (const wall of [true, false]) {
+        const rw = c2RewardsFor({ fortFlag: flag, wallDeco: wall });
+        for (const toss of [false, true])
+          for (const kind of ['pass', 'myth'] as const) {
+            const price = c2PriceKrw(kind, toss);
+            const shown = c2ValuePct(kind, price, rw), raw = c2ValueRaw(kind, price, rw);
+            expect(shown).toBeLessThanOrEqual(raw);
+            expect(raw - shown).toBeLessThan(10);
+          }
+      }
+  });
+  it('반올림 경계였던 구성: 둘 다 루비면 신화 실제 625.03% → 화면 620%(크게 적지 않음)', () => {
     const rw = c2RewardsFor({ fortFlag: false, wallDeco: false });
     const raw = (c2PassRubies('myth', rw) * RUBY_KRW * 100) / 49_000;
     expect(raw).toBeGreaterThan(625);
     expect(raw).toBeLessThan(625.1);
-    expect(c2ValuePct('myth', 49_000, rw)).toBe(630);
-    expect(Math.round(((c2PassRubies('myth', rw) - 2) * RUBY_KRW * 100) / 49_000 / 10) * 10).toBe(620);
-  });
-  it('토스 신화 48,400원: 네 구성 모두 630%(영웅은 11,000원 그대로라 위 표와 같음)', () => {
-    for (const [flag, wall] of [[true, true], [true, false], [false, true], [false, false]]) expect(c2ValuePct('myth', 48_400, c2RewardsFor({ fortFlag: flag, wallDeco: wall }))).toBe(630);
+    expect(c2ValuePct('myth', 49_000, rw)).toBe(620);
   });
 });

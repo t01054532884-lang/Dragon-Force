@@ -40,10 +40,10 @@ describe('토스 가격', () => {
     expect(c2PriceKrw('myth', true)).toBe(48_400);
     expect(c2PriceKrw('myth', false)).toBe(49_000);
   });
-  it('가치 %: 토스 신화 620% · 그 밖 610% · 영웅 640%', () => {
-    expect(c2ValuePct('myth', c2PriceKrw('myth', true))).toBe(620);
-    expect(c2ValuePct('myth', c2PriceKrw('myth', false))).toBe(610);
-    expect(c2ValuePct('pass', c2PriceKrw('pass', true))).toBe(640);
+  it('가치 %: 토스 신화 630% · 그 밖 620% · 영웅 680%(빈 보상 대체 · 10% 단위 내림)', () => {
+    expect(c2ValuePct('myth', c2PriceKrw('myth', true))).toBe(630); // 빈 보상 대체(12/24) 뒤 37,587루비 ÷ 48,400 = 632.8% → 내림 630
+    expect(c2ValuePct('myth', c2PriceKrw('myth', false))).toBe(620); // 625.03% → 내림 620
+    expect(c2ValuePct('pass', c2PriceKrw('pass', true))).toBe(680); // 9,200루비 → 681.5% → 680
   });
   it('상품 번호는 비워 둠 → 토스 가격표에도 아직 없음, 번호가 생기면 48,400으로 들어감', () => {
     expect(CH2_PASS.productId).toEqual({ pass: '', myth: '' });
