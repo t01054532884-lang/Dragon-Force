@@ -43,6 +43,8 @@ interface Ch2PerfOpt {
   cpMult?: number;
   /** 성벽이 무너져도 끝나지 않음(측정 전용, DEF_TUNE.noFail — 4분 넘게 같은 판 부하를 재려고) */
   noFail?: boolean;
+  /** 같은 시드 = 같은 적 · 카드 순서(측정 전용: 판 시작부터 끝까지 Math.random을 시드 난수로 바꿈, 끝나면 되돌림). 프레임 길이가 달라 완전히 같지는 않다 */
+  seed?: number;
   /** 필살기 강제 사용 간격(초, 실제 시간) — 기본 40 */
   ultEverySec?: number;
 }
@@ -158,7 +160,7 @@ export function installPerf(game: Phaser.Game): void {
     let chooseSince = 0;
     const onUpdate = () => {
       if (s.mode === 'choose') {
-        if (!chooseSince) chooseSince = performance.now();
+        if (!chooseSince) (chooseSince = performance.now()), mark('card');
         else if (performance.now() - chooseSince > 400) {
           chooseSince = 0;
           const ch = (s.currentChoices ?? []) as Any[];
@@ -213,6 +215,11 @@ export function installPerf(game: Phaser.Game): void {
       await sleep(3000);
     }
     mark(`start:c2-${stage}:${ids[0]}`);
+    const realRandom = Math.random;
+    if (opt.seed !== undefined) {
+      let st = opt.seed >>> 0;
+      Math.random = () => { st = (st + 0x6d2b79f5) >>> 0; let r = Math.imul(st ^ (st >>> 15), 1 | st); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+    }
     let ended = false;
     let how = 'done';
     const d = startDefense(game, ids as never, { stage, diff: opt.diff ?? 'easy', teamCp: opt.teamCp ?? 'rec', cpMult: opt.cpMult, bot: true, onEnd: (r) => ((ended = true), (how = r.clear ? 'clear' : 'fail')) });
@@ -226,14 +233,17 @@ export function installPerf(game: Phaser.Game): void {
     const t0 = performance.now();
     let lastUlt = t0;
     const dd = d as Any;
+    let inCard = false;
     const onUpdate = () => {
       if (s.mode === 'choose') {
+        if (!inCard) (inCard = true), mark('card');
         if (dd.lv?.current) {
           const r = dd.lv.recommend?.(dd.lv.current) ?? -1;
           dd.lv.pick(r >= 0 ? r : 0);
         } else if (s.currentChoices?.length) s.pickChoice(0);
         return;
       }
+      inCard = false;
       if (s.mode === 'paused') s.closePause();
       if (s.mode === 'tut') s.tutDone();
       if (s.mode !== 'play') return;
@@ -255,6 +265,7 @@ export function installPerf(game: Phaser.Game): void {
     s.events.off('preupdate', onUpdate);
     if (!ended) dd.end?.(false, 'timeout');
     DEF_TUNE.noFail = false;
+    Math.random = realRandom;
     mark(`end:c2-${stage}:${ended ? how : 'timeout'}`);
     await sleep(3000); // 결과 화면
     memMark(`result:${stage}`);

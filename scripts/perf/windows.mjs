@@ -37,6 +37,16 @@ for (const file of process.argv.slice(2)) {
         scriptMsPerFrame: sc0 != null && sc1 != null ? +(((sc1 - sc0) * 1000) / xs.length).toFixed(2) : null,
       });
     }
-    console.log(JSON.stringify({ file, run: s.ev, end: end.ev, endSec: +((end.t - s.t) / 1000).toFixed(0), rows }, null, 1));
+    // 카드 창을 여는 프레임(perf.ts 'card' 표시 앞뒤 50ms 안의 가장 긴 프레임), 6~240초
+    const card = [];
+    for (const m of r.marks) {
+      if (m.ev !== 'card' || m.t < s.t + 6_000 || m.t > Math.min(s.t + 240_000, end.t)) continue;
+      let mx = 0;
+      for (let i = 0; i < f.length; i++) if (fa[i] >= m.t - 50 && fa[i] <= m.t + 50) mx = Math.max(mx, f[i]);
+      card.push(Math.round(mx));
+    }
+    const srt = [...card].sort((a, b) => a - b);
+    const cards = card.length ? { n: card.length, max: srt.at(-1), median: srt[Math.floor((srt.length - 1) / 2)] } : null;
+    console.log(JSON.stringify({ file, run: s.ev, end: end.ev, endSec: +((end.t - s.t) / 1000).toFixed(0), rows, cards }, null, 1));
   });
 }

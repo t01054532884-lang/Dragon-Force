@@ -134,10 +134,10 @@ async function main() {
     : null;
   const ch2 = arg('ch2');
   const ch2Opt = ch2
-    ? { stages: String(ch2).split(',').map(Number), diff: arg('diff', 'easy'), minutes: MINUTES, totalMinutes: TOTAL, flow: arg('flow', 'retry'), ultEverySec: ULT, ...(arg('cpmult') ? { cpMult: Number(arg('cpmult')) } : {}), ...(arg('nofail') ? { noFail: true } : {}), ...(arg('teams') ? { teams: String(arg('teams')).split(',').map((t) => t.split('.')) } : {}) }
+    ? { stages: String(ch2).split(',').map(Number), diff: arg('diff', 'easy'), minutes: MINUTES, totalMinutes: TOTAL, flow: arg('flow', 'retry'), ultEverySec: ULT, ...(arg('cpmult') ? { cpMult: Number(arg('cpmult')) } : {}), ...(arg('nofail') ? { noFail: true } : {}), ...(arg('seed') ? { seed: Number(arg('seed')) } : {}), ...(arg('teams') ? { teams: String(arg('teams')).split(',').map((t) => t.split('.')) } : {}) }
     : null;
   const r = await send('Runtime.evaluate', {
-    expression: ch2Opt ? `__perf.runCh2(${JSON.stringify(ch2Opt)})` : `__perf.run(${JSON.stringify({ stages: STAGES, difficulty: arg('difficulty', 'extreme'), dragons: DRAGONS, minutes: MINUTES, ultEverySec: ULT, totalMinutes: TOTAL, ...(arg('build') ? { build: String(arg('build')).split(',') } : {}) })})`,
+    expression: ch2Opt ? `__perf.runCh2(${JSON.stringify(ch2Opt)})` : `__perf.run(${JSON.stringify({ stages: STAGES, difficulty: arg('difficulty', 'extreme'), dragons: DRAGONS, minutes: MINUTES, ultEverySec: ULT, totalMinutes: TOTAL, ...(arg('seed') ? { seed: Number(arg('seed')) } : {}), ...(arg('build') ? { build: String(arg('build')).split(',') } : {}) })})`,
     awaitPromise: true,
     returnByValue: true,
   });
