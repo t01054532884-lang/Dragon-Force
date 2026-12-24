@@ -94,7 +94,7 @@ export class TitleScene extends Phaser.Scene {
       }, { kind: 'secondary', size: TYPE.tiny });
     }
     // 아래 게임 이름: 번체·일본어는 현지 이름(용어집), 그 밖에는 Dragon Force
-    const gameName = ({ 'zh-TW': '巨龍特攻隊', ja: 'ドラゴン遊撃隊' } as Partial<Record<string, string>>)[lang] ?? 'Dragon Force';
+    const gameName = ({ 'zh-TW': '巨龍特攻隊', ja: 'ドラゴンスクワッド' } as Partial<Record<string, string>>)[lang] ?? 'Dragon Force';
     text(this, 360, 1236, `${gameName} · v${APP_VERSION}`, TYPE.tiny, COLOR.textDim, true).setOrigin(0.5);
     // 12/24 ch2-global: 대만(번체) 이용 시간 · 유료 안내(등급은 정해지면 맨 위 줄) — 시작 글자 위, 아래 맞춤
     const legal = titleLegalLines(getLang());

@@ -48,7 +48,7 @@
 - 대만: 확률 문장만 번체 화면에 보임. 미성년자 안내 · 타이틀 이용 시간 안내는 빈 값(원문 확인 전, 홍콩 · 마카오도 번체).
 
 ## 5. iOS 앱 이름(ja · 번체)
-- `ios/App/App/ja.lproj/InfoPlist.strings`(ドラゴン遊撃隊) · `zh-Hant.lproj/InfoPlist.strings`(巨龍特攻隊), en과 같은 방식: 프로젝트 파일의 InfoPlist.strings 변형 묶음 · knownRegions, Info.plist `CFBundleLocalizations`.
+- `ios/App/App/ja.lproj/InfoPlist.strings`(ドラゴンスクワッド) · `zh-Hant.lproj/InfoPlist.strings`(巨龍特攻隊), en과 같은 방식: 프로젝트 파일의 InfoPlist.strings 변형 묶음 · knownRegions, Info.plist `CFBundleLocalizations`.
 - Info.plist에 권한 안내 글(…UsageDescription)은 없음 → 번역할 것 없음. 프로젝트 파일은 괄호 짝 · 새 id 2개(각 2번 등장)를 확인했지만 Xcode로 열어 보지는 못함(Windows) → Codemagic 빌드가 첫 확인.
 
 ## 6. 게임 안 공지 창(ch2-notice, 기본 꺼짐)

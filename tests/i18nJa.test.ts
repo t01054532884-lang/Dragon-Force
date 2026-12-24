@@ -39,7 +39,7 @@ describe('ja 사전', () => {
     registerDict('ja', JA);
     setLang('ja');
     expect(getLang()).toBe('ja');
-    expect(tr('드래곤 특공대')).toBe('ドラゴン遊撃隊');
+    expect(tr('드래곤 특공대')).toBe('ドラゴンスクワッド');
     expect(tr('레드 드래곤')).toBe('レッドドラゴン');
     expect(tr('3단계')).toBe('ステージ3');
     expect(tr('30초')).toBe('30秒');
