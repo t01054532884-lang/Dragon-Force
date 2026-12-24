@@ -38,3 +38,16 @@ describe('아이템 칸 이름 맞추기는 바뀔 때만', () => {
     expect(draw.indexOf('setFontSize')).toBeGreaterThan(draw.indexOf('if (u.fitKey !== fitKey) {'));
   });
 });
+
+describe('그리기 셰이더 미리 만들기', () => {
+  it('묶음 그림 수 1~최대마다 한 번씩 만들고, 두 번째부터는 안 함 · 내부가 없으면 조용히 건너뜀', async () => {
+    const { warmQuadShaders } = await import('../src/ui/shaderWarm');
+    const made: number[] = [];
+    const node = { maxTexturesPerBatch: 4, cur: 0, finalizeTextureCount(c: number) { this.cur = c; }, programManager: { getCurrentProgramSuite: () => made.push(node.cur) } };
+    const game = { renderer: { renderNodes: { getNode: (n: string) => (n === 'BatchHandlerQuad' ? node : null) } } };
+    expect(warmQuadShaders(game as never)).toBe(4);
+    expect(made).toEqual([1, 2, 3, 4]);
+    expect(warmQuadShaders(game as never)).toBe(0);
+    expect(readFileSync('src/dev/defense.ts', 'utf8')).toContain('warmQuadShaders(scene.game);');
+  });
+});

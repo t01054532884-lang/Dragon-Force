@@ -28,6 +28,7 @@ import { DefenseControl } from './defenseControl';
 import { DefenseSynergy, FAMILY, pairSyn } from './defenseSynergy';
 import { STAGE_ART_READY, preloadKeys, ART_FILES } from '../ui/art';
 import { keepBattleDragons, releaseOtherUlt } from '../ui/artMemory';
+import { warmQuadShaders } from '../ui/shaderWarm';
 import { basicArtKey } from '../ui/cardEffect';
 import { ART3D, Art3d, art3dFromUrl } from './defense3d';
 import { button as kbutton, text as ktext } from '../ui/kit';
@@ -538,6 +539,7 @@ export class Defense implements DefenseMode, CardOwner {
   preload(scene: Phaser.Scene): void {
     releaseOtherUlt(scene, this.opts.ids[0]); // 2팀 ch2-perf: 로비를 안 거친 연속 판에서 앞 출격 드래곤 필살기 영상 · 소리가 쌓이지 않게
     keepBattleDragons(this.opts.ids); // 2팀 ch2-perf3: 전투 시작 때 보조 2마리 그림을 내렸다가 판 중에 다시 읽지 않게
+    warmQuadShaders(scene.game); // 2팀 ch2-perf3: 그리기 셰이더를 로딩 때 미리(전투 중 처음 만들며 150~220ms 멈춤)
     const keys = new Set<string>();
     // 2팀 12/22: 이 판에 실제로 나오는 몬스터 그림만(빌려 오는 단계 전체 → 역할·엘리트·보스·소환물)
     if (CH2_MOB_ART_RULES.onlyUsed && this.opts.stage) for (const k of ch2MobArtKeys(this.plan)) keys.add(k);
