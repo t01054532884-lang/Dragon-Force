@@ -2649,7 +2649,7 @@ export const EN: Record<string, string> = {
  "카드 획득": "Earn cards",
  "장비 획득": "Earn gear",
  "룬 조각 획득": "Earn rune shards",
- "던전": "Dungeons",
+ "던전": "Dungeon",
  "지난 던전 판의 보상을 받았어요": "You received the rewards from your last dungeon run",
  "매일 자정·매주 월요일 0시(한국 시간) 초기화\n다음 초기화까지 {0} · 주간 {1}": "Resets daily at midnight and Mondays 00:00 (KST)\nNext reset in {0} · Weekly {1}",
  "{0}/{1}단계 열림{2}": "Tiers open: {0}/{1}{2}",
