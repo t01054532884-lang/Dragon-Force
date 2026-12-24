@@ -3151,7 +3151,7 @@ export const EN: Record<string, string> = {
  "필살기 {0}": "Ultimate {0}",
  "내 스킬": "My Skills",
  "출격할 드래곤 카드를 눌러요": "Tap a dragon card to deploy",
- "출격 변경": "Change Deployment",
+ "출격 변경": "Change",
  "고유 특성": "Unique Trait",
  "활성": "Active",
  "비활성": "Inactive",
