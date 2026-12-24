@@ -13,6 +13,8 @@ import { matPlate } from '../ui/material';
 import { popWord, screenFrame, toast, type ScreenFrame } from '../ui/screen';
 import { COLOR, TYPE } from '../ui/theme';
 import { SKINS, skinDef, type SkinKind } from '../data/skins';
+import { isHiddenPassSkin } from '../data/passDeco';
+import { makePassDecoPlaceholders, preloadPassDeco } from '../ui/profileDeco';
 import { equipSkin } from '../systems/Skins';
 import { capeKey, makeSkinTextures, skinIconKey, trailKey } from '../ui/skinArt';
 import { CASH_SHOP, purchases } from '../systems/Purchases';
@@ -77,6 +79,7 @@ export class EquipScene extends Phaser.Scene {
 
   preload(): void {
     preloadArt(this);
+    preloadPassDeco(this); // 별빛 꼬리(신화 강림 패스) 그림 — 그림이 저장소에 들어온 뒤 · 개발 중에만
     // 스킨 미리 보기의 출격 드래곤 전투 그림(top-*는 메뉴에서 미리 읽지 않음, 1.0.5 메모리)
     const top = `top-${Progress.load().selectedDragonId}`;
     if (ART_FILES[top] && !this.textures.exists(top)) this.load.image(top, `art/${ART_FILES[top]}`);
@@ -546,6 +549,7 @@ export class EquipScene extends Phaser.Scene {
   // ───────── 스킨 ─────────
   /** 스킨 탭: 위쪽 미리보기(전투 모습 — 위에서 본 드래곤 + 망토 + 발자국이 원을 그리며) · 망토 줄 · 발자국 줄 · 룰렛 가기 */
   private drawSkins(p: PlayerProgress): void {
+    makePassDecoPlaceholders(this);
     makeSkinTextures(this);
     const A = this.A.bind(this);
     const d = DRAGONS[p.selectedDragonId];
@@ -591,7 +595,8 @@ export class EquipScene extends Phaser.Scene {
       A(text(this, 40, y - 80, label, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5));
       A(text(this, 680, y - 80, '없는 스킨은 스킨 룰렛에서 얻을 수 있어요', TYPE.tiny, COLOR.textDim, true).setOrigin(1, 0.5));
       const cur = kind === 'cape' ? p.skins.cape : p.skins.trail;
-      const cells: (string | null)[] = [null, ...SKINS.filter((s) => s.kind === kind).map((s) => s.id)];
+      // 패스 꾸미기(별빛 꼬리, 12/28)는 그림이 없으면 출시판에서 칸째 숨김(src/data/passDeco.ts)
+      const cells: (string | null)[] = [null, ...SKINS.filter((s) => s.kind === kind && !isHiddenPassSkin(s.id)).map((s) => s.id)];
       cells.forEach((id, i) => {
         const x = 84 + (i % 5) * 138;
         const yy = y + Math.floor(i / 5) * 108;
@@ -608,7 +613,7 @@ export class EquipScene extends Phaser.Scene {
         if (on) box.add(badge(this, -26, -36, '장착', COLOR.teal));
         if (!have) {
           box.setAlpha(0.45);
-          box.add(badge(this, 0, -6, '룰렛', 0x6a2bbf));
+          box.add(badge(this, 0, -6, skinDef(id!)?.pass ? '패스' : '룰렛', 0x6a2bbf)); // 패스 꾸미기는 신화 강림 패스에서만
           return;
         }
         box.setInteractive({ useHandCursor: true }).on('pointerdown', () => {

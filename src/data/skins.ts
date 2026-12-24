@@ -9,8 +9,9 @@
  * 그림이 오기 전에는 색·모양 값으로 도형 그림을 그린다(src/ui/skinArt.ts). 그림 파일이 오면 같은 아이디로 연결.
  */
 
-export type SkinKind = 'cape' | 'trail';
-export type TrailShape = 'flame' | 'frost' | 'star' | 'petal' | 'spark' | 'shadow' | 'aurora' | 'bell';
+/** frame · profileBg: 프로필(머리줄 얼굴 칸) 테두리 · 배경(12/28 신화 강림 패스, src/data/passDeco.ts) */
+export type SkinKind = 'cape' | 'trail' | 'frame' | 'profileBg';
+export type TrailShape = 'flame' | 'frost' | 'star' | 'petal' | 'spark' | 'shadow' | 'aurora' | 'bell' | 'constellation';
 
 export interface SkinDef {
   id: string;
@@ -20,6 +21,8 @@ export interface SkinDef {
   /** 망토: 바깥색·안감색 / 흔적: 효과 색 두 가지 */
   colors: [number, number];
   trail?: TrailShape;
+  /** 패스 보상 전용(룰렛에 안 나옴 · 장비 화면에서 "패스" 표시) — 패스 id */
+  pass?: string;
 }
 
 export const SKINS: SkinDef[] = [
@@ -38,6 +41,10 @@ export const SKINS: SkinDef[] = [
   { id: 'trail-shadow', kind: 'trail', name: '그림자 발자국', text: '보랏빛 연기가 남았다 사라진다', colors: [0x7e57c2, 0x311b92], trail: 'shadow' },
   { id: 'trail-aurora', kind: 'trail', name: '극광 발자국', text: '초록·보랏빛 오로라가 물결친다', colors: [0x69f0ae, 0xb388ff], trail: 'aurora' },
   { id: 'trail-bell', kind: 'trail', name: '황금 종 발자국', text: '반짝이는 금빛 종이 딸랑인다', colors: [0xffca28, 0xe53935], trail: 'bell' },
+  // ── 신화 강림 패스(c2p1, 12/28) 꾸미기 — 그림이 없으면 출시판에서 칸째 숨김(src/data/passDeco.ts) ──
+  { id: 'trail-constellation', kind: 'trail', name: '별빛 꼬리', text: '별자리처럼 이어진 별빛이 뒤따른다', colors: [0x6ec6ff, 0xffffff], trail: 'constellation', pass: 'c2p1' },
+  { id: 'frame-constellation', kind: 'frame', name: '별자리 테두리', text: '밤하늘 별자리가 수놓인 프로필 테두리', colors: [0x1a2f7a, 0x8fd3ff], pass: 'c2p1' },
+  { id: 'bg-nebula', kind: 'profileBg', name: '성운 배경', text: '보랏빛 성운이 흐르는 프로필 배경', colors: [0x2a1660, 0x7b5cff], pass: 'c2p1' },
 ];
 
 export const skinDef = (id: string | null | undefined): SkinDef | undefined => SKINS.find((s) => s.id === id);

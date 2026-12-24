@@ -29,8 +29,9 @@ describe('챕터 2 패스 빈 보상 대체', () => {
     const off = c2RewardsFor({ fortFlag: false, wallDeco: false });
     expect(off.pass[29]).toEqual([{ kind: 'restFrag', n: 20 }, { kind: 'rubies', n: C2_DECO_FALLBACK.fortFlag }]);
     expect(off.myth[9]).toEqual([{ kind: 'rubies', n: C2_DECO_FALLBACK.wallDeco }]);
-    // 테두리 · 꼬리 · 배경은 12/28에 넣는 꾸미기 그대로
-    expect(soonIn(off.myth)).toEqual(['frame', 'trail', 'profileBg']);
+    // 테두리 · 꼬리 · 배경은 12/28에 넣는 꾸미기(그림이 있거나 개발 중이면 꾸미기 칸, 아니면 칸째 숨김 — tests/passDeco.test.ts)
+    expect(soonIn(off.myth)).toEqual([]);
+    expect(off.myth.flat().filter((it) => it.kind === 'deco').map((it) => (it.kind === 'deco' ? it.what : ''))).toEqual(['frame', 'trail', 'profileBg']);
     expect(C2_REWARDS).toEqual(c2RewardsFor(C2_DECO_READY));
   });
   // 7-2절 표(관리자팀 12/24: 10% 단위 내림): [깃발, 성벽 장식] → 영웅 루비 · %, 신화 루비 · %(49,000) · 토스 신화 %(48,400)

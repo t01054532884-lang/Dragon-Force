@@ -10,6 +10,9 @@ import { c2CellState, c2DaysLeft, c2Items, c2Level, c2PickLocked, c2Rec, c2Visib
 import { passRunStats, Progress, type PlayerProgress } from '../systems/Progress';
 import { buyFailText, buyProduct, CASH_SHOP, PAY_NOTICE, payNoticeInline, priceText, purchases } from '../systems/Purchases';
 import { preloadArt } from '../ui/art';
+import { makePassDecoPlaceholders, preloadPassDeco } from '../ui/profileDeco';
+import { PASS_DECO_ICON, PASS_DECO_SKIN } from '../data/passDeco';
+import { skinDef } from '../data/skins';
 import { rewardPopup, type RewardItem } from '../ui/celebrate';
 import { badge, button, fitTexts, progressBar, text, glyph } from '../ui/kit';
 import { c2PriceKrw, c2ValuePct } from '../data/ch2PassValue';
@@ -73,11 +76,13 @@ export class Ch2PassScene extends Phaser.Scene {
 
   preload(): void {
     preloadArt(this);
+    preloadPassDeco(this); // 꾸미기 칸 그림(그림이 저장소에 들어온 뒤 · 개발 중에만 — 없으면 칸째 숨김)
   }
 
   create(): void {
     // 출시 스위치가 꺼진 빌드(1.2.0)에서는 어떤 길로 들어와도 바로 로비로(개발 서버 ?dev=1만 시험용으로 열림)
     if (!CH2_PASS_RELEASED && !DEV_ALL) return void this.scene.start('lobby');
+    makePassDecoPlaceholders(this); // 개발 중 그림이 없을 때만
     this.popup = false;
     this.paid = ndPaidShown(PLATFORM, CASH_SHOP, DEV_ALL);
     this.col = this.paid ? COL_PAID : COL_FREE;
@@ -230,6 +235,7 @@ export class Ch2PassScene extends Phaser.Scene {
       return { icon: id ? `portrait-${id}` : 'ui-fragment', label, amount: `×${it.n}` };
     }
     if (it.kind === 'soon') return { icon: 'ic-info', label: C2_SOON_LABEL[it.what], amount: `×${it.n}` };
+    if (it.kind === 'deco') return { icon: this.textures.exists(PASS_DECO_ICON[it.what]) ? PASS_DECO_ICON[it.what] : 'ic-info', label: skinDef(PASS_DECO_SKIN[it.what])?.name ?? C2_SOON_LABEL[it.what], amount: '' };
     if (it.kind === 'unlock') {
       const slot = it.slot === 'pick' ? (rec.pick as C2Slot | null) : it.slot;
       const id = slot ? c2SlotDragon(slot) : null;
@@ -279,7 +285,7 @@ export class Ch2PassScene extends Phaser.Scene {
     const y = this.scroll?.box.y ?? 0;
     const items: RewardItem[] = r.items.map((g: C2Got) => {
       const lk = this.look(r.progress, g);
-      const frag = g.kind === 'slotFrag' || g.kind === 'restFrag' || g.kind === 'unlock';
+      const frag = g.kind === 'slotFrag' || g.kind === 'restFrag' || g.kind === 'unlock' || g.kind === 'deco';
       return { image: lk.icon, label: g.unlocked && g.dragonId ? `${DRAGONS[g.dragonId].short} 해금!` : lk.label, amount: lk.amount, grade: g.unlocked ? 'legendary' : frag ? 'epic' : 'rare' };
     });
     rewardPopup(this, only ? `신화 강림 패스 Lv.${only.lv}` : '신화 강림 패스 보상', items, () => this.scene.restart({ scrollY: y }));

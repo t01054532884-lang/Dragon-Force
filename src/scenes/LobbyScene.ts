@@ -64,6 +64,7 @@ import { openCodeInput } from '../ui/codeInput';
 import { rotationIndex, syncSkinBoard } from '../systems/Skins';
 import { SKIN_ROULETTE } from '../data/skins';
 import { makeSkinTextures, skinIconKey } from '../ui/skinArt';
+import { hasProfileChoices, lookFor, makePassDecoPlaceholders, openProfileDeco, preloadPassDeco } from '../ui/profileDeco';
 import { offY } from '../ui/layout';
 import { deepLinkGate, passLinkScene, takeDeepLink } from '../systems/DeepLink';
 import { shownPower } from '../data/shown';
@@ -108,6 +109,7 @@ export class LobbyScene extends Phaser.Scene {
     preloadArt(this);
     preloadMusic(this, ['bgm-lobby']);
     preloadDungeonArt(this, DUNGEON_ICONS); // 1.0.9 던전 칸·해금 팝업
+    preloadPassDeco(this); // 12/28 신화 강림 패스 꾸미기(그림이 저장소에 들어온 뒤 · 개발 중에만)
     preloadSfx(this, [...UI_SFX_FILES, 'sfx-chest-shake', 'sfx-chest-open']); // 진행도 상자 개봉 + 보상·해금·확인 소리(상점·보상·드래곤 화면이 같이 씀)
   }
 
@@ -198,10 +200,13 @@ export class LobbyScene extends Phaser.Scene {
     const lo = loadout(p, d.id);
 
     // ── 머리줄: 출격 드래곤 · 행동력(+ = 행동력 구매 창) · 골드(+ = 상점 골드) · 루비(+ = 상점 루비 구매) · 전투력 — 제작자 2026-11-26
+    makePassDecoPlaceholders(this); // 개발 중 그림이 없을 때만 대체 도형
+    const hasRoyal = ndOwned(p).bahamut; // 바하무트 패스 프로필 테두리(1.0.5)
     const bar = topBar(this, {
       portrait: `portrait-${d.id}`,
       level: accountLevel(p).level, // 계정 레벨(2026-11-23, 드래곤 레벨 아님)
-      royalFrame: ndOwned(p).bahamut, // 바하무트 패스 프로필 테두리(1.0.5)
+      look: lookFor(p, hasRoyal), // 프로필 테두리 · 배경(12/28 신화 강림 패스 꾸미기 포함)
+      onProfile: hasProfileChoices(p, hasRoyal) ? () => (this.settingsUi = openProfileDeco(this, hasRoyal, () => this.scene.restart())) : undefined,
       cp: shownPower(lo.cp), // 1.1.3 표기 ×10
       currencies: [
         { icon: 'ui-energy', value: '', onPlus: () => (this.settingsUi = openStaminaShop(this, () => this.scene.restart())) },

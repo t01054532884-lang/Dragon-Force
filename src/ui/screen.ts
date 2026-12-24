@@ -21,6 +21,7 @@ import { PLATFORM } from '../platform';
 import { navAlerts } from './alerts';
 import { fullH, offY } from './layout';
 import { shownPower } from '../data/shown';
+import { lookFor } from './profileDeco';
 
 /**
  * 화면 배경 그림(2026-11-25 Higgsfield, `public/art/bg/scrbg-<화면>.webp` 720×1280): 단색 바탕 위에 깔고
@@ -112,7 +113,7 @@ export function screenFrame(scene: Phaser.Scene, opts: { title: string; nav: str
     bar = topBar(scene, {
       portrait: `portrait-${d.id}`,
       level: accountLevel(p).level, // 계정 레벨(2026-11-23)
-      royalFrame: passRec(p, ND_PASS.id).top, // 바하무트 패스 프로필 테두리(1.0.5)
+      look: lookFor(p, passRec(p, ND_PASS.id).top), // 바하무트 패스 프로필 테두리(1.0.5) · 12/28 신화 강림 패스 꾸미기(프로필 창은 로비에서)
       cp: shownPower(loadout(p, d.id).cp), // 1.1.3 표기 ×10
       currencies: [
         // 2026-11-26 제작자: 행동력 + = 행동력 구매 창, 골드·루비 + = 상점의 그 칸으로(상점 안이면 그 칸으로 스크롤)

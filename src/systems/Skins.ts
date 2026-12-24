@@ -160,6 +160,24 @@ export async function confirmSkinKeyProduct(localProductId: string, fetchWeekBou
   return { productId: skinKeyTier(n).productId };
 }
 
+/** 프로필 테두리 고르기: 'royal'(바하무트 패스를 가졌을 때) · 가진 테두리 스킨 · null(없음) */
+export function setProfileFrame(p: PlayerProgress, id: string | null, hasRoyal: boolean): Result {
+  if (id === 'royal' ? !hasRoyal : id !== null && (!p.skins.owned.includes(id) || skinDef(id)?.kind !== 'frame')) return { ok: false, reason: 'locked' };
+  return { ok: true, progress: { ...p, skins: { ...p.skins, frame: id } } };
+}
+
+/** 패스 꾸미기 지급(같은 것은 한 번만): 가지게 하고, 그 종류를 아직 안 끼고 있으면 바로 낌(룰렛 스킨과 같음) */
+export function grantPassSkin(p: PlayerProgress, id: string): PlayerProgress {
+  const def = skinDef(id);
+  if (!def || p.skins.owned.includes(id)) return p;
+  const sk = { ...p.skins, owned: [...p.skins.owned, id] };
+  if (def.kind === 'trail' && !sk.trail) sk.trail = id;
+  if (def.kind === 'cape' && !sk.cape) sk.cape = id;
+  if (def.kind === 'frame') sk.frame = id; // 새로 받은 테두리를 바로 보여 줌(바하무트 테두리로 되돌리기는 프로필 창)
+  if (def.kind === 'profileBg' && !sk.profileBg) sk.profileBg = id;
+  return { ...p, skins: sk };
+}
+
 /** 스킨 장착(가진 것만)·해제(null) */
 export function equipSkin(p: PlayerProgress, kind: SkinKind, id: string | null): Result {
   if (id !== null && (!p.skins.owned.includes(id) || skinDef(id)?.kind !== kind)) return { ok: false, reason: 'locked' };

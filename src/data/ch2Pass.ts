@@ -1,5 +1,6 @@
 import type { DragonId } from './dragons';
 import type { PassWindow } from './passWindow';
+import { passDecoShown, type PassDeco } from './passDeco';
 
 /**
  * 챕터 2 패스(id 'c2p1') — 기준: dragon-force-110 docs/plan 챕터2_신규드래곤5종·패스 v0.2 4절, 관리자팀 2026-12-24 요청(ch2-pass).
@@ -21,7 +22,9 @@ export type C2Item =
   | { kind: 'slotFrag'; slot: C2Slot; n: number }
   /** 신규 패스로 고르지 않은 영웅(B · C 중 남은 쪽) 조각 */
   | { kind: 'restFrag'; n: number }
-  | { kind: 'soon'; what: C2Soon; n: number };
+  | { kind: 'soon'; what: C2Soon; n: number }
+  /** 꾸미기(별빛 꼬리 · 별자리 테두리 · 성운 배경, src/data/passDeco.ts) — 받으면 스킨으로 들어감. 그림이 없으면 출시판에서 칸째 빠짐 */
+  | { kind: 'deco'; what: PassDeco; n: number };
 
 // 출시 스위치는 src/data/release.ts(테스트가 vi.mock으로 켜서 12/28 규칙을 시험할 수 있게 따로 둠)
 import { CH2_PASS_RELEASED } from './release';
@@ -78,12 +81,13 @@ const A = (n: number): C2Item => ({ kind: 'slotFrag', slot: 'A', n });
 const D = (n: number): C2Item => ({ kind: 'slotFrag', slot: 'D', n });
 const rest = (n: number): C2Item => ({ kind: 'restFrag', n });
 const soon = (what: C2Soon, n = 1): C2Item => ({ kind: 'soon', what, n });
+const deco = (what: PassDeco): C2Item => ({ kind: 'deco', what, n: 1 });
 
 /**
  * 빈 보상 대체(관리자팀 결정 12/24, 기획팀 챕터2패스_빈보상_대체안 7-1절 · 1B — 덜어 내는 칸 없음).
  * - 전술 카드 조각 · 요새 재료(게임에 없는 물건) → 골드 · 루비. 무작위 개봉권 · 룰렛 스킨은 넣지 않음
  * - 요새 깃발(영웅 30) · 성벽 장식(신화 10)은 2팀이 만들면 꾸미기, 못 만들면 루비 100 · 200 → 아래 스위치 하나로 고름
- *   (화면 가치 %는 c2ValuePct가 실제 구성으로 다시 계산 — 손으로 적지 않음. 둘 다 루비면 신화 625.03% → 630%로 반올림 경계)
+ *   (화면 가치 %는 c2ValuePct가 실제 구성으로 다시 계산 — 손으로 적지 않음. 10% 단위 내림: 둘 다 루비면 신화 625.03% → 620%)
  */
 export interface C2DecoReady {
   /** 요새 깃발(영웅 패스 30레벨) */
@@ -101,7 +105,9 @@ export const C2_DECO_FALLBACK = { fortFlag: 100, wallDeco: 200 } as const;
  *   / 신규 패스 고르지 않은 영웅 100 · 루비 1,750(+ 깃발 대신 100) · 골드 41,000 · 드래곤 개봉권 6 · 장비 · 룬 개봉권 각 6 · 깃발 1
  *   / 신화 패스 꾸미기 4(테두리 · 성벽 장식 · 꼬리 · 배경, 성벽 장식 대신 루비 200) — 전투력을 올리는 물건 없음
  */
-export function c2RewardsFor(ready: C2DecoReady): Record<C2Track, C2Item[][]> {
+/** decoShown: 꾸미기 3종(테두리 · 꼬리 · 배경)을 보여 줄지 — false면 그 칸은 빈 칸(보상 없음, 관리자팀 12/24 "그림이 없으면 칸 자체를 숨김") */
+export function c2RewardsFor(ready: C2DecoReady, decoShown: boolean = passDecoShown()): Record<C2Track, C2Item[][]> {
+  const dc = (what: PassDeco): C2Item[] => (decoShown ? [deco(what)] : []);
   return {
     free: [
       [g(1000)], [r(20)], [A(5)], [g(1500)], [g(1500)], [A(5)], [g(2000)], [r(30)], [A(10)], [dt(1)],
@@ -115,7 +121,7 @@ export function c2RewardsFor(ready: C2DecoReady): Record<C2Track, C2Item[][]> {
       [rest(20), ready.fortFlag ? soon('fortFlag') : r(C2_DECO_FALLBACK.fortFlag)],
     ],
     myth: Array.from({ length: 30 }, (_, i): C2Item[] =>
-      i === 0 ? [soon('frame')] : i === 9 ? [ready.wallDeco ? soon('wallDeco') : r(C2_DECO_FALLBACK.wallDeco)] : i === 19 ? [soon('trail')] : i === 29 ? [soon('profileBg')] : []),
+      i === 0 ? dc('frame') : i === 9 ? [ready.wallDeco ? soon('wallDeco') : r(C2_DECO_FALLBACK.wallDeco)] : i === 19 ? dc('trail') : i === 29 ? dc('profileBg') : []),
   };
 }
 export const C2_REWARDS: Record<C2Track, C2Item[][]> = c2RewardsFor(C2_DECO_READY);

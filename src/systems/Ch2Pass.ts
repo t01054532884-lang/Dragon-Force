@@ -7,6 +7,8 @@ import { giveFragments } from './NdPass';
 import { grantPassItem } from './Pass';
 import { ch2PassEligible, addFragments, withTx, type PassRec, type PlayerProgress, type Result } from './Progress';
 import { emptyRec, passRec, withPassRec } from './passRecs';
+import { grantPassSkin } from './Skins';
+import { PASS_DECO_SKIN } from '../data/passDeco';
 
 /**
  * 챕터 2 패스 규칙(ch2-pass, 데이터 src/data/ch2Pass.ts). 저장: PlayerProgress.passes.c2p1.
@@ -106,6 +108,7 @@ function grantItem(p: PlayerProgress, it: C2CellItem): { progress: PlayerProgres
     return { progress: g.progress, got: { ...it, dragonId: id, unlocked: g.unlocked } };
   }
   if (it.kind === 'soon') return { progress: p, got: it }; // resolvable에서 걸러짐
+  if (it.kind === 'deco') return { progress: grantPassSkin(p, PASS_DECO_SKIN[it.what]), got: it }; // 꾸미기 → 스킨(같은 것은 한 번만)
   return { progress: grantPassItem(p, it as PassItem).progress, got: it };
 }
 

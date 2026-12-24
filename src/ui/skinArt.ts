@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { SKINS, skinDef, type SkinDef, type TrailShape } from '../data/skins';
+import { isHiddenPassSkin } from '../data/passDeco';
 
 /**
  * 스킨 임시 그림(그림 파일이 오기 전, 2026-11-23 밤). 그림이 오면 같은 키로 public/art/skin/ 에 넣고 art.ts에 등록하면
@@ -19,6 +20,8 @@ export function makeSkinTextures(scene: Phaser.Scene, icons = true): void {
     g.generateTexture(key, w, h);
   };
   for (const s of SKINS) {
+    // 패스 꾸미기는 그림이 없으면 출시판에서 도형 그림을 만들지 않음(칸째 숨김 — 대체 도형은 개발 중에만). 프로필 테두리 · 배경은 src/ui/profileDeco.ts
+    if (isHiddenPassSkin(s.id) || s.kind === 'frame' || s.kind === 'profileBg') continue;
     if (s.kind === 'cape') {
       make(`skin-cape-${s.id}`, 160, 160, () => cape(g, s, 80, 84, 1));
       make(`skin-icon-${s.id}`, 160, 160, () => {
@@ -98,6 +101,13 @@ function trail(g: Phaser.GameObjects.Graphics, shape: TrailShape, [a, b]: [numbe
     case 'bell':
       g.fillStyle(a, 1).fillCircle(x, y - 2 * k, 10 * k).fillRect(x - 12 * k, y + 2 * k, 24 * k, 6 * k);
       g.fillStyle(b, 1).fillCircle(x, y + 9 * k, 3 * k);
+      break;
+    case 'constellation':
+      // 개발 중 대체 도형(별빛 꼬리): 별 셋을 선으로 이음 — 출시판은 그림만(src/data/passDeco.ts)
+      g.lineStyle(2 * k, a, 0.8).lineBetween(x - 10 * k, y + 8 * k, x, y - 2 * k).lineBetween(x, y - 2 * k, x + 10 * k, y - 10 * k);
+      star(g, x - 10 * k, y + 8 * k, 6 * k, 2.4 * k, a);
+      star(g, x, y - 2 * k, 5 * k, 2 * k, b);
+      star(g, x + 10 * k, y - 10 * k, 8 * k, 3 * k, a);
       break;
   }
 }

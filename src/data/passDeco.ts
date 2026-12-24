@@ -1,0 +1,57 @@
+/**
+ * 신화 강림 패스(c2p1) 꾸미기 3종(관리자팀 12/24, 12/28 업데이트): 별빛 꼬리(발자국 스킨) · 별자리 테두리 · 성운 배경(프로필).
+ * - 능력치 없음(가치 % 계산에서도 0).
+ * - **그림이 없으면 출시판에서는 그 보상 칸 자체를 숨긴다**(관리자팀 12/24). 대체 도형은 개발 중(import.meta.env.DEV)에만.
+ * - 그림 4장은 관리자팀 신호 전까지 공개 저장소에 올리지 않는다 → 올리는 커밋에서 PASS_DECO_ART_READY를 true로.
+ *   그림 자리: public/art/skin/skin-trail-constellation.webp · skin-icon-trail-constellation.webp,
+ *   public/art/frame/profile-frame-constellation.webp · profile-bg-nebula.webp
+ * - 프로필 테두리는 바하무트 패스 테두리(royal, 1.0.5)와 함께 고르는 작은 창(src/ui/profileDeco.ts). 고른 적이 없으면 예전처럼 바하무트 테두리.
+ */
+import type { SkinState } from '../systems/Progress';
+
+export type PassDeco = 'trail' | 'frame' | 'profileBg';
+/** 패스 칸 → 스킨 아이디(src/data/skins.ts) */
+export const PASS_DECO_SKIN: Record<PassDeco, string> = { trail: 'trail-constellation', frame: 'frame-constellation', profileBg: 'bg-nebula' };
+/** 그림 키 → 파일(public/art/ 아래) */
+export const PASS_DECO_FILES: Record<string, string> = {
+  'skin-trail-constellation': 'skin/skin-trail-constellation.webp',
+  'skin-icon-trail-constellation': 'skin/skin-icon-trail-constellation.webp',
+  'profile-frame-constellation': 'frame/profile-frame-constellation.webp',
+  'profile-bg-nebula': 'frame/profile-bg-nebula.webp',
+};
+/** 칸 아이콘(패스 화면 · 장비 화면) */
+export const PASS_DECO_ICON: Record<PassDeco, string> = { trail: 'skin-icon-trail-constellation', frame: 'profile-frame-constellation', profileBg: 'profile-bg-nebula' };
+
+/** 그림 4장이 저장소(public/art)에 들어왔는가 — 관리자팀 신호 뒤 그림을 올리는 커밋에서 true로 */
+export const PASS_DECO_ART_READY: boolean = false;
+const DEV: boolean = !!import.meta.env?.DEV;
+
+/** 꾸미기를 보여 줄지: 그림이 있거나(출시판) 개발 중(대체 도형)일 때만. 둘 다 아니면 패스 칸 · 장비 칸 · 프로필 선택에서 빠진다 */
+export const passDecoShown = (artReady: boolean = PASS_DECO_ART_READY, dev: boolean = DEV): boolean => artReady || dev;
+/** 이 스킨이 패스 꾸미기인데 보여 줄 수 없는가(장비 화면 · 전투 · 프로필에서 숨김) */
+export const isHiddenPassSkin = (id: string | null | undefined, shown: boolean = passDecoShown()): boolean =>
+  !shown && !!id && Object.values(PASS_DECO_SKIN).includes(id);
+
+/** 프로필 테두리 선택지: 'royal' = 바하무트 패스 테두리 */
+export type FrameChoice = 'royal' | 'frame-constellation';
+export interface ProfileLook { frame: FrameChoice | null; bg: 'bg-nebula' | null }
+
+/**
+ * 머리줄 프로필에 실제로 그릴 테두리 · 배경.
+ * - 고른 적이 없으면(undefined) 바하무트 테두리(있으면) — 1.0.5부터 그대로.
+ * - 고른 것을 더 이상 쓸 수 없으면(패스 테두리를 못 가졌거나 그림이 숨김) 그리지 않음.
+ */
+export function profileLook(sk: Pick<SkinState, 'owned' | 'frame' | 'profileBg'>, hasRoyal: boolean, shown: boolean = passDecoShown()): ProfileLook {
+  const okFrame = (f: unknown): f is FrameChoice => (f === 'royal' ? hasRoyal : f === PASS_DECO_SKIN.frame && shown && sk.owned.includes(f));
+  const frame = sk.frame === undefined ? (hasRoyal ? 'royal' : null) : okFrame(sk.frame) ? sk.frame : null;
+  const bg = sk.profileBg === PASS_DECO_SKIN.profileBg && shown && sk.owned.includes(sk.profileBg) ? 'bg-nebula' : null;
+  return { frame, bg };
+}
+
+/** 고를 수 있는 테두리 · 배경 목록(프로필 꾸미기 창) — 없음(null) 포함 */
+export function profileChoices(sk: Pick<SkinState, 'owned'>, hasRoyal: boolean, shown: boolean = passDecoShown()): { frames: (FrameChoice | null)[]; bgs: ('bg-nebula' | null)[] } {
+  return {
+    frames: [null, ...(hasRoyal ? (['royal'] as const) : []), ...(shown && sk.owned.includes(PASS_DECO_SKIN.frame) ? (['frame-constellation'] as const) : [])],
+    bgs: [null, ...(shown && sk.owned.includes(PASS_DECO_SKIN.profileBg) ? (['bg-nebula'] as const) : [])],
+  };
+}

@@ -3498,4 +3498,13 @@ export const EN: Record<string, string> = {
  "개인정보처리방침이 바뀌어요({0} 시행)": "Our Privacy Policy is changing (effective {0})",
  "게임을 더 좋게 고치려고 이용 기록(어느 단계에서 멈추는지 등)을 모아요. 이름·이메일·위치는 담지 않고 90일 뒤 자동으로 지워요. 설정에서 \"사용 통계 보내기\"를 끄면 보내지 않아요. 안드로이드에는 원할 때 쓰는 Google 로그인이 생겨요. 자세한 내용은 개인정보처리방침에서 볼 수 있어요.": "To make the game better, we'll collect usage records (such as which stage players stop at). They don't include your name, email or location, and are deleted automatically after 90 days. If you turn off \"Send usage statistics\" in Settings, they won't be sent. On Android, optional Google sign-in is being added. See the Privacy Policy for details.",
  "다시 열기": "Reload",
+ // 신화 강림 패스 꾸미기 · 프로필 꾸미기(2팀 ch2-pass-deco 12/24)
+ "별자리처럼 이어진 별빛이 뒤따른다": "Starlight linked like a constellation follows you",
+ "밤하늘 별자리가 수놓인 프로필 테두리": "A profile frame embroidered with night-sky constellations",
+ "보랏빛 성운이 흐르는 프로필 배경": "A profile background of drifting violet nebulae",
+ "프로필 꾸미기": "Profile Style",
+ "테두리": "Frame",
+ "배경": "Background",
+ "바하무트 테두리": "Bahamut Frame",
+ "사용 중": "In use",
 };
