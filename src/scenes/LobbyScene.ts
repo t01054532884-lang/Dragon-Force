@@ -22,6 +22,7 @@ import { showUpdatePrompt } from '../ui/updatePrompt';
 import { button, fitTexts, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
 import { applySound, loadSettings, markTip, nextUltCut, saveSettings, tipSeen, ULT_CUT_DESC, ULT_CUT_LABEL } from '../systems/Settings';
 import { LANG_LABEL, nextLang } from '../i18n/langs';
+import { getLang } from '../i18n';
 import { kstDay, runLobbyPopups } from '../data/lobbyPopups';
 import { PACKAGES } from '../data/economy';
 import { RUNE_MILESTONES, runeGiftId, runeMilestoneTickets } from '../systems/Mailbox';
@@ -84,6 +85,9 @@ const LV_PROMO = [5, 10, 15, 20, 25, 30];
  * · 단계 선택과 권장 전투력 · 전투 시작(행동력 5) · 하단 탭.
  * 기능·조건·수치는 예전 로비와 같다(그림과 배치만 바뀜).
  */
+/** 로비 출격 드래곤 이름 줄 최대 폭(영어 · 일본어 · 번체만): 왼쪽 칸(x 62, 글자 폭 약 110) · 오른쪽 칸(x 658) 글자와 안 겹치게 118~602 */
+export const LOBBY_NAME_MAX = 484;
+
 export class LobbyScene extends Phaser.Scene {
   /** 0 = 앱을 막 켬 → 가장 최근에 열린(가장 높은) 단계로 시작(제작자 피드백 2026-11-25: 껐다 켜면 1단계로 돌아가 있었음) */
   private stageId = 0;
@@ -323,8 +327,18 @@ export class LobbyScene extends Phaser.Scene {
     const nameT = text(this, 0, 640, `${d.name} ${'★'.repeat(o.stars)}`, TYPE.caption, COLOR.text, true, true).setOrigin(0, 0.5);
     const infoT = text(this, 0, 640, `${ELEMENT_LABEL[d.element]} · ${RARITY_LABEL[d.rarity]} · Lv.${o.level}`, TYPE.tiny, rc, true, true).setOrigin(0, 0.5);
     const lineW = nameT.width + 12 + infoT.width;
-    nameT.setX(360 - lineW / 2);
-    infoT.setX(nameT.x + nameT.width + 12);
+    const shownW = nameT.displayWidth + 12 + infoT.displayWidth;
+    if (getLang() !== 'ko' && shownW > LOBBY_NAME_MAX) {
+      // 영어 · 일본어 · 번체(관리자팀 12/24): 긴 이름 줄이 왼쪽 '출석' 칸 글자와 겹침 → 양쪽 칸 사이에 맞게 줄임. 한국어는 아래 그대로
+      const k = LOBBY_NAME_MAX / shownW;
+      nameT.setScale(nameT.scaleX * k);
+      infoT.setScale(infoT.scaleX * k);
+      nameT.setX(360 - LOBBY_NAME_MAX / 2);
+      infoT.setX(nameT.x + nameT.displayWidth + 12 * k);
+    } else {
+      nameT.setX(360 - lineW / 2);
+      infoT.setX(nameT.x + nameT.width + 12);
+    }
 
     // ── 단계 상자(2026-11-23 제작자 요청: 25·50·100% 대신 단계마다, 드래곤 아래, 보상은 받기 전 비공개)
     this.progressChests(p, curDiff, twoTabRows);

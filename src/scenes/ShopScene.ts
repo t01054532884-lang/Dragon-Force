@@ -844,9 +844,13 @@ export class ShopScene extends Phaser.Scene {
       lines.push(!CASH_SHOP ? '루비는 게임 보상으로 얻을 수 있어요.' : PLATFORM === 'toss' ? '루비는 게임 보상과 토스 인앱결제로 얻을 수 있어요.' : PLATFORM === 'android' ? '루비는 게임 보상과 Google Play 구매로 얻을 수 있어요.' : '루비는 게임 보상과 App Store 구매로 얻을 수 있어요.');
     }
     const cjk = lang === 'ja' || lang === 'zh-TW'; // 한자·가나는 줄이 더 많이 꺾여 닫기 버튼에 닿음 → 조금 작게
+    // 12/24(관리자팀): 판(plate)의 밝은 윗부분은 판 높이의 40%라 글 가운데(영어 "Guarantee" 줄)에서 끝남 → 그 빛을 판 색으로 덮고, 글 높이에 맞춘 밝은 판을 새로 깔기(글을 줄인 뒤 높이로)
+    const inner = add(this.add.graphics());
+    this.children.moveAbove(inner, this.layer[1]); // 판(overlay의 두 번째 층) 바로 위 — 제목 리본 · 닫기 버튼은 그 위에 그대로
     const body = add(this.add.text(48, 230, lines.join('\n'), { fontFamily: 'sans-serif', fontSize: cjk ? '16px' : '18px', color: css(0xe1d5f5), lineSpacing: cjk ? 6 : 9, wordWrap: { width: 624 } }));
     // 12/24 영어 화면에서 마지막 줄이 닫기 버튼(위 끝 1042)에 덮임 → 글이 버튼 위에서 끝날 때까지 글자만 줄임(숫자 · 문장은 그대로)
     for (let px = cjk ? 16 : 18; body.y + body.height > 1030 && px > 12; ) { px--; body.setFontSize(px); body.setLineSpacing(Math.round(px * 0.45)); }
+    drawRatesPanel(inner, body.y, body.y + body.height);
   }
 
   /** 구매 내역(앱인토스, 서버 장부 최근 100건): 날짜 · 상품 · 환불 여부 */
@@ -869,6 +873,22 @@ export class ShopScene extends Phaser.Scene {
       })
       .catch(() => status.active && status.setText(tr('구매 내역을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요')));
   }
+}
+
+/** 확률 안내 판(overlay 680×980, 가운데 360·660)의 안쪽: 판의 밝은 윗부분(kit2 plate, 높이 40%)을 판 색으로 덮고 글(top~bottom) 높이에 맞춘 밝은 판. 닫기 버튼(위 끝 1042) 위에서 멈춤 */
+export const RATES_PANEL = { x: 36, w: 648, pad: 14, maxBottom: 1032 };
+export function ratesPanelRect(top: number, bottom: number): { y: number; h: number } {
+  const y = top - RATES_PANEL.pad;
+  return { y, h: Math.min(bottom + RATES_PANEL.pad, RATES_PANEL.maxBottom) - y };
+}
+function drawRatesPanel(g: Phaser.GameObjects.Graphics, top: number, bottom: number): void {
+  const w = 680;
+  const h = 980;
+  const r = 28;
+  g.clear();
+  g.fillStyle(0x2b2442, 1).fillRoundedRect(360 - w / 2 + 8, 660 - h / 2 + 8, w - 16, (h - 16) * 0.4, Math.max(4, r - 6)); // 판의 밝은 윗부분 덮기
+  const p = ratesPanelRect(top, bottom);
+  g.fillStyle(0xffffff, 0.05).fillRoundedRect(RATES_PANEL.x, p.y, RATES_PANEL.w, p.h, 16);
 }
 
 function describe(res: BoxResult): { color: number; title: string; sub: string; portrait?: string; image?: string; icon: string; mythic?: boolean } {
