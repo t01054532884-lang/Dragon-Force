@@ -57,11 +57,12 @@ describe('챕터 2 패스 데이터(임시값, 기획 4-1 · 4-2)', () => {
     expect(sum(C2_REWARDS.free.slice(0, 20), slot('A'))).toBe(60); // 20레벨 = 희귀 해금량
     expect(sum(C2_REWARDS.free, slot('A'))).toBe(70);
     expect(sum(C2_REWARDS.free, slot('D'))).toBe(40);
-    expect(sum(C2_REWARDS.free, n('rubies'))).toBe(270);
-    expect(sum(C2_REWARDS.free, n('gold'))).toBe(17_500);
+    expect(sum(C2_REWARDS.free, n('rubies'))).toBe(300); // 14레벨 루비 30(전술 카드 조각 대신)
+    expect(sum(C2_REWARDS.free, n('gold'))).toBe(22_500); // 5레벨 1,500 · 24레벨 3,500
     expect(sum(C2_REWARDS.free, n('dragonTicket'))).toBe(2);
     expect(sum(C2_REWARDS.pass, n('restFrag'))).toBe(100);
-    expect(sum(C2_REWARDS.pass, n('rubies'))).toBe(1_650);
+    expect(sum(C2_REWARDS.pass, n('rubies'))).toBe(1_850); // 19레벨 100 + 깃발 대신 100(C2_DECO_READY 기본 false)
+    expect(sum(C2_REWARDS.pass, n('gold'))).toBe(41_000); // 12 · 28레벨 3,000씩
     expect(sum(C2_REWARDS.pass, n('dragonTicket'))).toBe(6);
     expect(sum(C2_REWARDS.pass, n('equipTicket'))).toBe(6);
     expect(sum(C2_REWARDS.pass, n('runeTicket'))).toBe(6);
@@ -202,12 +203,12 @@ describe('칸 · 받기 · 구매', () => {
     expect(c2Level(p).level).toBe(30);
     expect(c2CellState(p, 'free', 1, T)).toBe('ready');
     expect(c2CellState(p, 'free', 3, T)).toBe('soon'); // A 조각
-    expect(c2CellState(p, 'free', 5, T)).toBe('soon'); // 전술 카드 조각(아직 없음)
+    expect(c2CellState(p, 'free', 5, T)).toBe('ready'); // 전술 카드 조각 대신 골드 1,500(12/24 빈 보상 대체)
     expect(c2CellState(p, 'pass', 1, T)).toBe('buy');
     expect(c2CellState(p, 'myth', 2, T)).toBe('none');
     const r = claimC2(p, T);
     if (!r.ok) throw new Error();
-    expect(r.progress.gold - p.gold).toBe(17_500 - 0); // 무료 줄 골드 전부(A · D · 전술 칸은 남음)
+    expect(r.progress.gold - p.gold).toBe(22_500); // 무료 줄 골드 전부(전술 카드 조각 대신 골드 1,500 · 3,500 포함, A · D 칸은 남음)
     expect(c2CellState(r.progress, 'free', 3, T)).toBe('soon');
   });
   it('신규 패스: 고른 영웅 즉시 해금은 드래곤이 정해지면 받음, 이미 가졌으면 해금량 조각', () => {

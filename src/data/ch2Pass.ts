@@ -80,25 +80,45 @@ const rest = (n: number): C2Item => ({ kind: 'restFrag', n });
 const soon = (what: C2Soon, n = 1): C2Item => ({ kind: 'soon', what, n });
 
 /**
- * 레벨 1~30 보상(인덱스 0 = Lv.1). 한 칸에 여러 개면 한 번에 받음. 빈 칸([])은 보상 없음(신화 줄).
- * 합계(기획 4-2): 무료 A 60(20레벨 해금) + 10 · D 40 · 루비 270 · 골드 17,500 · 드래곤 개봉권 2 · 전술 카드 조각 20
- *   / 신규 패스 고르지 않은 영웅 100 · 루비 1,650 · 드래곤 개봉권 6 · 장비 · 룬 개봉권 각 6 · 요새 재료 3 · 깃발 1
- *   / 신화 패스 꾸미기 4(테두리 · 성벽 장식 · 꼬리 · 배경) — 전투력을 올리는 물건 없음
+ * 빈 보상 대체(관리자팀 결정 12/24, 기획팀 챕터2패스_빈보상_대체안 7-1절 · 1B — 덜어 내는 칸 없음).
+ * - 전술 카드 조각 · 요새 재료(게임에 없는 물건) → 골드 · 루비. 무작위 개봉권 · 룰렛 스킨은 넣지 않음
+ * - 요새 깃발(영웅 30) · 성벽 장식(신화 10)은 2팀이 만들면 꾸미기, 못 만들면 루비 100 · 200 → 아래 스위치 하나로 고름
+ *   (화면 가치 %는 c2ValuePct가 실제 구성으로 다시 계산 — 손으로 적지 않음. 둘 다 루비면 신화 625.03% → 630%로 반올림 경계)
  */
-export const C2_REWARDS: Record<C2Track, C2Item[][]> = {
-  free: [
-    [g(1000)], [r(20)], [A(5)], [g(1500)], [soon('tacticFrag', 5)], [A(5)], [g(2000)], [r(30)], [A(10)], [dt(1)],
-    [g(2500)], [A(10)], [r(30)], [soon('tacticFrag', 5)], [A(10), D(10)], [g(3000)], [A(5)], [r(40)], [A(5)], [A(10)],
-    [g(3500)], [D(10)], [r(40)], [soon('tacticFrag', 10)], [A(10)], [g(4000)], [r(50)], [D(10)], [dt(1)], [D(10), r(60)],
-  ],
-  pass: [
-    [r(150)], [et(2)], [dt(1)], [g(5000)], [r(150)], [rt(2)], [dt(1)], [g(8000)], [r(200)], [rest(20)],
-    [et(2)], [soon('fortMat')], [dt(1)], [g(10000)], [r(200)], [rt(2)], [rest(20)], [dt(1)], [soon('fortMat')], [r(250)],
-    [et(2)], [g(12000)], [rest(20)], [dt(2)], [r(300)], [rt(2)], [rest(20)], [soon('fortMat')], [r(400)], [rest(20), soon('fortFlag')],
-  ],
-  myth: Array.from({ length: 30 }, (_, i): C2Item[] =>
-    i === 0 ? [soon('frame')] : i === 9 ? [soon('wallDeco')] : i === 19 ? [soon('trail')] : i === 29 ? [soon('profileBg')] : []),
-};
+export interface C2DecoReady {
+  /** 요새 깃발(영웅 패스 30레벨) */
+  fortFlag: boolean;
+  /** 성벽 장식(신화 패스 10레벨) */
+  wallDeco: boolean;
+}
+export const C2_DECO_READY: C2DecoReady = { fortFlag: false, wallDeco: false };
+/** 꾸미기를 못 만들 때 대신 주는 루비(7-1절) */
+export const C2_DECO_FALLBACK = { fortFlag: 100, wallDeco: 200 } as const;
+
+/**
+ * 레벨 1~30 보상(인덱스 0 = Lv.1). 한 칸에 여러 개면 한 번에 받음. 빈 칸([])은 보상 없음(신화 줄).
+ * 합계: 무료 A 60(20레벨 해금) + 10 · D 40 · 루비 300 · 골드 22,500 · 드래곤 개봉권 2
+ *   / 신규 패스 고르지 않은 영웅 100 · 루비 1,750(+ 깃발 대신 100) · 골드 41,000 · 드래곤 개봉권 6 · 장비 · 룬 개봉권 각 6 · 깃발 1
+ *   / 신화 패스 꾸미기 4(테두리 · 성벽 장식 · 꼬리 · 배경, 성벽 장식 대신 루비 200) — 전투력을 올리는 물건 없음
+ */
+export function c2RewardsFor(ready: C2DecoReady): Record<C2Track, C2Item[][]> {
+  return {
+    free: [
+      [g(1000)], [r(20)], [A(5)], [g(1500)], [g(1500)], [A(5)], [g(2000)], [r(30)], [A(10)], [dt(1)],
+      [g(2500)], [A(10)], [r(30)], [r(30)], [A(10), D(10)], [g(3000)], [A(5)], [r(40)], [A(5)], [A(10)],
+      [g(3500)], [D(10)], [r(40)], [g(3500)], [A(10)], [g(4000)], [r(50)], [D(10)], [dt(1)], [D(10), r(60)],
+    ],
+    pass: [
+      [r(150)], [et(2)], [dt(1)], [g(5000)], [r(150)], [rt(2)], [dt(1)], [g(8000)], [r(200)], [rest(20)],
+      [et(2)], [g(3000)], [dt(1)], [g(10000)], [r(200)], [rt(2)], [rest(20)], [dt(1)], [r(100)], [r(250)],
+      [et(2)], [g(12000)], [rest(20)], [dt(2)], [r(300)], [rt(2)], [rest(20)], [g(3000)], [r(400)],
+      [rest(20), ready.fortFlag ? soon('fortFlag') : r(C2_DECO_FALLBACK.fortFlag)],
+    ],
+    myth: Array.from({ length: 30 }, (_, i): C2Item[] =>
+      i === 0 ? [soon('frame')] : i === 9 ? [ready.wallDeco ? soon('wallDeco') : r(C2_DECO_FALLBACK.wallDeco)] : i === 19 ? [soon('trail')] : i === 29 ? [soon('profileBg')] : []),
+  };
+}
+export const C2_REWARDS: Record<C2Track, C2Item[][]> = c2RewardsFor(C2_DECO_READY);
 
 /** 보상 이름(화면) */
 export const C2_SOON_LABEL: Record<C2Soon, string> = {

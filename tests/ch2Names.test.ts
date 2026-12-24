@@ -18,10 +18,10 @@ describe('신화 강림 패스 가격 · 상품', () => {
     expect(c2Sellable('myth')).toBe(false);
     expect(IAP_PRODUCTS.some((p) => p.kind === 'c2pass')).toBe(false);
   });
-  it('가치(%): 일반 640% · 신화 610%(ndValuePct와 같은 방식)', () => {
-    expect(c2PassRubies('pass')).toBe(8_700);
-    expect(c2ValuePct('pass')).toBe(640);
-    expect(c2ValuePct('myth')).toBe(610);
+  it('가치(%): 빈 보상 대체 뒤 기본값(깃발 · 성벽 장식 모두 루비) — 일반 680% · 신화 630%(ndValuePct와 같은 방식)', () => {
+    expect(c2PassRubies('pass')).toBe(9_200);
+    expect(c2ValuePct('pass')).toBe(680);
+    expect(c2ValuePct('myth')).toBe(630);
   });
   it('토스 판매가 = 공급가(10원 단위) × 1.1: 11,000은 그대로, 49,000은 48,994 또는 49,005', () => {
     expect(tossNearPrices(11_000)).toEqual({ below: 11_000, above: 11_000 });
