@@ -477,6 +477,7 @@ export const DEFENSE_STAGE_TUNE_HARD: Partial<Record<number, Pick<Ch2StageTune, 
   7: { dmg: { solaken: 1.227 } },
   8: { dmg: { solaken: 0.821 } },
   9: { dmg: { hashad: 0.886, urban: 0.85 } },
+  10: { dmg: { somnir: 1.25, urban: 1.25, dream_warden: 1.25 } }, // 12/28: 30fps · 순간이동 고침 뒤 6/6 → ×1.25로 12판 7/12(58%), ×1.35는 6/12
   11: { dmg: { steam_hammer: 0.8, gear_thrower: 0.8, dream_warden: 0.8, cogran: 0.9 } },
   12: { dmg: { boiler_giant: 0.9, steam_mage: 0.9, steam_hammer: 0.9, boilak: 0.85 } },
   13: { dmg: { arma: 1.1 } },
