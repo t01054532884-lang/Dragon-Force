@@ -3,6 +3,7 @@
  * - 능력치 없음(가치 % 계산에서도 0).
  * - **그림이 없으면 출시판에서는 그 보상 칸 자체를 숨긴다**(관리자팀 12/24). 대체 도형은 개발 중(import.meta.env.DEV)에만.
  * - 그림 4장은 관리자팀 신호 전까지 공개 저장소에 올리지 않는다 → 올리는 커밋에서 PASS_DECO_ART_READY를 true로.
+ * - ⚠ 판매 중 보상 고정(관리자팀 12/24): 이 스위치는 12/28 빌드에서 한 번 정하고 패스(c2p1)가 끝날 때까지 바꾸지 않는다(docs/CH2_PASS.md 11절).
  *   그림 자리: public/art/skin/skin-trail-constellation.webp · skin-icon-trail-constellation.webp,
  *   public/art/frame/profile-frame-constellation.webp · profile-bg-nebula.webp
  * - 프로필 테두리는 바하무트 패스 테두리(royal, 1.0.5)와 함께 고르는 작은 창(src/ui/profileDeco.ts). 고른 적이 없으면 예전처럼 바하무트 테두리.
