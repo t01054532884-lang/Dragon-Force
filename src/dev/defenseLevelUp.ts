@@ -12,7 +12,7 @@ import { PALETTE } from '../fx/BattleFx';
 import { M } from '../data/stats';
 import { UPGRADES, type Upgrade } from '../data/upgrades';
 import type { BasicAttack } from '../systems/BasicAttack';
-import { ribbon, text as ktext, badge, button as kitButton } from '../ui/kit';
+import { ribbon, text as ktext, button as kitButton } from '../ui/kit';
 import { REROLL_RULES, RerollCounter, rerollFree, rerollRequest, rerollSupported, rerollTrack } from '../systems/skillReroll';
 import { plate } from '../ui/kit2';
 import { cardEffectIcon, ch2UpEffect, effectLabel, evoDots, kindBorder } from '../ui/cardEffect';
@@ -24,6 +24,7 @@ import { applyLegendStart } from './defenseLegend';
 import { CH2_BASIC_MULT, CH2_CRIMSON_ARC, CH2_EDGE, CH2_GEARS_TURRET_COEF, CH2_UNIQUE1_DMG } from '../data/chapter2';
 import { UNIQUE, UNIQUE_BY_ID } from './defenseUnique';
 import { upIconKey } from './ch2NewArt';
+import { TextPool } from '../ui/textPool';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -220,17 +221,28 @@ export const UNIQUE1_LINE = '기본 공격 피해도 10% 올라요';
  * 카드 설명(관리자팀 12/24 다듬기): 번역한 뒤 직접 줄을 나눠(src/ui/cardWrap.ts — 낱말 중간 · 숫자 바로 앞에서 안 끊음) 왼쪽 맞춤으로.
  * 글자는 2줄 카드와 같은 20(4줄을 넘을 때만 18). 예전 fitDesc(3줄이면 17 · 15로 줄이고 제목에 붙임)는 없앰
  */
-function descText(s: Phaser.Scene, src: string, color: number): Phaser.GameObjects.Text {
-  const t = ktext(s, -140, 0, '', CARD_TEXT.size, color, true, false, { align: 'left', lineSpacing: CARD_TEXT.lineGap }).setOrigin(0, 0);
+/**
+ * 2026-12-24(출시 막힘 · 관리자팀): 예전엔 카드마다 Text를 새로 만들고 setFontSize를 되풀이(그때마다 글자를 다시 그리고 글꼴 높이를 픽셀로 잼).
+ * 이제 줄 나누기는 잴 글자 하나(meas)의 글꼴만 바꿔 재고(다시 그리지 않음), 같은 글자 · 글꼴 결과는 기억. 보이는 글자는 모음에서 크기 그대로 꺼냄 — 모습은 같음
+ */
+const FIT_CACHE = new Map<string, { size: number; lines: string[] }>();
+export function fitCacheSize(): number {
+  return FIT_CACHE.size;
+}
+function descText(pool: TextPool, meas: Phaser.GameObjects.Text, src: string, color: number): Phaser.GameObjects.Text {
   const shown = tr(src);
-  const ctx = t.context;
-  const fit = fitCardText(shown, (size) => {
-    t.setFontSize(size);
-    t.style.syncFont(t.canvas, ctx);
-    return (x: string) => ctx.measureText(x).width;
-  });
-  t.setFontSize(fit.size).setText(fit.lines.join('\n'));
-  return t;
+  const st = meas.style;
+  const key = `${st.fontStyle}|${st.fontFamily}|${shown}`;
+  let fit = FIT_CACHE.get(key);
+  if (!fit) {
+    const ctx = meas.context;
+    fit = fitCardText(shown, (size) => {
+      ctx.font = [st.fontStyle, `${size}px`, st.fontFamily].join(' ').trim(); // TextStyle._font와 같은 글꼴 문자열
+      return (x: string) => ctx.measureText(x).width;
+    });
+    FIT_CACHE.set(key, fit);
+  }
+  return pool.get(-140, 0, fit.lines.join('\n'), fit.size, color, true, false, { align: 'left', lineSpacing: CARD_TEXT.lineGap }).setOrigin(0, 0);
 }
 
 export class LevelUps {
@@ -240,6 +252,14 @@ export class LevelUps {
   /** 고른 기록(로그) */
   readonly log: { lv: number; offer: string[]; pick: string }[] = [];
   private layer: Phaser.GameObjects.GameObject[] = [];
+  private drawGen = 0;
+  /** 카드 창 글자 모음(판 동안 다시 씀, destroy에서 지움) */
+  readonly texts: TextPool;
+  private measText?: Phaser.GameObjects.Text;
+  /** 줄 나누기를 잴 숨은 글자 하나(그리지 않고 글꼴만 바꿔 잼) */
+  private get meas(): Phaser.GameObjects.Text {
+    return (this.measText ??= ktext(this.s, 0, 0, '', CARD_TEXT.size, COLOR.textSub, true, false).setVisible(false).setActive(false));
+  }
   current: Offer[] | null = null;
   private reached = 0;
   /** 광고 보고 새로고침(챕터 1·2 공통 규칙 systems/skillReroll) */
@@ -304,6 +324,30 @@ export class LevelUps {
       b.spec = { ...baseSpec };
       return { id, name: DRAGONS[id].short, ba, base, baseSpec, baseTraits: { ...traits0 }, shape: shapeOf(base), n: {} };
     });
+    // 카드 창 글자를 전투 시작 전(로딩 · setup)에 미리 만들어 숨겨 둠 — 열 때는 글자만 바꿔 보임(4장 + 새로고침 칸)
+    this.texts = new TextPool(s);
+    const T = this.texts;
+    if (s.add?.text) {
+      void this.meas;
+      T.warm(4, TYPE.heading, COLOR.text, true, true); // 제목
+      T.warm(4, TYPE.tiny, COLOR.textSub, true, true); // 1/5
+      T.warm(6, TYPE.tiny, COLOR.text, true, true); // 배지 글자
+      T.warm(4, 18, COLOR.gold, true, true); // 드래곤 이름 · 진화 점
+      T.warm(2, 18, COLOR.textSub, true, true); // 진화 점 · 짝
+      T.warm(4, CARD_TEXT.size, COLOR.textSub, true, false, { align: 'left', lineSpacing: CARD_TEXT.lineGap }); // 설명
+      T.warm(1, CARD_TEXT.size, COLOR.gold, true, false, { align: 'left', lineSpacing: CARD_TEXT.lineGap }); // 영웅 설명
+      T.warm(1, 18, 0xffffff, true, true, { stroke: '#143c14', strokeThickness: 5 }); // 추천
+    }
+  }
+
+  /** 창을 닫을 때: 글자는 모음으로 돌려 숨기고(상자에서 뺌), 나머지만 지움 */
+  private clearLayer(): void {
+    this.drawGen++;
+    this.texts.releaseAll();
+    this.layer.forEach((x) => {
+      if (!this.texts.owns(x)) x.destroy();
+    });
+    this.layer = [];
   }
 
   /** 이 드래곤에게 줄 수 있는 강화(최대·모양·고유) */
@@ -680,8 +724,7 @@ export class LevelUps {
     if (this.screenLog) Object.assign(this.screenLog, { used: true, before: before.map(label), after: this.current.map(label) });
     this.rerollLog.push({ lv: this.reached, before: before.map(label), after: this.current.map(label) });
     this.justRerolled = true;
-    this.layer.forEach((x) => x.destroy());
-    this.layer = [];
+    this.clearLayer();
     this.draw();
   }
 
@@ -695,6 +738,16 @@ export class LevelUps {
       this.layer.push(o);
       return o;
     };
+    // 글자는 모음에서(ktext와 같은 인자 · 같은 모습). 배지도 같은 모양을 모음 글자로
+    const tx = (_s: Phaser.Scene, x: number, y: number, str: string, size?: number, color?: number, bold?: boolean, outline?: boolean, extra?: Phaser.Types.GameObjects.Text.TextStyle) => this.texts.get(x, y, str, size, color, bold, outline, extra);
+    const pbadge = (_s: Phaser.Scene, x: number, y: number, label: string, color: number) => {
+      const t = tx(s, 0, 0, label, TYPE.tiny, COLOR.text, true, true).setOrigin(0.5); // kit badge와 같은 모양
+      const w = t.width + 26;
+      const g = s.add.graphics();
+      g.fillStyle(COLOR.outline, 1).fillRoundedRect(-w / 2 - 3, -19, w + 6, 38, 19);
+      g.fillStyle(color, 1).fillRoundedRect(-w / 2, -16, w, 32, 16);
+      return s.add.container(x, y, [g, t]);
+    };
     const H = s.scale.height;
     add(s.add.rectangle(360, H / 2, 720, H, 0x10131f, 0.7).setDepth(D));
     add(ribbon(s, 360, 300, 420, `레벨 업! Lv.${reached}`, COLOR.ember, 78).setDepth(D + 1));
@@ -707,11 +760,11 @@ export class LevelUps {
         const u1 = next === 1 && UNIQUE_ONE[o.d.id] === o.up.id ? `\n${UNIQUE1_LINE}` : '';
         const ep = this.evolved.has(o.d.id) ? undefined : EVO_PAIRS.find((e) => e.up === o.up.id && this.evoFits(o.d, e));
         const src = epic ? `${describe(o.up, o.d.shape, next)}${u1}\n영웅: ${EPIC_TEXT[o.up.id]}` : describe(o.up, o.d.shape, next) + u1;
-        return { t: descText(s, src, epic ? COLOR.gold : COLOR.textSub), dots: !!ep };
+        return { t: descText(this.texts, this.meas, src, epic ? COLOR.gold : COLOR.textSub), dots: !!ep };
       }
       const dp = DEFENSE_PASSIVES[o.u.id];
       const next = (s.upgradeLevels.get(o.u.id) ?? 0) + 1;
-      return { t: descText(s, dp ? dp.text : o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), COLOR.textSub), dots: false };
+      return { t: descText(this.texts, this.meas, dp ? dp.text : o.u.describe(next).replace(/ \+(\d+%)/, ' $1 증가'), COLOR.textSub), dots: false };
     });
     const lay = four ? null : cardLayout(descs.map((d) => d.t.height), descs.map((d) => d.dots));
     const rY = lay ? lay.rerollY : 1140;
@@ -719,12 +772,15 @@ export class LevelUps {
     if (this.freeLeft > 0) {
       // 요새 무료 새로고침이 남았으면 그 버튼을 먼저(다 쓰면 다시 그릴 때 광고 버튼이 나옴) — 2팀이 그림 버튼으로 바꿀 자리
       add(kitButton(s, 360, rY, 420, 76, '무료 새로고침', () => this.freeReroll(), { kind: 'secondary', size: TYPE.body }).root.setDepth(D + 2));
-      add(ktext(s, 360, rY + 76, `요새 무료 새로고침 ${this.freeLeft}번 남음`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(D + 2));
+      add(tx(s, 360, rY + 76, `요새 무료 새로고침 ${this.freeLeft}번 남음`, TYPE.caption, COLOR.text, true, true).setOrigin(0.5).setDepth(D + 2));
     } else if (rerollSupported()) {
       const free = rerollFree();
       const can = this.reroll.canShow();
-      const msg = add(ktext(s, 360, rY + 110, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
-      const go = () => this.doReroll((t) => msg.setText(t));
+      const msg = add(tx(s, 360, rY + 110, '', TYPE.tiny, COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
+      const gen = ++this.drawGen; // 광고가 늦게 끝나도 다음 창(모음에서 다시 쓴 글자)에 쓰지 않게
+      const go = () => this.doReroll((t) => {
+        if (this.drawGen === gen) msg.setText(t);
+      });
       const key = free ? 'ch2-reroll-skip' : 'ch2-reroll-ad';
       if (s.textures.exists(key)) {
         const img = add(s.add.image(360, rY, key).setDisplaySize(118, 118).setDepth(D + 2).setAlpha(can ? 1 : 0.4));
@@ -734,7 +790,7 @@ export class LevelUps {
         btn.setAlpha(can ? 1 : 0.4);
         if (!can) btn.disableInteractive?.();
       }
-      add(ktext(s, 360, rY + 76, `새로고침 ${this.reroll.left()}/${REROLL_RULES.perScreen}`, TYPE.caption, can ? COLOR.text : COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
+      add(tx(s, 360, rY + 76, `새로고침 ${this.reroll.left()}/${REROLL_RULES.perScreen}`, TYPE.caption, can ? COLOR.text : COLOR.textSub, true, true).setOrigin(0.5).setDepth(D + 2));
       if (can) rerollTrack('reroll_shown', { where: 'ch2-levelup' });
     }
     const rec = this.recommend(offer);
@@ -763,7 +819,7 @@ export class LevelUps {
         if (hasUp) card.add(s.add.image(-240, -6, upKey).setDisplaySize(124, 124));
         const ok = hasUp || cardEffectIcon(s, card, -240, -6, 124, { effect: ch2UpEffect(o.up.id), dragonId: o.d.id, label: effectLabel(o.up.short), dragonKey: key, ch2: true });
         if (!ok && s.textures.exists(key)) card.add(s.add.image(-240, -6, key).setDisplaySize(124, 124));
-        card.add(ktext(s, -240, 70, o.d.name, 18, COLOR.gold, true, true).setOrigin(0.5));
+        card.add(tx(s, -240, 70, o.d.name, 18, COLOR.gold, true, true).setOrigin(0.5));
         const next = (o.d.n[o.up.id] ?? 0) + 1;
         kindBorder(s, card, 640, h, o.up.only ? 0xb8860b : 0xff8a3d);
         // 진화까지 남은 강화(점) + 짝 패시브: 이 강화가 진화 재료이고 아직 진화 전일 때만, 설명 아래
@@ -772,13 +828,13 @@ export class LevelUps {
           const need = this.upNeed(ep);
           const pl = Math.min(this.passiveLv(ep.passive), this.pairNeed());
           // 이 카드로 강화 조건을 채우고 짝 패시브도 됐으면 "진화!"(점 모두 채움, 기획팀 12/21)
-          evoDots(s, card, -140, descBottom + L.dots, next, need, `짝 ${pl}/${this.pairNeed()}`, next >= need && pl >= this.pairNeed());
+          evoDots(s, card, -140, descBottom + L.dots, next, need, `짝 ${pl}/${this.pairNeed()}`, next >= need && pl >= this.pairNeed(), tx);
         }
-        card.add(badge(s, -100, top + L.badge, o.up.only ? '고유 강화' : '기본 공격', o.up.only ? 0xb8860b : 0xff8a3d));
-        card.add(ktext(s, -20, top + L.badge, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
-        card.add(ktext(s, -140, top + L.title, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
+        card.add(pbadge(s, -100, top + L.badge, o.up.only ? '고유 강화' : '기본 공격', o.up.only ? 0xb8860b : 0xff8a3d));
+        card.add(tx(s, -20, top + L.badge, `${next}/${o.up.max}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
+        card.add(tx(s, -140, top + L.title, `${i + 1}. ${o.d.name} ${o.up.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
         card.add(desc);
-        if (epic) card.add(badge(s, 60, top + L.badge, '영웅', 0xd4a017));
+        if (epic) card.add(pbadge(s, 60, top + L.badge, '영웅', 0xd4a017));
         // 세 갈래 아이콘(오른쪽 위, 자물쇠 왼쪽)
         const br = BRANCH[o.up.id];
         const bk = br ? BRANCH_ART[br] : null;
@@ -788,10 +844,10 @@ export class LevelUps {
         if (s.textures.exists(key)) card.add(s.add.image(-240, 0, key).setDisplaySize(124, 124));
         const next = (s.upgradeLevels.get(o.u.id) ?? 0) + 1;
         kindBorder(s, card, 640, h, 0x22b8a8);
-        card.add(badge(s, -100, top + L.badge, '패시브', 0x22b8a8));
-        card.add(ktext(s, -20, top + L.badge, `${next}/${o.u.maxLevel}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
+        card.add(pbadge(s, -100, top + L.badge, '패시브', 0x22b8a8));
+        card.add(tx(s, -20, top + L.badge, `${next}/${o.u.maxLevel}`, TYPE.tiny, COLOR.textSub, true, true).setOrigin(0, 0.5));
         const dp = DEFENSE_PASSIVES[o.u.id];
-        card.add(ktext(s, -140, top + L.title, `${i + 1}. ${dp ? dp.name : o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
+        card.add(tx(s, -140, top + L.title, `${i + 1}. ${dp ? dp.name : o.u.name}`, TYPE.heading, COLOR.text, true, true).setOrigin(0, 0.5));
         card.add(desc);
       }
       // 자물쇠(새로고침해도 남는 카드): 오른쪽 위 36px, 새로고침 직후 반짝임
@@ -815,7 +871,7 @@ export class LevelUps {
           rb.setScale(88 / rb.width);
           card.add(rb);
         }
-        card.add(ktext(s, -320 + 50, top + 10, '추천', 18, 0xffffff, true, true, { stroke: '#143c14', strokeThickness: 5 }).setOrigin(0.5));
+        card.add(tx(s, -320 + 50, top + 10, '추천', 18, 0xffffff, true, true, { stroke: '#143c14', strokeThickness: 5 }).setOrigin(0.5));
       }
       card.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.pick(i));
     });
@@ -842,8 +898,7 @@ export class LevelUps {
       s.hp += s.stats.maxHp - before;
       s.upgradeLevels.set(o.u.id, next);
     }
-    this.layer.forEach((x) => x.destroy());
-    this.layer = [];
+    this.clearLayer();
     this.current = null;
     // GameScene.pickChoice 끝부분과 같은 순서로 다음 창
     if (s.choiceQueue.shift() === 'level') s.pendingLevelUps--;
@@ -854,8 +909,9 @@ export class LevelUps {
   }
 
   destroy(): void {
-    this.layer.forEach((x) => x.destroy());
-    this.layer = [];
+    this.clearLayer();
+    this.texts.destroy();
+    this.measText?.destroy();
   }
 
   /** 지금 강화 상태(로그·결과) */
