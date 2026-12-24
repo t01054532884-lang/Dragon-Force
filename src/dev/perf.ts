@@ -39,6 +39,10 @@ interface Ch2PerfOpt {
   flow?: 'retry' | 'lobby' | 'mix';
   /** 편대 전투력(기본 'rec' = 권장 전투력으로 맞춤 — 판이 끝까지 진행되게) */
   teamCp?: number | 'rec';
+  /** 편대 전투력 목표에 곱함(ch2-perf3: 90초에 무너지지 않고 4분 넘게 버티는 판으로 재기) */
+  cpMult?: number;
+  /** 성벽이 무너져도 끝나지 않음(측정 전용, DEF_TUNE.noFail — 4분 넘게 같은 판 부하를 재려고) */
+  noFail?: boolean;
   /** 필살기 강제 사용 간격(초, 실제 시간) — 기본 40 */
   ultEverySec?: number;
 }
@@ -198,7 +202,8 @@ export function installPerf(game: Phaser.Game): void {
   const memMark = (ev: string) => lobbyMem.push({ t: Math.round(performance.now()), ev, textures: Object.keys(game.textures.list).length, video: (game.cache.video as Any).entries?.size ?? -1, ...memStats() });
 
   async function playCh2(stage: number, ids: [string, string, string], opt: Ch2PerfOpt, viaLobby: boolean): Promise<void> {
-    const { startDefense } = await import('./defense');
+    const { startDefense, DEF_TUNE } = await import('./defense');
+    DEF_TUNE.noFail = !!opt.noFail;
     if (viaLobby) {
       for (const sc of game.scene.getScenes(true)) game.scene.stop(sc.scene.key);
       game.scene.start('lobby');
@@ -209,7 +214,8 @@ export function installPerf(game: Phaser.Game): void {
     }
     mark(`start:c2-${stage}:${ids[0]}`);
     let ended = false;
-    const d = startDefense(game, ids as never, { stage, diff: opt.diff ?? 'easy', teamCp: opt.teamCp ?? 'rec', bot: true, onEnd: () => (ended = true) });
+    let how = 'done';
+    const d = startDefense(game, ids as never, { stage, diff: opt.diff ?? 'easy', teamCp: opt.teamCp ?? 'rec', cpMult: opt.cpMult, bot: true, onEnd: (r) => ((ended = true), (how = r.clear ? 'clear' : 'fail')) });
     let s: Any = null;
     for (let i = 0; i < 1200; i++) {
       s = game.scene.getScene('game') as Any;
@@ -248,7 +254,8 @@ export function installPerf(game: Phaser.Game): void {
     while (!ended && s.mode !== 'result' && performance.now() - t0 < maxMs) await sleep(250);
     s.events.off('preupdate', onUpdate);
     if (!ended) dd.end?.(false, 'timeout');
-    mark(`end:c2-${stage}:${ended ? 'done' : 'timeout'}`);
+    DEF_TUNE.noFail = false;
+    mark(`end:c2-${stage}:${ended ? how : 'timeout'}`);
     await sleep(3000); // 결과 화면
     memMark(`result:${stage}`);
   }
