@@ -935,6 +935,7 @@ export class Defense implements DefenseMode, CardOwner {
         eraseShot: () => false,
         heal: (pct: number) => this.healWall(pct),
         pierceStop: (e: Enemy) => this.pierceStop(e, img.x, img.y),
+        sweep: () => true, // 보조 드래곤 탄도 선분 판정(12/24)
       } as CombatHost;
       // 관리자팀 12/22: 보조 특성 켬(처음 시험 맵부터 NO_TRAITS였음). 피해가 아닌 효과는 옆 칸 배율만큼
       sub.traits = DEF_TUNE.noSubTraits ? undefined : subTraits(built.traits, DEF_TUNE.subDmg);
