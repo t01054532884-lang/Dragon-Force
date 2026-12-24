@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { CH2_SKIP_ART, isDefenseBattle, preloadBattleArt } from '../src/ui/artMemory';
+import { CH2_PER_DRAGON, CH2_SKIP_ART, isDefenseBattle, preloadBattleArt } from '../src/ui/artMemory';
 
 // art.ts는 브라우저 전용이라 그림 목록만 흉내: 챕터 2에서 빼는 그림 + 방어전도 쓰는 그림
 vi.mock('../src/ui/art', () => ({
@@ -21,7 +21,7 @@ describe('챕터 2 전투 로딩에서 빼는 그림', () => {
     expect(c2.queued.sort()).toEqual(['fx-debris-1', 'fx-reverse-ring', 'fx-rock-pillar', 'zone-danger']);
     const c1 = fakeScene({ stageId: 3 });
     preloadBattleArt(c1 as never, 'red');
-    expect(c1.queued).toHaveLength(8);
+    expect(c1.queued).toHaveLength(7); // 자물쇠(fx-lock-break)는 12/24부터 어느 전투에서도 안 읽음(메뉴 전용)
     expect(isDefenseBattle(fakeScene(undefined) as never)).toBe(false);
   });
   it('방어전이 쓰는 그림은 빼는 목록에 없음(바위 기둥 · 역행 고리 · 위험 지대 · 처치 파편)', () => {
@@ -31,6 +31,7 @@ describe('챕터 2 전투 로딩에서 빼는 그림', () => {
     const dev = ['defense.ts', 'defenseFx.ts', 'defenseAttackFx.ts', 'defenseStrike.ts', 'defenseControl.ts', 'defenseWarnFx.ts', 'defenseBoss.ts', 'defenseMobs.ts', 'defenseLevelUp.ts']
       .map((f) => readFileSync(`src/dev/${f}`, 'utf8'))
       .join('\n');
-    for (const k of CH2_SKIP_ART) expect(dev.includes(`'${k}'`), k).toBe(false);
+    // 드래곤 전용 그림(CH2_PER_DRAGON)은 방어전도 출전 드래곤 것은 씀 — 방어전 preload가 따로 읽음(tests/ch2LoadTrim2)
+    for (const k of CH2_SKIP_ART) if (!CH2_PER_DRAGON.includes(k)) expect(dev.includes(`'${k}'`), k).toBe(false);
   });
 });

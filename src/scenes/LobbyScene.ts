@@ -16,7 +16,7 @@ import { STAMINA, formatLeft, nextRegenIn } from '../systems/Stamina';
 import { devMode, devQuery, gameNow } from '../ui/widgets';
 import { enterBattle } from '../ui/entry';
 import { drawLobbyBackdrop, makeArtPlaceholders, preloadArt } from '../ui/art';
-import { releaseBattleArt } from '../ui/artMemory';
+import { preloadUnlockArt, releaseBattleArt } from '../ui/artMemory';
 import { onRequiredUpdate, requiredUpdate, type VersionCheck } from '../systems/Version';
 import { showUpdatePrompt } from '../ui/updatePrompt';
 import { button, fitTexts, modal, navBar, text, type KitButton, glyph } from '../ui/kit';
@@ -108,6 +108,7 @@ export class LobbyScene extends Phaser.Scene {
     preloadArt(this);
     preloadMusic(this, ['bgm-lobby']);
     preloadDungeonArt(this, DUNGEON_ICONS); // 1.0.9 던전 칸·해금 팝업
+    preloadUnlockArt(this, !DEMO && !!pendingDifficultyUnlock(Progress.load())); // 난이도 해금 축하 자물쇠 그림(그때만, 2팀 12/24)
     preloadSfx(this, [...UI_SFX_FILES, 'sfx-chest-shake', 'sfx-chest-open']); // 진행도 상자 개봉 + 보상·해금·확인 소리(상점·보상·드래곤 화면이 같이 씀)
   }
 

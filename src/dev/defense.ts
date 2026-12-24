@@ -65,7 +65,9 @@ import { fortLevels } from '../systems/fortress';
 import { showDefenseResult } from '../ui/defenseResult';
 import { fireMainCh2, playCh2Fire } from '../systems/ch2Sfx';
 import { GEARS_SIZE, gearsField } from './defenseGears';
-import { preloadNewArt } from './ch2NewArt';
+import { CH2_NEW_ART_READY, preloadNewArt } from './ch2NewArt';
+import { ch2DragonArt, ch2ReadyFor, ch2SkipFx } from '../ui/ch2ArtNeed';
+import { noteCh2Skipped } from '../ui/lazyArt';
 import { AuroraBands } from './defenseLegend';
 /** 양옆 드래곤 발사음 = 가운데의 60%, 포탑 사격음은 그 위에 × 0.7(포탑 여러 대가 쏴도 시끄럽지 않게) — 2팀 12/23 */
 const SIDE_FIRE_VOL = 0.6;
@@ -550,9 +552,19 @@ export class Defense implements DefenseMode, CardOwner {
     this.extraArt = [...keys].filter((k) => ART_FILES[k] && !scene.textures.exists(k));
     preloadKeys(scene, [...keys]);
     DefenseFx.preload(scene, this.extraArt); // 타격감 2단계 그림(2팀 a53396c)
-    DefenseAttackFx.preload(scene, this.extraArt);
-    preloadNewArt(scene, this.extraArt); // 드래곤 개성 새 그림(넣은 것만, ch2NewArt.ts)
-    DefenseStrike.preload(scene, this.extraArt);
+    // 2팀 로딩 줄이기 2차(12/24 관리자팀 승인): 드래곤 한 종만 쓰는 효과 그림 · 고유 카드 아이콘은 출전한 세 마리 것만.
+    // 빼 둔 그림은 누가 찾으면 그때 읽음(ensureCh2Art, src/ui/lazyArt.ts) — 그 전까지는 예전 대체 모양
+    const dragonArt = ch2DragonArt(this.opts.ids, CH2_NEW_ART_READY);
+    const skipFx = ch2SkipFx(this.opts.ids);
+    noteCh2Skipped(dragonArt.skip);
+    for (const [k, f] of Object.entries(dragonArt.load)) {
+      if (scene.textures.exists(k)) continue;
+      scene.load.image(k, f);
+      this.extraArt.push(k);
+    }
+    DefenseAttackFx.preload(scene, this.extraArt, skipFx);
+    preloadNewArt(scene, this.extraArt, ch2ReadyFor(CH2_NEW_ART_READY, this.opts.ids)); // 드래곤 개성 새 그림(넣은 것만, ch2NewArt.ts) — 고유 카드 아이콘은 출전 드래곤 것만
+    DefenseStrike.preload(scene, this.extraArt, skipFx);
     DefenseSynergy.preload(scene, this.extraArt);
     if (!scene.textures.exists('fx-fault-crack')) {
       scene.load.image('fx-fault-crack', 'art/fx/fx-fault-crack.webp');

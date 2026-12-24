@@ -10,6 +10,7 @@ import Phaser from 'phaser';
 import type { Enemy } from '../objects/Enemy';
 import { DRAGONS, type DragonId } from '../data/dragons';
 import { M } from '../data/stats';
+import { ensureCh2Art } from '../ui/lazyArt';
 import { PALETTE } from '../fx/BattleFx';
 import { playCh2Strike } from '../systems/ch2Sfx';
 
@@ -98,9 +99,10 @@ export class DefenseStrike {
 
   constructor(private s: Phaser.Scene) {}
 
-  static preload(scene: Phaser.Scene, extra: string[]): void {
+  /** skip: 이번 판에 안 읽는 드래곤 전용 그림(2팀 로딩 줄이기 12/24, ch2ArtNeed) */
+  static preload(scene: Phaser.Scene, extra: string[], skip: ReadonlySet<string> = new Set()): void {
     for (const [k, file] of Object.entries(STRIKE_ART)) {
-      if (scene.textures.exists(k)) continue;
+      if (skip.has(k) || scene.textures.exists(k)) continue;
       scene.load.image(k, file);
       extra.push(k);
     }
@@ -211,7 +213,7 @@ export class DefenseStrike {
   }
 
   private art(key: string, x: number, y: number, tint: number, w: number, h = w, rot = 0): Phaser.GameObjects.Image | null {
-    if (!this.s.textures.exists(key)) return null;
+    if (!ensureCh2Art(this.s, key)) return null; // 빼 둔 그림이면 그때 읽음(2팀 로딩 줄이기)
     return this.s.add.image(x, y, key).setTint(tint).setDepth(8.4).setDisplaySize(w, h).setRotation(rot);
   }
 

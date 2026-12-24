@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CH2_SOUND_RING } from '../dev/ch2NewArt';
+import { ensureCh2Art } from '../ui/lazyArt';
 import type { Enemy } from '../objects/Enemy';
 import { RED_BASIC } from '../data/basicAttack';
 import { FOCUS_MAX_STACKS, NO_TRAITS, type BasicLevel, type BasicSpec, type BasicTraits } from '../data/dragons';
@@ -1178,7 +1179,7 @@ export class BasicAttack {
   /** 적중·폭발 순간 그림(21차분 fx-*): 잠깐 커지며 사라짐. 그림이 없으면 아무것도 안 함 */
   private flashArt(key: string, x: number, y: number, size: number, ms = 260, add = true, depth = 8.5): void {
     const sc = this.h.scene;
-    if (!sc.textures.exists(key)) return;
+    if (!ensureCh2Art(sc, key)) return; // 챕터 2에서 빼 둔 그림이면 그때 읽음(2팀 로딩 줄이기)
     const im = sc.add.image(x, y, key).setDepth(depth).setDisplaySize(size * 0.7, size * 0.7);
     if (add) im.setBlendMode(Phaser.BlendModes.ADD);
     sc.tweens.add({ targets: im, displayWidth: size, displayHeight: size, alpha: 0, duration: ms, ease: 'Quad.Out', onComplete: () => im.destroy() });

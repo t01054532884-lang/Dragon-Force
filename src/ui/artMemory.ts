@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { ART_FILES, LAZY_ART } from './art';
+import { noteCh2Skipped } from './lazyArt';
 
 /**
  * 전투 중 메모리 줄이기(2026-11-25 제작자 요청 "렉이 안 걸리게").
@@ -30,8 +31,19 @@ export function keepBattleDragons(ids: readonly string[]): void {
 }
 const kept = (id: string, dragonId: string) => id === dragonId || keepExtra.includes(id);
 
+/**
+ * 해금 축하 깨지는 자물쇠(2팀 12/24 관리자팀 승인): 메뉴 preload는 MENU_LAZY(fx-)라 안 읽고, 전투가 읽은 것도 로비 복귀 때 내려서
+ * 로비 해금 축하에서 늘 대체 모양이었다. → 전투에서는 읽지 않고, 로비는 해금 축하가 있을 때만 읽고 내리지 않는다.
+ */
+export const LOCK_BREAK = 'fx-lock-break';
+export function preloadUnlockArt(scene: Phaser.Scene, pending: boolean): void {
+  const file = ART_FILES[LOCK_BREAK];
+  if (pending && file && !scene.textures.exists(LOCK_BREAK)) scene.load.image(LOCK_BREAK, `art/${file}`);
+}
+
 /** 전투에서 안 쓰는 그림인가(탑다운은 출격 드래곤과 블랙 — 다른 드래곤 필살기 연출이 빌려 씀 — 만 씀) */
 function battleUnused(key: string, dragonId: string): boolean {
+  if (key === LOCK_BREAK) return true; // 메뉴 전용(해금 축하) — 전투에서 읽지 않고 내림
   if (key.startsWith('top-')) return !kept(key.slice(4), dragonId) && key !== 'top-black';
   const per = PER_DRAGON.exec(key);
   if (per) return !kept(per[2], dragonId);
@@ -47,7 +59,7 @@ function battleUnused(key: string, dragonId: string): boolean {
 // 1.0.5: 전투 전용 스킬 그림·효과 그림과 해금 축하용 속성 문양도 로비로 돌아오면 내린다(메뉴 preload는 MENU_LAZY라 다시 안 읽음)
 // 1.1.3: 1부 엔딩 그림(1080×1920)은 엔딩이 닫힐 때 내리지만, 닫히기 전에 전투를 떠나면 로비에서 내림
 // 1.0.5: 단계별 바닥·공격 예고·장애물·위험 지대·적 탄 그림도(단계마다 약 2.5MB가 로비에 쌓이던 것 — 전투 preloadStageArt가 그 단계 것만 다시 읽음)
-const LOBBY_UNUSED = /^(ending-part1$|art-|aura-enrage$|aura-elite$|zone-danger$|fx-(?!unlock-rays$)|ult-bg$|ult-fx-|ult-bloom-|ultx-|sigart-|sigfx-|sigil-|top-|floor-s\d+$|atk-s\d+$|obstacle-(pillar|rock)-s\d+$|zone-s\d+$|shot-(thorn|moon|fire|ice|ghost|gold)$)/;
+const LOBBY_UNUSED = /^(ending-part1$|art-|aura-enrage$|aura-elite$|zone-danger$|fx-(?!unlock-rays$|lock-break$)|ult-bg$|ult-fx-|ult-bloom-|ultx-|sigart-|sigfx-|sigil-|top-|floor-s\d+$|atk-s\d+$|obstacle-(pillar|rock)-s\d+$|zone-s\d+$|shot-(thorn|moon|fire|ice|ghost|gold)$)/;
 export function releaseBattleArt(scene: Phaser.Scene): number {
   let n = 0;
   for (const key of scene.textures.getTextureKeys()) {
@@ -69,7 +81,13 @@ export function releaseBattleArt(scene: Phaser.Scene): number {
  * - 메뉴 전용: 깨지는 자물쇠(해금 축하)
  * 모두 쓰는 곳이 textures.exists로 막혀 있어, 혹시 쓰여도 기존 대체 모양이 나온다. 바위 기둥 · 역행 고리처럼 방어전이 쓰는 것은 여기 없음.
  */
+/** 드래곤 한 종만 쓰는 효과 그림(2차 12/24): 전투 preload는 챕터 2에서 모두 건너뛰고, 방어전 preload가 출전 드래곤 것만 읽는다(src/ui/ch2ArtNeed.ts) */
+export const CH2_PER_DRAGON: readonly string[] = [
+  'fx-ice-shard', 'fx-cyclone', 'fx-arcane-orb', 'fx-sand-pillar', 'fx-mirror-bounce', 'fx-meteor-rock',
+  'fx-bloom-burst', 'fx-aurora-split', 'fx-heal-flower', 'fx-venom-trail', 'fx-crimson-slash',
+];
 export const CH2_SKIP_ART: ReadonlySet<string> = new Set([
+  ...CH2_PER_DRAGON,
   'fx-fireball', 'fx-shadow-chain', 'fx-scale-shard', 'fx-fang-jaw', 'fx-wyrmling', 'fx-ricochet-orb', 'fx-thundercloud',
   'fx-death-burst', 'fx-death-warn', 'fx-confetti', 'aura-elite', 'aura-enrage',
   'fx-lock-break',
@@ -79,6 +97,7 @@ export const CH2_SKIP_ART: ReadonlySet<string> = new Set([
 export const isDefenseBattle = (scene: Phaser.Scene): boolean => !!(scene.sys.settings.data as { defense?: unknown } | undefined)?.defense;
 
 export function preloadBattleArt(scene: Phaser.Scene, dragonId: string, ch2: boolean = isDefenseBattle(scene)): void {
+  if (!ch2) noteCh2Skipped({}); // 챕터 1 판: 앞 챕터 2 판에서 빼 둔 기록을 지움(방어전 preload가 그 판 목록을 다시 적음)
   for (const [key, file] of Object.entries(ART_FILES)) {
     if (!file || LAZY_ART.test(key) || battleUnused(key, dragonId) || (ch2 && CH2_SKIP_ART.has(key)) || scene.textures.exists(key)) continue;
     scene.load.image(key, `art/${file}`);

@@ -121,7 +121,7 @@ const TEX_TO_ID: Record<string, DragonId> = Object.fromEntries(
 );
 
 /** 드래곤별 적중 그림(겹치는 속성도 모양이 다르게) */
-const IMPACT: Partial<Record<DragonId, string>> = {
+export const IMPACT: Partial<Record<DragonId, string>> = {
   red: 'fx-fire-ground', blue: 'fx-ice-crystal', yellow: 'fx-lightning-arc', green: 'fx-poison-cloud', white: 'fx-light-shield',
   black: 'fx-shadow-orb', stone: 'fx-rock-wave', wind: 'fx-cyclone', water: 'fx-wave', arcane: 'fx-arcane-orb',
   sand: 'fx-sand-pillar', steel: 'fx-impact-star', bloom: 'fx-bloom-burst', howl: 'fx-wave', crimson: 'fx-crescent-slash',
@@ -129,7 +129,7 @@ const IMPACT: Partial<Record<DragonId, string>> = {
   silva: 'shot-thorn', forge: 'fx-rock-wave', crystal: 'fx-ice-shard', bahamut: 'fx-breath-nova',
 };
 /** 탄 그림을 더 또렷한 그림으로 바꾸는 드래곤(윈드: 관통 바람 칼날) */
-const BULLET_ART: Partial<Record<DragonId, string>> = { wind: 'fx-wind-blade' };
+export const BULLET_ART: Partial<Record<DragonId, string>> = { wind: 'fx-wind-blade' };
 
 export const ATK_ART: Record<string, string> = {
   ...Object.fromEntries(
@@ -179,9 +179,10 @@ export class DefenseAttackFx implements AttackStyle {
     tex.refresh();
   }
 
-  static preload(scene: Phaser.Scene, extra: string[]): void {
+  /** skip: 이번 판에 안 읽는 드래곤 전용 그림(2팀 로딩 줄이기 12/24, ch2ArtNeed) */
+  static preload(scene: Phaser.Scene, extra: string[], skip: ReadonlySet<string> = new Set()): void {
     for (const [k, file] of Object.entries(ATK_ART)) {
-      if (scene.textures.exists(k)) continue;
+      if (skip.has(k) || scene.textures.exists(k)) continue;
       scene.load.image(k, file);
       extra.push(k);
     }

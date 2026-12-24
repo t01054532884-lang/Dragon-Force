@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEBRIS_FALLBACK, DEBRIS_KEYS, HIT_FEEL } from './hitFeel';
 import { CH2_DEBRIS } from '../dev/ch2NewArt';
+import { ensureCh2Art } from '../ui/lazyArt';
 
 // 전투 연출(8단계 v2.0 7장 "레드 드래곤 전투 연출"). 보이기만 하는 층 — 판정·좌표·피해는 건드리지 않는다.
 // 시간 값은 기획서 7.2·7.4 표의 초기 제안 값, 개수 상한은 13.1 Standard(장식 파티클 160 · 충격 링 12).
@@ -323,7 +324,7 @@ export class BattleFx {
    * 상한(maxParts)을 같이 써서 몹이 많을 때 장식이 넘치지 않게.
    */
   pop(key: string, x: number, y: number, from: number, to: number, ms: number, o: { depth?: number; tint?: number; add?: boolean; rot?: number; alpha?: number; spin?: number } = {}): boolean {
-    if (!this.scene.textures.exists(key) || this.parts >= FX.maxParts * BattleFx.quality) return false;
+    if (!ensureCh2Art(this.scene, key) || this.parts >= FX.maxParts * BattleFx.quality) return false; // 챕터 2에서 빼 둔 그림이면 그때 읽음(2팀 로딩 줄이기)
     this.parts++;
     // ch2-perf2: 트윈 2개 → 다시 쓰는 그림 + 한 번에 갱신(크기 · 회전 Cubic.Out, 45% 뒤 투명해짐 — 같음)
     const a0 = o.alpha ?? 0.95;

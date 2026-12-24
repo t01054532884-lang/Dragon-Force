@@ -7,6 +7,7 @@ import Phaser from 'phaser';
 import { DRAGONS, type DragonId } from '../data/dragons';
 import { text } from './kit';
 import { COLOR } from './theme';
+import { ensureCh2Art } from './lazyArt';
 
 export type CardEffect = 'damage' | 'shots' | 'interval' | 'range' | 'pierce' | 'split' | 'boom' | 'status' | 'strike' | 'evolve' | 'other';
 
@@ -50,7 +51,7 @@ export function ch1LevelEffect(
 }
 
 /** 속성 → 상태 이펙트 그림(전투에서 이미 읽는 그림) */
-const ELEMENT_FX: Record<string, string> = {
+export const ELEMENT_FX: Record<string, string> = {
   fire: 'fx-fire-ground', ice: 'fx-ice-crystal', lightning: 'fx-lightning-arc', poison: 'fx-poison-cloud', light: 'fx-light-shield',
   dark: 'fx-shadow-orb', earth: 'fx-rock-wave', wind: 'fx-cyclone', water: 'fx-wave', arcane: 'fx-arcane-orb', sand: 'fx-sand-pillar',
   steel: 'fx-impact-star', bloom: 'fx-bloom-burst', blood: 'fx-crescent-slash', mirror: 'fx-mirror-bounce', time: 'fx-reverse-ring',
@@ -59,7 +60,7 @@ const ELEMENT_FX: Record<string, string> = {
   sound: 'fx-sound-ring', machine: 'proj-turret', forest: 'proj-plant', forge: 'proj-forge',
 };
 /** 챕터 2 카드만 바꾸는 속성 그림(관리자팀 12/23, GPT 그림이 올 때까지 임시): 스틸 갈색 별 → 원반, 옐로 가는 번개 → 칸을 채우는 번개 구슬 */
-const CH2_ELEMENT_FX: Record<string, string> = { steel: 'proj-steel', lightning: 'b110-bolt-lightning' };
+export const CH2_ELEMENT_FX: Record<string, string> = { steel: 'proj-steel', lightning: 'b110-bolt-lightning' };
 /** 색 없는 흰 그림: 챕터 2 카드에서는 그 드래곤 색을 입힌다(스틸 별 · 크림슨 초승달) */
 const WHITE_FX = new Set(['fx-impact-star', 'fx-crescent-slash']);
 /** 효과 → 큰 그림(없으면 다음 후보) */
@@ -87,7 +88,7 @@ export function cardEffectIcon(
   /** ch2: 챕터 2 카드(색 없는 흰 그림에 그 드래곤 색을 입힘 — 챕터 1 카드는 그대로) */
   o: { effect: CardEffect; dragonId: DragonId | string; label?: string; dragonKey?: string; ch2?: boolean },
 ): boolean {
-  const has = (k: string) => scene.textures.exists(k);
+  const has = (k: string) => ensureCh2Art(scene, k); // 챕터 2에서 빼 둔 그림이면 그때 읽음(챕터 1은 textures.exists와 같음)
   const d = DRAGONS[o.dragonId as DragonId];
   const dragonKey = o.dragonKey ?? (has(`basic-${o.dragonId}`) ? `basic-${o.dragonId}` : `top-${o.dragonId}`);
   const basicArt = basicArtKey(o.dragonId);

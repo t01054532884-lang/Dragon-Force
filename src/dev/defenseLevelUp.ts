@@ -24,6 +24,7 @@ import { applyLegendStart } from './defenseLegend';
 import { CH2_BASIC_MULT, CH2_CRIMSON_ARC, CH2_EDGE, CH2_GEARS_TURRET_COEF, CH2_UNIQUE1_DMG } from '../data/chapter2';
 import { UNIQUE, UNIQUE_BY_ID } from './defenseUnique';
 import { upIconKey } from './ch2NewArt';
+import { ensureCh2Art } from '../ui/lazyArt';
 import { TextPool } from '../ui/textPool';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -815,7 +816,7 @@ export class LevelUps {
         // 고유 카드 새 아이콘(up-<드래곤>-<1|2>, ch2NewArt.ts)이 있으면 그것
         const slot = o.up.only ? (UNIQUE_ONE[o.d.id] === o.up.id ? 1 : 2) : 0;
         const upKey = slot ? upIconKey(o.d.id, slot as 1 | 2) : '';
-        const hasUp = !!upKey && s.textures.exists(upKey);
+        const hasUp = !!upKey && ensureCh2Art(s, upKey); // 출전 안 한 드래곤 아이콘은 안 읽어 둠 → 필요하면 그때 읽음(2팀 로딩 줄이기)
         if (hasUp) card.add(s.add.image(-240, -6, upKey).setDisplaySize(124, 124));
         const ok = hasUp || cardEffectIcon(s, card, -240, -6, 124, { effect: ch2UpEffect(o.up.id), dragonId: o.d.id, label: effectLabel(o.up.short), dragonKey: key, ch2: true });
         if (!ok && s.textures.exists(key)) card.add(s.add.image(-240, -6, key).setDisplaySize(124, 124));
