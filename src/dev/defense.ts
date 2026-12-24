@@ -371,6 +371,15 @@ function resultRewards(list?: Ch2RewardLine[]): { icon: string; amount: number; 
 }
 
 /** 결과 화면 방어선 %(소수 첫째 자리, 0 아래는 0). 무너져서 진 판(lineHp ≤ 0)은 늘 0 — tests/ch2WallPct.test.ts */
+/**
+ * 12/28: 챕터 2 순간이동 도착 자리. 화면(720px) 밖으로 가면 드래곤이 닿지도, 보이지도 않는데 공격은 성벽에 닿았다
+ * (어려움 2-10 꿈 파수꾼이 x 1744~1910에 서서 100초 넘게 진자를 휘두름). 가로는 화면 안, 세로는 화면 위 끝 ~ 멈춤 줄 사이로.
+ */
+export function tpLanding(view: { x: number; y: number; right: number }, r: number, stopY: number, x: number, y: number): { x: number; y: number } {
+  const m = r + 12;
+  return { x: Math.min(Math.max(x, view.x + m), view.right - m), y: Math.min(Math.max(y, view.y + m), stopY) };
+}
+
 export const wallPct = (hp: number, max: number): number => Math.max(0, Math.round((hp / max) * 1000) / 10);
 
 export class Defense implements DefenseMode, CardOwner {
@@ -702,10 +711,12 @@ export class Defense implements DefenseMode, CardOwner {
     // 전투 개선 P0-4: 흰 번쩍·더 큰 밀려남(챕터 2만, 끝나면 되돌림)
     const feel0 = { flashMs: HIT_FEEL.flashMs, nudgePx: HIT_FEEL.nudgePx, nudgeMs: HIT_FEEL.nudgeMs };
     Enemy.fillFlash = true;
+    Enemy.tpClamp = (e, x, y) => tpLanding(this.view, e.def.radius, this.bossStopY(e), x, y); // 12/28: 순간이동은 화면 안 · 멈춤 줄 위에만
     Object.assign(HIT_FEEL, { flashMs: 110, nudgePx: 12, nudgeMs: 120 });
     scene.events.once('shutdown', () => {
       BasicAttack.style = null;
       Enemy.fillFlash = false;
+      Enemy.tpClamp = null;
       Object.assign(HIT_FEEL, feel0);
       this.atk?.destroy();
     });
