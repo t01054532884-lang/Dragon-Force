@@ -74,7 +74,7 @@ import { setBattleActive } from '../systems/Cloud';
 import { shownCeil, shownPower } from '../data/shown';
 import { HIT_FEEL } from '../fx/hitFeel';
 import { cardEffectIcon, ch1LevelEffect } from '../ui/cardEffect';
-import { HoldWalk } from '../systems/holdWalk';
+import { bindHoldWalk } from '../systems/holdWalk';
 
 /** 적 투사체(직선탄·추적 구체) */
 interface EnemyShot {
@@ -1540,19 +1540,15 @@ export class GameScene extends Phaser.Scene {
 
   /** 12/28 챕터 2: 30fps에서 적 무리가 늦게 내려오지 않게(systems/holdWalk.ts). 챕터 1은 그대로 */
   private holdWalk(): void {
-    const hold = new HoldWalk();
-    const enemyBodies = () => this.enemies.getChildren().map((o) => (o as Enemy).body as Phaser.Physics.Arcade.Body | null);
-    const record = () => (this.defense ? hold.record(enemyBodies()) : hold.clear());
-    const restore = () => {
-      if (this.defense) hold.restore();
-    };
-    this.events.on(Phaser.Scenes.Events.POST_UPDATE, record);
-    this.physics.world.on(Phaser.Physics.Arcade.Events.WORLD_STEP, restore);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.events.off(Phaser.Scenes.Events.POST_UPDATE, record);
-      this.physics.world?.off(Phaser.Physics.Arcade.Events.WORLD_STEP, restore);
-      hold.clear();
-    });
+    const off = bindHoldWalk(
+      this.events,
+      this.physics.world,
+      () => this.enemies.getChildren().map((o) => (o as Enemy).body as Phaser.Physics.Arcade.Body | null),
+      () => !!this.defense,
+      Phaser.Scenes.Events.POST_UPDATE,
+      Phaser.Physics.Arcade.Events.WORLD_STEP,
+    );
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
   }
 
   update(_time: number, rawDelta: number): void {

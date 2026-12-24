@@ -30,3 +30,36 @@ export class HoldWalk {
     this.want.clear();
   }
 }
+
+interface Emitter {
+  on(ev: string, fn: () => void): unknown;
+  off(ev: string, fn: () => void): unknown;
+}
+
+/**
+ * 장면에 붙이기: 화면 끝(postEv)에 적어 두고, 물리 걸음 끝(stepEv)마다 되돌린다.
+ * on()이 거짓이면(챕터 1) 아무것도 적지 않아 되돌리지도 않는다. 돌려준 함수로 뗀다.
+ * 넉백 · 멈춤 · 빙결 · 끌어당기기는 모두 화면 안에서 정한 속도(넉백 속도 · 0)나 위치로 움직이므로
+ * 적어 둔 속도가 곧 그 상태의 속도다 — 걷는 속도로 바꾸지 않고 그 속도를 지킨다.
+ */
+export function bindHoldWalk(
+  sceneEvents: Emitter,
+  world: Emitter,
+  bodies: () => Iterable<WalkBody | null | undefined>,
+  on: () => boolean,
+  postEv = 'postupdate',
+  stepEv = 'worldstep',
+): () => void {
+  const hold = new HoldWalk();
+  const record = () => (on() ? hold.record(bodies()) : hold.clear());
+  const restore = () => {
+    if (on()) hold.restore();
+  };
+  sceneEvents.on(postEv, record);
+  world.on(stepEv, restore);
+  return () => {
+    sceneEvents.off(postEv, record);
+    world.off(stepEv, restore);
+    hold.clear();
+  };
+}
