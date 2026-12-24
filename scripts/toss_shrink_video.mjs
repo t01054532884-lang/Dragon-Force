@@ -12,7 +12,11 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const DIR = path.join(ROOT, 'dist', 'art', 'ult');
 const CACHE = path.join(ROOT, 'node_modules', '.cache', 'toss-video');
-const ARGS = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart'];
+// 12/24(2팀 로딩 줄이기): 필살기 소리를 따로 뽑은 파일(dist/sfx/ult/ult-<id>-fx.m4a)로 읽게 되어 영상의 소리 트랙은 쓰지 않음(영상은 소리 끄고 재생)
+// → 토스 영상은 소리를 빼고(-an), 뽑은 소리 파일을 예전 토스와 같은 AAC 96kbps로 압축(같은 입력 · 같은 설정이라 토스 소리도 예전과 같음).
+const ARGS = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart'];
+const SFX_DIR = path.join(ROOT, 'dist', 'sfx', 'ult');
+const SFX_ARGS = ['-vn', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart'];
 
 function findFfmpeg() {
   for (const c of [process.env.FFMPEG_PATH, 'ffmpeg'].filter(Boolean)) {
@@ -35,29 +39,40 @@ if (!fs.existsSync(DIR)) {
 const EXTRA_CACHE = process.env.TOSS_VIDEO_CACHE;
 let ff;
 fs.mkdirSync(CACHE, { recursive: true });
-let before = 0;
-let after = 0;
-for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.mp4'))) {
-  const src = path.join(DIR, f);
-  const buf = fs.readFileSync(src);
-  const hash = createHash('sha1').update(buf).update(ARGS.join(' ')).digest('hex').slice(0, 16);
-  const cached = path.join(CACHE, `${hash}.mp4`);
-  const extra = EXTRA_CACHE ? path.join(EXTRA_CACHE, `${hash}.mp4`) : '';
-  if (!fs.existsSync(cached) && extra && fs.existsSync(extra)) fs.copyFileSync(extra, cached);
-  if (!fs.existsSync(cached)) {
-    if (ff === undefined) ff = findFfmpeg();
-    if (!ff) {
-      console.warn('[toss-video] ffmpeg를 찾지 못해 영상을 압축하지 않았어요(FFMPEG_PATH를 정하면 압축). 묶음이 100MB에 가까울 수 있어요.');
-      process.exit(0);
+/** dir 안의 ext 파일을 args로 다시 압축(캐시 · 더 커지면 원본 유지). [전, 후] 바이트. ffmpeg가 없으면 null */
+function shrink(dir, ext, args) {
+  let before = 0;
+  let after = 0;
+  if (!fs.existsSync(dir)) return [0, 0];
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(ext))) {
+    const src = path.join(dir, f);
+    const buf = fs.readFileSync(src);
+    const hash = createHash('sha1').update(buf).update(args.join(' ')).digest('hex').slice(0, 16);
+    const cached = path.join(CACHE, `${hash}${ext}`);
+    const extra = EXTRA_CACHE ? path.join(EXTRA_CACHE, `${hash}${ext}`) : '';
+    if (!fs.existsSync(cached) && extra && fs.existsSync(extra)) fs.copyFileSync(extra, cached);
+    if (!fs.existsSync(cached)) {
+      if (ff === undefined) ff = findFfmpeg();
+      if (!ff) return null;
+      const tmp = `${cached}.tmp${ext}`;
+      execFileSync(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, ...args, tmp], { stdio: 'inherit' });
+      fs.renameSync(tmp, cached);
     }
-    const tmp = `${cached}.tmp.mp4`;
-    execFileSync(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, ...ARGS, tmp], { stdio: 'inherit' });
-    fs.renameSync(tmp, cached);
+    const out = fs.readFileSync(cached);
+    before += buf.length;
+    // 다시 압축한 것이 더 크면 원본 유지
+    if (out.length < buf.length) fs.writeFileSync(src, out);
+    after += Math.min(out.length, buf.length);
   }
-  const out = fs.readFileSync(cached);
-  before += buf.length;
-  // 다시 압축한 것이 더 크면 원본 유지
-  if (out.length < buf.length) fs.writeFileSync(src, out);
-  after += Math.min(out.length, buf.length);
+  return [before, after];
 }
-console.log(`[toss-video] 필살기 영상 ${(before / 1e6).toFixed(1)}MB → ${(after / 1e6).toFixed(1)}MB`);
+const NO_FF = '[toss-video] ffmpeg를 찾지 못해 영상을 압축하지 않았어요(FFMPEG_PATH를 정하면 압축). 묶음이 100MB에 가까울 수 있어요.';
+const v = shrink(DIR, '.mp4', ARGS);
+if (!v) {
+  console.warn(NO_FF);
+  process.exit(0);
+}
+console.log(`[toss-video] 필살기 영상 ${(v[0] / 1e6).toFixed(1)}MB → ${(v[1] / 1e6).toFixed(1)}MB`);
+const a = shrink(SFX_DIR, '.m4a', SFX_ARGS);
+if (!a) console.warn(NO_FF);
+else if (a[0]) console.log(`[toss-video] 필살기 소리 ${(a[0] / 1e6).toFixed(2)}MB → ${(a[1] / 1e6).toFixed(2)}MB`);

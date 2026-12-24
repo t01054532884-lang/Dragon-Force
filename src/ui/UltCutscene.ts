@@ -57,6 +57,14 @@ export const ULT_BG_READY = true;
 export const ultVideoKey = (id: DragonId) => `ult-${id}`;
 /** 영상 소리: 같은 mp4를 소리로 한 번 더 읽는다(Web Audio — 첫 터치로 풀린 소리 장치라 아이폰에서도 확실히 남). 영상 자체는 무음 재생 */
 const ultSfxKey = (id: DragonId) => `ult-${id}-sfx`;
+/**
+ * 영상 소리만 뽑은 파일(public/sfx/ult/ult-<id>-fx.m4a, 2팀 로딩 줄이기 12/24 관리자팀 승인):
+ * 예전엔 같은 mp4(1.7~3.5MB)를 영상으로 한 번, 소리로 한 번 더 디코딩했다. 뽑은 파일은 영상의 소리 트랙을 다시 압축하지 않고
+ * 그대로 옮긴 것(약 0.1MB)이라 소리 · 길이 · 시작 시각이 같다(디코딩한 소리 MD5가 24종 모두 같음 — scripts/ult_sfx_extract.mjs).
+ * 소리 없는 영상 · 이 목록에 없는 드래곤은 예전처럼 mp4에서 소리를 읽는다.
+ */
+export const ULT_SFX_FILE: readonly DragonId[] = ['red', 'blue', 'yellow', 'green', 'white', 'black', 'stone', 'wind', 'water', 'bloom', 'howl', 'steel', 'mirror', 'crimson', 'sand', 'chrono', 'void', 'aurora', 'arcane', 'gears', 'silva', 'forge', 'crystal', 'bahamut'];
+export const ultSfxUrl = (id: DragonId): string => (ULT_SFX_FILE.includes(id) ? `sfx/ult/ult-${id}-fx.m4a` : `art/ult/ult-${id}.mp4`);
 
 /**
  * 섬광 뒤 전장 효과 그림(public/art/ult/ult-fx-<id>.webp, Higgsfield) — 화면 전체를 위→아래로 쓸고 지나감. 레드: 불의 파도.
@@ -482,7 +490,7 @@ export function ultCutsceneMs(id: DragonId, hasVideo: boolean): number {
 export function preloadUlt(scene: Phaser.Scene, id: DragonId): void {
   if (ULT_BG_READY && !scene.textures.exists('ult-bg')) scene.load.image('ult-bg', 'art/ult/ult-bg.webp');
   if (ULT_VIDEO_READY.includes(id) && !scene.cache.video.exists(ultVideoKey(id))) scene.load.video(ultVideoKey(id), `art/ult/ult-${id}.mp4`, true);
-  if (ULT_VIDEO_READY.includes(id) && !scene.cache.audio.exists(ultSfxKey(id))) scene.load.audio(ultSfxKey(id), [{ type: 'm4a', url: `art/ult/ult-${id}.mp4` }]);
+  if (ULT_VIDEO_READY.includes(id) && !scene.cache.audio.exists(ultSfxKey(id))) scene.load.audio(ultSfxKey(id), [{ type: 'm4a', url: ultSfxUrl(id) }]);
   if (ULT_FX_READY.includes(id) && !scene.textures.exists(ultFxKey(id))) scene.load.image(ultFxKey(id), `art/ult/ult-fx-${id}.webp`);
   // 1.0.7 필살기 그림(블룸 7장·6종 2~3장): 출격한 드래곤 것만 읽고 로비에서 내림(artMemory)
   for (const k of ultArtKeys(id)) if (!scene.textures.exists(k)) scene.load.image(k, id === 'bloom' ? `art/ult/bloom/${k}.webp` : `art/ult/fx6/${k}.webp`);
