@@ -126,6 +126,7 @@ export function installPerf(game: Phaser.Game): void {
       tweens: s.tweens.getTweens?.().length ?? -1,
       timers: s.time._active?.length ?? -1,
       enemies: s.enemies?.countActive?.() ?? -1,
+      wall: s.defense?.lineMax ? Math.round((1000 * s.defense.lineHp) / s.defense.lineMax) / 10 : undefined, // 챕터 2 성벽 %(2팀 12/24)
       textures: Object.keys(game.textures.list).length,
       ...memStats(),
     };
@@ -362,6 +363,45 @@ export function installPerf(game: Phaser.Game): void {
       } while (opt.totalMinutes ? performance.now() < tEnd - 30_000 : i < opt.stages.length);
       recording = false;
       return (window as Any).__perf.result();
+    },
+    /**
+     * 챕터 2 실제 판(2팀 12/24 관리자팀): 1팀 난이도 스크립트(dbot.mjs bot)의 작업 하나를 같은 botRun · 계정 · 편대 · 카드 봇으로,
+     * 빨리 감기 대신 실제 프레임으로 끝까지(realtime). 성벽이 무너지면 실제처럼 끝남. 예: await __perf.runCh2Job({ ids, stage: 20, diff: 'easy', pick: 'rec', seed, prog, uniq: 1 })
+     */
+    async runCh2Job(job: Record<string, unknown>) {
+      frames.length = 0;
+      frameAt.length = 0;
+      probes.length = 0;
+      heap.length = 0;
+      marks.length = 0;
+      loaf.length = 0;
+      lobbyMem.length = 0;
+      recording = true;
+      last = 0;
+      (await import('./defense')).installDefense(game);
+      const stage = Number(job.stage ?? 20);
+      mark(`start:c2-${stage}:${(job.ids as string[])[0]}`);
+      const run = (window as Any).defenseRun({ ...job, realtime: true }) as Promise<Any>;
+      let s: Any = null;
+      for (let i = 0; i < 1200; i++) {
+        s = game.scene.getScene('game') as Any;
+        if (s?.sys.settings.status === 5 && s.player && s.defense) break;
+        await sleep(50);
+      }
+      mark(`ready:c2-${stage}`);
+      // 카드 창이 열린 프레임(봇은 다음 프레임 preupdate에 고르므로 그 프레임 postupdate에 표시)
+      let inCard = false;
+      const onPost = () => {
+        if (s.mode === 'choose' && !inCard) (inCard = true), mark('card');
+        else if (s.mode !== 'choose') inCard = false;
+      };
+      s.events.on('postupdate', onPost);
+      const r = await run;
+      s.events.off('postupdate', onPost);
+      mark(`end:c2-${stage}:${r?.clear ? 'clear' : 'fail'}`);
+      await sleep(3000);
+      recording = false;
+      return { ...(window as Any).__perf.result(), job: { clear: r?.clear, sec: r?.sec, wave: r?.wave, linePct: r?.linePct, kills: r?.kills } };
     },
     result() {
       return { frames, frameAt, heap, marks, loaf, probes, lobbyMem, tossMock: (window as Any).__tossMock ?? null };

@@ -2774,7 +2774,7 @@ function ch2RoleHp(hard: boolean, role: 'final' | 'mid' | 'elite'): number[] {
 }
 const ETUNE0: Record<number, (typeof DEFENSE_STAGE_TUNE_EASY)[number]> = {};
 const ROLE_HP0 = { e: { final: [...CH2_EASY_BHP], mid: [...CH2_EASY_MIDHP], elite: [...CH2_EASY_ELHP] }, h: { final: [...CH2_HARD.bossHp], mid: [...CH2_HARD.midHp], elite: [...CH2_HARD.eliteHp] } };
-function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; labMax?: number; sdmg?: number; scnt?: number; shaste?: number; sbhp?: number; smid?: number; sel?: number; fixSeat?: number | boolean; uniq?: number | boolean; uniqFirst?: number | boolean; etune?: { hp?: Partial<Record<EnemyKind, number>>; dmg?: Partial<Record<EnemyKind, number>> }; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
+function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; powerK?: number; cp?: number | 'rec'; teamCp?: number | 'rec'; mythic?: boolean; labMax?: number; sdmg?: number; scnt?: number; shaste?: number; sbhp?: number; smid?: number; sel?: number; fixSeat?: number | boolean; uniq?: number | boolean; uniqFirst?: number | boolean; etune?: { hp?: Partial<Record<EnemyKind, number>>; dmg?: Partial<Record<EnemyKind, number>> }; cpMult?: number; diff?: Ch2Diff; seed?: number; stepMs?: number; mainCp?: number | 'ch1'; items?: boolean; maxSec?: number; depth?: boolean; stage?: number; noFail?: boolean; realtime?: boolean; tune?: Partial<typeof DEF_TUNE>; pick?: 'pri' | 'rec'; mob?: Partial<typeof MOB_RULES>; fort?: FortLevels | 'max' | 'rec'; gear?: ('necklace' | 'ring')[]; gearRarity?: 'legendary' | 'mythic'; prog?: { upgrades?: Partial<Record<'attack' | 'hp' | 'speed' | 'pickup', number>>; dragons?: Partial<Record<DragonId, { level: number; stars: number }>>; equip?: [string, 'common' | 'rare' | 'epic' | 'legendary', number][]; /** 룬 레벨(숫자 하나면 모든 룬) */ runes?: number | Partial<Record<string, number>> } }): Promise<DefenseResult> {
   DEF_TUNE.noFail = !!o.noFail;
   DEF_TUNE.fixSeat = !!o.fixSeat;
   // 측정 전용(12/23 드래곤 24종): 고유 ① 보장 스위치를 이 판만 바꿈(uniq 0이면 끔), 안 주면 기본값
@@ -2827,7 +2827,7 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
     const d = startDefense(game, o.ids, { powerK: o.powerK, cp: o.cp, teamCp: o.teamCp, cpMult: o.cpMult, diff: o.diff, mainCp: o.mainCp, depth: o.depth, stage: o.stage, bot: true, fort: o.fort === 'max' ? FORT_FULL : o.fort === 'rec' ? fortCheapest(fortRecommended(o.stage ?? 1)) : o.fort, onEnd: (r) => (res = r) });
     const g = game as Any;
     // 측정 전용(seed를 주면): 판이 열리기 전에도 실제 프레임 대신 같은 간격으로만 진행(같은 시드 = 같은 결과, 12/22)
-    const fixed = o.seed !== undefined;
+    const fixed = o.seed !== undefined && !o.realtime; // realtime(측정): 읽기도 실제 시간으로
     let tw = performance.now();
     if (fixed) g.loop.sleep();
     else g.loop.wake();
@@ -2857,8 +2857,8 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
       let t = performance.now();
       const frames: number[] = [];
       const nAt: [number, number][] = []; // 측정 전용(12/22): 8걸음마다 [한 걸음 계산 ms, 살아 있는 적 수]
-      const chunk = () => {
-        for (let i = 0; i < 600 && !res; i++) {
+      // 한 걸음의 봇 판단(카드 고르기 · 메인 이동 · 아이템). 빨리 감기(chunk)와 실제 시간(realtime, 2팀 측정 12/24)이 같이 씀
+      const decide = () => {
           if (s.mode === 'choose' && d.lv?.current) {
             // 레벨업(디펜스): 발사 수 > 고유 > 공속 > 피해 > 나머지, 패시브는 마지막
             const pr: Record<string, number> = { shots: 9, 'red-blast': 8, 'yellow-chain': 8, 'bahamut-breath': 8, interval: 7, damage: 6, split: 5, pierce: 5, range: 4 };
@@ -2899,6 +2899,23 @@ function botRun(game: Phaser.Game, o: { ids: [DragonId, DragonId, DragonId]; pow
             if (o.items !== false) botCards(d);
 
           }
+      };
+      // 측정 전용(2팀 12/24 관리자팀): 실제 프레임으로 진행하며 같은 봇 판단을 매 프레임 — 프레임 시간을 재려고. 결과는 같은 형식(fp · step 없음)
+      if (o.realtime) {
+        g.loop.wake();
+        s.events.on('preupdate', decide);
+        const iv = setInterval(() => {
+          if (!res && s.elapsed > (o.maxSec ?? 900) * 1000) d.end(false, 'timeout');
+          if (!res) return;
+          clearInterval(iv);
+          s.events.off('preupdate', decide);
+          resolve(res as DefenseResult);
+        }, 250);
+        return;
+      }
+      const chunk = () => {
+        for (let i = 0; i < 600 && !res; i++) {
+          decide();
           if (res) break;
           if (fixed && s.load.isLoading()) break;
           const t0 = performance.now();

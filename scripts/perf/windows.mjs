@@ -2,7 +2,7 @@
 //   node scripts/perf/windows.mjs a.json [b.json ...]
 // cpu = 메인 스레드가 실제로 쓴 CPU 시간(run-perf --ticks, threadTicks TaskDuration)을 그 구간 프레임 수로 나눈 ms/프레임.
 import fs from 'node:fs';
-const WIN = [['A 6~96초', 6_000, 96_000], ['B 96~240초', 96_000, 240_000]];
+const WIN = [['A 6~96초', 6_000, 96_000], ['B 96~240초', 96_000, 240_000], ['C 240초~끝', 240_000, Infinity]];
 const at = (ticks, t, k) => {
   // t에 가장 가까운 앞뒤 기록을 이어 붙여 값 추정
   let a = null, b = null;
@@ -37,10 +37,10 @@ for (const file of process.argv.slice(2)) {
         scriptMsPerFrame: sc0 != null && sc1 != null ? +(((sc1 - sc0) * 1000) / xs.length).toFixed(2) : null,
       });
     }
-    // 카드 창을 여는 프레임(perf.ts 'card' 표시 앞뒤 50ms 안의 가장 긴 프레임), 6~240초
+    // 카드 창을 여는 프레임(perf.ts 'card' 표시 앞뒤 50ms 안의 가장 긴 프레임), 6초~끝
     const card = [];
     for (const m of r.marks) {
-      if (m.ev !== 'card' || m.t < s.t + 6_000 || m.t > Math.min(s.t + 240_000, end.t)) continue;
+      if (m.ev !== 'card' || m.t < s.t + 6_000 || m.t > end.t) continue;
       let mx = 0;
       for (let i = 0; i < f.length; i++) if (fa[i] >= m.t - 50 && fa[i] <= m.t + 50) mx = Math.max(mx, f[i]);
       card.push(Math.round(mx));
