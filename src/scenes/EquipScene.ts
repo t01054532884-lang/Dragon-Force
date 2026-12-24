@@ -16,7 +16,7 @@ import { SKINS, skinDef, type SkinKind } from '../data/skins';
 import { isHiddenPassSkin } from '../data/passDeco';
 import { makePassDecoPlaceholders, preloadPassDeco } from '../ui/profileDeco';
 import { equipSkin } from '../systems/Skins';
-import { capeKey, makeSkinTextures, skinIconKey, trailKey } from '../ui/skinArt';
+import { capeKey, makeSkinTextures, skinIconKey, trailKeyIf } from '../ui/skinArt';
 import { CASH_SHOP, purchases } from '../systems/Purchases';
 import { PLATFORM } from '../platform';
 import { devMode } from '../ui/widgets';
@@ -567,7 +567,7 @@ export class EquipScene extends Phaser.Scene {
     let lastY = cy;
     let dropX = cx;
     let dropY = cy;
-    const trailId = p.skins.trail;
+    const trailTex = trailKeyIf(this, p.skins.trail); // 그림이 없으면 흔적 없이(저장 값은 그대로)
     const ev = this.time.addEvent({
       delay: 16, loop: true, callback: () => {
         if (!dragon.active) return ev.remove();
@@ -577,10 +577,10 @@ export class EquipScene extends Phaser.Scene {
         const ang = Math.atan2(y - lastY, x - lastX) + Math.PI / 2;
         dragon.setPosition(x, y).setRotation(ang);
         cape?.setPosition(x - Math.sin(ang) * 30, y + Math.cos(ang) * 30).setRotation(ang + Math.sin(t * 9) * 0.06);
-        if (trailId && Phaser.Math.Distance.Between(x, y, dropX, dropY) > 22) {
+        if (trailTex && Phaser.Math.Distance.Between(x, y, dropX, dropY) > 22) {
           dropX = x;
           dropY = y;
-          const fx = A(this.add.image(x - Math.sin(ang) * 48, y + Math.cos(ang) * 48, trailKey(trailId)).setDisplaySize(36, 36).setRotation(ang));
+          const fx = A(this.add.image(x - Math.sin(ang) * 48, y + Math.cos(ang) * 48, trailTex).setDisplaySize(36, 36).setRotation(ang));
           this.children.moveBelow(fx, cape ?? dragon);
           this.tweens.add({ targets: fx, alpha: 0, scale: fx.scale * 0.5, duration: 800, onComplete: () => fx.destroy() });
         }

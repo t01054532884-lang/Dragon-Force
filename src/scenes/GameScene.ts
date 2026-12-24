@@ -68,7 +68,7 @@ const ULT_FX_GAP_MS = 350;
 /** 큰 알림 사이 간격(관리자팀 12/21: 0.6~0.8초 줄 세우기) */
 const BANNER_GAP_MS = 700;
 import { getLang } from '../i18n';
-import { capeKey, makeSkinTextures, trailKey } from '../ui/skinArt';
+import { capeKey, makeSkinTextures, trailKeyIf } from '../ui/skinArt';
 import { skinDef } from '../data/skins';
 import { setBattleActive } from '../systems/Cloud';
 import { shownCeil, shownPower } from '../data/shown';
@@ -543,7 +543,7 @@ export class GameScene extends Phaser.Scene {
           this.tweens.add({ targets: sp, x: this.player.x + Math.cos(a) * 90, y: this.player.y + Math.sin(a) * 90, alpha: 0, duration: 700, delay: 200, ease: 'Quad.Out', onComplete: () => sp.destroy() });
         }
       }
-      this.trailTex = sk.trail ? trailKey(sk.trail) : null;
+      this.trailTex = trailKeyIf(this, sk.trail); // 그림이 없는 발자국(출시판의 패스 꾸미기 등)은 없는 것으로 — 저장 값은 그대로(2팀 12/24)
       this.trailColors = skinDef(sk.trail)?.colors ?? [0xffffff, 0xffffff];
       this.trailLast = { x: this.player.x, y: this.player.y };
     }

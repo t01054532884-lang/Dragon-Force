@@ -205,8 +205,8 @@ export class LobbyScene extends Phaser.Scene {
     const bar = topBar(this, {
       portrait: `portrait-${d.id}`,
       level: accountLevel(p).level, // 계정 레벨(2026-11-23, 드래곤 레벨 아님)
-      look: lookFor(p, hasRoyal), // 프로필 테두리 · 배경(12/28 신화 강림 패스 꾸미기 포함)
-      onProfile: hasProfileChoices(p, hasRoyal) ? () => (this.settingsUi = openProfileDeco(this, hasRoyal, () => this.scene.restart())) : undefined,
+      look: lookFor(this, p, hasRoyal), // 프로필 테두리 · 배경(12/28 신화 강림 패스 꾸미기 포함)
+      onProfile: hasProfileChoices(this, p, hasRoyal) ? () => (this.settingsUi = openProfileDeco(this, hasRoyal, () => this.scene.restart())) : undefined,
       cp: shownPower(lo.cp), // 1.1.3 표기 ×10
       currencies: [
         { icon: 'ui-energy', value: '', onPlus: () => (this.settingsUi = openStaminaShop(this, () => this.scene.restart())) },

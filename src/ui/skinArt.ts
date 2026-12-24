@@ -126,3 +126,6 @@ function star(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, r
 export const skinIconKey = (id: string) => `skin-icon-${id}`;
 export const capeKey = (id: string) => `skin-cape-${id}`;
 export const trailKey = (id: string) => `skin-trail-${skinDef(id)?.trail ?? 'flame'}`;
+/** 낀 발자국의 그림 키 — 그림이 없으면(패스 꾸미기 그림이 출시판에 아직 없을 때 등) null = 발자국 없이 기본으로. 저장 값은 그대로 둔다(관리자팀 12/24) */
+export const trailKeyIf = (scene: { textures: { exists(key: string): boolean } }, id: string | null | undefined): string | null =>
+  id && scene.textures.exists(trailKey(id)) ? trailKey(id) : null;

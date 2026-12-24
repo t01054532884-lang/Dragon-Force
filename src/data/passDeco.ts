@@ -41,17 +41,19 @@ export interface ProfileLook { frame: FrameChoice | null; bg: 'bg-nebula' | null
  * - 고른 적이 없으면(undefined) 바하무트 테두리(있으면) — 1.0.5부터 그대로.
  * - 고른 것을 더 이상 쓸 수 없으면(패스 테두리를 못 가졌거나 그림이 숨김) 그리지 않음.
  */
-export function profileLook(sk: Pick<SkinState, 'owned' | 'frame' | 'profileBg'>, hasRoyal: boolean, shown: boolean = passDecoShown()): ProfileLook {
-  const okFrame = (f: unknown): f is FrameChoice => (f === 'royal' ? hasRoyal : f === PASS_DECO_SKIN.frame && shown && sk.owned.includes(f));
-  const frame = sk.frame === undefined ? (hasRoyal ? 'royal' : null) : okFrame(sk.frame) ? sk.frame : null;
-  const bg = sk.profileBg === PASS_DECO_SKIN.profileBg && shown && sk.owned.includes(sk.profileBg) ? 'bg-nebula' : null;
+export function profileLook(sk: Pick<SkinState, 'owned' | 'frame' | 'profileBg'>, hasRoyal: boolean, shown: boolean = passDecoShown(), hasArt: (key: string) => boolean = () => true): ProfileLook {
+  const okFrame = (f: unknown): f is FrameChoice =>
+    f === 'royal' ? hasRoyal : f === PASS_DECO_SKIN.frame && shown && sk.owned.includes(f) && hasArt(PASS_DECO_ICON.frame);
+  // 고른 것을 쓸 수 없으면(그림이 없음 · 못 가짐) 고른 적 없는 것처럼 기본(바하무트 테두리가 있으면 그것). "없음"(null)을 고른 것은 그대로. 저장 값은 지우지 않는다
+  const frame = sk.frame === null ? null : okFrame(sk.frame) ? sk.frame : hasRoyal ? 'royal' : null;
+  const bg = sk.profileBg === PASS_DECO_SKIN.profileBg && shown && sk.owned.includes(sk.profileBg) && hasArt(PASS_DECO_ICON.profileBg) ? 'bg-nebula' : null;
   return { frame, bg };
 }
 
 /** 고를 수 있는 테두리 · 배경 목록(프로필 꾸미기 창) — 없음(null) 포함 */
-export function profileChoices(sk: Pick<SkinState, 'owned'>, hasRoyal: boolean, shown: boolean = passDecoShown()): { frames: (FrameChoice | null)[]; bgs: ('bg-nebula' | null)[] } {
+export function profileChoices(sk: Pick<SkinState, 'owned'>, hasRoyal: boolean, shown: boolean = passDecoShown(), hasArt: (key: string) => boolean = () => true): { frames: (FrameChoice | null)[]; bgs: ('bg-nebula' | null)[] } {
   return {
-    frames: [null, ...(hasRoyal ? (['royal'] as const) : []), ...(shown && sk.owned.includes(PASS_DECO_SKIN.frame) ? (['frame-constellation'] as const) : [])],
-    bgs: [null, ...(shown && sk.owned.includes(PASS_DECO_SKIN.profileBg) ? (['bg-nebula'] as const) : [])],
+    frames: [null, ...(hasRoyal ? (['royal'] as const) : []), ...(shown && sk.owned.includes(PASS_DECO_SKIN.frame) && hasArt(PASS_DECO_ICON.frame) ? (['frame-constellation'] as const) : [])],
+    bgs: [null, ...(shown && sk.owned.includes(PASS_DECO_SKIN.profileBg) && hasArt(PASS_DECO_ICON.profileBg) ? (['bg-nebula'] as const) : [])],
   };
 }

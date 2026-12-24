@@ -96,8 +96,8 @@ export interface C2DecoReady {
   wallDeco: boolean;
 }
 export const C2_DECO_READY: C2DecoReady = { fortFlag: false, wallDeco: false };
-/** 꾸미기를 못 만들 때 대신 주는 루비(7-1절) */
-export const C2_DECO_FALLBACK = { fortFlag: 100, wallDeco: 200 } as const;
+/** 꾸미기를 못 만들 때 대신 주는 루비(7-1절). 신화 줄 꾸미기(테두리 · 꼬리 · 배경)는 그림이 없어 숨길 때 성벽 장식과 같은 기준 200(관리자팀 12/24 — 돈을 낸 첫 칸이 비어 보이지 않게) */
+export const C2_DECO_FALLBACK = { fortFlag: 100, wallDeco: 200, frame: 200, trail: 200, profileBg: 200 } as const;
 
 /**
  * 레벨 1~30 보상(인덱스 0 = Lv.1). 한 칸에 여러 개면 한 번에 받음. 빈 칸([])은 보상 없음(신화 줄).
@@ -105,9 +105,9 @@ export const C2_DECO_FALLBACK = { fortFlag: 100, wallDeco: 200 } as const;
  *   / 신규 패스 고르지 않은 영웅 100 · 루비 1,750(+ 깃발 대신 100) · 골드 41,000 · 드래곤 개봉권 6 · 장비 · 룬 개봉권 각 6 · 깃발 1
  *   / 신화 패스 꾸미기 4(테두리 · 성벽 장식 · 꼬리 · 배경, 성벽 장식 대신 루비 200) — 전투력을 올리는 물건 없음
  */
-/** decoShown: 꾸미기 3종(테두리 · 꼬리 · 배경)을 보여 줄지 — false면 그 칸은 빈 칸(보상 없음, 관리자팀 12/24 "그림이 없으면 칸 자체를 숨김") */
+/** decoShown: 꾸미기 3종(테두리 · 꼬리 · 배경)을 보여 줄지 — false(출시판에 그림 없음)면 꾸미기 칸을 숨기고 루비 200으로 대신(관리자팀 12/24) */
 export function c2RewardsFor(ready: C2DecoReady, decoShown: boolean = passDecoShown()): Record<C2Track, C2Item[][]> {
-  const dc = (what: PassDeco): C2Item[] => (decoShown ? [deco(what)] : []);
+  const dc = (what: PassDeco): C2Item[] => [decoShown ? deco(what) : r(C2_DECO_FALLBACK[what])];
   return {
     free: [
       [g(1000)], [r(20)], [A(5)], [g(1500)], [g(1500)], [A(5)], [g(2000)], [r(30)], [A(10)], [dt(1)],

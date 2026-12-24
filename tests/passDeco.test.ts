@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // 12/28 업데이트 규칙을 시험: 출시 스위치를 이 파일에서만 켬(tests/ch2Pass.test.ts와 같음)
 vi.mock('../src/data/release', () => ({ CH2_PASS_RELEASED: true }));
 import { C2_DECO_READY, C2_REWARDS, CH2_PASS, c2RewardsFor, type C2Item } from '../src/data/ch2Pass';
-import { c2PassRubies, c2ValuePct } from '../src/data/ch2PassValue';
+import { c2PassRubies, c2PriceKrw, c2ValuePct, c2ValueRaw } from '../src/data/ch2PassValue';
 import { DRAGON_ORDER } from '../src/data/dragons';
 import { isHiddenPassSkin, PASS_DECO_ART_READY, PASS_DECO_SKIN, passDecoShown, profileChoices, profileLook } from '../src/data/passDeco';
 import { SKIN_ROULETTE, SKINS, skinDef } from '../src/data/skins';
 import { c2CellState, c2Rec, claimC2, grantVerifiedC2Pass, syncC2 } from '../src/systems/Ch2Pass';
 import { defaultProgress, sanitize, type PlayerProgress } from '../src/systems/Progress';
 import { equipSkin, grantPassSkin, setProfileFrame } from '../src/systems/Skins';
+import { trailKeyIf } from '../src/ui/skinArt';
 
 // 신화 강림 패스 꾸미기 3종(관리자팀 12/24): 별빛 꼬리 · 별자리 테두리 · 성운 배경
 const DAY = 86_400_000;
@@ -33,11 +34,11 @@ describe('그림이 없으면 꾸미기 칸 자체를 숨김(출시판)', () => 
     expect(passDecoShown(false, true)).toBe(true); // 개발 중 대체 도형
     expect(PASS_DECO_ART_READY).toBe(false); // 그림 4장은 관리자팀 신호 전까지 저장소에 없음 → 출시판에서는 숨김
   });
-  it('숨김: 신화 1 · 20 · 30레벨 칸이 빈 칸(보상 없음) — 대체 도형이나 "준비 중" 칸이 남지 않음', () => {
+  it('숨김: 신화 1 · 20 · 30레벨 꾸미기 칸은 루비 200으로 대신(성벽 장식과 같은 기준) — 대체 도형이나 "준비 중" 칸이 남지 않음', () => {
     const hidden = c2RewardsFor(C2_DECO_READY, false);
-    expect(hidden.myth[0]).toEqual([]);
-    expect(hidden.myth[19]).toEqual([]);
-    expect(hidden.myth[29]).toEqual([]);
+    expect(hidden.myth[0]).toEqual([{ kind: 'rubies', n: 200 }]);
+    expect(hidden.myth[19]).toEqual([{ kind: 'rubies', n: 200 }]);
+    expect(hidden.myth[29]).toEqual([{ kind: 'rubies', n: 200 }]);
     expect(decoIn(hidden.myth)).toEqual([]);
     expect(hidden.myth.flat().some((it) => it.kind === 'soon' && ['frame', 'trail', 'profileBg'].includes(it.what))).toBe(false);
     // 다른 칸은 그대로
@@ -51,18 +52,27 @@ describe('그림이 없으면 꾸미기 칸 자체를 숨김(출시판)', () => 
     expect(shown.myth[19]).toEqual([{ kind: 'deco', what: 'trail', n: 1 }]);
     expect(shown.myth[29]).toEqual([{ kind: 'deco', what: 'profileBg', n: 1 }]);
   });
-  it('가치 %는 꾸미기를 0으로 쳐서 숨겨도 · 보여도 같음(영웅 680 · 신화 620)', () => {
-    for (const shown of [true, false]) {
-      const rw = c2RewardsFor(C2_DECO_READY, shown);
-      expect(c2PassRubies('myth', rw)).toBe(37_587);
-      expect(c2ValuePct('pass', 11_000, rw)).toBe(680);
-      expect(c2ValuePct('myth', 49_000, rw)).toBe(620);
-    }
+  it('가치 %: 꾸미기는 0, 숨겨서 루비로 주면 그 루비만큼 — 보임 영웅 680 · 신화 620(토스 630) / 숨김 영웅 680 · 신화 630(토스 640)', () => {
+    const shown = c2RewardsFor(C2_DECO_READY, true);
+    expect(c2PassRubies('myth', shown)).toBe(37_587);
+    expect([c2ValuePct('pass', 11_000, shown), c2ValuePct('myth', 49_000, shown), c2ValuePct('myth', 48_400, shown)]).toEqual([680, 620, 630]);
+    const hidden = c2RewardsFor(C2_DECO_READY, false);
+    expect(c2PassRubies('myth', hidden)).toBe(38_187);
+    expect([c2ValuePct('pass', 11_000, hidden), c2ValuePct('myth', 49_000, hidden), c2ValuePct('myth', 48_400, hidden)]).toEqual([680, 630, 640]);
   });
-  it('숨긴 칸은 상태 "none"(받을 것 없음)', () => {
-    // C2_REWARDS는 이 환경(개발 중)에서 보임 → 숨김 계산은 c2RewardsFor로 확인하고, 화면 상태는 빈 보상 줄이 none인지로
-    const p = { ...syncC2(opened(), T), passes: { c2p1: { ...c2Rec(syncC2(opened(), T)), pts: 17_400 } } };
-    expect(c2CellState(p, 'myth', 2, T)).toBe('none'); // 원래 빈 칸과 같은 상태
+  it('보이는 값 ≤ 실제 값: 꾸미기 보임 · 숨김 × 깃발 · 성벽 장식 네 구성 × 앱 · 토스 × 영웅 · 신화', () => {
+    for (const decoShown of [true, false])
+      for (const fortFlag of [true, false])
+        for (const wallDeco of [true, false]) {
+          const rw = c2RewardsFor({ fortFlag, wallDeco }, decoShown);
+          for (const toss of [false, true])
+            for (const kind of ['pass', 'myth'] as const) {
+              const price = c2PriceKrw(kind, toss);
+              const raw = c2ValueRaw(kind, price, rw);
+              expect(c2ValuePct(kind, price, rw)).toBeLessThanOrEqual(raw);
+              expect(raw - c2ValuePct(kind, price, rw)).toBeLessThan(10);
+            }
+        }
   });
   it('장비 화면 · 전투 · 프로필: 숨김일 때 패스 꾸미기 스킨은 빠짐(룰렛 스킨은 그대로)', () => {
     expect(isHiddenPassSkin('trail-constellation', false)).toBe(true);
@@ -141,7 +151,25 @@ describe('머리줄 프로필에 그릴 것(profileLook)', () => {
   });
   it('쓸 수 없게 된 선택은 그리지 않음(바하무트 패스 없음 · 안 가진 스킨)', () => {
     expect(profileLook(withSkins([], { frame: 'royal' }), false, true).frame).toBe(null);
-    expect(profileLook(withSkins([], { frame: 'frame-constellation', profileBg: 'bg-nebula' }), true, true)).toEqual({ frame: null, bg: null });
+    // 쓸 수 없는 선택은 고른 적 없는 것처럼 기본(바하무트가 있으면 바하무트)
+    expect(profileLook(withSkins([], { frame: 'frame-constellation', profileBg: 'bg-nebula' }), true, true)).toEqual({ frame: 'royal', bg: null });
+  });
+  it('저장된 테두리 · 배경의 그림이 실제로 없으면 없는 것으로 보고 기본으로 그림(저장 값은 그대로)', () => {
+    const sk = withSkins(['frame-constellation', 'bg-nebula'], { frame: 'frame-constellation', profileBg: 'bg-nebula' });
+    const noArt = () => false;
+    expect(profileLook(sk, true, true, noArt)).toEqual({ frame: 'royal', bg: null });
+    expect(profileLook(sk, false, true, noArt)).toEqual({ frame: null, bg: null });
+    expect(profileChoices(sk, true, true, noArt)).toEqual({ frames: [null, 'royal'], bgs: [null] });
+    expect(sk.frame).toBe('frame-constellation'); // 저장 값은 지우지 않음
+    expect(profileLook(sk, true, true, (k) => k === 'profile-frame-constellation')).toEqual({ frame: 'frame-constellation', bg: null });
+  });
+  it('전투 · 장비 미리 보기: 낀 발자국 그림 키가 없으면 발자국 없이(trailKeyIf null), 있으면 그 키', () => {
+    const none = { textures: { exists: () => false } };
+    const all = { textures: { exists: () => true } };
+    expect(trailKeyIf(none, 'trail-constellation')).toBe(null);
+    expect(trailKeyIf(all, 'trail-constellation')).toBe('skin-trail-constellation');
+    expect(trailKeyIf(all, null)).toBe(null);
+    expect(trailKeyIf({ textures: { exists: (k: string) => k === 'skin-trail-flame' } }, 'trail-flame')).toBe('skin-trail-flame');
   });
   it('고를 수 있는 목록', () => {
     expect(profileChoices(withSkins([]), false, true)).toEqual({ frames: [null], bgs: [null] });

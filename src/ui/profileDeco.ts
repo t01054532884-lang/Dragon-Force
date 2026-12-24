@@ -72,11 +72,12 @@ function royalFrame(scene: Phaser.Scene): Phaser.GameObjects.Graphics {
 }
 
 /** 머리줄에 넘길 값: 저장 + 바하무트 패스 보유 */
-export const lookFor = (p: PlayerProgress, hasRoyal: boolean): ProfileLook => profileLook(p.skins, hasRoyal);
+/** 그림이 실제로 읽히지 않은 꾸미기는 없는 것으로(기본 테두리) — 저장 값은 그대로 */
+export const lookFor = (scene: Phaser.Scene, p: PlayerProgress, hasRoyal: boolean): ProfileLook => profileLook(p.skins, hasRoyal, passDecoShown(), (k) => scene.textures.exists(k));
 
 /** 고를 것이 있는가(없음 말고 하나라도) — 없으면 프로필을 눌러도 창을 열지 않음 */
-export const hasProfileChoices = (p: PlayerProgress, hasRoyal: boolean): boolean => {
-  const c = profileChoices(p.skins, hasRoyal);
+export const hasProfileChoices = (scene: Phaser.Scene, p: PlayerProgress, hasRoyal: boolean): boolean => {
+  const c = profileChoices(p.skins, hasRoyal, passDecoShown(), (k) => scene.textures.exists(k));
   return c.frames.length > 1 || c.bgs.length > 1;
 };
 
@@ -91,8 +92,8 @@ export function openProfileDeco(scene: Phaser.Scene, hasRoyal: boolean, onChange
   const draw = () => {
     for (const o of items.splice(0)) o.destroy();
     const p = Progress.load();
-    const look = lookFor(p, hasRoyal);
-    const c = profileChoices(p.skins, hasRoyal);
+    const look = lookFor(scene, p, hasRoyal);
+    const c = profileChoices(p.skins, hasRoyal, passDecoShown(), (k) => scene.textures.exists(k));
     const row = <T extends string | null>(y: number, label: string, list: T[], cur: T | null, name: (v: T) => string, icon: (v: T) => Phaser.GameObjects.GameObject[], pick: (v: T) => void) => {
       const t = text(scene, -270, y - 74, label, TYPE.caption, COLOR.gold, true, true).setOrigin(0, 0.5);
       m.body(t);
