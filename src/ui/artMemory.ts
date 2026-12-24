@@ -62,9 +62,25 @@ export function releaseBattleArt(scene: Phaser.Scene): number {
 }
 
 /** 전투 preload: 전투에서 쓰는 그림 중 아직 없는 것만(다시 도전할 때 내린 그림을 또 읽지 않게) */
-export function preloadBattleArt(scene: Phaser.Scene, dragonId: string): void {
+/**
+ * 챕터 2(방어전)에서 쓰지 않는 전투 그림(2팀 로딩 줄이기 12/24, 사용처 조사 기준):
+ * - 챕터 1 레벨업 스킬 그림(방어전은 카드가 따로 — defenseLevelUp): 파이어볼 · 그림자 사슬 · 비늘 파편 · 송곳니 · 새끼 용 · 튕김 구슬 · 뇌운
+ * - 매우 어려움 · 마지막 단계 전용(방어전은 난이도 효과 없음): 죽음 폭발 · 죽음 예고 · 색종이 · 엘리트/격노 오라(StageDirector 전용)
+ * - 메뉴 전용: 깨지는 자물쇠(해금 축하)
+ * 모두 쓰는 곳이 textures.exists로 막혀 있어, 혹시 쓰여도 기존 대체 모양이 나온다. 바위 기둥 · 역행 고리처럼 방어전이 쓰는 것은 여기 없음.
+ */
+export const CH2_SKIP_ART: ReadonlySet<string> = new Set([
+  'fx-fireball', 'fx-shadow-chain', 'fx-scale-shard', 'fx-fang-jaw', 'fx-wyrmling', 'fx-ricochet-orb', 'fx-thundercloud',
+  'fx-death-burst', 'fx-death-warn', 'fx-confetti', 'aura-elite', 'aura-enrage',
+  'fx-lock-break',
+]);
+
+/** 이 전투가 챕터 2(방어전)인가: scene.start('game', { defense })로 들어온 판 */
+export const isDefenseBattle = (scene: Phaser.Scene): boolean => !!(scene.sys.settings.data as { defense?: unknown } | undefined)?.defense;
+
+export function preloadBattleArt(scene: Phaser.Scene, dragonId: string, ch2: boolean = isDefenseBattle(scene)): void {
   for (const [key, file] of Object.entries(ART_FILES)) {
-    if (!file || LAZY_ART.test(key) || battleUnused(key, dragonId) || scene.textures.exists(key)) continue;
+    if (!file || LAZY_ART.test(key) || battleUnused(key, dragonId) || (ch2 && CH2_SKIP_ART.has(key)) || scene.textures.exists(key)) continue;
     scene.load.image(key, `art/${file}`);
   }
 }
