@@ -18,14 +18,14 @@ vi.mock('phaser', () => {
 import { tpLanding } from '../src/dev/defense';
 import { Enemy } from '../src/objects/Enemy';
 
-// 12/28: 어려움 2-10 꿈 파수꾼이 순간이동으로 화면(720px) 밖 x 1744~1910에 서서, 드래곤이 닿지 못한 채 100초 넘게 진자로 성벽을 쳤다
+// 12/28: 어려움 2-10 꿈 파수꾼이 순간이동으로 화면(720px) 밖 x 1910(화면 오른쪽 끝 1760 밖)에 서서, 드래곤이 닿지 못한 채 100초 넘게 진자로 성벽을 쳤다
 describe('챕터 2 순간이동 도착 자리', () => {
-  const view = { x: 983, y: 0, right: 1703 }; // 실제 판: 전장 가운데 1343 ± 360
+  const view = { x: 1040, y: 0, right: 1760 }; // 실제 판: 전장 가운데 1400 ± 360(카메라 = 전장 가운데 - 360)
   const stopY = 1584; // 엘리트 멈춤 줄(방어선 1784 - 4m)
 
   it('화면 오른쪽 · 왼쪽 밖이면 화면 안 끝으로', () => {
-    expect(tpLanding(view, 40, stopY, 1910, 1500)).toEqual({ x: 1703 - 52, y: 1500 });
-    expect(tpLanding(view, 40, stopY, 700, 1500)).toEqual({ x: 983 + 52, y: 1500 });
+    expect(tpLanding(view, 40, stopY, 1910, 1500)).toEqual({ x: 1760 - 52, y: 1500 });
+    expect(tpLanding(view, 40, stopY, 700, 1500)).toEqual({ x: 1040 + 52, y: 1500 });
   });
 
   it('멈춤 줄 아래(방어선 쪽)로는 가지 않고, 화면 위 끝 밖으로도 가지 않는다', () => {
