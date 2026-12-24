@@ -41,7 +41,7 @@ describe('신규 드래곤 패스 가치 %(루비 환산 × 루비 1개 원화 �
     // 상자 확률·보장·가격이 바뀌면 여기서 실패 → 가치 %와 docs/PAYMENTS.md를 다시 계산할 것
     expect(+expectedPullsForLegendary().toFixed(1)).toBe(128.1);
     expect(legendaryUnlockRubies()).toBe(28187);
-    expect(ndValuePct('bahamut')).toBe(850);
-    expect(ndMaxValuePct()).toBe(850);
+    expect(ndValuePct('bahamut')).toBe(840); // 12/24: 846.59% → 10% 단위 내림
+    expect(ndMaxValuePct()).toBe(840);
   });
 });

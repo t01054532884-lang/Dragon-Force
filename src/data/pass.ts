@@ -89,11 +89,18 @@ const RUBY_VALUE: Record<PassItem['kind'], number> = { gold: 1 / 20, rubies: 1, 
 export const itemRubyValue = (it: PassItem) => it.n * RUBY_VALUE[it.kind];
 export const trackRubyValue = (t: PassTrack) => PASS_REWARDS[t].reduce((s, it) => s + itemRubyValue(it), 0);
 
-/** 가격 대비 가치(%) — 로열은 프리미엄 줄까지 받으므로 두 줄 합계 */
-export function passValuePct(kind: 'premium' | 'royal', price: number = PASS.price[kind]): number {
+/**
+ * 화면 가치 %: 10% 단위 **내림**(관리자팀 12/24 — 반올림하면 1,078%를 1,080%처럼 실제보다 크게 적어 심사 · 표시광고 문제. 보이는 값 ≤ 실제 값).
+ * 딱 떨어지는 값(예: 500.0)이 부동소수점으로 499.999…가 되어 한 단계 낮아지지 않게 아주 작은 여유(1e-9 × 10%)를 더함 — 실제보다 크게 보일 수 있는 폭은 1e-8%p 이하.
+ */
+export const valuePctFloor = (raw: number): number => Math.floor(raw / 10 + 1e-9) * 10;
+/** 실제 가치(%, 자르지 않은 값) — 로열은 프리미엄 줄까지 받으므로 두 줄 합계 */
+export function passValueRaw(kind: 'premium' | 'royal', price: number = PASS.price[kind]): number {
   const rubies = trackRubyValue('premium') + (kind === 'royal' ? trackRubyValue('royal') : 0);
-  return Math.round(((rubies * RUBY_KRW) / price) * 100 / 10) * 10;
+  return ((rubies * RUBY_KRW) / price) * 100;
 }
+/** 가격 대비 가치(%, 화면) */
+export const passValuePct = (kind: 'premium' | 'royal', price: number = PASS.price[kind]): number => valuePctFloor(passValueRaw(kind, price));
 
 export const PASS_ITEM_LABEL: Record<PassItem['kind'], string> = {
   gold: '골드', rubies: '루비', redFrag: '레드 조각', randFrag: '랜덤 조각', uniFrag: '범용 조각', dragonTicket: '드래곤 개봉권', equipTicket: '장비 개봉권', runeTicket: '룬 개봉권',

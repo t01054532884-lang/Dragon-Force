@@ -1,5 +1,5 @@
 import type { DragonId } from './dragons';
-import { itemRubyValue, RUBY_KRW, type PassItem } from './pass';
+import { itemRubyValue, RUBY_KRW, valuePctFloor, type PassItem } from './pass';
 import { BOXES, DRAGON_BOX } from './economy';
 import { passEnd, passOpen, remoteEndFor, setRemoteEnd, type PassWindow } from './passWindow';
 
@@ -128,16 +128,18 @@ export function expectedPullsForLegendary(): number {
 export const legendaryUnlockRubies = (): number => Math.round(expectedPullsForLegendary() * (BOXES.dragon.price10 / 10));
 
 /**
- * 가격 대비 가치(%) — passValuePct와 같은 방식(루비 환산 × 루비 1개 원화 ÷ 가격, 10% 단위).
+ * 가격 대비 가치(%) — passValuePct와 같은 방식(루비 환산 × 루비 1개 원화 ÷ 가격, 10% 단위 내림).
  * - 신규 패스: 신규 패스 줄(고른 영웅 조각 1개 = 10루비, 기존 드래곤 패스 기준) — 6,100루비 → 450%(12/21 장비 개봉권 환산 200, 전에는 5,700 · 420%)
  * - 바하무트 패스: 신규 패스 줄 + 바하무트 즉시 해금 = 상자에서 아무 전설 1개를 얻는 기대 비용(legendaryUnlockRubies, 28,187루비)
- *   → 34,287루비 → 850%(12/21, 전에는 840%). 특정 전설 확정(바하무트)은 랜덤 전설보다 비싸지만 보수적으로 반영하지 않음.
+ *   → 34,287루비 → 846.59% → 화면 840%(12/24 10% 단위 내림, 그 전 반올림 850%). 특정 전설 확정(바하무트)은 랜덤 전설보다 비싸지만 보수적으로 반영하지 않음.
  * 2026-11-30 관리자팀 승인(420%·840%). 근거는 docs/PAYMENTS.md "신규 드래곤 패스 가치 %".
  * 보상 칸·가격·상자 확률·상자 가격이 바뀌면 tests/ndPopup.test.ts가 실패한다 → %와 문서를 다시 맞출 것.
  */
-export function ndValuePct(kind: 'pass' | 'bahamut', price: number = ND_PASS.price[kind]): number {
+export function ndValueRaw(kind: 'pass' | 'bahamut', price: number = ND_PASS.price[kind]): number {
   const rubies = ndTrackRubyValue('pass') + (kind === 'bahamut' ? legendaryUnlockRubies() : 0);
-  return Math.round(((rubies * RUBY_KRW) / price) * 100 / 10) * 10;
+  return ((rubies * RUBY_KRW) / price) * 100;
 }
+/** 화면 가치 %: 10% 단위 내림(pass.ts valuePctFloor, 관리자팀 12/24 — 바하무트 846.59% → 840%) */
+export const ndValuePct = (kind: 'pass' | 'bahamut', price: number = ND_PASS.price[kind]): number => valuePctFloor(ndValueRaw(kind, price));
 /** 로비·패스 메뉴의 "최대 ○○% 가치"(두 패스 중 큰 값) */
 export const ndMaxValuePct = (): number => Math.max(ndValuePct('pass'), ndValuePct('bahamut'));

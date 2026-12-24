@@ -1,4 +1,4 @@
-import { RUBY_KRW } from './pass';
+import { RUBY_KRW, valuePctFloor } from './pass';
 
 /**
  * 루비 패스(제작자 요청 2026-11-26, 다른 게임의 "모험 기금"을 참고해 우리 것으로):
@@ -19,7 +19,6 @@ export const RUBY_PASS = {
 
 export const rubyPassPaidTotal = () => RUBY_PASS.paid.reduce((a, b) => a + b, 0);
 
-/** 가격 대비 가치(%) — 10 단위 반올림(드래곤 패스와 같은 방식) */
-export function rubyPassValuePct(price: number = RUBY_PASS.price): number {
-  return Math.round(((rubyPassPaidTotal() * RUBY_KRW) / price) * 100 / 10) * 10;
-}
+export const rubyPassValueRaw = (price: number = RUBY_PASS.price): number => ((rubyPassPaidTotal() * RUBY_KRW) / price) * 100;
+/** 가격 대비 가치(%) — 10 단위 내림(pass.ts valuePctFloor, 관리자팀 12/24 — 토스 24,200원 516.84% → 510%) */
+export const rubyPassValuePct = (price: number = RUBY_PASS.price): number => valuePctFloor(rubyPassValueRaw(price));
