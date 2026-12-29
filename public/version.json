@@ -1,6 +1,12 @@
 {
-  "latest": "1.0.9",
+  "latest": "1.2.0",
   "min": "1.0.0",
-  "notice": "",
+  "notice": "챕터 2 성벽 방어전 오픈! 장비 상자 신화 0.1% 추가(일반 69.9%)\nChapter 2: Defend the Wall! Gear Chest adds Mythic 0.1% (Common 69.9%). Update to play.",
+  "notices": {
+    "ko": "챕터 2: 성벽 방어전이 열렸어요! 업데이트하고 드래곤 세 마리로 성벽을 지켜 주세요. 장비 상자에 신화 등급(0.1%)이 추가되고 일반은 69.9%로 바뀌어요.",
+    "en": "Chapter 2: Defend the Wall is here! Update and guard the Wall with three dragons. Gear Chest: Mythic 0.1% added, Common 69.9%.",
+    "ja": "チャプター2「城壁防衛戦」開幕！\nアップデートして3体のドラゴンで城壁を守ろう。\n装備宝箱に神話（0.1%）追加、コモンは69.9%に。",
+    "zh-TW": "第二章：城牆防衛戰 開放！\n更新後以三隻巨龍守住城牆。\n裝備寶箱新增神話（0.1%），普通調整為69.9%。"
+  },
   "ndPassEnd": { "id": "nd1", "end": "2027-02-01T00:00:00+09:00" }
 }
