@@ -1,12 +1,15 @@
 {
-  "latest": "1.2.0",
+  "latest": "1.3.0",
   "min": "1.0.0",
-  "notice": "챕터 2 성벽 방어전 오픈! 장비 상자 신화 0.1% 추가(일반 69.9%)\nChapter 2: Defend the Wall! Gear Chest adds Mythic 0.1% (Common 69.9%). Update to play.",
+  "notice": "새 드래곤 5종! 드래곤·스킬 상자의 드래곤별 확률이 바뀌어요(등급 합은 그대로)\n5 new dragons! Per-dragon odds in the Dragon & Skill Chest change (rarity totals stay the same).",
   "notices": {
-    "ko": "챕터 2: 성벽 방어전이 열렸어요! 업데이트하고 드래곤 세 마리로 성벽을 지켜 주세요. 장비 상자에 신화 등급(0.1%)이 추가되고 일반은 69.9%로 바뀌어요.",
-    "en": "Chapter 2: Defend the Wall is here! Update and guard the Wall with three dragons. Gear Chest: Mythic 0.1% added, Common 69.9%.",
-    "ja": "チャプター2「城壁防衛戦」開幕！\nアップデートして3体のドラゴンで城壁を守ろう。\n装備宝箱に神話（0.1%）追加、コモンは69.9%に。",
-    "zh-TW": "第二章：城牆防衛戰 開放！\n更新後以三隻巨龍守住城牆。\n裝備寶箱新增神話（0.1%），普通調整為69.9%。"
+    "ko": "새 드래곤 5종과 새해 이벤트가 왔어요! 새 드래곤이 드래곤·스킬 상자에 들어가 드래곤 한 종류당 확률이 바뀌어요. 등급별 확률의 합은 그대로예요.",
+    "en": "5 new dragons and a New Year event! New dragons join the Dragon & Skill Chest, so per-dragon odds change. Rarity totals stay the same.",
+    "ja": "新ドラゴン5体と新年イベントが登場！\n宝箱に新ドラゴンが加わり1種ごとの確率が変わります。\nレアリティごとの合計確率は変わりません。",
+    "zh-TW": "5種新巨龍與新年活動登場！\n新巨龍加入寶箱，每種巨龍的機率會調整。\n各稀有度的機率總和不變。"
   },
-  "ndPassEnd": { "id": "nd1", "end": "2027-02-01T00:00:00+09:00" }
+  "ndPassEnd": {
+    "id": "nd1",
+    "end": "2027-02-01T00:00:00+09:00"
+  }
 }
